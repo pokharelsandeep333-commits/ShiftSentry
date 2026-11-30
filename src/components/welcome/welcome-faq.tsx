@@ -40,7 +40,7 @@ export function faqItems(calendarEnabled: boolean): FaqItem[] {
 export function WelcomeFaq({ items, className, titleClassName }: { items: FaqItem[]; className: string; titleClassName: string }) {
   return <section id="faq" aria-labelledby="faq-title" className={className}>
     <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
-      <div className="lg:col-span-4">
+      <div data-sc-in="" className="lg:col-span-4">
         <div className="lg:sticky lg:top-28">
           <h2 id="faq-title" className={titleClassName}>Questions, answered.</h2>
           <p className="mt-4 max-w-sm text-[15px] leading-7 text-[var(--muted-foreground)]">Can&apos;t find yours? Send it straight to the person who builds ShiftSentry.</p>
@@ -49,7 +49,7 @@ export function WelcomeFaq({ items, className, titleClassName }: { items: FaqIte
           </a>
         </div>
       </div>
-      <div className="divide-y border-y lg:col-span-8">
+      <div data-sc-in="" data-sc-stagger="60" className="divide-y border-y lg:col-span-8">
         {items.map(({ question, answer }) => <details key={question} className="faq-item group">
           <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-6 py-5 font-display text-base font-semibold leading-snug transition-colors hover:text-[var(--primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] sm:text-[1.0625rem] [&::-webkit-details-marker]:hidden">
             {question}

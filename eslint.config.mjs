@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // ScrollCraft, vendored (MIT) with one change (see scrollcraft.js): not linted against house rules.
+    "src/vendor/**",
   ]),
 ]);
 
