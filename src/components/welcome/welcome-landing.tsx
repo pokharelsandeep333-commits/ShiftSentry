@@ -11,6 +11,7 @@ import { faqItems, WelcomeFaq } from "@/components/welcome/welcome-faq";
 import { WelcomeJsonLd } from "@/components/welcome/welcome-json-ld";
 import { WelcomeNav } from "@/components/welcome/welcome-nav";
 import { ThemeShowcase } from "@/components/welcome/theme-showcase";
+import { ScrollRuntime } from "@/components/welcome/scroll-runtime";
 import { isGoogleCalendarEnabled } from "@/lib/google/config";
 import { cn } from "@/lib/utils";
 
@@ -59,8 +60,11 @@ import { cn } from "@/lib/utils";
  * evaluates. What remains of the landing's long tasks is React evaluating the
  * page's RSC payload, which these boundaries do not change.
  *
- * Motion is CSS only (the welcome block in globals.css) and plays whatever
- * the visitor's reduced-motion setting. The links to /login are
+ * Motion is CSS (the welcome block in globals.css), which plays whatever the
+ * visitor's reduced-motion setting, plus ScrollCraft's scroll and pointer
+ * motion, added after hydration by `ScrollRuntime` from the `data-sc-*`
+ * attributes below (what each does is described there). ScrollCraft also plays
+ * whatever the reduced-motion setting (its one local change). The links to /login are
  * `SignInLink`s: the one clicked opens into the sign-in box (see
  * `src/app/login/page.tsx`).
  */
@@ -83,9 +87,9 @@ export function WelcomeLanding() {
 
       <main>
         {/* The nav is fixed, so the hero's top padding is what clears it. */}
-        <section className="welcome-hero relative px-3 pb-10 pt-28 sm:px-6 sm:pt-28 lg:pb-6 lg:pt-24 2xl:pt-28">
+        <section data-sc-act="flow" className="welcome-hero relative px-3 pb-10 pt-28 sm:px-6 sm:pt-28 lg:pb-6 lg:pt-24 2xl:pt-28">
           <div className="welcome-container mx-auto grid items-center gap-10 px-5 sm:px-9 lg:grid-cols-12 lg:gap-6 lg:px-10">
-            <div className="lg:col-span-6">
+            <div data-sc-parallax="0.3" className="hero-copy lg:col-span-6">
               <h1 className="hero-title font-display text-[2.3rem] font-bold leading-[1.02] sm:text-[3.1rem] lg:text-[3.75rem] 2xl:text-[4.25rem]">
                 <span className="hero-line block"><span>Every job, <HeadlineGlyph icon={BriefcaseBusiness} order={0} /></span></span>
                 <span className="hero-line block"><span>every shift, <HeadlineGlyph icon={Clock3} order={1} /></span></span>
@@ -93,15 +97,20 @@ export function WelcomeLanding() {
               </h1>
               <p className="hero-fade mt-6 max-w-[27rem] text-[15px] leading-7 text-[var(--muted-foreground)] sm:text-base 2xl:max-w-[30rem] 2xl:text-[1.0625rem] 2xl:leading-8">A work hours tracker for students and anyone with more than one job. ShiftSentry warns you at 80% and refuses any shift that would push you over.</p>
               <div className="hero-fade mt-8 flex flex-wrap items-center gap-2.5">
+                {/* No ScrollCraft magnet here: it pulls a button toward the
+                    pointer while the pointer is on the other one, and the two
+                    overlapped across their 10px gap. */}
                 <Pill prefetch>Get started</Pill>
                 <a href="#week" className="welcome-ghost inline-flex h-12 items-center whitespace-nowrap rounded-full px-5 text-sm font-semibold transition-[background-color,border-color,transform] duration-300 ease-out hover:-translate-y-0.5">Try the example week</a>
               </div>
             </div>
 
-            <div className="relative mx-auto w-full max-w-[34rem] lg:col-span-6 lg:max-w-none">
-              <HeroArt src="/welcome/hero-3d.webp" alt="An iridescent lavender glass ribbon loops around a violet bead beside a clear glass sphere, with two small clocks in lilac and mint and an amber bead.">
-                <HeroChips />
-              </HeroArt>
+            <div data-sc-parallax="-0.7" className="relative mx-auto w-full max-w-[34rem] lg:col-span-6 lg:max-w-none">
+              <div data-sc-tilt="5">
+                <HeroArt src="/welcome/hero-3d.webp" alt="An iridescent lavender glass ribbon loops around a violet bead beside a clear glass sphere, with two small clocks in lilac and mint and an amber bead.">
+                  <HeroChips />
+                </HeroArt>
+              </div>
             </div>
           </div>
         </section>
@@ -109,22 +118,24 @@ export function WelcomeLanding() {
         <Suspense>
           {/* The product shot, straight after the hero with no heading: on the
               page itself, not in a panel, in the light glass frame. */}
-          <section aria-label="The ShiftSentry dashboard" className="relative px-3 pb-16 sm:px-6 sm:pb-20 lg:pb-24">
+          <section data-sc-act="flow" aria-label="The ShiftSentry dashboard" className="relative px-3 pb-16 sm:px-6 sm:pb-20 lg:pb-24">
             <div className="welcome-container mx-auto">
               {/* One slide per colour theme; settling on one recolours the page (theme-showcase.tsx). */}
               <figure className="welcome-showcase relative">
                 <div className="showcase-tilt">
-                  <ThemeShowcase
-                    alt="The ShiftSentry dashboard with sample data: 16 of 20 weekly hours planned with 4 hours left, one job close to its own cap, the next shift, and $136.40 earned after tax."
-                    phoneAlt="The same dashboard on a phone."
-                  />
+                  <div data-sc-tilt="2">
+                    <ThemeShowcase
+                      alt="The ShiftSentry dashboard with sample data: 16 of 20 weekly hours planned with 4 hours left, one job close to its own cap, the next shift, and $136.40 earned after tax."
+                      phoneAlt="The same dashboard on a phone."
+                    />
+                  </div>
                 </div>
               </figure>
             </div>
           </section>
 
           <div className="relative z-10 space-y-4 px-3 sm:space-y-5 sm:px-6">
-            <section id="week" aria-labelledby="week-heading" className={cn(panel, "scroll-mt-24 grid items-start gap-6 p-5 sm:p-9 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12 lg:p-12")}>
+            <section id="week" data-sc-in="" data-sc-stagger="140" aria-labelledby="week-heading" className={cn(panel, "scroll-mt-24 grid items-start gap-6 p-5 sm:p-9 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12 lg:p-12")}>
               <div>
                 <h2 id="week-heading" className={sectionTitle}>See what fits before you say yes.</h2>
                 <p className="mt-4 max-w-sm text-[15px] leading-7 text-[var(--muted-foreground)]">Two jobs share a 20-hour cap in this example. Try adding a shift to see what fits.</p>
@@ -135,12 +146,13 @@ export function WelcomeLanding() {
             <HowItWorks className={cn(panel, "scroll-mt-24 px-5 py-9 sm:p-10 lg:p-12")} titleClassName={sectionTitle} />
 
             <section id="rules" aria-labelledby="rules-title" className={cn(panel, "scroll-mt-24 p-3 pt-9 sm:p-5 sm:pt-12 lg:pt-14")}>
-              <h2 id="rules-title" className={cn(sectionTitle, "px-5 sm:px-7")}>The rules it keeps for you.</h2>
+              <h2 id="rules-title" data-sc-in="" className={cn(sectionTitle, "px-5 sm:px-7")}>The rules it keeps for you.</h2>
               <div className="mt-7 sm:mt-10"><RulesBento /></div>
             </section>
 
             <WelcomeFaq items={faq} className={cn(panel, "scroll-mt-24 px-5 py-9 sm:p-10 lg:px-12 lg:py-12")} titleClassName={sectionTitle} />
           </div>
+          <ScrollRuntime />
         </Suspense>
       </main>
 

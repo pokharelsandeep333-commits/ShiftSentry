@@ -29,5 +29,7 @@ export function HowItWorksSteps({ className, children }: { className: string; ch
     return () => observer.disconnect();
   }, []);
 
-  return <ol ref={list} className={className}>{children}</ol>;
+  // `data-sc-*`: once the list is on screen, ScrollCraft raises the steps in
+  // one after another (scroll-runtime.tsx).
+  return <ol ref={list} data-sc-in="" data-sc-stagger="120" className={className}>{children}</ol>;
 }
