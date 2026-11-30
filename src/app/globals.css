@@ -908,6 +908,43 @@ body {
   to { transform: scaleX(1); }
 }
 
+/* ScrollCraft on the landing (scroll-runtime.tsx). Every rule is keyed on
+   `data-engine`, which the runtime sets once the engine has mounted, so until
+   then, and with no JavaScript, nothing here applies and the page is the plain
+   landing. The engine writes the hero's parallax, the pointer tilt and the
+   buttons' lean as inline transforms on their own wrappers; this block only
+   adds what it reads from CSS. */
+
+/* The hero copy fades as the hero scrolls away (`--sc-p` is the hero act's
+   progress: 0.5 or a little under at the top of the page, 1 once it is gone). */
+.welcome-page[data-engine] .hero-copy {
+  opacity: calc(1 - clamp(0, (var(--sc-p, 0.5) - 0.62) * 2.4, 0.75));
+}
+
+/* The dashboard shot tilts up as it comes in, from its act's progress
+   instead of a scroll timeline, so every browser gets it, not only those
+   with `animation-timeline`. Same start and end as the CSS version above. */
+.welcome-page[data-engine] .showcase-tilt {
+  --tilt-t: clamp(0, (var(--sc-p, 1) - 0.04) / 0.36, 1);
+  animation: none;
+  transform-origin: 50% 100%;
+  transform: rotateX(calc((1 - var(--tilt-t)) * 16deg)) scale(calc(0.94 + var(--tilt-t) * 0.06));
+  opacity: calc(0.5 + var(--tilt-t) * 0.5);
+}
+
+/* Content rises in as it enters; in a staggered list (`data-sc-stagger`) the
+   items follow one after another instead. The engine adds `.sc-in`, once. */
+.welcome-page[data-engine] :is([data-sc-in]:not([data-sc-stagger]), [data-sc-stagger] > *) {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+  transition: opacity 700ms cubic-bezier(0.16, 1, 0.3, 1), transform 900ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.welcome-page[data-engine] [data-sc-stagger] > * { transform: translate3d(0, 18px, 0); }
+.welcome-page[data-engine] :is([data-sc-in]:not([data-sc-stagger]), [data-sc-stagger] > *).sc-in {
+  opacity: 1;
+  transform: none;
+}
+
 /* The move between the front page and /login, run by React's <ViewTransition>
    on the browser's View Transitions API (login/page.tsx describes the setup).
    The sign-in box is permanently named; `SignInLink` gives the clicked button

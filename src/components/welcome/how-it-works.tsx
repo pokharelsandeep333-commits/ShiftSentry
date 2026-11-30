@@ -35,7 +35,7 @@ const tallest = Math.max(...week.shifts.map((shift) => shift.minutes));
 
 export function HowItWorks({ className, titleClassName }: { className: string; titleClassName: string }) {
   return <section id="how" aria-labelledby="how-title" className={className}>
-    <div className="max-w-xl">
+    <div data-sc-in="" className="max-w-xl">
       <h2 id="how-title" className={titleClassName}>Set it up once, then just log shifts.</h2>
       <p className="mt-4 text-[15px] leading-7 text-[var(--muted-foreground)] sm:text-base">A few minutes of setup. After that, ShiftSentry checks every shift against your limits before it is saved.</p>
     </div>

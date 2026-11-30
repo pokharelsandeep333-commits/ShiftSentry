@@ -25,7 +25,7 @@ const [desk, cafe] = EXAMPLE_WEEK.jobs;
 type Tone = "glass" | "tint" | "mint";
 
 export function RulesBento() {
-  return <div className="grid gap-3 sm:gap-4 lg:grid-cols-12">
+  return <div data-sc-in="" data-sc-stagger="90" className="grid gap-3 sm:gap-4 lg:grid-cols-12">
     <BentoCard tone="tint" className="lg:col-span-6" title="No double-booking." body="Two shifts can't overlap, even at different jobs. Back-to-back is fine.">
       <OverlapPreview />
     </BentoCard>
