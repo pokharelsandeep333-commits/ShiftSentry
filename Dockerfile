@@ -1,6 +1,11 @@
 # Pinned by digest so the scanned and the published build resolve the same
 # base; Dependabot's docker updates move the digest.
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS base
+FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS base
+# Alpine publishes package fixes before the Node image is rebuilt. The release
+# Trivy gate failed on busybox/ssl_client (CVE-2026-140044) and libssl3/
+# libcrypto3 (CVE-2026-107494, CVE-2026-124709) on 2026-12-03, so upgrade
+# those packages here. Every stage, the runner included, builds from this one.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client libssl3 libcrypto3
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
