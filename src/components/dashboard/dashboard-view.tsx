@@ -2,8 +2,8 @@
 
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { formatInTimeZone } from "date-fns-tz";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowRight, ArrowUpRight, CalendarCheck, ChevronDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -29,6 +29,11 @@ import { weekEndFor, weekStartFor } from "@/lib/time";
 import { cn, formatMinutes } from "@/lib/utils";
 import type { DashboardData, DashboardTotals, MonthlyJobAllocation, PeriodJobTotal } from "@/lib/types";
 import styles from "./dashboard.module.css";
+
+// Recharts is the largest chunk in the build and this chart is its only user
+// on the overview, so it loads after hydration rather than with the page (see
+// history-bar-chart.tsx). The chart box keeps its size while it arrives.
+const HistoryBarChart = dynamic(() => import("@/components/dashboard/history-bar-chart"), { ssr: false });
 
 const HOVER_POINTER_QUERY = "(hover: hover) and (pointer: fine)";
 
@@ -408,39 +413,6 @@ function JobSplit({ jobs, total }: { jobs: PeriodJobTotal[]; total: number }) {
   </div>;
 }
 
-const BAR_CAP_RADIUS = 8;
-
-// Recharts applies `radius` to every segment of a stack, which turns the middle
-// pieces into pills. Cap only the topmost segment that actually has value this
-// month so the stack still reads as one column.
-function topmostSeriesKey(payload: Record<string, unknown>, seriesKeys: string[]) {
-  for (let index = seriesKeys.length - 1; index >= 0; index -= 1) {
-    if (Number(payload[seriesKeys[index]] ?? 0) > 0) return seriesKeys[index];
-  }
-  return null;
-}
-
-function StackedBarShape({ seriesKey, seriesKeys = [], pinnedMonthKey = null, payload = {}, x = 0, y = 0, width = 0, height = 0, fill }: {
-  seriesKey?: string;
-  seriesKeys?: string[];
-  pinnedMonthKey?: string | null;
-  payload?: Record<string, unknown>;
-  x?: number;
-  y?: number;
-  width?: number;
-  height?: number;
-  fill?: string;
-}) {
-  if (width <= 0 || height <= 0) return null;
-  // Clamp to the segment height, or a thin top slice renders the curve as a smear.
-  const radius = seriesKey === topmostSeriesKey(payload, seriesKeys) ? Math.min(BAR_CAP_RADIUS, width / 2, height) : 0;
-  // Only once a month is actually pinned, so the default view is never dimmed.
-  const opacity = pinnedMonthKey && payload.monthKey !== pinnedMonthKey ? 0.35 : 1;
-  if (!radius) return <rect x={x} y={y} width={width} height={height} fill={fill} opacity={opacity} />;
-
-  return <path fill={fill} opacity={opacity} d={`M${x},${y + height} L${x},${y + radius} Q${x},${y} ${x + radius},${y} L${x + width - radius},${y} Q${x + width},${y} ${x + width},${y + radius} L${x + width},${y + height} Z`} />;
-}
-
 type MonthBreakdownData = { label: string; rows: { key: string; name: string; color: string; value: number }[]; total: number };
 
 /**
@@ -534,7 +506,6 @@ function HistoryChart({ allocation }: { allocation: MonthlyJobAllocation }) {
   const [pinnedMonthKey, setPinnedMonthKey] = useState<string | null>(null);
   const months = monthsFromFirstWork(allocation.months);
   const chartData = months.map((month) => ({ label: month.label, monthKey: month.key, ...(isEarnings ? month.netCents : month.loggedMinutes) }));
-  const seriesKeys = allocation.series.map((series) => series.key);
   const title = "Last six months";
   const latestMonthKey = allocation.months[allocation.months.length - 1]?.key ?? null;
   // The tallest stack, so the axis can end on a round value just above it.
@@ -568,31 +539,24 @@ function HistoryChart({ allocation }: { allocation: MonthlyJobAllocation }) {
           width rather than the viewport's. */}
       <div className="@container relative min-h-64 flex-1">
         <div className="absolute inset-0">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={chartData} margin={{ left: 0, right: 8, top: 16 }} onClick={coarsePointer ? (state: { activeTooltipIndex?: unknown }) => pinMonthAt(state?.activeTooltipIndex) : undefined}>
-            <CartesianGrid vertical={false} stroke="var(--border)" />
-            <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
-            {/* Round ticks from `fittedAxisTicks` (whole hours, whole dollars), with
-                the domain ending on the last one. Wide enough for a four-figure
-                tick like "$1,500" in the narrow right-hand column. */}
-            <YAxis width={64} ticks={ticks} domain={[0, ticks[ticks.length - 1]]} interval={0} tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} tickFormatter={(value) => isEarnings ? `$${Math.round(Number(value) / 100).toLocaleString("en-US")}` : `${Math.round(Number(value) / 60)}h`} />
-            {!coarsePointer && <Tooltip
-              cursor={{ fill: "color-mix(in srgb, var(--surface-subtle) 65%, transparent)", radius: 12 }}
-              wrapperStyle={{ outline: "none" }}
-              content={({ active, payload }) => {
-                const monthKey = active ? (payload?.[0]?.payload as { monthKey?: string } | undefined)?.monthKey : undefined;
-                const breakdown = breakdownFor(allocation, monthKey ?? null, isEarnings);
-                // Recharts keeps the tooltip inside the plot area (the chart
-                // less the 64px axis and 8px margin) by sliding it left; one
-                // wider than that area gets pinned to the axis and its right
-                // edge clipped. Capping it there makes long job names truncate
-                // instead.
-                return breakdown ? <MonthBreakdown {...breakdown} isEarnings={isEarnings} className="max-w-[calc(100cqw-4.5rem)]" /> : null;
-              }}
-            />}
-            {allocation.series.map((series) => <Bar key={series.key} dataKey={series.key} name={series.name} stackId="allocation" fill={series.color} maxBarSize={44} isAnimationActive animationDuration={700} shape={<StackedBarShape seriesKey={series.key} seriesKeys={seriesKeys} pinnedMonthKey={coarsePointer ? pinnedMonthKey : null} />} />)}
-          </BarChart>
-        </ResponsiveContainer>
+        <HistoryBarChart
+          data={chartData}
+          series={allocation.series}
+          ticks={ticks}
+          isEarnings={isEarnings}
+          coarsePointer={coarsePointer}
+          pinnedMonthKey={pinnedMonthKey}
+          onPinIndex={pinMonthAt}
+          renderTooltip={(monthKey) => {
+            const breakdown = breakdownFor(allocation, monthKey, isEarnings);
+            // Recharts keeps the tooltip inside the plot area (the chart
+            // less the 64px axis and 8px margin) by sliding it left; one
+            // wider than that area gets pinned to the axis and its right
+            // edge clipped. Capping it there makes long job names truncate
+            // instead.
+            return breakdown ? <MonthBreakdown {...breakdown} isEarnings={isEarnings} className="max-w-[calc(100cqw-4.5rem)]" /> : null;
+          }}
+        />
         </div>
       </div>
       {/* Sitting inside the card rather than floating over it, so it drops the
