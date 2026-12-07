@@ -188,7 +188,7 @@ function RunningClock({ timer, timeZone, weekStartsOn, snapshotAt, stopState: st
  * tabs, and so this bar, are gone from lg up.
  */
 function PinnedClock({ jobName, jobColor, elapsed, onShow }: { jobName: string; jobColor: string; elapsed: number; onShow: () => void }) {
-  return <button type="button" onClick={onShow} className="press fixed inset-x-3 bottom-[calc(4.6rem+env(safe-area-inset-bottom))] z-20 flex min-h-12 items-center gap-2.5 rounded-full border bg-[var(--card)]/95 px-4 text-left text-sm shadow-lg shadow-black/10 backdrop-blur-xl outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] sm:inset-x-auto sm:right-6 sm:min-w-72 lg:hidden" style={{ "--clock-job": jobColor } as CSSProperties}>
+  return <button type="button" onClick={onShow} className="press fixed inset-x-3 bottom-[calc(var(--tab-bar-top)+0.75rem)] z-20 flex min-h-12 items-center gap-2.5 rounded-full border bg-[var(--card)]/95 px-4 text-left text-sm shadow-lg shadow-black/10 backdrop-blur-xl outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] sm:inset-x-auto sm:right-6 sm:min-w-72 lg:hidden" style={{ "--clock-job": jobColor } as CSSProperties}>
     <span aria-hidden="true" className="relative flex size-2.5 shrink-0">
       <span className="absolute inset-0 animate-ping rounded-full bg-[var(--clock-job)] opacity-60" />
       <span className="relative size-2.5 rounded-full bg-[var(--clock-job)]" />

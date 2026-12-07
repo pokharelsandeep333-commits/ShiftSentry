@@ -1055,6 +1055,60 @@ html:active-view-transition-type(to-login)::view-transition-group(sign-in-box) {
 .app-bottom-bar { view-transition-name: app-bottom-bar; }
 ::view-transition-old(app-bottom-bar), ::view-transition-new(app-bottom-bar) { animation-duration: var(--dur-quick); }
 
+/* The phone's tab bar: a floating glass capsule, iOS fashion. Neutral glass
+   (a thin card-colour wash over a blurred, saturated page), a hairline edge, a
+   lit top inner edge and a soft drop; the lavender glass stays on the
+   landing and sign-in. The active tab's lens is the nav pill, tinted with
+   the accent. Scrolling down folds it to icons only and narrows it
+   (`data-compact`, set by useCompactOnScroll in app-shell.tsx); every tab
+   stays 44px tall either way. --tab-bar-top is where its top edge sits when
+   open: the page padding, the shift clock pill and the toasts clear it. */
+:root { --tab-bar-top: calc(max(0.75rem, env(safe-area-inset-bottom)) + 3.75rem); }
+.app-tab-bar {
+  max-width: 28rem;
+  /* Mostly clear, like Apple's Liquid Glass: a thin wash of the card colour
+     with a soft top-down sheen, and the page behind blurred, saturated and
+     lifted so labels still read over busy content. */
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0.04) 60%),
+    color-mix(in srgb, var(--card) 38%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(190%) brightness(1.06);
+  backdrop-filter: blur(14px) saturate(190%) brightness(1.06);
+  border: 1px solid rgb(255 255 255 / 0.55);
+  box-shadow:
+    inset 0 1px 0.5px rgb(255 255 255 / 0.9),
+    inset 0 -1px 1px rgb(255 255 255 / 0.25),
+    0 0 0 0.5px rgb(15 23 42 / 0.08),
+    0 10px 30px -10px rgb(15 23 42 / 0.3),
+    0 2px 6px -2px rgb(15 23 42 / 0.12);
+  transition: max-width var(--dur-page) var(--ease-out);
+}
+.dark .app-tab-bar {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.01) 60%),
+    color-mix(in srgb, var(--card) 40%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(170%) brightness(0.9);
+  backdrop-filter: blur(14px) saturate(170%) brightness(0.9);
+  border-color: rgb(255 255 255 / 0.14);
+  box-shadow:
+    inset 0 1px 0.5px rgb(255 255 255 / 0.18),
+    inset 0 -1px 1px rgb(255 255 255 / 0.05),
+    0 12px 32px -10px rgb(0 0 0 / 0.65);
+}
+.app-tab { gap: 3px; padding-block: 6px; transition: gap var(--dur-page) var(--ease-out), padding var(--dur-page) var(--ease-out), color var(--dur-quick) ease, scale 420ms var(--spring); }
+/* Unlayered, so it replaces .press's transition list: it keeps the spring
+   back and the quick press-in itself. */
+.app-tab:active { scale: 0.92; transition: scale var(--dur-press) var(--ease-out); }
+.app-tab-label {
+  max-height: 1em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100%;
+  transition: max-height var(--dur-page) var(--ease-out), opacity var(--dur-quick) ease;
+}
+.app-tab-lens { background: color-mix(in srgb, var(--primary) 16%, rgb(255 255 255 / 0.55)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7); }
+.dark .app-tab-lens { background: color-mix(in srgb, var(--primary) 30%, rgb(255 255 255 / 0.06)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12); }
+.app-tab-bar[data-compact] { max-width: 17rem; }
+.app-tab-bar[data-compact] .app-tab { gap: 0; padding-block: 0; }
+.app-tab-bar[data-compact] .app-tab-label { max-height: 0; opacity: 0; }
+
 @keyframes page-out-start { to { opacity: 0; transform: translateX(-20px); } }
 @keyframes page-out-end { to { opacity: 0; transform: translateX(20px); } }
 @keyframes page-in-end { from { opacity: 0; transform: translateX(24px); } }
