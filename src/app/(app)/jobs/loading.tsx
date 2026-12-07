@@ -1,11 +1,9 @@
-import { ViewTransition } from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /** A grid of job cards, matching the jobs list. */
 export default function Loading() {
-  // The skeleton dissolves as the page arrives (`.skeleton-out`, globals.css).
-  return <ViewTransition exit="skeleton-out" default="none"><div aria-busy="true" aria-live="polite">
+  return <div aria-busy="true" aria-live="polite">
     <span className="sr-only">Loading jobs</span>
     <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div><Skeleton className="h-10 w-32 rounded-2xl" /><Skeleton className="mt-3 h-4 w-[30rem] max-w-full" /></div>
@@ -18,5 +16,5 @@ export default function Loading() {
         <Skeleton className="mt-4 h-6 w-20 rounded-full" />
       </Card>)}
     </div>
-  </div></ViewTransition>;
+  </div>;
 }

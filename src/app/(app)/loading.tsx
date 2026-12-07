@@ -1,6 +1,5 @@
 "use client";
 
-import { ViewTransition } from "react";
 import { usePathname } from "next/navigation";
 import { AdminSkeleton, CalendarSkeleton, DashboardSkeleton, GameSkeleton, GenericSkeleton, PayPeriodsSkeleton } from "@/components/route-skeletons";
 
@@ -25,9 +24,8 @@ export default function Loading() {
     : section(pathname, "/game") ? <GameSkeleton />
     : section(pathname, "/admin") ? <AdminSkeleton />
     : <GenericSkeleton />;
-  // The skeleton dissolves as the page arrives (`.skeleton-out`, globals.css).
-  return <ViewTransition exit="skeleton-out" default="none"><div aria-busy="true" aria-live="polite">
+  return <div aria-busy="true" aria-live="polite">
     <span className="sr-only">{label}</span>
     {body}
-  </div></ViewTransition>;
+  </div>;
 }
