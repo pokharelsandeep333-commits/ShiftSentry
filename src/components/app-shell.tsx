@@ -154,10 +154,31 @@ function SidebarToggle() {
   </Button>;
 }
 
+/**
+ * Loads a section's page in full the moment the pointer reaches its link or
+ * the link takes focus, so its data is usually here when the click lands: a
+ * mouse hovers 150-300 ms before it clicks, a finger touches down about 100 ms
+ * before the tap. Next keeps the result for `staleTimes.static` (5 minutes,
+ * next.config.ts). Only
+ * these few nav links do it, on intent rather than on sight, because a full
+ * prefetch renders the whole page, queries and all. Never the open page.
+ * Once a link has been hovered it stays a full-prefetch link, and Link
+ * fetches again on a later hover if its copy has gone stale.
+ */
+function useIntentPrefetch(active: boolean) {
+  const [intent, setIntent] = useState(false);
+  // `true` is a full prefetch; `null` keeps Link's default (the loading shell
+  // as the link comes into view, so the skeleton still shows at once).
+  // `router.prefetch()` would only fetch that shell (checked on 16.4.6), hence
+  // the prop, the pattern Next's prefetching guide gives for hover.
+  return { prefetch: intent && !active ? true : null, onIntent: () => setIntent(true) };
+}
+
 /** A link in the phone drawer: the rail's plain icon, with its label beside it. */
 function NavigationLink({ item, active, transitionTypes, onNavigate }: { item: NavigationItem; active: boolean; transitionTypes?: string[]; onNavigate?: () => void }) {
   const Icon = item.icon;
-  return <Link href={item.href} transitionTypes={transitionTypes} onClick={onNavigate} aria-current={active ? "page" : undefined} className={cn(
+  const { prefetch, onIntent } = useIntentPrefetch(active);
+  return <Link href={item.href} prefetch={prefetch} transitionTypes={transitionTypes} onClick={onNavigate} onPointerEnter={onIntent} onFocus={onIntent} aria-current={active ? "page" : undefined} className={cn(
     "press group relative isolate flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
     active ? "text-[color-mix(in_srgb,var(--primary)_88%,var(--foreground))]" : "text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]",
   )}>
@@ -204,9 +225,10 @@ function SidebarLink({ item, active, transitionTypes, iconOnly = false }: { item
   const Icon = item.icon;
   const ref = useRef<HTMLAnchorElement>(null);
   const { tooltip, show, hide } = useRailTooltip();
-  const showIfCollapsed = () => { if (iconOnly || document.documentElement.dataset.sidebar === "collapsed") show(ref.current); };
+  const { prefetch, onIntent } = useIntentPrefetch(active);
+  const showIfCollapsed = () => { onIntent(); if (iconOnly || document.documentElement.dataset.sidebar === "collapsed") show(ref.current); };
   return <>
-    <Link ref={ref} href={item.href} transitionTypes={transitionTypes} aria-current={active ? "page" : undefined} aria-label={iconOnly ? item.label : undefined} onClick={hide} onMouseEnter={showIfCollapsed} onMouseLeave={hide} onFocus={showIfCollapsed} onBlur={hide} className={cn("group outline-none", dashboardShell.row)}>
+    <Link ref={ref} href={item.href} prefetch={prefetch} transitionTypes={transitionTypes} aria-current={active ? "page" : undefined} aria-label={iconOnly ? item.label : undefined} onClick={hide} onMouseEnter={showIfCollapsed} onMouseLeave={hide} onFocus={showIfCollapsed} onBlur={hide} className={cn("group outline-none", dashboardShell.row)}>
       <span className={cn("press relative isolate grid size-10 place-items-center justify-self-center rounded-[11px] transition-colors group-focus-visible:ring-2 group-focus-visible:ring-[var(--primary)]", active ? "text-[color-mix(in_srgb,var(--primary)_88%,var(--foreground))]" : "text-[var(--muted-foreground)] group-hover:bg-[var(--surface-subtle)] group-hover:text-[var(--foreground)]")}>
         {active && <NavPill name="nav-pill-side" className="rounded-[11px] bg-[color-mix(in_srgb,var(--accent-wash,var(--primary))_var(--tint-strength,11%),var(--card))]" />}
         <Icon aria-hidden="true" className="size-[18px]" strokeWidth={1.8} />

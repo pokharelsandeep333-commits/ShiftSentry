@@ -4,7 +4,8 @@ import type { Database } from "@/lib/supabase/database.types";
 import { contentSecurityPolicy, createNonce } from "@/lib/content-security-policy";
 import { safeInternalRedirect } from "@/lib/request-origin";
 import { acceptancePath } from "@/lib/legal";
-import { SESSION_HEADER, encodeSessionProfile, type SessionProfile } from "@/lib/session-context";
+import { cacheSession, readCachedSession } from "@/lib/session-cache";
+import { SESSION_HEADER, decodeSessionProfile, encodeSessionProfile, type SessionProfile } from "@/lib/session-context";
 
 export async function proxy(request: NextRequest) {
   // Set on the request so Next.js can find the nonce while it renders, and on
@@ -40,9 +41,16 @@ async function route(request: NextRequest) {
   const user = userId ? { id: userId } : null;
   let sessionProfile: SessionProfile | null = null;
   if (user && (request.nextUrl.pathname === "/" || /^\/(?:admin|game|shifts|jobs|calendar|pay-periods|settings|integrations)(?:\/|$)/.test(request.nextUrl.pathname))) {
-    // Profile and agreement in one call (get_session_context), not two.
-    const { data: context, error } = await supabase.rpc("get_session_context");
-    const session = !error && context && typeof context === "object" && !Array.isArray(context) ? context as { accepted?: unknown; profile?: unknown } : null;
+    // Profile and agreement in one call (get_session_context), not two, and
+    // not even that when this server let the same user in under a minute ago
+    // (session-cache.ts: only a passing answer is kept, and the app's own
+    // changes to it clear it).
+    const cached = readCachedSession(user.id);
+    let session: { accepted?: unknown; profile?: unknown } | null = cached ? { accepted: true, profile: cached } : null;
+    if (!cached) {
+      const { data: context, error } = await supabase.rpc("get_session_context");
+      session = !error && context && typeof context === "object" && !Array.isArray(context) ? context as { accepted?: unknown; profile?: unknown } : null;
+    }
     const accepted = session?.accepted === true;
     sessionProfile = session?.profile && typeof session.profile === "object" ? session.profile as SessionProfile : null;
     if (session && !accepted) {
@@ -52,6 +60,9 @@ async function route(request: NextRequest) {
       return redirect;
     }
     if (accepted && sessionProfile?.id === user.id) {
+      // Kept only in the exact shape the page would accept from the header.
+      const checked = cached ?? decodeSessionProfile(encodeSessionProfile(sessionProfile), user.id);
+      if (!cached && checked) cacheSession(checked);
       // Hand the profile to the page so getSignedInProfile() and
       // requireUser() skip their own reads (session-context.ts). The
       // response is rebuilt so the forwarded request headers include it,
