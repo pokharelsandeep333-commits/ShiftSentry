@@ -1,7 +1,7 @@
 "use client";
 
 import { Children, useEffect, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
+import { CalendarLink, type CalendarTarget } from "@/components/calendar/calendar-link";
 
 const GAP = 2; // space-y-0.5
 
@@ -12,7 +12,7 @@ const GAP = 2; // space-y-0.5
  * measures them all. The server renders every item and the cell clips them;
  * the first measurement trims to whole items, and a resize re-measures.
  */
-export function FitList({ children, moreHref }: { children: ReactNode; moreHref: string }) {
+export function FitList({ children, more }: { children: ReactNode; more: CalendarTarget }) {
   const items = Children.toArray(children);
   const total = items.length;
   const box = useRef<HTMLDivElement>(null);
@@ -39,6 +39,6 @@ export function FitList({ children, moreHref }: { children: ReactNode; moreHref:
 
   return <div ref={box} className="mt-0.5 min-h-0 flex-1 space-y-0.5 overflow-hidden">
     {items.slice(0, fit).map((item, index) => <div key={index} data-fit-item>{item}</div>)}
-    {fit < total && <Link href={moreHref} prefetch={false} className="block truncate rounded-md px-1.5 text-[11px] font-semibold leading-4 text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]">+{total - fit} more</Link>}
+    {fit < total && <CalendarLink {...more} className="block truncate rounded-md px-1.5 text-[11px] font-semibold leading-4 text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]">+{total - fit} more</CalendarLink>}
   </div>;
 }

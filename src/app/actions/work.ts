@@ -23,6 +23,7 @@ import { COPY_WEEK_MAX_SHIFTS, copySkipFromDatabase, planWeekCopy, type CopyPlan
 import { createRateLimiter } from "@/lib/rate-limit";
 import { weekEndFor, weekStartDateFor } from "@/lib/time";
 import { weekStartOfLocalDate } from "@/lib/week-notes";
+import { forgetSession } from "@/lib/session-cache";
 
 function fail(message: string): never { throw new Error(message); }
 const COMBINED_RATE_MESSAGE = "Tax and deductions together cannot exceed 100%.";
@@ -546,6 +547,7 @@ export async function updateSettings(_previousState: FormActionState, formData: 
   const problem = await attempt(async () => {
     const supabase = await createServerSupabaseClient();
     const { error } = await supabase.from("profiles").update({ display_name: settings.displayName || null, time_zone: settings.timeZone, week_starts_on: settings.weekStartsOn, global_weekly_limit_minutes: settings.globalWeeklyLimitMinutes ?? null }).eq("id", profile.id);
+    forgetSession(profile.id);
     if (error) fail("Unable to update settings. Please try again.");
   });
   if (problem) return { message: problem };

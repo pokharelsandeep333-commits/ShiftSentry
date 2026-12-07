@@ -8,6 +8,7 @@ import { createRateLimiter } from "@/lib/rate-limit";
 import { deleteAccountSafely } from "@/lib/account-deletion";
 import { revokeStoredCalendarToken } from "@/lib/google/revoke-stored";
 import type { FormActionState } from "@/lib/form-state";
+import { forgetSession } from "@/lib/session-cache";
 
 const allowAccept = createRateLimiter({ limit: 10, windowMs: 60_000 });
 const allowDelete = createRateLimiter({ limit: 3, windowMs: 15 * 60_000 });
@@ -19,6 +20,7 @@ export async function acceptLegalTerms(_previous: FormActionState, form: FormDat
   if (!allowAccept(profile.id)) return { message: "Too many attempts. Wait a minute and try again." };
   const { error } = await (await createServerSupabaseClient()).rpc("accept_legal_terms", { p_version: parsed.data.version, p_agreed: true, p_eligible: true });
   if (error) return { message: "We could not record acceptance. Reload to check for updated Terms, or contact support." };
+  forgetSession(profile.id);
   redirect(legalDestination(typeof form.get("next") === "string" ? String(form.get("next")) : null));
 }
 
@@ -39,6 +41,7 @@ export async function deleteOwnAccount(_previous: FormActionState, form: FormDat
   const result = await deleteAccountSafely({
     lock: async () => {
       const { error } = await admin.rpc("prepare_account_deletion", { p_user_id: user.id });
+      forgetSession(user.id);
       if (error) throw new Error("Deletion lock failed.");
     },
     revokeSessions: async () => {

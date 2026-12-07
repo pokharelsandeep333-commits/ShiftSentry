@@ -10,6 +10,7 @@ import { createAdminSupabaseClient, createServerSupabaseClient } from "@/lib/sup
 import { prisma } from "@/lib/prisma";
 import { resourceIdSchema } from "@/lib/validation";
 import type { SavedFormState } from "@/lib/form-state";
+import { forgetSession } from "@/lib/session-cache";
 
 /**
  * Admin actions return a message rather than throwing, so a refusal shows on
@@ -38,6 +39,7 @@ export async function setAccountDisabled(_previous: SavedFormState, formData: Fo
   const disabled = String(formData.get("disabled")) === "true";
   const admin = createAdminSupabaseClient();
   const { error } = await admin.from("profiles").update({ disabled_at: disabled ? new Date().toISOString() : null }).eq("id", userId);
+  forgetSession(userId);
   if (error) return fail("Unable to update the account status.");
   const { error: banError } = await admin.auth.admin.updateUserById(userId, { ban_duration: disabled ? "876000h" : "none" });
   await prisma.auditEvent.create({ data: { actorId: actor.id, targetUserId: userId, action: disabled ? "account.disabled" : "account.enabled", metadata: banError ? { authBanApplied: false } : {} } });
@@ -269,6 +271,7 @@ export async function deleteAccountAsAdmin(_previous: SavedFormState, formData: 
   const result = await deleteAccountSafely({
     lock: async () => {
       const { error } = await admin.rpc("prepare_account_deletion", { p_user_id: userId });
+      forgetSession(userId);
       if (error) throw new Error("Deletion lock failed.");
     },
     revokeSessions: async () => {

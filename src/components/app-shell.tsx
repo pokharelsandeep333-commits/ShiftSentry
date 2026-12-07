@@ -154,10 +154,31 @@ function SidebarToggle() {
   </Button>;
 }
 
+/**
+ * Loads a section's page in full the moment the pointer reaches its link or
+ * the link takes focus, so its data is usually here when the click lands: a
+ * mouse hovers 150-300 ms before it clicks, a finger touches down about 100 ms
+ * before the tap. Next keeps the result for `staleTimes.static` (5 minutes,
+ * next.config.ts). Only
+ * these few nav links do it, on intent rather than on sight, because a full
+ * prefetch renders the whole page, queries and all. Never the open page.
+ * Once a link has been hovered it stays a full-prefetch link, and Link
+ * fetches again on a later hover if its copy has gone stale.
+ */
+function useIntentPrefetch(active: boolean) {
+  const [intent, setIntent] = useState(false);
+  // `true` is a full prefetch; `null` keeps Link's default (the loading shell
+  // as the link comes into view, so the skeleton still shows at once).
+  // `router.prefetch()` would only fetch that shell (checked on 16.4.6), hence
+  // the prop, the pattern Next's prefetching guide gives for hover.
+  return { prefetch: intent && !active ? true : null, onIntent: () => setIntent(true) };
+}
+
 /** A link in the phone drawer: the rail's plain icon, with its label beside it. */
 function NavigationLink({ item, active, transitionTypes, onNavigate }: { item: NavigationItem; active: boolean; transitionTypes?: string[]; onNavigate?: () => void }) {
   const Icon = item.icon;
-  return <Link href={item.href} transitionTypes={transitionTypes} onClick={onNavigate} aria-current={active ? "page" : undefined} className={cn(
+  const { prefetch, onIntent } = useIntentPrefetch(active);
+  return <Link href={item.href} prefetch={prefetch} transitionTypes={transitionTypes} onClick={onNavigate} onPointerEnter={onIntent} onFocus={onIntent} aria-current={active ? "page" : undefined} className={cn(
     "press group relative isolate flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
     active ? "text-[color-mix(in_srgb,var(--primary)_88%,var(--foreground))]" : "text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]",
   )}>
@@ -204,9 +225,10 @@ function SidebarLink({ item, active, transitionTypes, iconOnly = false }: { item
   const Icon = item.icon;
   const ref = useRef<HTMLAnchorElement>(null);
   const { tooltip, show, hide } = useRailTooltip();
-  const showIfCollapsed = () => { if (iconOnly || document.documentElement.dataset.sidebar === "collapsed") show(ref.current); };
+  const { prefetch, onIntent } = useIntentPrefetch(active);
+  const showIfCollapsed = () => { onIntent(); if (iconOnly || document.documentElement.dataset.sidebar === "collapsed") show(ref.current); };
   return <>
-    <Link ref={ref} href={item.href} transitionTypes={transitionTypes} aria-current={active ? "page" : undefined} aria-label={iconOnly ? item.label : undefined} onClick={hide} onMouseEnter={showIfCollapsed} onMouseLeave={hide} onFocus={showIfCollapsed} onBlur={hide} className={cn("group outline-none", dashboardShell.row)}>
+    <Link ref={ref} href={item.href} prefetch={prefetch} transitionTypes={transitionTypes} aria-current={active ? "page" : undefined} aria-label={iconOnly ? item.label : undefined} onClick={hide} onMouseEnter={showIfCollapsed} onMouseLeave={hide} onFocus={showIfCollapsed} onBlur={hide} className={cn("group outline-none", dashboardShell.row)}>
       <span className={cn("press relative isolate grid size-10 place-items-center justify-self-center rounded-[11px] transition-colors group-focus-visible:ring-2 group-focus-visible:ring-[var(--primary)]", active ? "text-[color-mix(in_srgb,var(--primary)_88%,var(--foreground))]" : "text-[var(--muted-foreground)] group-hover:bg-[var(--surface-subtle)] group-hover:text-[var(--foreground)]")}>
         {active && <NavPill name="nav-pill-side" className="rounded-[11px] bg-[color-mix(in_srgb,var(--accent-wash,var(--primary))_var(--tint-strength,11%),var(--card))]" />}
         <Icon aria-hidden="true" className="size-[18px]" strokeWidth={1.8} />
@@ -262,30 +284,67 @@ function Breadcrumb({ section, pathname }: { section: NavigationItem; pathname: 
 
 function BottomNavigationLink({ item, active, transitionTypes }: { item: NavigationItem; active: boolean; transitionTypes?: string[] }) {
   const Icon = item.icon;
-
-  return <Link href={item.href} transitionTypes={transitionTypes} aria-current={active ? "page" : undefined} className={cn(
-    "press flex min-w-0 flex-1 flex-col items-center gap-1 rounded-2xl px-0.5 pb-1.5 pt-2 text-[11px] font-medium leading-none",
+  const { prefetch, onIntent } = useIntentPrefetch(active);
+  return <Link href={item.href} prefetch={prefetch} transitionTypes={transitionTypes} onPointerEnter={onIntent} onFocus={onIntent} aria-current={active ? "page" : undefined} aria-label={item.label} className={cn(
+    "app-tab press relative isolate flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-full px-0.5 text-[10.5px] font-medium leading-none outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
     active ? "text-[color-mix(in_srgb,var(--primary)_88%,var(--foreground))]" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]",
   )}>
-    <span className="relative isolate grid h-7 w-full max-w-12 place-items-center">
-      {active && <NavPill name="nav-pill-bar" className="rounded-full bg-[color-mix(in_srgb,var(--accent-wash,var(--primary))_var(--tint-strength,9%),var(--card))]" />}
-      <Icon className="size-5" strokeWidth={1.75} />
-    </span>
-    {item.label}
+    {active && <NavPill name="nav-pill-bar" className="app-tab-lens rounded-full" />}
+    <Icon className="size-[22px] shrink-0" strokeWidth={active ? 2 : 1.75} />
+    <span aria-hidden="true" className="app-tab-label">{item.label}</span>
   </Link>;
 }
 
 /**
+ * Folds the phone's tab bar down to its icons while the page scrolls down and
+ * opens it again on the way up or near the top, as iOS does. One passive
+ * listener, read once per frame; the state only flips at a turn, so a long
+ * scroll re-renders the bar once. A small threshold keeps a resting thumb's
+ * jitter from flickering it. Next scrolls to the top on a page change, which
+ * opens it again.
+ */
+function useCompactOnScroll() {
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const y = window.scrollY;
+        const delta = y - last;
+        if (y < 48) setCompact(false);
+        else if (delta > 10) setCompact(true);
+        else if (delta < -10) setCompact(false);
+        else return;
+        last = y;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+  return compact;
+}
+
+/**
  * Thumb-reachable navigation for phones and tablets, shown at exactly the width
- * where the sidebar disappears. `env(safe-area-inset-bottom)` keeps the labels
- * clear of the iOS home indicator and the Android gesture bar -- without it the
- * bar looks correct in a browser and gets cropped inside the installed app.
+ * where the sidebar disappears: a floating glass capsule in the iOS manner,
+ * with the active tab's lens gliding between tabs (`nav-pill-bar`). It floats
+ * `max(0.75rem, env(safe-area-inset-bottom))` up, so it clears the iOS home
+ * indicator and the Android gesture bar inside the installed app as well as in
+ * a browser. `--tab-bar-top` (globals.css) is where its top sits; the page
+ * padding, the shift clock pill and the toasts all clear it through that.
  *
  * Admin stays in the drawer; these five are the everyday destinations.
  */
 function BottomNavigation({ pathname }: { pathname: string }) {
-  return <nav aria-label="Primary" className="app-bottom-bar fixed inset-x-0 bottom-0 z-30 border-t bg-[var(--card)]/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
-    <div className="mx-auto flex max-w-md items-stretch gap-0.5 px-1.5 py-1 min-[360px]:gap-1 min-[360px]:px-2">
+  const compact = useCompactOnScroll();
+  return <nav aria-label="Primary" data-compact={compact ? "" : undefined} className="app-bottom-bar app-tab-bar fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] z-30 mx-auto rounded-full p-1.5 lg:hidden">
+    <div className="flex items-stretch gap-1">
       {navigation.map((item, index) => <BottomNavigationLink key={item.href} item={item} active={isNavigationActive(pathname, item.href)} transitionTypes={navDirection(navigation, pathname, index)} />)}
     </div>
   </nav>;
@@ -506,7 +565,7 @@ export function AppShell({ children, isAdmin = false, isDemo = false, userEmail,
           {!isDemo && <AccountMenu email={userEmail} name={userName} />}
         </div>
       </div></header>
-      <main id="main-content" tabIndex={-1} className="mx-auto max-w-[96rem] p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] outline-none sm:p-6 lg:p-8 lg:pb-12 print:max-w-none print:p-0">{children}</main>
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-[96rem] p-4 pb-[calc(var(--tab-bar-top)+1.5rem)] outline-none sm:p-6 lg:p-8 lg:pb-12 print:max-w-none print:p-0">{children}</main>
       <BottomNavigation pathname={pathname} />
     </div>
   </div>;

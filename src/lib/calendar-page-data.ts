@@ -1,44 +1,82 @@
-import { buildCalendarItems, type CalendarItem } from "@/lib/calendar-layout";
-import type { CalendarRange } from "@/lib/calendar-range";
+import type { CalendarEvent } from "@/lib/calendar-clash";
+import type { CalendarShiftInput } from "@/lib/calendar-layout";
+import { calendarRangeKey, type CalendarRange } from "@/lib/calendar-range";
+import type { SyncIssue } from "@/lib/google-sync-plan";
 import { calendarColorMap, listCalendars, listEvents } from "@/lib/google/client";
 import { isGoogleCalendarEnabled } from "@/lib/google/config";
 import { withCalendarAccess } from "@/lib/google/connection";
+import { getSyncIssues } from "@/lib/google/shift-sync";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export type CalendarGoogleState = "off" | "not_connected" | "needs_reconnect" | "unavailable" | "ok";
 export type CalendarLegendEntry = { id: string; name: string; color: string };
-export type CalendarPageData = { items: CalendarItem[]; google: CalendarGoogleState; jobs: CalendarLegendEntry[]; calendars: CalendarLegendEntry[] };
+type CalendarJob = CalendarLegendEntry & { keyword: string | null };
+
+/** The fast half of the page: the range's shifts and the active jobs. Everything the grid needs to draw. */
+export type CalendarBase = { shifts: CalendarShiftInput[]; jobs: CalendarJob[] };
 
 /**
- * Everything the calendar page draws for one range: the viewer's shifts (RLS
- * client, archived jobs excluded like everywhere else) and, when connected,
- * that range's Google events -- fetched live, never stored. A month view can
- * hold far more than the clash check's 50 events per calendar, hence 250.
- * The rail's legends come from the same reads: the active jobs, and the names
- * of the selected calendars from the list already fetched for colours (shown,
- * never stored).
+ * The slow half, Google, which streams in after the grid is on screen. The
+ * browser merges `events` with whatever shifts it is showing for `rangeKey`
+ * (`buildCalendarItems`), so a refresh that brings new shifts still folds and
+ * rings them against the events already known. `colors` is a plain record
+ * because a Map does not cross to the browser. `issues` is filled only when a
+ * job syncs and Google answered.
  */
-export async function loadCalendarPage(profile: { id: string; time_zone: string }, range: CalendarRange): Promise<CalendarPageData> {
-  const supabase = await createServerSupabaseClient();
-  const [{ data: rows, error }, { data: jobs }, access] = await Promise.all([
-    supabase.from("shifts").select("id,starts_at,ends_at,google_event_id,jobs!inner(name,color,archived_at,google_keyword)").eq("user_id", profile.id).is("jobs.archived_at", null).lt("starts_at", range.timeMax).gt("ends_at", range.timeMin).order("starts_at").limit(1000),
-    supabase.from("jobs").select("id,name,color,keyword:google_keyword").eq("user_id", profile.id).is("archived_at", null).order("name"),
-    isGoogleCalendarEnabled()
-      ? withCalendarAccess(profile.id, async (token, calendarIds) => {
-        // The calendar list only supplies colours; losing it must not lose the events.
-        const [events, calendars] = await Promise.all([listEvents(token, calendarIds, { timeMin: range.timeMin, timeMax: range.timeMax }, profile.time_zone, 250), listCalendars(token).catch(() => [])]);
-        const selected = new Set(calendarIds);
-        const shown = calendars.filter((calendar) => selected.has(calendar.id) || (calendar.primary && selected.has("primary"))).map((calendar) => ({ id: calendar.id, name: calendar.summary, color: calendar.color }));
-        return { events, colors: calendarColorMap(calendars), calendars: shown };
-      })
-      : Promise.resolve({ status: "disabled" as const }),
-  ]);
+export type CalendarGoogleData = { rangeKey: string; status: CalendarGoogleState; events: CalendarEvent[]; colors: Record<string, string>; calendars: CalendarLegendEntry[]; issues: SyncIssue[] };
 
-  // An empty grid would read as "nothing scheduled"; a failed read has to say so.
+type Client = Awaited<ReturnType<typeof createServerSupabaseClient>>;
+
+/**
+ * The range's shifts through the RLS client, archived jobs excluded like
+ * everywhere else. Shared by the page and `/calendar/shifts` (the arrows'
+ * prefetch), so a prefetched week is drawn from exactly the read the page
+ * makes. Throws on a failed read: an empty grid would read as "nothing
+ * scheduled".
+ */
+export async function readCalendarShifts(supabase: Client, userId: string, range: Pick<CalendarRange, "timeMin" | "timeMax">): Promise<CalendarShiftInput[]> {
+  const { data, error } = await supabase.from("shifts").select("id,starts_at,ends_at,google_event_id,jobs!inner(name,color,archived_at,google_keyword)").eq("user_id", userId).is("jobs.archived_at", null).lt("starts_at", range.timeMax).gt("ends_at", range.timeMin).order("starts_at").limit(1000);
   if (error) throw new Error("Could not load your shifts.");
-  const shifts = (rows ?? []).map((row) => ({ id: row.id, jobName: row.jobs.name, keyword: row.jobs.google_keyword, color: row.jobs.color, startsAt: row.starts_at, endsAt: row.ends_at, linked: row.google_event_id !== null }));
-  const options = { jobs: jobs ?? [], timeZone: profile.time_zone };
-  const legend = (jobs ?? []).map((job) => ({ id: job.id, name: job.name, color: job.color }));
-  if (access.status !== "ok") return { items: buildCalendarItems(shifts, [], new Map(), options), google: access.status === "disabled" ? "off" : access.status, jobs: legend, calendars: [] };
-  return { items: buildCalendarItems(shifts, access.value.events, access.value.colors, options), google: "ok", jobs: legend, calendars: access.value.calendars };
+  return data.map((row) => ({ id: row.id, jobName: row.jobs.name, keyword: row.jobs.google_keyword, color: row.jobs.color, startsAt: row.starts_at, endsAt: row.ends_at, linked: row.google_event_id !== null }));
+}
+
+/** Shifts and active jobs, run together. The page awaits only this before it draws. */
+export async function loadCalendarBase(profile: { id: string }, range: CalendarRange): Promise<CalendarBase> {
+  const supabase = await createServerSupabaseClient();
+  const [shifts, { data: jobs }] = await Promise.all([
+    readCalendarShifts(supabase, profile.id, range),
+    supabase.from("jobs").select("id,name,color,keyword:google_keyword").eq("user_id", profile.id).is("archived_at", null).order("name"),
+  ]);
+  return { shifts, jobs: jobs ?? [] };
+}
+
+/**
+ * The range's Google events through `withCalendarAccess`: fetched live, held
+ * only in this response and the open page, never stored. Up to 250 per
+ * calendar, because a month view can hold far more than the clash check's 50.
+ * The calendar list only supplies colours and the rail's legend, so losing it
+ * must not lose the events. Declined events are dropped here, since nothing
+ * draws them.
+ *
+ * Never rejects. The page hands this promise to the browser unawaited, and a
+ * failure has to arrive as the "unavailable" note every surface already
+ * draws, not as an error.
+ */
+export async function loadCalendarGoogle(profile: { id: string; time_zone: string }, range: CalendarRange, syncing: Promise<boolean>): Promise<CalendarGoogleData> {
+  const rangeKey = calendarRangeKey(range);
+  const none = (status: CalendarGoogleState): CalendarGoogleData => ({ rangeKey, status, events: [], colors: {}, calendars: [], issues: [] });
+  try {
+    if (!isGoogleCalendarEnabled()) return none("off");
+    const access = await withCalendarAccess(profile.id, async (token, calendarIds) => {
+      const [events, calendars] = await Promise.all([listEvents(token, calendarIds, { timeMin: range.timeMin, timeMax: range.timeMax }, profile.time_zone, 250), listCalendars(token).catch(() => [])]);
+      const selected = new Set(calendarIds);
+      const shown = calendars.filter((calendar) => selected.has(calendar.id) || (calendar.primary && selected.has("primary"))).map((calendar) => ({ id: calendar.id, name: calendar.summary, color: calendar.color }));
+      return { events: events.filter((event) => !event.declined), colors: Object.fromEntries(calendarColorMap(calendars)), calendars: shown };
+    });
+    if (access.status !== "ok") return none(access.status === "disabled" ? "off" : access.status);
+    const issues = await syncing.catch(() => false) ? await getSyncIssues(profile.id).catch(() => []) : [];
+    return { rangeKey, status: "ok", ...access.value, issues };
+  } catch {
+    return none("unavailable");
+  }
 }
