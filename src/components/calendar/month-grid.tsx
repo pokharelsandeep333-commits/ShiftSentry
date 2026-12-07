@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { formatInTimeZone } from "date-fns-tz";
+import { CalendarLink } from "@/components/calendar/calendar-link";
 import { FitList } from "@/components/calendar/fit-list";
 import { itemClass, itemStyle, shortTime } from "@/components/calendar/item-style";
 import { SlotKeys } from "@/components/calendar/slot-keys";
@@ -36,8 +37,8 @@ export function MonthGrid({ days, today, month, items, timeZone }: { days: strin
             <span aria-hidden="true" className="rounded-md bg-[var(--card)] px-1.5 text-[11px] font-semibold leading-5 text-[var(--primary)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">+ Add</span>
           </Link>}
           <div className="pointer-events-none relative flex min-h-0 flex-1 flex-col [&_a]:pointer-events-auto [&_[title]]:pointer-events-auto">
-          <Link href={`/calendar?view=week&date=${day}`} prefetch={false} aria-label={`${longDayLabel(day)}${isToday ? ", today" : ""}, open week`} className={cn("mx-auto grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums transition-colors", isToday ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : inMonth ? "hover:bg-[var(--surface-subtle)]" : "text-[var(--muted-foreground)] hover:bg-[var(--card)]")}>{Number(day.slice(8))}</Link>
-          <FitList moreHref={`/calendar?view=week&date=${day}`}>
+          <CalendarLink view="week" date={day} aria-label={`${longDayLabel(day)}${isToday ? ", today" : ""}, open week`} className={cn("mx-auto grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums transition-colors", isToday ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : inMonth ? "hover:bg-[var(--surface-subtle)]" : "text-[var(--muted-foreground)] hover:bg-[var(--card)]")}>{Number(day.slice(8))}</CalendarLink>
+          <FitList more={{ view: "week", date: day }}>
             {dayItems.map((item) => {
               const text = <span className="block truncate">{item.importJob ? "+ " : ""}{!item.allDay && <span className="font-normal opacity-90">{shortTime(item.startsAt, timeZone)} </span>}{item.title}</span>;
               const target = item.href ?? item.importHref;

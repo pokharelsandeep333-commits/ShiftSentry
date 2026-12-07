@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import Link from "next/link";
 import { formatInTimeZone } from "date-fns-tz";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarLink } from "@/components/calendar/calendar-link";
 import { addLocalDays, addMonths, longDayLabel, monthGridDays, monthLabel } from "@/lib/calendar-range";
 import { cn } from "@/lib/utils";
 
@@ -73,9 +73,9 @@ export function MiniMonth({ anchor, today, view, weekStartsOn, selectedDays }: {
         const band = selected.has(day);
         const column = index % 7;
         return <div key={day} className={cn("flex justify-center", band && "bg-[var(--primary-soft)]", band && (column === 0 || !selected.has(days[index - 1])) && "rounded-l-full", band && (column === 6 || !selected.has(days[index + 1])) && "rounded-r-full")}>
-          <Link
-            href={`/calendar?view=${view}&date=${day}`}
-            prefetch={false}
+          <CalendarLink
+            view={view}
+            date={day}
             data-day={day}
             tabIndex={day === tabbable ? 0 : -1}
             onKeyDown={(event) => onKeyDown(event, day, index)}
@@ -86,7 +86,7 @@ export function MiniMonth({ anchor, today, view, weekStartsOn, selectedDays }: {
               "grid size-9 place-items-center rounded-full text-xs tabular-nums lg:size-7 lg:text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
               isToday ? "bg-[var(--primary)] font-semibold text-[var(--primary-foreground)]" : day === anchor ? "font-semibold text-[var(--primary)] ring-1 ring-inset ring-[color-mix(in_srgb,var(--primary)_45%,transparent)]" : inMonth ? "text-[var(--foreground)] hover:bg-[var(--surface-subtle)]" : "text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)]",
             )}
-          >{Number(day.slice(8))}</Link>
+          >{Number(day.slice(8))}</CalendarLink>
         </div>;
       })}
     </div>

@@ -1014,6 +1014,24 @@ html:active-view-transition-type(to-login)::view-transition-group(sign-in-box) {
 /* A loading skeleton dissolving as the page it stood in for arrives. */
 ::view-transition-old(.skeleton-out) { animation: vt-fade-out var(--dur-quick) ease-out both; }
 
+/* The calendar's wait bar (`CalendarBoard`): a thin sweep in the gap above
+   the grid while a new range is on its way. It turns visible only after
+   160ms, so a step whose shifts were prefetched never flashes it. */
+.calendar-progress {
+  position: absolute; top: -5px; left: 1rem; right: 1rem; z-index: 5;
+  height: 2px; overflow: hidden; border-radius: 999px; opacity: 0;
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+  animation: calendar-progress-show 1ms linear 160ms forwards;
+  pointer-events: none;
+}
+.calendar-progress::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 35%;
+  border-radius: inherit; background: var(--primary);
+  animation: calendar-progress-run 1.1s var(--ease-out) infinite;
+}
+@keyframes calendar-progress-show { to { opacity: 1; } }
+@keyframes calendar-progress-run { from { translate: -100% 0; } to { translate: 300% 0; } }
+
 /* The nav highlight. Only the active link renders it, under one name per
    navigation (`nav-pill-side`, `nav-pill-bar`), so on a page change the
    browser moves it from the old tab to the new one. */
