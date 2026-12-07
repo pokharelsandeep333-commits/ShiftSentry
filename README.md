@@ -31,14 +31,14 @@
 | 🔁 **Rules enforced twice** | Weekly caps, the pay snapshot, the tax-and-deductions ceiling and the no-overlap rule live in a TypeScript helper **and** a Postgres trigger or constraint. A direct authenticated write through the API hits the same wall |
 | 🕰️ **Your time, your week** | Hours count in the user's time zone and chosen week start. An overnight shift is split at local midnight, and every total (week, month, all time) is built the same way, so one shift is never worth two amounts |
 | 💵 **Money without floats** | Cents and basis points as integers end to end. Input is parsed with dedicated helpers, never `parseFloat` |
-| 🧪 **Tested at both layers** | 48 TypeScript test files and 3 script tests, plus 33 SQL suites that apply all 43 migrations to a throwaway Postgres and attack the triggers, policies and grants directly |
+| 🧪 **Tested at both layers** | 50 TypeScript test files and 3 script tests, plus 34 SQL suites that apply all 45 migrations to a throwaway Postgres and attack the triggers, policies and grants directly |
 | 🚀 **Merge is deploy** | Six required checks gate `main`. A merge builds an immutable image, applies migrations, promotes it to `stable`, and the server pulls it within five minutes |
 
 ## 📸 Screens
 
 <div align="center">
 
-<img src="docs/screenshots/landing.png" alt="ShiftSentry landing page with the headline 'Every job, every shift, under your limit' beside lavender 3D glass art and example-week chips" width="92%" />
+<img src="docs/screenshots/landing.png" alt="ShiftSentry landing page with the headline 'Every job, every shift, under your limit' and an icon after each line, beside lavender 3D glass art with clocks and example-week cards: 16h of 20h, a Saturday shift refused for going 1h over, and $136.40 earned after tax" width="92%" />
 
 <sub><b>Landing page.</b> Public, with an interactive example week.</sub>
 
@@ -50,11 +50,11 @@
 
 <br /><br />
 
-<img src="public/welcome/dashboard-mobile-light.webp" alt="The same ShiftSentry dashboard on a phone, with the weekly cap, this week's pay and the bottom navigation bar" width="30%" />
+<img src="public/welcome/dashboard-mobile-light.webp" alt="The same ShiftSentry dashboard on a phone, with the weekly cap, this week's pay and a floating glass tab bar at the bottom" width="30%" />
 &nbsp;&nbsp;&nbsp;
 <img src="docs/screenshots/login.png" alt="ShiftSentry sign-in box with email, Google, and GitHub options, centred on the landing page's lavender background" width="60%" />
 
-<sub><b>Phone layout</b> and <b>sign-in</b> (email, Google or GitHub).</sub>
+<sub><b>Phone layout</b>, with a floating glass tab bar that folds to icons as you scroll, and <b>sign-in</b> (email, Google or GitHub).</sub>
 
 </div>
 
@@ -76,7 +76,7 @@
 | 📋 | **Timesheets** | One pay period day by day, with per-job totals, a weekly-cap check and a CSV download |
 | 🔒 | **Account rights** | Versioned Terms with a 16+ confirmation, a JSON export of everything stored, and confirmed permanent deletion from `/account` |
 | 🛠️ | **Admin area** | Users, audit log, health, integrations, announcements and game moderation. It never shows job names, shift times or note contents |
-| 📱 | **Installable** | Responsive layout, light and dark modes, eight colour themes, keyboard-accessible controls, and an installable app with an offline page |
+| 📱 | **Installable** | Responsive layout with a floating glass tab bar on phones, light and dark modes, eight colour themes, keyboard-accessible controls, and an installable app with an offline page |
 | 🎭 | **Imposter** | A small party word game for friends, with QR-code and link invites, built on Supabase Realtime |
 
 In **Settings → Break periods**, enter inclusive local dates and a cap across all jobs. A workweek uses the break cap when its first day falls in that range. For a Monday-start week and a break from Wednesday, December 16 through Monday, January 4, the week starting December 14 uses the default cap and the week starting January 4 uses the break cap. Individual job caps still apply. If editing or deleting a break would leave any weeks over their new cap, Settings lists the affected weeks and asks for confirmation. Existing shifts stay on the schedule.
@@ -214,8 +214,8 @@ flowchart LR
 ├── 🧭 src/app/                  App Router pages, Server Actions, auth and OAuth callbacks, /api/health
 ├── 🧩 src/components/           Dashboard, calendar, shifts, game, admin, and the UI primitives
 ├── 🧮 src/lib/                  Money, time, limits, period totals, Supabase clients, Google, CSP (+ unit tests)
-├── 🗄️ supabase/migrations/      43 immutable, timestamped migrations: schema, RLS, triggers, RPCs
-├── 🧪 supabase/tests/           33 SQL suites and the harness they run in
+├── 🗄️ supabase/migrations/      45 immutable, timestamped migrations: schema, RLS, triggers, RPCs
+├── 🧪 supabase/tests/           34 SQL suites and the harness they run in
 ├── 🔷 prisma/                   Typed mirror of the schema for the admin client (the SQL is the source of truth)
 ├── 🛠️ scripts/                  SQL test runner, audit gate, retention purge, legal snapshot, license notices, landing-art renderer, dashboard capture
 ├── 🎨 public/                   Service worker and the pre-rendered landing art

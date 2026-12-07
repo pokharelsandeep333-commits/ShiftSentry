@@ -12,6 +12,9 @@ export type CalendarRange = { view: CalendarView; anchor: string; today: string;
 const noon = (date: string) => new Date(`${date}T12:00:00.000Z`);
 const format = (date: string, pattern: string) => formatInTimeZone(noon(date), "UTC", pattern);
 
+/** Which range a payload belongs to, so a late answer for an older range can never land on a newer one. */
+export const calendarRangeKey = (range: Pick<CalendarRange, "view" | "timeMin">) => `${range.view}|${range.timeMin}`;
+
 export function addLocalDays(date: string, days: number) {
   const value = noon(date);
   value.setUTCDate(value.getUTCDate() + days);

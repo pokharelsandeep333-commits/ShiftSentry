@@ -24,10 +24,24 @@ const NOINDEX_PATHS = [
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
-  // No `experimental.staleTimes`: tried 2026-11-19 (`dynamic: 30`) to make
-  // revisits instant, but on Next 16.4.6 every client navigation then fell
-  // back to a full page reload. Revisit after a Next upgrade, re-testing that
-  // a click between tabs stays in one document.
+  // The client keeps a visited page for 30 s (`dynamic`), so going back to a
+  // tab you just left is instant, with no request. `static` stays at Next's
+  // default, 5 minutes, written out because it also decides how long a
+  // prefetched loading skeleton is reused: at 30 s (tried 2026-12-06) a click
+  // after half a minute idle waited ~300 ms for its skeleton, and every
+  // visible link re-prefetched its shell. It also covers a nav link's full
+  // prefetch on hover or focus (`useIntentPrefetch`, app-shell.tsx), so a
+  // page hovered earlier can open with data up to 5 minutes old. Every Server
+  // Action that revalidates, and every router.refresh() (Google sync calls
+  // one when it changes anything), empties this cache, so your own changes
+  // never show stale; only a change made elsewhere, such as on another
+  // device, can wait for the next visit.
+  // Tried once on 2026-11-19 with `dynamic: 30` alone, when every client
+  // navigation fell back to a full page reload. Re-tested on
+  // 2026-12-06 against a production build of 16.4.6: navigations stayed in
+  // one document. After any deploy that touches this, check a click between
+  // tabs on the live site does not reload the page.
+  experimental: { staleTimes: { dynamic: 30, static: 300 } },
   async headers() {
     const headers = [
       { key: "Content-Security-Policy", value: fallbackContentSecurityPolicy },
