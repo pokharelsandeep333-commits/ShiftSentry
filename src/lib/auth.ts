@@ -6,6 +6,7 @@ import { SESSION_HEADER, decodeSessionProfile } from "./session-context";
 import { hasCurrentLegalAcceptance } from "./legal-server";
 import { headers } from "next/headers";
 import { isAllowlisted, parseAdminAllowlist } from "./admin-allowlist";
+import { forgetSession } from "./session-cache";
 
 type Profile = {
   id: string;
@@ -70,6 +71,7 @@ export const getSignedInProfile = cache(async (): Promise<Profile | null> => {
   const role = listed && !profile.deletion_pending_at ? "ADMIN" : profile.role === "ADMIN" && !listed ? "USER" : profile.role;
   if (role !== profile.role) {
     const admin = createAdminSupabaseClient();
+    forgetSession(user.id);
     const { data, error } = await admin.from("profiles").update({ role }).eq("id", user.id).select("id,email,display_name,role,time_zone,week_starts_on,global_weekly_limit_minutes,disabled_at,deletion_pending_at").single();
     if (error) throw error;
     profile = data;

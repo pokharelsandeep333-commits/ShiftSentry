@@ -1034,8 +1034,19 @@ html:active-view-transition-type(to-login)::view-transition-group(sign-in-box) {
 
 /* The nav highlight. Only the active link renders it, under one name per
    navigation (`nav-pill-side`, `nav-pill-bar`), so on a page change the
-   browser moves it from the old tab to the new one. */
-::view-transition-group(.nav-pill) { animation-duration: var(--dur-morph); animation-timing-function: var(--ease-out); }
+   browser moves it from the old tab to the new one. It glides in
+   --dur-quick, as long as the page slide and no longer: a view transition
+   lasts as long as its longest animation, and the next one (the page
+   arriving over its skeleton) waits for it. At --dur-morph (340ms) the
+   arriving page was held back about 150ms on every cold click (measured
+   2026-12-06). */
+::view-transition-group(.nav-pill) { animation-duration: var(--dur-quick); animation-timing-function: var(--ease-out); }
+/* The root snapshot (the still shell around the page) otherwise takes the
+   browser's default 250ms crossfade, the longest animation in a page change
+   and so what the arriving page waited on. In the signed-in app it matches
+   the slide; the landing, sign-in and the theme sweep keep their own. */
+:root:not([data-theme-sweep]):has(.app-canvas)::view-transition-old(root),
+:root:not([data-theme-sweep]):has(.app-canvas)::view-transition-new(root) { animation-duration: var(--dur-quick); }
 
 /* The phone's bottom bar is a layer of its own. Without a name it was part of
    the root snapshot, under the page body's group, so a sliding page was drawn

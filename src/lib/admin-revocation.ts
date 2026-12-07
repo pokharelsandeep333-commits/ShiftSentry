@@ -2,6 +2,7 @@ import "server-only";
 import { createAdminSupabaseClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { adminsToRevoke, parseAdminAllowlist } from "@/lib/admin-allowlist";
+import { forgetSession } from "@/lib/session-cache";
 
 /**
  * Demotes every ADMIN whose email is no longer in `ADMIN_EMAIL_ALLOWLIST`.
@@ -21,6 +22,7 @@ export async function reconcileAdminRoles() {
     if (!revoked.length) return;
     const { error: updateError } = await admin.from("profiles").update({ role: "USER" }).in("id", revoked.map((row) => row.id)).eq("role", "ADMIN");
     if (updateError) throw updateError;
+    forgetSession(...revoked.map((row) => row.id));
     console.info(`Admin allowlist: revoked the ADMIN role from ${revoked.length} account(s) no longer listed.`);
   } catch {
     // No driver error text: it can carry connection details.
