@@ -1,0 +1,135 @@
+import { Skeleton } from "@/components/ui/skeleton";
+import styles from "@/components/dashboard/dashboard.module.css";
+
+/**
+ * The placeholder shapes `(app)/loading.tsx` picks between by path. Each one
+ * mirrors its page's real layout, so the page lands in the same places the
+ * skeleton held instead of jumping. Before these, every page without its own
+ * `loading.tsx` borrowed the dashboard's shape: opening the calendar drew a
+ * cap card and an earnings row, then swapped in a grid.
+ *
+ * Shifts, jobs and settings keep their own `loading.tsx` files. A page with
+ * search params in its URL (calendar, pay periods, admin filters) must not get
+ * one inside its own folder: that boundary re-keys on every `?date=` or
+ * `?job=` change and would flash a skeleton over the page each time.
+ */
+
+/** Matches the cap card, the week panel and up-next rail, the earnings row and recent shifts. */
+export function DashboardSkeleton() {
+  return <div className={styles.root}>
+    <div className="mb-5"><Skeleton className="h-8 w-72 max-w-full" /><Skeleton className="mt-2 h-4 w-44" /></div>
+    <div className="premium-card mb-5 min-w-0 rounded-3xl border p-6">
+      <div className="flex flex-wrap justify-between gap-3"><Skeleton className="h-5 w-36" /><Skeleton className="h-8 w-28 rounded-full" /></div>
+      <Skeleton className="mt-5 h-14 w-52 max-w-full" /><Skeleton className="mt-5 h-2.5 w-full rounded-full" /><Skeleton className="mt-3 h-4 w-40" />
+    </div>
+    <div className={styles.topGrid}>
+      <div className="premium-card min-w-0 border p-5 sm:p-6">
+        <div className="flex flex-wrap justify-between gap-3"><Skeleton className="h-10 w-32" /><Skeleton className="h-10 w-40" /></div>
+        <div className="mt-5 grid grid-cols-7 gap-1">{[0, 1, 2, 3, 4, 5, 6].map((day) => <Skeleton key={day} className="h-32 w-full rounded-xl" />)}</div>
+        <div className="mt-4 border-t pt-4"><Skeleton className="h-4 w-20" /><Skeleton className="mt-3 h-10 w-full" /></div>
+      </div>
+      <div className="premium-card min-w-0 border p-5 sm:p-6">
+        <Skeleton className="h-5 w-24" /><Skeleton className="mt-4 h-28 w-full rounded-2xl" />
+        <div className="mt-5 border-t pt-4"><Skeleton className="h-5 w-20" /><Skeleton className="mt-3 h-10 w-full" /></div>
+      </div>
+    </div>
+    <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      {[0, 1].map((card) => <div key={card} className="premium-card min-w-0 border p-5 sm:p-6"><Skeleton className="h-5 w-32" /><Skeleton className="mt-6 h-12 w-48 max-w-full" /><Skeleton className="mt-6 h-48 w-full" /></div>)}
+    </div>
+    <div className="premium-card mt-5 border p-5"><Skeleton className="h-5 w-32" /><div className="mt-4 grid gap-4">{[0, 1, 2].map((row) => <Skeleton key={row} className="h-12 w-full" />)}</div></div>
+  </div>;
+}
+
+/**
+ * The calendar page's frame: the same one-screen height, toolbar row, week
+ * grid and (from `xl`) rail as `CalendarBoard`, and on phones the "Jump to a
+ * date" bar over agenda cards.
+ */
+export function CalendarSkeleton() {
+  return <div className="flex flex-col gap-4 lg:-mb-8 lg:-mt-4 lg:h-[calc(100dvh-6rem)] lg:min-h-[34rem] xl:grid xl:grid-cols-[13.5rem_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)] xl:gap-5">
+    <div className="flex min-h-0 min-w-0 flex-col gap-3 lg:gap-2 xl:col-start-2 xl:row-start-1">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2.5">
+        <Skeleton className="mr-1 h-8 w-32 rounded-xl lg:h-7" />
+        <Skeleton className="h-10 w-20 rounded-full lg:h-9" />
+        <Skeleton className="size-11 rounded-full lg:size-9" />
+        <Skeleton className="size-11 rounded-full lg:size-9" />
+        <Skeleton className="ml-1 h-6 w-40" />
+        <Skeleton className="ml-auto h-11 w-36 rounded-full lg:h-10" />
+      </div>
+      <div className="hidden min-h-0 flex-1 overflow-hidden rounded-2xl border bg-[var(--card)] lg:flex lg:flex-col">
+        <div className="grid grid-cols-[3rem_repeat(7,minmax(0,1fr))] border-b">
+          <div />
+          {[0, 1, 2, 3, 4, 5, 6].map((day) => <div key={day} className="flex items-center justify-center gap-1.5 border-l py-2"><Skeleton className="h-3 w-7" /><Skeleton className="size-7 rounded-full" /></div>)}
+        </div>
+        <div className="grid min-h-0 flex-1 grid-cols-[3rem_repeat(7,minmax(0,1fr))]">
+          <div />
+          {[0, 1, 2, 3, 4, 5, 6].map((day) => <div key={day} className="border-l p-1.5">{day % 2 === 0 && <Skeleton className="mt-[18%] h-[22%] w-full rounded-lg" />}</div>)}
+        </div>
+      </div>
+      <div className="space-y-4 lg:hidden">
+        <Skeleton className="h-12 w-full rounded-2xl" />
+        {[0, 1, 2].map((day) => <div key={day}><Skeleton className="h-4 w-36" /><Skeleton className="mt-2 h-16 w-full rounded-2xl" /></div>)}
+      </div>
+    </div>
+    <div className="hidden min-h-0 flex-col gap-5 xl:col-start-1 xl:row-start-1 xl:flex">
+      <Skeleton className="h-10 w-32 rounded-full" />
+      <Skeleton className="h-56 w-full rounded-2xl" />
+      <div className="space-y-2"><Skeleton className="h-3 w-16" /><Skeleton className="h-4 w-32" /><Skeleton className="h-4 w-28" /></div>
+    </div>
+  </div>;
+}
+
+function HeaderSkeleton({ action = false }: { action?: boolean }) {
+  return <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+    <div><Skeleton className="h-10 w-52 max-w-full rounded-2xl" /><Skeleton className="mt-3 h-4 w-[28rem] max-w-full" /></div>
+    {action && <Skeleton className="h-10 w-32 rounded-xl" />}
+  </div>;
+}
+
+/** Header with the Timesheet button, job pills, then one card of period rows. */
+export function PayPeriodsSkeleton() {
+  return <div>
+    <HeaderSkeleton action />
+    <div className="mb-5 flex flex-wrap gap-2"><Skeleton className="h-9 w-28 rounded-full" /><Skeleton className="h-9 w-24 rounded-full" /></div>
+    <div className="premium-card overflow-hidden rounded-2xl border bg-[var(--card)]">
+      <div className="border-b px-5 py-3 sm:px-6"><Skeleton className="h-4 w-12" /></div>
+      {[0, 1, 2, 3, 4, 5].map((row) => <div key={row} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 border-b px-5 py-4 last:border-b-0 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_5rem_7rem] sm:px-6">
+        <div><Skeleton className="h-4 w-40 max-w-full" /><Skeleton className="mt-2 h-3.5 w-24" /></div>
+        <Skeleton className="hidden h-4 w-24 sm:block" />
+        <Skeleton className="hidden h-4 w-12 sm:block" />
+        <Skeleton className="h-5 w-20 justify-self-end" />
+      </div>)}
+    </div>
+  </div>;
+}
+
+/** Header, the host and join card side by side, then the three how-to cards. */
+export function GameSkeleton() {
+  return <div>
+    <HeaderSkeleton />
+    <div className="premium-card grid overflow-hidden rounded-2xl border bg-[var(--card)] md:grid-cols-2">
+      {[0, 1].map((side) => <div key={side} className="grid content-start gap-4 p-5 sm:p-6">
+        <Skeleton className="h-6 w-36" /><Skeleton className="h-4 w-64 max-w-full" /><Skeleton className="h-11 w-full rounded-xl" /><Skeleton className="h-11 w-40 rounded-xl" />
+      </div>)}
+    </div>
+    <div className="mt-8"><Skeleton className="h-6 w-32" /><div className="mt-4 grid gap-4 sm:grid-cols-3">{[0, 1, 2].map((step) => <Skeleton key={step} className="h-32 w-full rounded-2xl" />)}</div></div>
+  </div>;
+}
+
+/** The admin section pills, a heading, four stat tiles and one table card. */
+export function AdminSkeleton() {
+  return <div>
+    <div className="mb-6 flex gap-1.5 overflow-hidden">{[0, 1, 2, 3, 4, 5].map((pill) => <Skeleton key={pill} className="h-9 w-24 shrink-0 rounded-full" />)}</div>
+    <HeaderSkeleton />
+    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{[0, 1, 2, 3].map((tile) => <div key={tile} className="premium-card rounded-2xl border p-5"><Skeleton className="h-4 w-20" /><Skeleton className="mt-3 h-8 w-16" /></div>)}</div>
+    <div className="premium-card mt-5 rounded-2xl border p-5"><Skeleton className="h-5 w-32" /><div className="mt-4 grid gap-3">{[0, 1, 2, 3].map((row) => <Skeleton key={row} className="h-10 w-full" />)}</div></div>
+  </div>;
+}
+
+/** Any signed-in page with no shape of its own: a header and two cards. */
+export function GenericSkeleton() {
+  return <div>
+    <HeaderSkeleton />
+    <div className="grid gap-5">{[0, 1].map((card) => <div key={card} className="premium-card rounded-2xl border p-5 sm:p-6"><Skeleton className="h-5 w-40" /><Skeleton className="mt-4 h-4 w-full" /><Skeleton className="mt-2 h-4 w-3/4" /><Skeleton className="mt-6 h-24 w-full rounded-xl" /></div>)}</div>
+  </div>;
+}
