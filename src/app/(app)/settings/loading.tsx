@@ -1,11 +1,9 @@
-import { ViewTransition } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SETTINGS_PANE_CLASS, SETTINGS_WINDOW_CLASS } from "@/components/settings/window-frame";
 
 /** The Settings window's outline while the page loads: title bar, sidebar, first pane. */
 export default function Loading() {
-  // The skeleton dissolves as the page arrives (`.skeleton-out`, globals.css).
-  return <ViewTransition exit="skeleton-out" default="none"><div aria-busy="true" aria-live="polite" className="fixed inset-0 z-[60] sm:flex sm:items-center sm:justify-center">
+  return <div aria-busy="true" aria-live="polite" className="fixed inset-0 z-[60] sm:flex sm:items-center sm:justify-center">
     <span className="sr-only">Loading settings</span>
     <div className="settings-backdrop absolute inset-0" aria-hidden="true" />
     <div className={SETTINGS_WINDOW_CLASS}>
@@ -22,5 +20,5 @@ export default function Loading() {
         </div>
       </div>
     </div>
-  </div></ViewTransition>;
+  </div>;
 }
