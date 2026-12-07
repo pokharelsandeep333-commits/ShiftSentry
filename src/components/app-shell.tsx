@@ -284,30 +284,67 @@ function Breadcrumb({ section, pathname }: { section: NavigationItem; pathname: 
 
 function BottomNavigationLink({ item, active, transitionTypes }: { item: NavigationItem; active: boolean; transitionTypes?: string[] }) {
   const Icon = item.icon;
-
-  return <Link href={item.href} transitionTypes={transitionTypes} aria-current={active ? "page" : undefined} className={cn(
-    "press flex min-w-0 flex-1 flex-col items-center gap-1 rounded-2xl px-0.5 pb-1.5 pt-2 text-[11px] font-medium leading-none",
+  const { prefetch, onIntent } = useIntentPrefetch(active);
+  return <Link href={item.href} prefetch={prefetch} transitionTypes={transitionTypes} onPointerEnter={onIntent} onFocus={onIntent} aria-current={active ? "page" : undefined} aria-label={item.label} className={cn(
+    "app-tab press relative isolate flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-full px-0.5 text-[10.5px] font-medium leading-none outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
     active ? "text-[color-mix(in_srgb,var(--primary)_88%,var(--foreground))]" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]",
   )}>
-    <span className="relative isolate grid h-7 w-full max-w-12 place-items-center">
-      {active && <NavPill name="nav-pill-bar" className="rounded-full bg-[color-mix(in_srgb,var(--accent-wash,var(--primary))_var(--tint-strength,9%),var(--card))]" />}
-      <Icon className="size-5" strokeWidth={1.75} />
-    </span>
-    {item.label}
+    {active && <NavPill name="nav-pill-bar" className="app-tab-lens rounded-full" />}
+    <Icon className="size-[22px] shrink-0" strokeWidth={active ? 2 : 1.75} />
+    <span aria-hidden="true" className="app-tab-label">{item.label}</span>
   </Link>;
 }
 
 /**
+ * Folds the phone's tab bar down to its icons while the page scrolls down and
+ * opens it again on the way up or near the top, as iOS does. One passive
+ * listener, read once per frame; the state only flips at a turn, so a long
+ * scroll re-renders the bar once. A small threshold keeps a resting thumb's
+ * jitter from flickering it. Next scrolls to the top on a page change, which
+ * opens it again.
+ */
+function useCompactOnScroll() {
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const y = window.scrollY;
+        const delta = y - last;
+        if (y < 48) setCompact(false);
+        else if (delta > 10) setCompact(true);
+        else if (delta < -10) setCompact(false);
+        else return;
+        last = y;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+  return compact;
+}
+
+/**
  * Thumb-reachable navigation for phones and tablets, shown at exactly the width
- * where the sidebar disappears. `env(safe-area-inset-bottom)` keeps the labels
- * clear of the iOS home indicator and the Android gesture bar -- without it the
- * bar looks correct in a browser and gets cropped inside the installed app.
+ * where the sidebar disappears: a floating glass capsule in the iOS manner,
+ * with the active tab's lens gliding between tabs (`nav-pill-bar`). It floats
+ * `max(0.75rem, env(safe-area-inset-bottom))` up, so it clears the iOS home
+ * indicator and the Android gesture bar inside the installed app as well as in
+ * a browser. `--tab-bar-top` (globals.css) is where its top sits; the page
+ * padding, the shift clock pill and the toasts all clear it through that.
  *
  * Admin stays in the drawer; these five are the everyday destinations.
  */
 function BottomNavigation({ pathname }: { pathname: string }) {
-  return <nav aria-label="Primary" className="app-bottom-bar fixed inset-x-0 bottom-0 z-30 border-t bg-[var(--card)]/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
-    <div className="mx-auto flex max-w-md items-stretch gap-0.5 px-1.5 py-1 min-[360px]:gap-1 min-[360px]:px-2">
+  const compact = useCompactOnScroll();
+  return <nav aria-label="Primary" data-compact={compact ? "" : undefined} className="app-bottom-bar app-tab-bar fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] z-30 mx-auto rounded-full p-1.5 lg:hidden">
+    <div className="flex items-stretch gap-1">
       {navigation.map((item, index) => <BottomNavigationLink key={item.href} item={item} active={isNavigationActive(pathname, item.href)} transitionTypes={navDirection(navigation, pathname, index)} />)}
     </div>
   </nav>;
@@ -528,7 +565,7 @@ export function AppShell({ children, isAdmin = false, isDemo = false, userEmail,
           {!isDemo && <AccountMenu email={userEmail} name={userName} />}
         </div>
       </div></header>
-      <main id="main-content" tabIndex={-1} className="mx-auto max-w-[96rem] p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] outline-none sm:p-6 lg:p-8 lg:pb-12 print:max-w-none print:p-0">{children}</main>
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-[96rem] p-4 pb-[calc(var(--tab-bar-top)+1.5rem)] outline-none sm:p-6 lg:p-8 lg:pb-12 print:max-w-none print:p-0">{children}</main>
       <BottomNavigation pathname={pathname} />
     </div>
   </div>;
