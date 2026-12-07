@@ -1,4 +1,3 @@
-import { ViewTransition } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /**
@@ -8,8 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
  * arrival.
  */
 export function ShiftEditorSkeleton({ label, mode = "edit" }: { label: string; mode?: "create" | "edit" }) {
-  // The skeleton dissolves as the page arrives (`.skeleton-out`, globals.css).
-  return <ViewTransition exit="skeleton-out" default="none"><div aria-busy="true" aria-live="polite" className="max-w-[72rem]">
+  return <div aria-busy="true" aria-live="polite" className="max-w-[72rem]">
     <span className="sr-only">{label}</span>
     <Skeleton className="mb-3 h-6 w-20 rounded-lg" />
     <Skeleton className="h-10 w-48 rounded-2xl" />
@@ -26,5 +24,5 @@ export function ShiftEditorSkeleton({ label, mode = "edit" }: { label: string; m
       <div className="composer-section composer-note"><Skeleton className="h-5 w-20" /></div>
       <div className="composer-footer"><div className="grid gap-2"><Skeleton className="h-7 w-28" /><Skeleton className="h-3.5 w-52" /></div><div className="composer-actions"><Skeleton className="h-11 w-20 rounded-full" /><Skeleton className="h-11 w-36 rounded-full" /></div></div>
     </div></div>
-  </div></ViewTransition>;
+  </div>;
 }
