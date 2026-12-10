@@ -47,8 +47,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const googleProblem = typeof google === "string" ? GOOGLE_PROBLEMS[google] : undefined;
   const googleOn = isGoogleCalendarEnabled();
   const periods = await loadBreakPeriods(profile.id);
-  /* Back from Google (connected, disconnected or refused) opens on its pane. */
-  const initial: SettingsSectionId = googleOn && (googleProblem || (typeof saved === "string" && saved.startsWith("google"))) ? "google-calendar" : "week";
+  /* Return to the relevant pane after saving or coming back from Google. */
+  const initial: SettingsSectionId | null = googleOn && (googleProblem || (typeof saved === "string" && saved.startsWith("google")))
+    ? "google-calendar"
+    : saved === "1" ? "week" : null;
 
   const content: Record<SettingsSectionId, ReactNode> = {
     week: <SettingsSection plain id="week" title="Profile and week" description="Your name, and how your week and its limit are counted.">
