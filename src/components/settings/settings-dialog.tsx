@@ -1,11 +1,11 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, CalendarDays, CalendarRange, Palette, ShieldCheck, X, type LucideIcon } from "lucide-react";
-import type { SettingsSectionId } from "@/components/settings/sections";
+import { CalendarClock, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Palette, ShieldCheck, X, type LucideIcon } from "lucide-react";
+import type { SETTINGS_SECTIONS, SettingsSectionId } from "@/components/settings/sections";
 import { cn } from "@/lib/utils";
-import { SETTINGS_PANE_CLASS, SETTINGS_WINDOW_CLASS } from "@/components/settings/window-frame";
+import { SETTINGS_HEADER_CLASS, SETTINGS_NAV_CLASS, SETTINGS_NAV_LIST_CLASS, SETTINGS_NAV_ROW_HEIGHT, SETTINGS_PANE_CLASS, SETTINGS_WINDOW_CLASS } from "@/components/settings/window-frame";
 
 const ICONS: Record<SettingsSectionId, LucideIcon> = {
   week: CalendarClock,
@@ -23,11 +23,21 @@ function subscribeToHash(notify: () => void) {
   return () => window.removeEventListener("hashchange", notify);
 }
 
-export type SettingsPane = { id: SettingsSectionId; label: string; group: number; content: ReactNode };
+function replaceSectionHash(id?: SettingsSectionId) {
+  const url = new URL(window.location.href);
+  const oldURL = url.href;
+  url.hash = id ?? "";
+  if (url.href === oldURL) return;
+  window.history.replaceState(window.history.state, "", url);
+  // replaceState does not emit hashchange, which also handles incoming deep links.
+  window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL, newURL: url.href }));
+}
+
+type SettingsPane = (typeof SETTINGS_SECTIONS)[number] & { content: ReactNode };
 
 /**
- * /settings as a window over the app: a sidebar of panes on the left (a row of
- * tabs on phones), one pane at a time on the right, a title bar with Close.
+ * /settings as a window over the app: a sidebar beside the active pane on
+ * desktop, and a section list that opens one pane at a time on smaller screens.
  * Sandeep asked for it after the long single page felt cluttered.
  *
  * It is a `<dialog>` rendered `open`, so the server HTML already shows it;
@@ -41,16 +51,19 @@ export type SettingsPane = { id: SettingsSectionId; label: string; group: number
  * Panes are rendered on the server and only hidden here, so a half-filled form
  * keeps its values when you switch away and back. The active pane follows the
  * hash, so `/settings#google-calendar` still opens that pane; switching
- * rewrites the hash with `replaceState`. `initial` is the server's pick when
- * the hash says nothing (back from Google, for instance).
+ * rewrites the hash with `replaceState`. The server can open a pane after a
+ * save or a return from Google even when the URL has no fragment.
  */
-export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; initial: SettingsSectionId }) {
+export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; initial: SettingsSectionId | null }) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
   const hash = useSyncExternalStore(subscribeToHash, () => window.location.hash.slice(1), () => "");
-  const [picked, setPicked] = useState<SettingsSectionId | null>(null);
-  const active = picked ?? panes.find((pane) => pane.id === hash)?.id ?? initial;
+  const [dismissedInitial, setDismissedInitial] = useState<SettingsSectionId | null>(null);
+  const section = panes.find((pane) => pane.id === hash)?.id ?? (dismissedInitial === initial ? null : initial);
+  const active = section ?? "week";
 
   const close = useCallback(() => {
     // Came here from a page of the app: step back, so Back afterwards does not
@@ -78,12 +91,27 @@ export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; init
     }
   }, []);
 
+  useLayoutEffect(() => {
+    contentRef.current?.scrollTo({ top: 0 });
+  }, [section]);
+
   function choose(event: MouseEvent<HTMLAnchorElement>, id: SettingsSectionId) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    setPicked(id);
-    window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#${id}`);
-    contentRef.current?.scrollTo({ top: 0 });
+    setDismissedInitial(null);
+    if (id === section) contentRef.current?.scrollTo({ top: 0 });
+    replaceSectionHash(id);
+    requestAnimationFrame(() => {
+      if (backRef.current?.offsetWidth) document.getElementById(id)?.focus({ preventScroll: true });
+    });
+  }
+
+  function showSections() {
+    setDismissedInitial(initial);
+    replaceSectionHash();
+    requestAnimationFrame(() => {
+      navRef.current?.querySelector<HTMLAnchorElement>(`a[href="#${section}"]`)?.focus();
+    });
   }
 
   return <dialog
@@ -91,43 +119,52 @@ export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; init
     open
     aria-labelledby="settings-title"
     onCancel={(event) => { event.preventDefault(); close(); }}
-    className="settings-dialog fixed inset-0 z-[60] m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 text-[var(--foreground)] sm:open:flex sm:open:items-center sm:open:justify-center"
+    className="settings-dialog fixed inset-0 z-[60] m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 text-[var(--foreground)] lg:open:flex lg:open:items-center lg:open:justify-center"
   >
     <div className="settings-backdrop absolute inset-0" onClick={close} aria-hidden="true" />
     <div className={SETTINGS_WINDOW_CLASS}>
-      <header className="flex h-16 shrink-0 items-center justify-between gap-4 border-b px-5 sm:px-6">
-        <h1 id="settings-title" className="font-display text-lg font-semibold">Settings</h1>
-        <button type="button" onClick={close} aria-label="Close settings" className="press grid size-10 place-items-center rounded-full text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]">
+      <header className={SETTINGS_HEADER_CLASS}>
+        <h1 id="settings-title" className={cn("font-display text-2xl font-semibold lg:text-lg", section && "max-lg:sr-only")}>Settings</h1>
+        {section && <button ref={backRef} type="button" onClick={showSections} aria-label="Back to Settings" className="press -ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-[var(--primary)] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--primary)] lg:hidden">
+          <ChevronLeft className="size-5" aria-hidden="true" />
+          Settings
+        </button>}
+        <button type="button" onClick={close} aria-label="Close settings" className="press grid size-11 shrink-0 place-items-center rounded-full text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] lg:size-10">
           <X className="size-5" aria-hidden="true" />
         </button>
       </header>
-      <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
-        <nav aria-label="Settings sections" className="shrink-0 border-b sm:w-60 sm:border-b-0 sm:border-r sm:bg-[var(--surface-subtle)]">
-          <ul className="flex gap-1 overflow-x-auto px-3 py-2.5 [scrollbar-width:none] sm:flex-col sm:gap-0.5 sm:overflow-visible sm:p-3 [&::-webkit-scrollbar]:hidden">
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <nav ref={navRef} aria-label="Settings sections" className={cn(SETTINGS_NAV_CLASS, section && "max-lg:hidden")}>
+          <ul className={SETTINGS_NAV_LIST_CLASS}>
             {panes.map((pane, index) => {
               const Icon = ICONS[pane.id];
               const current = pane.id === active;
               return <Fragment key={pane.id}>
-                {index > 0 && panes[index - 1].group !== pane.group && <li aria-hidden="true" className="mx-3 my-2 hidden h-px bg-[var(--border)] sm:block" />}
-                <li className="shrink-0">
+                {index > 0 && panes[index - 1].group !== pane.group && <li aria-hidden="true" className="mx-3 my-2 hidden h-px bg-[var(--border)] lg:block" />}
+                <li className={cn(index > 0 && "max-lg:border-t")}>
                   <a
                     href={`#${pane.id}`}
                     onClick={(event) => choose(event, pane.id)}
                     aria-current={current ? "page" : undefined}
                     className={cn(
-                      "press flex min-h-11 items-center gap-3 whitespace-nowrap rounded-xl px-3 text-sm font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--primary)] sm:min-h-10",
-                      current ? "bg-[var(--card)] text-[var(--foreground)] shadow-[0_0_0_1px_var(--border)] sm:font-semibold" : "text-[var(--muted-foreground)] hover:bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)] hover:text-[var(--foreground)]",
+                      SETTINGS_NAV_ROW_HEIGHT,
+                      "press flex items-center gap-3 px-3.5 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--primary)] max-lg:hover:bg-[var(--surface-subtle)] lg:min-h-10 lg:rounded-xl lg:px-3 lg:py-0",
+                      current ? "lg:bg-[var(--card)] lg:font-semibold lg:shadow-[0_0_0_1px_var(--border)]" : "lg:font-medium lg:text-[var(--muted-foreground)] lg:hover:bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)] lg:hover:text-[var(--foreground)]",
                     )}
                   >
-                    <Icon className={cn("size-[1.05rem] shrink-0", current && "text-[var(--primary)]")} aria-hidden="true" />
-                    {pane.label}
+                    <Icon className={cn("size-5 shrink-0 max-lg:text-[var(--muted-foreground)] lg:size-[1.05rem]", current && "lg:text-[var(--primary)]")} aria-hidden="true" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block max-lg:text-[0.9375rem] max-lg:font-semibold">{pane.label}</span>
+                      <span className="mt-0.5 block text-xs leading-5 text-[var(--muted-foreground)] lg:hidden">{pane.summary}</span>
+                    </span>
+                    <ChevronRight className="size-4 shrink-0 text-[var(--muted-foreground)] lg:hidden" aria-hidden="true" />
                   </a>
                 </li>
               </Fragment>;
             })}
           </ul>
         </nav>
-        <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-6 sm:px-8 sm:py-7">
+        <div ref={contentRef} className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-6 pb-8 sm:px-8 lg:py-7", !section && "max-lg:hidden")}>
           {panes.map((pane) => <div key={pane.id} hidden={pane.id !== active} className={SETTINGS_PANE_CLASS}>{pane.content}</div>)}
         </div>
       </div>
