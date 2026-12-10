@@ -10,11 +10,11 @@
  * client reference, not as the array.
  */
 export const SETTINGS_SECTIONS = [
-  { id: "week", label: "Profile and week", group: 0 },
-  { id: "break-periods", label: "Break periods", group: 0 },
-  { id: "google-calendar", label: "Google Calendar", group: 1 },
-  { id: "appearance", label: "Appearance", group: 1 },
-  { id: "account", label: "Account and privacy", group: 2 },
+  { id: "week", label: "Profile and week", summary: "Name, time zone, and weekly limit", group: 0 },
+  { id: "break-periods", label: "Break periods", summary: "Dates and adjusted hour limits", group: 0 },
+  { id: "google-calendar", label: "Google Calendar", summary: "Connection and calendar access", group: 1 },
+  { id: "appearance", label: "Appearance", summary: "Theme and accent color", group: 1 },
+  { id: "account", label: "Account and privacy", summary: "Data, agreements, and account deletion", group: 2 },
 ] as const;
 
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
