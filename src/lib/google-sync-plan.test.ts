@@ -4,7 +4,7 @@ import type { CalendarEvent } from "./calendar-clash";
 import { isIgnored, jobForEvent, planShiftSync, resolveMissing, seriesIdOf, withEventIgnored, withSeriesIgnored, type LinkedShift, type SyncJob } from "./google-sync-plan";
 
 const now = new Date("2026-09-28T12:00:00.000Z");
-const job = (extra: Partial<SyncJob> = {}): SyncJob => ({ id: "campus", name: "Campus desk", keyword: null, calendarId: null, sync: true, ignored: [], ...extra });
+const job = (extra: Partial<SyncJob> = {}): SyncJob => ({ id: "campus", name: "Campus desk", keyword: null, calendarId: null, wholeCalendar: false, sync: true, ignored: [], ...extra });
 const event = (id: string, title: string, startsAt: string, endsAt: string, extra: Partial<CalendarEvent> = {}): CalendarEvent => ({ id, calendarId: "primary", title, startsAt, endsAt, allDay: false, free: false, declined: false, ...extra });
 const shift = (id: string, startsAt: string, endsAt: string, extra: Partial<LinkedShift> = {}): LinkedShift => ({ id, jobId: "campus", startsAt, endsAt, calendarId: null, eventId: null, adopted: false, ...extra });
 const plan = (input: Partial<Parameters<typeof planShiftSync>[0]>) => planShiftSync({ events: [], jobs: [job()], shifts: [], selectedCalendarIds: ["primary"], failedCalendarIds: [], now, ...input });
@@ -74,6 +74,30 @@ test("keywords match whole words, longest wins, a calendar restriction holds", (
   assert.equal(jobForEvent(event("f", "Campus", future.startsAt, future.endsAt), workOnly, ["primary", "work"]), null);
   assert.equal(jobForEvent(event("g", "Campus", future.startsAt, future.endsAt, { calendarId: "work" }), workOnly, ["primary"])?.id, "campus");
   assert.equal(plan({ jobs: [job({ sync: false })], events: [event("h", "Campus desk", future.startsAt, future.endsAt)] }).create.length, 0);
+});
+
+test("a job that takes its whole calendar claims every timed event there, whatever the title", () => {
+  const sling = job({ id: "stream", name: "Multimedia Streaming Technician", calendarId: "sling", wholeCalendar: true });
+  const game = (id: string, extra: Partial<CalendarEvent> = {}) => event(id, "Basketball - Women - DSU", future.startsAt, future.endsAt, { calendarId: "sling", ...extra });
+  assert.equal(jobForEvent(game("a"), [sling], ["primary", "sling"])?.id, "stream");
+  assert.equal(jobForEvent(game("b", { calendarId: "primary" }), [sling], ["primary", "sling"]), null, "only its own calendar");
+  assert.equal(jobForEvent(game("c", { allDay: true }), [sling], ["sling"]), null, "all-day events are never shifts");
+  assert.equal(jobForEvent(game("d", { declined: true }), [sling], ["sling"]), null);
+  assert.equal(jobForEvent(game("e"), [{ ...sling, calendarId: null }], ["sling"]), null, "the claim needs a named calendar");
+  assert.equal(jobForEvent(game("f"), [{ ...sling, wholeCalendar: false }], ["sling"]), null, "without it the keyword rule still applies");
+  // A keyword claim beats the whole-calendar one, so one feed can still be split by keyword.
+  const football = job({ id: "football", name: "Football crew", keyword: "Football", calendarId: "sling" });
+  assert.equal(jobForEvent(event("g", "Football - DSU", future.startsAt, future.endsAt, { calendarId: "sling" }), [sling, football], ["sling"])?.id, "football");
+  assert.equal(jobForEvent(game("h"), [sling, football], ["sling"])?.id, "stream");
+  assert.deepEqual(plan({ jobs: [sling], events: [game("i")] }).create, [{ jobId: "stream", ...future, calendarId: "sling", eventId: "i" }]);
+});
+
+test("a shift from a whole calendar is detached, not deleted, once the job stops taking that calendar", () => {
+  const sling = job({ id: "stream", name: "Streaming", calendarId: "sling", wholeCalendar: true });
+  const pending = { shiftId: "s1", calendarId: "sling", eventId: "e1", jobId: "stream", adopted: false, ...future };
+  const still = event("e1", "Basketball - Men - DSU", future.startsAt, future.endsAt, { calendarId: "sling" });
+  assert.deepEqual(resolveMissing(pending, still, [sling], ["sling"]), { action: "keep" });
+  assert.deepEqual(resolveMissing(pending, still, [{ ...sling, wholeCalendar: false }], ["sling"]), { action: "detach" });
 });
 
 test("an invite on two calendars is read from the copy on the job's own calendar", () => {

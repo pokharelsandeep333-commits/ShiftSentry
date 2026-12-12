@@ -10,7 +10,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export type CalendarGoogleState = "off" | "not_connected" | "needs_reconnect" | "unavailable" | "ok";
 export type CalendarLegendEntry = { id: string; name: string; color: string };
-type CalendarJob = CalendarLegendEntry & { keyword: string | null };
+type CalendarJob = CalendarLegendEntry & { keyword: string | null; calendarId: string | null; wholeCalendar: boolean };
 
 /** The fast half of the page: the range's shifts and the active jobs. Everything the grid needs to draw. */
 export type CalendarBase = { shifts: CalendarShiftInput[]; jobs: CalendarJob[] };
@@ -35,9 +35,9 @@ type Client = Awaited<ReturnType<typeof createServerSupabaseClient>>;
  * scheduled".
  */
 export async function readCalendarShifts(supabase: Client, userId: string, range: Pick<CalendarRange, "timeMin" | "timeMax">): Promise<CalendarShiftInput[]> {
-  const { data, error } = await supabase.from("shifts").select("id,starts_at,ends_at,google_event_id,jobs!inner(name,color,archived_at,google_keyword)").eq("user_id", userId).is("jobs.archived_at", null).lt("starts_at", range.timeMax).gt("ends_at", range.timeMin).order("starts_at").limit(1000);
+  const { data, error } = await supabase.from("shifts").select("id,starts_at,ends_at,google_event_id,jobs!inner(name,color,archived_at,google_keyword,google_calendar_id,google_whole_calendar)").eq("user_id", userId).is("jobs.archived_at", null).lt("starts_at", range.timeMax).gt("ends_at", range.timeMin).order("starts_at").limit(1000);
   if (error) throw new Error("Could not load your shifts.");
-  return data.map((row) => ({ id: row.id, jobName: row.jobs.name, keyword: row.jobs.google_keyword, color: row.jobs.color, startsAt: row.starts_at, endsAt: row.ends_at, linked: row.google_event_id !== null }));
+  return data.map((row) => ({ id: row.id, jobName: row.jobs.name, keyword: row.jobs.google_keyword, calendarId: row.jobs.google_calendar_id, wholeCalendar: row.jobs.google_whole_calendar, color: row.jobs.color, startsAt: row.starts_at, endsAt: row.ends_at, linked: row.google_event_id !== null }));
 }
 
 /** Shifts and active jobs, run together. The page awaits only this before it draws. */
@@ -45,7 +45,7 @@ export async function loadCalendarBase(profile: { id: string }, range: CalendarR
   const supabase = await createServerSupabaseClient();
   const [shifts, { data: jobs }] = await Promise.all([
     readCalendarShifts(supabase, profile.id, range),
-    supabase.from("jobs").select("id,name,color,keyword:google_keyword").eq("user_id", profile.id).is("archived_at", null).order("name"),
+    supabase.from("jobs").select("id,name,color,keyword:google_keyword,calendarId:google_calendar_id,wholeCalendar:google_whole_calendar").eq("user_id", profile.id).is("archived_at", null).order("name"),
   ]);
   return { shifts, jobs: jobs ?? [] };
 }
