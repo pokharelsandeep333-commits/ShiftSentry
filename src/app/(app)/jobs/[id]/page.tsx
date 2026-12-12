@@ -23,7 +23,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   // unreachable -- turning sync off must never depend on Google answering.
   const googleOn = isGoogleCalendarEnabled();
   const [{ data: job }, googleConnection, googleAccess] = await Promise.all([
-    supabase.from("jobs").select(`id,name,color,archived_at,weekly_limit_minutes,hourly_rate_cents,tax_rate_basis_points,google_keyword,google_calendar_id,google_sync,${JOB_PAY_COLUMNS},job_deductions(id,name,rate_basis_points),shifts(count)`).eq("id", id).eq("user_id", profile.id).maybeSingle(),
+    supabase.from("jobs").select(`id,name,color,archived_at,weekly_limit_minutes,hourly_rate_cents,tax_rate_basis_points,google_keyword,google_calendar_id,google_whole_calendar,google_sync,${JOB_PAY_COLUMNS},job_deductions(id,name,rate_basis_points),shifts(count)`).eq("id", id).eq("user_id", profile.id).maybeSingle(),
     googleOn ? getConnectionSummary(profile.id) : Promise.resolve(null),
     googleOn ? withCalendarAccess(profile.id, (token) => listCalendars(token)) : Promise.resolve(null),
   ]);

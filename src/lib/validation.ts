@@ -136,11 +136,19 @@ export const gameGuessSchema = z.string().trim()
  * from the form data when unticked.
  */
 const optionalTrimmed = (max: number) => z.preprocess((value) => (typeof value === "string" && value.trim() ? value.trim() : null), z.string().max(max).nullable());
+/** Shown when the primary calendar is chosen for "every event is a shift": it holds classes and the rest of a life too. */
+export const WHOLE_PRIMARY_CALENDAR_MESSAGE = "Your primary calendar has more than shifts in it. Choose a calendar used only for this job, or use a title keyword.";
+
 export const jobGoogleSettingsSchema = z.object({
   jobId: z.string().uuid(),
   keyword: optionalTrimmed(80).refine((value) => value === null || value.length >= 2, "Use a keyword of at least 2 characters."),
   calendarId: optionalTrimmed(255),
+  wholeCalendar: z.preprocess((value) => value === "on", z.boolean()),
   sync: z.preprocess((value) => value === "on", z.boolean()),
+}).superRefine((value, context) => {
+  // jobs_google_whole_calendar_needs_calendar holds the first rule in the database too.
+  if (value.wholeCalendar && value.calendarId === null) context.addIssue({ code: "custom", path: ["wholeCalendar"], message: "Choose one calendar above to take every event from." });
+  if (value.wholeCalendar && value.calendarId === "primary") context.addIssue({ code: "custom", path: ["wholeCalendar"], message: WHOLE_PRIMARY_CALENDAR_MESSAGE });
 });
 
 const optionalWholeNumber = (min: number, max: number, message: string) => z.preprocess(

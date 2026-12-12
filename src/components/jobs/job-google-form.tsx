@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { saveJobGoogleSettings } from "@/app/actions/calendar";
 import { runSync } from "@/components/google-sync-trigger";
 import { FormFooter } from "@/components/jobs/job-forms";
@@ -16,16 +16,20 @@ type Props = {
   jobName: string;
   keyword: string | null;
   calendarId: string | null;
+  wholeCalendar: boolean;
   sync: boolean;
   calendars: { id: string; summary: string; primary: boolean }[];
 };
 
 /** Which Google events are this job's, and whether they become shifts on their own. */
-export function JobGoogleForm({ jobId, jobName, keyword, calendarId, sync, calendars }: Props) {
+export function JobGoogleForm({ jobId, jobName, keyword, calendarId, wholeCalendar, sync, calendars }: Props) {
   const [state, formAction, pending] = useActionState(saveJobGoogleSettings, emptySavedFormState);
   const onSubmit = useActionForm(formAction, state);
   const errors = state.fieldErrors ?? {};
   const prefix = `google-${jobId}`;
+  // "Every event" needs one calendar, and never the primary one (it holds classes too).
+  const [chosenCalendar, setChosenCalendar] = useState(calendarId ?? "");
+  const canTakeWholeCalendar = chosenCalendar !== "" && chosenCalendar !== "primary";
   // Saved with sync on: pull this job's events in now rather than on the next
   // page visit, which could fall inside the five-minute throttle. Read at
   // submit, from the checkbox as it was sent.
@@ -44,7 +48,10 @@ export function JobGoogleForm({ jobId, jobName, keyword, calendarId, sync, calen
         <input id={`${prefix}-keyword`} name="keyword" defaultValue={keyword ?? ""} maxLength={80} placeholder={jobName} className="field-control" {...fieldA11y(`${prefix}-keyword-error`, errors.keyword, `${prefix}-keyword-hint`)} />
       </SettingRow>
       <SettingRow label="Calendar" labelId={`${prefix}-calendar`} hint="Where to look for them." error={errors.calendarId} errorId={`${prefix}-calendar-error`}>
-        <PremiumSelect name="calendarId" defaultValue={calendarId ?? ""} options={options} labelledBy={`${prefix}-calendar`} invalid={Boolean(errors.calendarId)} describedBy={errors.calendarId ? `${prefix}-calendar-error` : undefined} />
+        <PremiumSelect name="calendarId" defaultValue={calendarId ?? ""} options={options} onValueChange={setChosenCalendar} labelledBy={`${prefix}-calendar`} invalid={Boolean(errors.calendarId)} describedBy={errors.calendarId ? `${prefix}-calendar-error` : undefined} />
+      </SettingRow>
+      <SettingRow label="Every event in this calendar is a shift" labelFor={`${prefix}-whole`} hint={canTakeWholeCalendar ? "For a calendar that holds only this job's shifts, like a work app's feed. Titles don't need the keyword." : "Choose one calendar above, used only for this job's shifts, like a work app's feed."} hintId={`${prefix}-whole-hint`} error={errors.wholeCalendar} errorId={`${prefix}-whole-error`} wide>
+        <input id={`${prefix}-whole`} type="checkbox" name="wholeCalendar" defaultChecked={wholeCalendar} disabled={!canTakeWholeCalendar} className="size-5 accent-[var(--primary)] disabled:opacity-40" {...fieldA11y(`${prefix}-whole-error`, errors.wholeCalendar, `${prefix}-whole-hint`)} />
       </SettingRow>
       <SettingRow label="Add shifts automatically" labelFor={`${prefix}-sync`} hint="Matching events become shifts and follow changes in Google. Worked shifts and ones you typed never change." hintId={`${prefix}-sync-hint`} wide>
         <input id={`${prefix}-sync`} type="checkbox" name="sync" defaultChecked={sync} aria-describedby={`${prefix}-sync-hint`} className="size-5 accent-[var(--primary)]" />

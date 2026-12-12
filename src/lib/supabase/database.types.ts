@@ -649,6 +649,7 @@ export type Database = {
           google_keyword: string | null;
           google_sync: boolean;
           google_sync_ignored: string[];
+          google_whole_calendar: boolean;
           hourly_rate_cents: number;
           id: string;
           name: string;
@@ -670,6 +671,7 @@ export type Database = {
           google_keyword?: string | null;
           google_sync?: boolean;
           google_sync_ignored?: string[];
+          google_whole_calendar?: boolean;
           hourly_rate_cents?: number;
           id?: string;
           name: string;
@@ -691,6 +693,7 @@ export type Database = {
           google_keyword?: string | null;
           google_sync?: boolean;
           google_sync_ignored?: string[];
+          google_whole_calendar?: boolean;
           hourly_rate_cents?: number;
           id?: string;
           name?: string;

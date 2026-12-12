@@ -11,7 +11,7 @@ import { matchEventsToShifts, suggestJob, type MatchJob } from "./shift-match";
  * are not overlapping (half-open, like the clash rule).
  */
 /** `linked`: the shift was added by Google sync and follows its event. */
-export type CalendarShiftInput = { id: string; jobName: string; keyword?: string | null; color: string; startsAt: string; endsAt: string; linked?: boolean };
+export type CalendarShiftInput = { id: string; jobName: string; keyword?: string | null; calendarId?: string | null; wholeCalendar?: boolean; color: string; startsAt: string; endsAt: string; linked?: boolean };
 export type CalendarItem = {
   key: string; kind: "shift" | "event"; title: string; startsAt: string; endsAt: string; allDay: boolean; color: string; href: string | null; overlap: boolean;
   /** A shift that also sits in Google Calendar; its copy is merged in rather than drawn twice. */

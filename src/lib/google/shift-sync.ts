@@ -48,8 +48,8 @@ export async function syncGoogleShifts(profile: { id: string; time_zone: string 
   const now = new Date();
   const selected = connection.selected_calendar_ids;
 
-  const { data: jobRows } = await supabase.from("jobs").select("id,name,google_keyword,google_calendar_id,google_sync,google_sync_ignored").eq("user_id", profile.id).is("archived_at", null);
-  const jobs: SyncJob[] = (jobRows ?? []).map((job) => ({ id: job.id, name: job.name, keyword: job.google_keyword, calendarId: job.google_calendar_id, sync: job.google_sync, ignored: job.google_sync_ignored }));
+  const { data: jobRows } = await supabase.from("jobs").select("id,name,google_keyword,google_calendar_id,google_whole_calendar,google_sync,google_sync_ignored").eq("user_id", profile.id).is("archived_at", null);
+  const jobs: SyncJob[] = (jobRows ?? []).map((job) => ({ id: job.id, name: job.name, keyword: job.google_keyword, calendarId: job.google_calendar_id, wholeCalendar: job.google_whole_calendar, sync: job.google_sync, ignored: job.google_sync_ignored }));
   const syncJobs = jobs.filter((job) => job.sync);
   if (syncJobs.length === 0) {
     await supabase.from("google_calendar_connections").update({ sync_issues: [] }).eq("user_id", profile.id);

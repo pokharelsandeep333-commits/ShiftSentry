@@ -75,6 +75,7 @@ model Job {
   googleCalendarId         String?  @map("google_calendar_id")
   googleSync               Boolean  @default(false) @map("google_sync")
   googleSyncIgnored        String[] @default([]) @map("google_sync_ignored")
+  googleWholeCalendar      Boolean  @default(false) @map("google_whole_calendar")
   paySchedule              String   @default("none") @map("pay_schedule")
   payIntervalWeeks         Int?     @map("pay_interval_weeks") @db.SmallInt
   payAnchorDate            DateTime? @map("pay_anchor_date") @db.Date
