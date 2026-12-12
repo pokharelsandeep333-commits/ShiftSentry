@@ -210,11 +210,11 @@ details.shift-check { display: block; }
 .shift-page-back:hover { background:var(--primary-soft); color:var(--primary); }
 .shift-page-back > svg { width:16px; height:16px; }
 .shift-page-card { container-type:inline-size; border:1px solid var(--border); border-radius:16px; background:var(--card); overflow:clip; }
-.shift-page-card:has(> [data-mode="create"]) {
+.shift-page-card:has(> [data-mode]) {
   /* Date popovers can extend below the shorter two-column card. */
   overflow:visible;
 }
-.shift-composer[data-mode="create"] { gap:0; }
+.shift-composer[data-mode] { gap:0; }
 
 .composer-section { min-width:0; margin:0; padding:22px 26px; border:0; }
 .composer-section + .composer-section { border-top:1px solid var(--hair); }
@@ -316,9 +316,8 @@ details.shift-check { display: block; }
 
 .composer-checks { padding:0 26px 18px; }
 
-/* Keep the pay preview next to Save, below the form fields. */
+/* Keep the pay preview next to Save, below the form fields, the same on add and edit. */
 .composer-footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px 24px; padding:16px 26px; border-top:1px solid var(--hair); background:var(--card); }
-.shift-composer[data-mode="edit"] > .composer-footer { position:sticky; bottom:0; z-index:5; }
 .composer-sum { display:grid; gap:3px; min-width:0; }
 .sum-label { color:var(--foreground); font-size:14px; font-weight:600; }
 .sum-net { display:flex; align-items:baseline; gap:6px; }
@@ -334,37 +333,42 @@ details.shift-check { display: block; }
 .shift-page .save-shift { width:auto; min-width:156px; min-height:44px; border-radius:999px; box-shadow:none; background:var(--primary); }
 .composer-actions > a { min-height:44px; border-radius:999px; }
 
-.shift-composer[data-mode="create"] > .composer-footer {
+.shift-composer > .composer-footer {
   border-radius:0 0 15px 15px;
   background:var(--surface-subtle);
 }
-.shift-composer[data-mode="create"] .composer-label { font-size:18px; }
+.shift-composer[data-mode] .composer-label { font-size:18px; }
 /* Switch on the editor's available width, including when the sidebar is open. */
 @container (min-width:700px) {
-  .shift-composer[data-mode="create"] {
+  .shift-composer[data-mode] {
     display:grid;
     grid-template-columns:minmax(0,1fr) minmax(0,2fr);
     grid-template-areas:"job when" "repeat when" "note when";
     grid-template-rows:auto auto 1fr;
   }
+  /* Edit has no Repeat: Job and Note share the left column. */
+  .shift-composer[data-mode="edit"] {
+    grid-template-areas:"job when" "note when";
+    grid-template-rows:auto 1fr;
+  }
   .composer-job { grid-area:job; }
   .composer-repeat { grid-area:repeat; }
-  [data-mode="create"] > .composer-note { grid-area:note; }
-  [data-mode="create"] > .composer-when {
+  [data-mode] > .composer-note { grid-area:note; }
+  [data-mode] > .composer-when {
     grid-area:when;
     border-top:0;
     border-left:1px solid var(--hair);
   }
-  [data-mode="create"] > .composer-section { padding:24px clamp(18px, 2.3cqi, 28px); }
-  [data-mode="create"] > .composer-checks,
-  [data-mode="create"] > .composer-footer { grid-column:1 / -1; }
-  [data-mode="create"] > .composer-checks { border-top:1px solid var(--hair); padding-block:14px; }
-  [data-mode="create"] .repeat-segment {
+  [data-mode] > .composer-section { padding:24px clamp(18px, 2.3cqi, 28px); }
+  [data-mode] > .composer-checks,
+  [data-mode] > .composer-footer { grid-column:1 / -1; }
+  [data-mode] > .composer-checks { border-top:1px solid var(--hair); padding-block:14px; }
+  [data-mode] .repeat-segment {
     display:grid;
     grid-template-columns:repeat(3,minmax(0,1fr));
     border-radius:12px;
   }
-  .shift-page [data-mode="create"] .repeat-segment label { justify-content:center; padding:0 4px; border-radius:8px; }
+  .shift-page [data-mode] .repeat-segment label { justify-content:center; padding:0 4px; border-radius:8px; }
 }
 
 @container (min-width:720px) {
@@ -372,7 +376,7 @@ details.shift-check { display: block; }
 }
 /* Keep both dates legible until the schedule column fits four exact fields. */
 @container (min-width:700px) and (max-width:1019px) {
-  [data-mode="create"] .composer-exact .shift-schedule-fields { grid-template-columns:minmax(0,1fr); }
+  [data-mode] .composer-exact .shift-schedule-fields { grid-template-columns:minmax(0,1fr); }
 }
 @container (max-width:520px) {
   .repeat-segment { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); border-radius:18px; }
@@ -383,15 +387,11 @@ details.shift-check { display: block; }
   .day-week-tile > span:nth-child(2) { font-size:17px; }
   .composer-note-hint { display:none; }
 }
-/* The edit footer stops above the phone's fixed navigation. */
-@media (max-width:1023px) {
-  .shift-composer[data-mode="edit"] > .composer-footer { bottom:calc(4.75rem + env(safe-area-inset-bottom)); }
-}
 @media (max-width:639px) {
   .composer-section { padding:18px 16px; }
-  .shift-page [data-mode="create"] .repeat-segment label,
-  [data-mode="create"] :is(.day-week-arrow, .day-week-back, .composer-note > summary, .shift-last-time) { min-height:44px; }
-  [data-mode="create"] .day-week-arrow { width:44px; }
+  .shift-page [data-mode] .repeat-segment label,
+  [data-mode] :is(.day-week-arrow, .day-week-back, .composer-note > summary, .shift-last-time) { min-height:44px; }
+  [data-mode] .day-week-arrow { width:44px; }
   .composer-checks { padding:0 16px 16px; }
   .shift-page .shift-form input, .shift-page .shift-form textarea { font-size:16px; }
   .composer-footer { padding:12px 16px; gap:10px 16px; }
