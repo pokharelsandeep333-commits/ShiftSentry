@@ -8,7 +8,7 @@ import { deleteConnection, withCalendarAccess } from "@/lib/google/connection";
 import type { FieldErrors, SavedFormState } from "@/lib/form-state";
 import { fileIssues } from "@/lib/form-input";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { jobGoogleSettingsSchema } from "@/lib/validation";
+import { jobGoogleSettingsSchema, WHOLE_PRIMARY_CALENDAR_MESSAGE } from "@/lib/validation";
 import { isGoogleCalendarEnabled } from "@/lib/google/config";
 import { UNLINKED_SHIFT } from "@/lib/google/unlink";
 
@@ -53,13 +53,13 @@ export async function disconnectGoogleCalendar() {
 export async function saveJobGoogleSettings(_previous: SavedFormState, formData: FormData): Promise<SavedFormState> {
   const profile = await requireUser();
   if (!isGoogleCalendarEnabled()) return { message: "Google Calendar isn't available right now.", savedAt: null };
-  const parsed = jobGoogleSettingsSchema.safeParse({ jobId: formData.get("jobId"), keyword: formData.get("keyword"), calendarId: formData.get("calendarId"), sync: formData.get("sync") });
+  const parsed = jobGoogleSettingsSchema.safeParse({ jobId: formData.get("jobId"), keyword: formData.get("keyword"), calendarId: formData.get("calendarId"), wholeCalendar: formData.get("wholeCalendar"), sync: formData.get("sync") });
   if (!parsed.success) {
     const fieldErrors: FieldErrors = {};
-    const message = fileIssues(parsed.error.issues, { keyword: "keyword", calendarId: "calendarId" }, fieldErrors);
+    const message = fileIssues(parsed.error.issues, { keyword: "keyword", calendarId: "calendarId", wholeCalendar: "wholeCalendar" }, fieldErrors);
     return { message: message || (Object.keys(fieldErrors).length ? "" : "Check the Google Calendar settings."), savedAt: null, fieldErrors };
   }
-  const { jobId, keyword, sync } = parsed.data;
+  const { jobId, keyword, wholeCalendar, sync } = parsed.data;
   let calendarId = parsed.data.calendarId;
   if (calendarId && calendarId !== "primary") {
     const access = await withCalendarAccess(profile.id, (token) => listCalendars(token));
@@ -68,16 +68,24 @@ export async function saveJobGoogleSettings(_previous: SavedFormState, formData:
     if (!match) return { message: "", savedAt: null, fieldErrors: { calendarId: "Choose one of your Google calendars." } };
     if (match.primary) calendarId = "primary";
   }
+  // The primary calendar can also arrive under its real id; it is "primary" by now.
+  if (wholeCalendar && calendarId === "primary") return { message: "", savedAt: null, fieldErrors: { wholeCalendar: WHOLE_PRIMARY_CALENDAR_MESSAGE } };
 
   const supabase = await createServerSupabaseClient();
   const { data: job } = await supabase.from("jobs").select("id,google_sync").eq("id", jobId).eq("user_id", profile.id).maybeSingle();
   if (!job) return { message: "This job could not be found.", savedAt: null };
+  if (wholeCalendar) {
+    // Two jobs taking every event of one calendar would split it by job name. Archived jobs don't sync, so they don't count.
+    const { data: rival, error: rivalError } = await supabase.from("jobs").select("name").eq("user_id", profile.id).eq("google_calendar_id", calendarId ?? "").eq("google_whole_calendar", true).is("archived_at", null).neq("id", jobId).limit(1).maybeSingle();
+    if (rivalError) return { message: "Couldn't save the Google Calendar settings. Try again.", savedAt: null };
+    if (rival) return { message: "", savedAt: null, fieldErrors: { wholeCalendar: `${rival.name} already takes every event in this calendar. Turn it off there first, or use a title keyword.` } };
+  }
   const turningOff = job.google_sync && !sync;
   if (turningOff) {
     const { error: detachError } = await supabase.from("shifts").update(UNLINKED_SHIFT).eq("job_id", jobId).eq("user_id", profile.id).not("google_event_id", "is", null);
     if (detachError) return { message: "Couldn't turn off sync. Try again.", savedAt: null };
   }
-  const { error } = await supabase.from("jobs").update({ google_keyword: keyword, google_calendar_id: calendarId, google_sync: sync, ...(turningOff ? { google_sync_ignored: [] } : {}) }).eq("id", jobId).eq("user_id", profile.id);
+  const { error } = await supabase.from("jobs").update({ google_keyword: keyword, google_calendar_id: calendarId, google_whole_calendar: wholeCalendar, google_sync: sync, ...(turningOff ? { google_sync_ignored: [] } : {}) }).eq("id", jobId).eq("user_id", profile.id);
   if (error) return { message: "Couldn't save the Google Calendar settings. Try again.", savedAt: null };
   revalidatePath("/"); revalidatePath("/jobs"); revalidatePath(`/jobs/${jobId}`); revalidatePath("/calendar"); revalidatePath("/shifts");
   return { message: "", savedAt: Date.now() };

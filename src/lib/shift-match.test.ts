@@ -41,3 +41,21 @@ test("a job's Google keyword replaces its name for recognition and suggestions",
   assert.equal(isSameShift(event("n", "Campus desk", "2026-09-28T20:00:00.000Z", "2026-09-29T01:00:00.000Z"), keyed), false);
   assert.equal(suggestJob(event("s", "Work shift", shift.startsAt, shift.endsAt), [{ id: "j", name: "Campus desk", keyword: "Work" }])?.id, "j");
 });
+
+test("a job that takes its whole calendar recognises and suggests that calendar's events, whatever the title", () => {
+  const feed = { ...shift, jobName: "Multimedia Streaming Technician", calendarId: "sling", wholeCalendar: true };
+  const game = (id: string, calendarId = "sling") => event(id, "Basketball - Women - DSU", "2026-09-28T20:00:00.000Z", "2026-09-29T01:00:00.000Z", { calendarId });
+  assert.equal(isSameShift(game("x"), feed), true, "an overlapping event on the job's calendar is its copy");
+  assert.equal(isSameShift(game("y", "primary"), feed), false, "not on another calendar");
+  assert.equal(isSameShift(game("z"), { ...feed, wholeCalendar: false }), false);
+  const jobs = [{ id: "stream", name: "Multimedia Streaming Technician", calendarId: "sling", wholeCalendar: true }, { id: "desk", name: "Campus desk" }];
+  assert.equal(suggestJob(game("s"), jobs)?.id, "stream");
+  assert.equal(suggestJob(game("t", "primary"), jobs), null);
+  assert.equal(suggestJob(event("u", "Campus desk", shift.startsAt, shift.endsAt, { calendarId: "sling" }), jobs)?.id, "desk", "a keyword beats the whole-calendar claim");
+});
+
+test("a job restricted to one calendar suggests only that calendar's events, like the sync", () => {
+  const jobs = [{ id: "desk", name: "Campus desk", calendarId: "work" }];
+  assert.equal(suggestJob(event("v", "Campus desk", shift.startsAt, shift.endsAt), jobs), null);
+  assert.equal(suggestJob(event("w", "Campus desk", shift.startsAt, shift.endsAt, { calendarId: "work" }), jobs)?.id, "desk");
+});

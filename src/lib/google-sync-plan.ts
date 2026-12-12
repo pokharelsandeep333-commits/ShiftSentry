@@ -1,5 +1,5 @@
 import type { CalendarEvent } from "./calendar-clash";
-import { isSameShift, titleHasKeyword } from "./shift-match";
+import { isSameShift, jobForEvent as claimingJob } from "./shift-match";
 
 /**
  * What one sync run should change, decided without touching the network or
@@ -21,7 +21,8 @@ import { isSameShift, titleHasKeyword } from "./shift-match";
  *
  * Refusals by the database (caps, overlaps) happen when the plan is applied.
  */
-export type SyncJob = { id: string; name: string; keyword: string | null; calendarId: string | null; sync: boolean; ignored: string[] };
+/** `wholeCalendar`: every timed event of `calendarId` is this job's, whatever its title (shift-match.ts). */
+export type SyncJob = { id: string; name: string; keyword: string | null; calendarId: string | null; wholeCalendar: boolean; sync: boolean; ignored: string[] };
 /** `adopted`: a hand-typed shift that sync linked to an event. It is never deleted by sync, only unlinked. */
 export type LinkedShift = { id: string; jobId: string; startsAt: string; endsAt: string; calendarId: string | null; eventId: string | null; adopted: boolean };
 export type SyncIssue = { jobName: string; startsAt: string; endsAt: string; reason: string };
@@ -37,7 +38,6 @@ export type SyncPlan = {
 export type MissingResolution = { action: "delete" } | { action: "detach" } | { action: "keep" } | { action: "update"; jobId: string; startsAt: string; endsAt: string };
 
 const DAY_MS = 24 * 60 * 60_000;
-const keywordOf = (job: SyncJob) => (job.keyword ?? job.name).trim();
 /**
  * The repeating event an occurrence belongs to, or null for a one-off event.
  * Google's `recurringEventId` is the authority; a shift only stores the event
@@ -84,13 +84,14 @@ export function isIgnored(job: Pick<SyncJob, "ignored">, event: { id: string; se
 }
 const sameInstant = (a: string, b: string) => Date.parse(a) === Date.parse(b);
 
-/** The job an event belongs to: its keyword as whole words in the title, from an allowed calendar; the longest keyword wins, ties by name. */
+/**
+ * The job an event belongs to (`jobForEvent` in shift-match.ts, the rule the
+ * Calendar page's "Add as shift" uses too): its keyword in the title, or a job
+ * that claims its whole calendar; a job naming no calendar looks only at the
+ * selected ones.
+ */
 export function jobForEvent(event: CalendarEvent, jobs: SyncJob[], selectedCalendarIds: string[]): SyncJob | null {
-  if (event.allDay || event.declined) return null;
-  return jobs
-    .filter((job) => titleHasKeyword(event.title, keywordOf(job)))
-    .filter((job) => (job.calendarId ? event.calendarId === job.calendarId : selectedCalendarIds.includes(event.calendarId)))
-    .sort((a, b) => keywordOf(b).length - keywordOf(a).length || a.name.localeCompare(b.name))[0] ?? null;
+  return claimingJob(event, jobs, selectedCalendarIds);
 }
 
 export function planShiftSync({ events, jobs, shifts, selectedCalendarIds, failedCalendarIds, now }: { events: CalendarEvent[]; jobs: SyncJob[]; shifts: LinkedShift[]; selectedCalendarIds: string[]; failedCalendarIds: string[]; now: Date }): SyncPlan {
