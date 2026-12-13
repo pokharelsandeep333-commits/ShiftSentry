@@ -1,17 +1,19 @@
 "use client";
 
-import { useTransition } from "react";
+import { Suspense, use, useTransition } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { LogOut, UserRound } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
+import { ProfileAvatar } from "@/components/profile-avatar";
+import { accountInitials } from "@/lib/initials";
 
-/** The display name's first letter when there is one, else the email's. */
-function accountInitial(name: string | null | undefined, email: string) {
-  return (name?.trim() || email.trim()).charAt(0).toUpperCase();
+/** The photo version streams in; until it does, the initials show. */
+function StreamedAvatar({ photo, initials }: { photo: Promise<string | null>; initials: string }) {
+  return <ProfileAvatar version={use(photo)} initials={initials} className="size-full text-[13px]" />;
 }
 
-export function AccountMenu({ email = "", name }: { email?: string; name?: string | null }) {
-  const initial = accountInitial(name, email);
+export function AccountMenu({ email = "", name, photo }: { email?: string; name?: string | null; photo?: Promise<string | null> }) {
+  const initial = accountInitials(name, email);
   const accountLabel = email || "Account";
   const [isSigningOut, startSignOut] = useTransition();
 
@@ -29,8 +31,10 @@ export function AccountMenu({ email = "", name }: { email?: string; name?: strin
   // only ever shoved the page 15px left for as long as the menu was open.
   return <DropdownMenu.Root modal={false}>
     <DropdownMenu.Trigger asChild>
-      <button type="button" aria-label="Open account menu" className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--primary-soft)] font-display text-sm font-semibold text-[var(--primary)] transition-[background-color,box-shadow] duration-200 hover:bg-[color-mix(in_srgb,var(--primary)_22%,transparent)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] data-[state=open]:shadow-[0_0_0_2px_var(--card),0_0_0_4px_var(--primary)] md:size-9">
-        {initial || <UserRound className="size-4" />}
+      <button type="button" aria-label="Open account menu" className="grid size-11 shrink-0 place-items-center rounded-full transition-[filter,box-shadow] duration-200 hover:brightness-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] data-[state=open]:shadow-[0_0_0_2px_var(--card),0_0_0_4px_var(--primary)] md:size-9">
+        {photo
+          ? <Suspense fallback={<ProfileAvatar version={null} initials={initial} className="size-full text-[13px]" />}><StreamedAvatar photo={photo} initials={initial} /></Suspense>
+          : <ProfileAvatar version={null} initials={initial} className="size-full text-[13px]" />}
       </button>
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>

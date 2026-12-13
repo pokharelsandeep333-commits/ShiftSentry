@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { fromZonedTime, toZonedTime } from "date-fns-tz";
-import { DateField, formatDateLabel, shiftCalendarDays } from "@/components/shifts/date-field";
+import { DateField, formatDateLabel, shiftCalendarDays } from "@/components/ui/date-field";
 import { TimeField } from "@/components/shifts/time-field";
 import { formatDurationMinutes, parseDurationToMinutes } from "@/components/shifts/time-parsing";
 import { combineShiftDateAndTime } from "@/lib/shift-date-time";
