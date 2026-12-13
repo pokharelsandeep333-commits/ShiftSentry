@@ -5,14 +5,14 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { BriefcaseBusiness, CalendarDays, ChartNoAxesCombined, ChevronRight, CircleHelp, ClipboardClock, Drama, FileText, Lock, Mail, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Scale, Settings, ShieldCheck, Sun, Wallet, X } from "lucide-react";
+import { BriefcaseBusiness, CalendarDays, ChartNoAxesCombined, ChevronRight, CircleHelp, ClipboardClock, Drama, FileText, Lock, Mail, Menu, Moon, PanelLeftClose, PanelLeftOpen, Scale, Settings, ShieldCheck, Sun, Wallet, X } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { createLocalPreference } from "@/lib/local-preference";
 import { cn, formatMinutes } from "@/lib/utils";
 import { formatElapsed } from "@/lib/shift-timer";
 import { buildWeekMeter, limitPosition, type WeekMeter, type WeekMeterSource } from "@/lib/week-meter";
 import { useLiveWeekJobs } from "@/components/use-live-week";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { AccountMenu } from "@/components/account-menu";
 import { Brand, BrandMark } from "@/components/brand";
 import { LEGAL_CONTACT_EMAIL } from "@/components/legal-page";
@@ -98,8 +98,8 @@ function NavPill({ className }: { className: string }) {
 /**
  * The header's controls share one shape: a 36px circle from md, like the
  * landing bar's, and 44px below it, the touch-target floor. Ghost until
- * hovered. The one filled control is Add shift, and it does not glow: the
- * header sits on every page, so nothing in it should shout.
+ * hovered. Add shift used to be the one filled control here; it moved to the
+ * Shifts page (2026-12-13), so the header holds no actions.
  */
 const headerIconButton = "size-11 shrink-0 rounded-full md:size-9";
 
@@ -476,10 +476,10 @@ function LiveWeekMeter({ source }: { source: WeekMeterSource }) {
 }
 
 /**
- * A running timer, on every page but the shift log (where the clock card and its
- * pinned bar already show it): clock-in lives only on the Shifts page, so
- * without this nothing elsewhere would say the clock is running. Ticks from
- * the meter's `countedAt` so the server and first client render agree.
+ * A running timer, on every page. Clock-in lives at the bottom of the
+ * Overview (`#clock`), usually below the fold, so this is what says the clock
+ * is running and the way back to Stop. Ticks from the meter's `countedAt` so
+ * the server and first client render agree.
  */
 function TimerChip({ weekMeter }: { weekMeter: Promise<WeekMeterSource | null> }) {
   const source = use(weekMeter);
@@ -494,7 +494,7 @@ function TimerChip({ weekMeter }: { weekMeter: Promise<WeekMeterSource | null> }
   if (!source || !timer) return null;
   const job = source.jobs.find((candidate) => candidate.id === timer.jobId);
   const elapsed = now - Date.parse(timer.startedAt);
-  return <Link href="/shifts" aria-label={`On the clock${job ? ` for ${job.name}` : ""}, ${formatMinutes(Math.floor(Math.max(0, elapsed) / 60_000))}. Open shifts.`} className="press flex h-9 min-w-0 shrink-0 items-center gap-2 rounded-full border bg-[var(--card)] px-3 text-xs font-semibold outline-none transition-colors hover:bg-[var(--surface-subtle)] focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]" style={{ "--clock-job": job?.color ?? "var(--primary)" } as React.CSSProperties}>
+  return <Link href="/#clock" aria-label={`On the clock${job ? ` for ${job.name}` : ""}, ${formatMinutes(Math.floor(Math.max(0, elapsed) / 60_000))}. Open the clock.`} className="press flex h-9 min-w-0 shrink-0 items-center gap-2 rounded-full border bg-[var(--card)] px-3 text-xs font-semibold outline-none transition-colors hover:bg-[var(--surface-subtle)] focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]" style={{ "--clock-job": job?.color ?? "var(--primary)" } as React.CSSProperties}>
     <span aria-hidden="true" className="relative flex size-2 shrink-0">
       <span className="absolute inset-0 animate-ping rounded-full bg-[var(--clock-job)] opacity-60" />
       <span className="relative size-2 rounded-full bg-[var(--clock-job)]" />
@@ -511,7 +511,7 @@ function WeekMeterPlaceholder() {
   </span>;
 }
 
-export function AppShell({ children, isAdmin = false, isDemo = false, userEmail, userName, weekMeter }: { children: React.ReactNode; isAdmin?: boolean; isDemo?: boolean; userEmail?: string; userName?: string | null; weekMeter?: Promise<WeekMeterSource | null> }) {
+export function AppShell({ children, isAdmin = false, isDemo = false, userEmail, userName, userPhoto, weekMeter }: { children: React.ReactNode; isAdmin?: boolean; isDemo?: boolean; userEmail?: string; userName?: string | null; userPhoto?: Promise<string | null>; weekMeter?: Promise<WeekMeterSource | null> }) {
   const pathname = usePathname();
   /* Settings opens as a window over the app; its Close returns to the last
      page that was not Settings, recorded here. */
@@ -562,10 +562,9 @@ export function AppShell({ children, isAdmin = false, isDemo = false, userEmail,
         </div>
         {weekMeter && <div className="hidden min-w-0 md:block"><Suspense fallback={<WeekMeterPlaceholder />}><WeekMeterLink weekMeter={weekMeter} /></Suspense></div>}
         <div className="flex min-w-0 flex-none items-center justify-end gap-1 sm:gap-2 md:flex-1 md:basis-0">
-          {weekMeter && pathname !== "/shifts" && <Suspense fallback={null}><TimerChip weekMeter={weekMeter} /></Suspense>}
+          {weekMeter && <Suspense fallback={null}><TimerChip weekMeter={weekMeter} /></Suspense>}
           <ThemeToggle />
-          <Link href="/shifts/new" aria-label="Add shift" className={cn(buttonVariants(), "size-11 rounded-full p-0 shadow-none hover:shadow-none sm:w-auto sm:px-4 md:h-9")}><Plus className="size-4" /><span className="hidden sm:inline">Add shift</span></Link>
-          {!isDemo && <AccountMenu email={userEmail} name={userName} />}
+          {!isDemo && <AccountMenu email={userEmail} name={userName} photo={userPhoto} />}
         </div>
       </div></header>
       <main id="main-content" tabIndex={-1} className="mx-auto max-w-[96rem] p-4 pb-[calc(var(--tab-bar-top)+1.5rem)] outline-none sm:p-6 lg:p-8 lg:pb-12 print:max-w-none print:p-0">{children}</main>

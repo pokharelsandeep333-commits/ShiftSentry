@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Mirrors the page (header, Clock in card, filters, week ledger) so nothing jumps when it arrives. */
+/** Mirrors the page (header with Add shift, filters, week ledger) so nothing jumps when it arrives. */
 export default function Loading() {
   return <div aria-busy="true" aria-live="polite">
     <span className="sr-only">Loading shifts</span>
@@ -9,15 +9,7 @@ export default function Loading() {
         <Skeleton className="h-10 w-40 rounded-2xl" />
         <Skeleton className="mt-3 h-4 w-[28rem] max-w-full" />
       </div>
-    </div>
-    {/* The idle Clock in card (shift-clock.tsx): title and Start shift on one
-        row with the job pills under them on phones, all in one row from sm. */}
-    <div className="mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 sm:flex sm:justify-between sm:gap-5 sm:p-5">
-      <div className="contents sm:flex sm:min-w-0 sm:items-center sm:gap-4">
-        <Skeleton className="col-start-1 row-start-1 h-6 w-20" />
-        <div className="col-span-2 row-start-2 flex flex-wrap gap-2"><Skeleton className="h-9 w-24 rounded-full" /><Skeleton className="h-9 w-28 rounded-full" /></div>
-      </div>
-      <Skeleton className="col-start-2 row-start-1 h-11 w-32 rounded-full sm:h-10" />
+      <Skeleton className="h-11 w-32 shrink-0 rounded-xl" />
     </div>
     <div className="mb-4 flex flex-wrap gap-2 sm:mb-5"><Skeleton className="h-9 w-56 rounded-full" /></div>
 

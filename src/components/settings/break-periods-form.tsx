@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { deleteBreakPeriod, saveBreakPeriod } from "@/app/actions/work";
 import { Button, PendingLabel } from "@/components/ui/button";
+import { DateField } from "@/components/ui/date-field";
 import { SettingsGroup } from "@/components/settings/settings-section";
 import { useSettingsFormDirty } from "@/components/settings/use-settings-form-dirty";
 import type { BreakPeriod, BreakPeriodActionState, BreakPeriodImpact } from "@/lib/break-periods";
@@ -31,13 +32,13 @@ function BreakImpact({ impact, pending }: { impact: BreakPeriodImpact; pending: 
   </div>;
 }
 
-function PeriodEditor({ period, onClose, onSaved }: {
+function PeriodEditor({ period, today, onClose, onSaved }: {
   period?: BreakPeriod;
+  today: string;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const startField = useRef<HTMLInputElement>(null);
-  useEffect(() => { startField.current?.focus(); }, []);
+  const idPrefix = useId();
   const [showImpact, setShowImpact] = useState(false);
   const initial = {
     startDate: period?.start_date ?? "",
@@ -66,12 +67,12 @@ function PeriodEditor({ period, onClose, onSaved }: {
 
   return <form action={action} className="grid gap-3">
     <fieldset disabled={pending} className="grid min-w-0 gap-3 sm:grid-cols-2">
-      <label className="field-label"><span>Start date</span>
-        <input ref={startField} className="field-control" name="startDate" type="date" min="0001-01-01" max="9999-12-31" required value={fields.startDate} onChange={(event) => change("startDate", event.target.value)} />
-      </label>
-      <label className="field-label"><span>End date</span>
-        <input className="field-control" name="endDate" type="date" min={fields.startDate || "0001-01-01"} max="9999-12-31" required value={fields.endDate} onChange={(event) => change("endDate", event.target.value)} />
-      </label>
+      <div className="field-label"><label htmlFor={`${idPrefix}-start`}>Start date</label>
+        <DateField id={`${idPrefix}-start`} name="startDate" required autoFocus value={fields.startDate} onChange={(date) => change("startDate", date)} today={today} ariaLabel="Start date" compactLabel />
+      </div>
+      <div className="field-label"><label htmlFor={`${idPrefix}-end`}>End date</label>
+        <DateField id={`${idPrefix}-end`} name="endDate" required min={fields.startDate || undefined} value={fields.endDate} onChange={(date) => change("endDate", date)} today={today} ariaLabel="End date" compactLabel align="right" />
+      </div>
       <label className="field-label"><span>Weekly cap (hours)</span>
         <input className="field-control" name="weeklyLimitHours" type="number" min="0.01" max="168" step="any" required value={fields.weeklyLimitHours} onChange={(event) => change("weeklyLimitHours", event.target.value)} />
       </label>
@@ -107,7 +108,7 @@ function PeriodRemoval({ period, onClose, onDeleted }: { period: BreakPeriod; on
   </form>;
 }
 
-export function BreakPeriodsForm({ periods, bare = false }: { periods: BreakPeriod[]; /** In its own Settings pane: no rule above, heading for screen readers only. */ bare?: boolean }) {
+export function BreakPeriodsForm({ periods, today, bare = false }: { periods: BreakPeriod[]; /** The viewer's local date, for the pickers' "Today". */ today: string; /** In its own Settings pane: no rule above, heading for screen readers only. */ bare?: boolean }) {
   const [selection, setSelection] = useState<{ id: string; mode: "edit" | "delete" } | "add" | null>(null);
   const [status, setStatus] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
@@ -144,12 +145,12 @@ export function BreakPeriodsForm({ periods, bare = false }: { periods: BreakPeri
         </div>
         {selection && selection !== "add" && selection.id === period.id && (
           selection.mode === "edit"
-            ? <PeriodEditor period={period} onClose={close} onSaved={() => finish("Break period saved.")} />
+            ? <PeriodEditor period={period} today={today} onClose={close} onSaved={() => finish("Break period saved.")} />
             : <PeriodRemoval period={period} onClose={close} onDeleted={() => finish("Break period deleted.")} />
         )}
       </li>)}
     </ul>}
-    {selection === "add" && <PeriodEditor onClose={close} onSaved={() => finish("Break period added.")} />}
+    {selection === "add" && <PeriodEditor today={today} onClose={close} onSaved={() => finish("Break period added.")} />}
     {selection === null && <div><Button ref={addButton} type="button" variant="outline" onClick={(event) => select("add", event.currentTarget)}>Add break period</Button></div>}
     {status && <p role="status" className="text-sm text-[var(--muted-foreground)]">{status}</p>}
   </SettingsGroup>;

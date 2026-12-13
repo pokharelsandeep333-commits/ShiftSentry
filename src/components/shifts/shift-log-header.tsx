@@ -1,9 +1,8 @@
-import type { ReactNode } from "react";
 import Link from "next/link";
-import { TriangleAlert } from "lucide-react";
+import { Plus, TriangleAlert } from "lucide-react";
 import { formatInTimeZone } from "date-fns-tz";
 import { PageHeader } from "@/components/page-header";
-import { ExpandAllWeeks } from "@/components/shifts/week-disclosure";
+import { buttonVariants } from "@/components/ui/button";
 import { isFiltered, shiftLogHref, type ShiftFilters, type ShiftShow } from "@/lib/shift-log";
 import type { SyncIssue } from "@/lib/google-sync-plan";
 import { cn } from "@/lib/utils";
@@ -22,19 +21,20 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
 }
 
 /**
- * The log's heading and the filters. Add shift is the header's "+" (labelled
- * from sm); the page no longer repeats it on a phone, where it cost a row. Filters are links
+ * The log's heading, with Add shift beside it, and the filters. Add shift
+ * lives here rather than in the shell header (owner's call, 2026-12-13), and
+ * there is no Expand all (same day): each week opens on its own. Filters are links
  * that rewrite the address (`?show=`, `?job=`), so a filtered view survives a
  * refresh, a delete (which carries them back) and the back button. The job
  * chips are the active jobs, in their colours.
  */
-export function ShiftLogHeader({ weeks, filters, jobs, openableWeeks, clock }: { weeks: number; filters: ShiftFilters; jobs: { id: string; name: string; color: string }[]; openableWeeks: { key: string; defaultOpen: boolean }[]; clock?: ReactNode }) {
+export function ShiftLogHeader({ weeks, filters, jobs }: { weeks: number; filters: ShiftFilters; jobs: { id: string; name: string; color: string }[] }) {
   return <>
     <PageHeader
       title="Shifts"
       description="Everything you have worked or scheduled, week by week. Open a shift to change it."
+      actions={<Link href="/shifts/new" className={buttonVariants()}><Plus className="size-4" aria-hidden="true" />Add shift</Link>}
     />
-    {clock}
     {/* Wraps at every width: the sideways scroller it used on phones hid
         every job past the first one or two (owner's call, 2026-11-22). The
         divider only shows from sm, where the row rarely wraps. */}
@@ -50,10 +50,9 @@ export function ShiftLogHeader({ weeks, filters, jobs, openableWeeks, clock }: {
           <span className="truncate">{job.name}</span>
         </Chip>)}
       </>}
-      <span className="ml-auto flex shrink-0 items-center gap-1">
-        {isFiltered(filters) && <Link href={shiftLogHref(weeks, { show: "all", job: "" })} scroll={false} className="inline-flex min-h-9 items-center rounded-full px-3 text-xs font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Clear filters</Link>}
-        <ExpandAllWeeks weeks={openableWeeks} />
-      </span>
+      {isFiltered(filters) && <span className="ml-auto flex shrink-0 items-center gap-1">
+        <Link href={shiftLogHref(weeks, { show: "all", job: "" })} scroll={false} className="inline-flex min-h-9 items-center rounded-full px-3 text-xs font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Clear filters</Link>
+      </span>}
     </nav>}
   </>;
 }

@@ -15,6 +15,7 @@ test("every published version stays readable, and the current one is the default
   assert.equal(legalDocuments("2026-10-11.1")?.version, "2026-10-11.1");
   assert.equal(legalDocuments("2026-11-02.1")?.version, "2026-11-02.1");
   assert.equal(legalDocuments("2026-11-17.1")?.version, "2026-11-17.1");
+  assert.equal(legalDocuments("2026-11-23.1")?.version, "2026-11-23.1");
   assert.equal(legalDocuments("2099-01-01.1"), null);
   assert.match(legalDocuments("2026-10-11.1")!.privacy.sections.map((s) => s.paragraphs?.join(" ")).join(" "), /Amazon Web Services hosts the application/);
   assert.doesNotMatch(JSON.stringify(legalDocuments()), /Amazon Web Services/);
@@ -26,6 +27,14 @@ test("the storage policy names the session-storage key and the colour theme", ()
   assert.match(preferences, /session storage/);
   assert.match(preferences, /colour theme/);
   assert.doesNotMatch(preferences, /dismissed help/);
+});
+
+test("the privacy policy discloses the optional profile photo and its processing", () => {
+  const collected = legalDocuments()!.privacy.sections.find((section) => section.title === "Information we collect")!.items!.join(" ");
+  assert.match(collected, /profile photo/);
+  assert.match(collected, /removes location/);
+  assert.match(collected, /not to other users/);
+  assert.doesNotMatch(JSON.stringify(legalDocuments("2026-11-23.1")!.privacy), /profile photo/);
 });
 
 test("agreement redirects preserve deep links but refuse external URLs and loops", () => {

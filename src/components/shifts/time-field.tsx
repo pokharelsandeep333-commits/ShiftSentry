@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import { ChevronDown, Clock3 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDismissable } from "@/components/ui/use-dismissable";
+import { usePopoverPlacement } from "@/components/ui/popover-position";
 import { TimeWheel } from "@/components/shifts/time-wheel";
 import { formatTimeOfDay, parseTimeOfDay } from "@/components/shifts/time-parsing";
 
@@ -36,6 +37,13 @@ export function TimeField({ id, value, onChange, fallback, ariaLabel, describedB
   }, []);
 
   useDismissable(open, rootRef, dismiss);
+  // Floats over the form like the calendar does (same placement), instead of
+  // opening in the flow and pushing the fields below it down the page.
+  // Left-aligned to the time field, so with the calendar open beside it (the
+  // date field's panel opens rightward from the date column) the two sit side
+  // by side rather than overlapping. clampToViewport pulls it back in at a
+  // narrow width.
+  const attachPanel = usePopoverPlacement(open);
 
   function commitTypedValue() {
     if (draft === null) return;
@@ -55,7 +63,7 @@ export function TimeField({ id, value, onChange, fallback, ariaLabel, describedB
   // Commit when focus leaves the whole field, not just the input: tabbing from
   // the input lands on the picker button first, and a typed time must not be
   // left on screen while the form still holds the old one.
-  return <div ref={rootRef} className="shift-time-field" onBlur={() => requestAnimationFrame(() => {
+  return <div ref={rootRef} data-picker="" className="shift-time-field" onBlur={() => requestAnimationFrame(() => {
     if (rootRef.current?.contains(document.activeElement)) return;
     commitTypedValue();
   })}>
@@ -99,6 +107,9 @@ export function TimeField({ id, value, onChange, fallback, ariaLabel, describedB
         <ChevronDown className={cn("size-4 transition-transform duration-200", open && "rotate-180")} />
       </button>
     </div>
-    {open && <TimeWheel value={wheelValue || fallback} onChange={(time) => { setDraft(null); onChange(time); }} label={ariaLabel} onDone={() => dismiss(true)} />}
+    {/* The calendar's panel exactly (DateField): width, white card, border, corners, padding, shadow. The extra 1px at the foot makes it the calendar's height to the pixel. */}
+    {open && <div ref={attachPanel} className="absolute left-0 z-50 w-[min(21rem,calc(100vw-2rem))] rounded-2xl border border-[color-mix(in_srgb,var(--primary)_24%,var(--border))] bg-[var(--card)] p-3 pb-[13px] shadow-2xl shadow-black/20 sm:w-72">
+      <TimeWheel value={wheelValue || fallback} onChange={(time) => { setDraft(null); onChange(time); }} label={ariaLabel} />
+    </div>}
   </div>;
 }
