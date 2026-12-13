@@ -7,7 +7,7 @@ import type { LinkedShift, SyncJob } from "../google-sync-plan";
 
 const now = new Date("2026-10-01T00:00:00Z");
 const range = { timeMin: now.toISOString(), timeMax: "2026-11-01T00:00:00Z" };
-const job: SyncJob = { id: "job", name: "Campus desk", keyword: null, calendarId: "primary", sync: true, ignored: [] };
+const job: SyncJob = { id: "job", name: "Campus desk", keyword: null, calendarId: "primary", wholeCalendar: false, sync: true, ignored: [] };
 const linked = (id: number, adopted = false): LinkedShift => ({
   id: String(id), jobId: job.id, startsAt: "2026-10-02T12:00:00Z", endsAt: "2026-10-02T13:00:00Z",
   calendarId: "primary", eventId: String(id), adopted,

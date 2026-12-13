@@ -23,11 +23,22 @@ test("rejects shifts whose end is not after the start", () => {
 
 test("job Google settings: keyword trimmed and optional, calendar optional, sync is a checkbox", () => {
   const parsed = jobGoogleSettingsSchema.parse({ jobId: "5b7e0d52-6a4e-4b8e-9d1a-2f3c4d5e6f70", keyword: "  Campus  ", calendarId: "", sync: "on" });
-  assert.deepEqual(parsed, { jobId: "5b7e0d52-6a4e-4b8e-9d1a-2f3c4d5e6f70", keyword: "Campus", calendarId: null, sync: true });
+  assert.deepEqual(parsed, { jobId: "5b7e0d52-6a4e-4b8e-9d1a-2f3c4d5e6f70", keyword: "Campus", calendarId: null, wholeCalendar: false, sync: true });
   const blank = jobGoogleSettingsSchema.parse({ jobId: "5b7e0d52-6a4e-4b8e-9d1a-2f3c4d5e6f70", keyword: "   ", calendarId: "work@group.calendar.google.com", sync: null });
   assert.deepEqual([blank.keyword, blank.calendarId, blank.sync], [null, "work@group.calendar.google.com", false]);
   assert.equal(jobGoogleSettingsSchema.safeParse({ jobId: "5b7e0d52-6a4e-4b8e-9d1a-2f3c4d5e6f70", keyword: "k".repeat(81), calendarId: "", sync: null }).success, false);
   assert.equal(jobGoogleSettingsSchema.safeParse({ jobId: "not-a-uuid", keyword: "", calendarId: "", sync: null }).success, false);
+});
+
+test("job Google settings: taking a whole calendar needs one named calendar, never the primary", () => {
+  const id = "5b7e0d52-6a4e-4b8e-9d1a-2f3c4d5e6f70";
+  const whole = jobGoogleSettingsSchema.parse({ jobId: id, keyword: "", calendarId: "sling@import.calendar.google.com", wholeCalendar: "on", sync: "on" });
+  assert.deepEqual([whole.calendarId, whole.wholeCalendar, whole.keyword], ["sling@import.calendar.google.com", true, null]);
+  for (const calendarId of ["", "primary"]) {
+    const refused = jobGoogleSettingsSchema.safeParse({ jobId: id, keyword: "", calendarId, wholeCalendar: "on", sync: null });
+    assert.equal(refused.success, false);
+    assert.deepEqual(refused.error?.issues.map((issue) => issue.path[0]), ["wholeCalendar"]);
+  }
 });
 
 test("pay schedule form: maps each frequency onto exactly the columns its shape allows", () => {

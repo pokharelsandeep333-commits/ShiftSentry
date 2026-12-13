@@ -63,6 +63,11 @@ begin
   if exported->'profilePhoto'->>'image_base64' is distinct from encode(webp, 'base64') or exported->'profilePhoto'->>'content_type' <> 'image/webp' then
     raise exception 'the account export omits the photo: %', exported->'profilePhoto';
   end if;
+  -- This migration redefines the whole export; it must keep every column the
+  -- one before it added (20261211120000 added google_whole_calendar).
+  if position('google_whole_calendar' in pg_get_functiondef('public.export_account_data()'::regprocedure)) = 0 then
+    raise exception 'the export lost jobs.google_whole_calendar';
+  end if;
 
   -- ---- Bob sees nothing, changes nothing, and cannot plant one for Alice -----
   perform set_config('request.jwt.claim.sub', bob::text, true);
