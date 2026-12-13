@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState, type CSSProperties } from "react";
+import { useActionState, useId, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { Check, Plus } from "lucide-react";
 import { addJobDeduction, createJob, updateJobDetails } from "@/app/actions/work";
@@ -8,6 +8,7 @@ import { emptyFormState, type FieldErrors } from "@/lib/form-state";
 import { Button, PendingLabel } from "@/components/ui/button";
 import { FormError, fieldA11y } from "@/components/ui/field-error";
 import { useActionForm } from "@/components/ui/use-action-form";
+import { AutoSaveStatus, PICK_DELAY_MS, autoSaveDelayFor, useAutoSave } from "@/components/ui/use-auto-save";
 import { textOn } from "@/components/calendar/item-style";
 import { JOB_COLORS, JOB_COLOR_NAMES } from "@/components/jobs/job-colors";
 import { PayScheduleFields } from "@/components/jobs/pay-schedule-fields";
@@ -78,7 +79,7 @@ type JobFieldValues = { name: string; color: string; hourlyRate: string; taxRate
  * tax rate is checked against the deductions). The input names are the
  * actions' contract, and the keys of `errors`.
  */
-function JobFields({ prefix, values, today, isNew, errors }: { prefix: string; values: JobFieldValues; today: string; isNew: boolean; errors: FieldErrors }) {
+function JobFields({ prefix, values, today, isNew, errors, onEdit }: { prefix: string; values: JobFieldValues; today: string; isNew: boolean; errors: FieldErrors; onEdit?: () => void }) {
   const fieldId = (field: string) => `${prefix}-${field}`;
   const errorId = (field: string) => `${prefix}-${field}-error`;
   const hintId = (field: string) => `${prefix}-${field}-hint`;
@@ -111,7 +112,7 @@ function JobFields({ prefix, values, today, isNew, errors }: { prefix: string; v
       </div>
     </SettingRow>
 
-    <PayScheduleFields schedule={values.paySchedule} today={today} errors={errors} />
+    <PayScheduleFields schedule={values.paySchedule} today={today} errors={errors} onEdit={onEdit} />
   </div>;
 }
 
@@ -130,17 +131,23 @@ export function CreateJobForm({ today, defaultColor = JOB_COLORS[0] }: { today: 
 
 type JobDetailsFormProps = { id: string; name: string; hourlyRateCents: number; taxRateBasisPoints: number; color: string; weeklyLimitMinutes: number | null; paySchedule: PaySchedule | null; today: string };
 
+/**
+ * An existing job's details. No Save button: any change saves on its own
+ * (`useAutoSave`), typing after a pause or when the field is left. Each save
+ * sends the whole form, read from the page, because `updateJobDetails`
+ * validates the fields together. The values are uncontrolled and the props
+ * only seed them, so a save landing mid-edit never overwrites what is typed.
+ */
 export function JobDetailsForm({ id, name, hourlyRateCents, taxRateBasisPoints, color, weeklyLimitMinutes, paySchedule, today }: JobDetailsFormProps) {
-  const [state, formAction, pending] = useActionState(updateJobDetails, emptyFormState);
-  const onSubmit = useActionForm(formAction, state);
+  const formRef = useRef<HTMLFormElement>(null);
+  const { state, pending, queued, schedule, flush } = useAutoSave(updateJobDetails, () => (formRef.current ? new FormData(formRef.current) : null));
+  const [initialValues] = useState<JobFieldValues>(() => ({ name, color, hourlyRate: (hourlyRateCents / 100).toFixed(2), taxRate: (taxRateBasisPoints / 100).toFixed(2), weeklyLimitHours: weeklyLimitMinutes ? String(weeklyLimitMinutes / 60) : "", paySchedule }));
 
-  return <form action={formAction} onSubmit={onSubmit} className="grid gap-5">
+  return <form ref={formRef} onSubmit={(event) => { event.preventDefault(); flush(); }} onChange={(event) => schedule(autoSaveDelayFor(event.target))} onBlur={flush} className="grid gap-5">
     <input type="hidden" name="id" value={id} />
-    <JobFields prefix={`job-${id}`} today={today} isNew={false} errors={state.fieldErrors ?? {}} values={{ name, color, hourlyRate: (hourlyRateCents / 100).toFixed(2), taxRate: (taxRateBasisPoints / 100).toFixed(2), weeklyLimitHours: weeklyLimitMinutes ? String(weeklyLimitMinutes / 60) : "", paySchedule }} />
+    <JobFields prefix={`job-${id}`} today={today} isNew={false} errors={state.fieldErrors ?? {}} values={initialValues} onEdit={() => schedule(PICK_DELAY_MS)} />
     <FormError message={state.message} />
-    <FormFooter>
-      <Button type="submit" disabled={pending}><PendingLabel pending={pending} label="Save changes" pendingLabel="Saving…" /></Button>
-    </FormFooter>
+    <AutoSaveStatus state={state} pending={pending} queued={queued} />
   </form>;
 }
 

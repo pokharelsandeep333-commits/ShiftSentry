@@ -1,10 +1,12 @@
 import { Suspense, type ReactNode } from "react";
+import { formatInTimeZone } from "date-fns-tz";
 import { SavedToast } from "@/components/saved-toast";
 import { AccountLinks } from "@/components/settings/account-links";
 import { BreakPeriodsForm } from "@/components/settings/break-periods-form";
 import { GoogleCalendarCard, GoogleCalendarCardSkeleton } from "@/components/settings/google-calendar-card";
 import { SETTINGS_SECTIONS, type SettingsSectionId } from "@/components/settings/sections";
 import { SettingsForm } from "@/components/settings/settings-form";
+import { getProfilePhotoVersion } from "@/lib/profile-photo-server";
 import { SettingsDialog } from "@/components/settings/settings-dialog";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { AccentChoice } from "@/components/settings/accent-choice";
@@ -46,11 +48,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const savedMessage = typeof saved === "string" ? SAVED_MESSAGES[saved] : undefined;
   const googleProblem = typeof google === "string" ? GOOGLE_PROBLEMS[google] : undefined;
   const googleOn = isGoogleCalendarEnabled();
-  const periods = await loadBreakPeriods(profile.id);
+  const [periods, photoVersion] = await Promise.all([loadBreakPeriods(profile.id), getProfilePhotoVersion()]);
   /* Return to the relevant pane after saving or coming back from Google. */
   const initial: SettingsSectionId | null = googleOn && (googleProblem || (typeof saved === "string" && saved.startsWith("google")))
     ? "google-calendar"
-    : saved === "1" ? "week" : null;
+    : null;
 
   const content: Record<SettingsSectionId, ReactNode> = {
     week: <SettingsSection plain id="week" title="Profile and week" description="Your name, and how your week and its limit are counted.">
@@ -61,11 +63,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         timeZones={timeZoneOptions(profile.time_zone)}
         weekStartsOn={profile.week_starts_on}
         globalWeeklyLimitMinutes={profile.global_weekly_limit_minutes}
-        profileSaved={saved === "1"}
+        photoVersion={photoVersion}
       />
     </SettingsSection>,
     "break-periods": <SettingsSection plain id="break-periods" title="Break periods" description="When the first day of your workweek falls within these dates, the break cap applies for the whole week. Both dates count. Per-job limits still apply.">
-      {periods ? <BreakPeriodsForm periods={periods} bare /> : <p role="alert" className="text-sm text-[var(--danger)]">Couldn&apos;t load break periods. Refresh to try again.</p>}
+      {periods ? <BreakPeriodsForm periods={periods} today={formatInTimeZone(new Date(), profile.time_zone, "yyyy-MM-dd")} bare /> : <p role="alert" className="text-sm text-[var(--danger)]">Couldn&apos;t load break periods. Refresh to try again.</p>}
     </SettingsSection>,
     "google-calendar": <Suspense fallback={<GoogleCalendarCardSkeleton plain />}><GoogleCalendarCard userId={profile.id} plain /></Suspense>,
     appearance: <SettingsSection plain id="appearance" title="Appearance" description="How ShiftSentry looks on this device. The moon and sun in the header switch light and dark too.">
