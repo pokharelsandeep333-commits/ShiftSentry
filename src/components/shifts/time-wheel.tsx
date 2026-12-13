@@ -1,15 +1,28 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { Check } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { stepQuarter } from "@/lib/shift-date-time";
 import { cn } from "@/lib/utils";
 
-/** Row height in px. Kept in JS because every scroll offset is derived from it. */
-const ROW_HEIGHT = 36;
+/**
+ * Row height in px. Kept in JS because every scroll offset is derived from it.
+ * Five 44px rows under the calendar-style chips, header and column labels
+ * make the open panel the calendar's height, so the two pickers match
+ * (owner's call, 2026-12-13). There is no Done button: every scroll, chip and
+ * arrow already sets the time, and a press outside closes the panel.
+ */
+const ROW_HEIGHT = 44;
 /** Odd, so exactly one row sits under the selection bar. */
 const VISIBLE_ROWS = 5;
-const PAD_ROWS = (VISIBLE_ROWS - 1) / 2;
+/**
+ * Rows shown above and below the selected one: the same number on each side
+ * (owner's call, 2026-12-13, after trying the bar one row above the middle of
+ * seven, which read as lopsided). Five rows keep it as high as he wanted.
+ */
+const ROWS_ABOVE = (VISIBLE_ROWS - 1) / 2;
+const ROWS_BELOW = VISIBLE_ROWS - 1 - ROWS_ABOVE;
 /** A looping wheel renders its items this many times and recentres once motion stops. */
 const REPEATS = 5;
 /** Rows further than this from the centre are behind the mask, so they are not styled. */
@@ -20,6 +33,9 @@ const SETTLE_MS = 120;
 const HOURS = Array.from({ length: 12 }, (_, index) => String(index + 1));
 const MINUTES = Array.from({ length: 60 }, (_, index) => String(index).padStart(2, "0"));
 const MERIDIEMS = ["AM", "PM"];
+/** The calendar has Today / Yesterday / Tomorrow; the wheel has the usual shift edges. */
+const QUICK_TIMES = [{ label: "9 AM", value: "09:00" }, { label: "Noon", value: "12:00" }, { label: "5 PM", value: "17:00" }];
+
 
 function pad(value: number) {
   return String(value).padStart(2, "0");
@@ -171,18 +187,19 @@ function Wheel({ items, value, onChange, label, loop = false, className }: Wheel
     onClick={handleClick}
     className={cn(
       "relative z-10 snap-y snap-mandatory overflow-y-auto overscroll-contain outline-none [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-      "[mask-image:linear-gradient(to_bottom,transparent,black_26%,black_74%,transparent)]",
+      "[mask-image:linear-gradient(to_bottom,transparent,black_24%,black_76%,transparent)]",
       "focus-visible:ring-2 focus-visible:ring-[var(--primary)] rounded-xl",
       className,
     )}
-    style={{ height: VISIBLE_ROWS * ROW_HEIGHT }}
+    // Rows snap by their top edge to the selection line, ROWS_ABOVE rows down.
+    style={{ height: VISIBLE_ROWS * ROW_HEIGHT, scrollPaddingTop: ROWS_ABOVE * ROW_HEIGHT }}
   >
-    <div ref={rowsRef} style={{ paddingTop: PAD_ROWS * ROW_HEIGHT, paddingBottom: PAD_ROWS * ROW_HEIGHT }}>
+    <div ref={rowsRef} style={{ paddingTop: ROWS_ABOVE * ROW_HEIGHT, paddingBottom: ROWS_BELOW * ROW_HEIGHT }}>
       {rendered.map((item, index) => <div
         key={`${item}-${index}`}
         data-item={item}
         aria-hidden="true"
-        className="grid snap-center cursor-pointer place-items-center text-[0.95rem] font-semibold tabular-nums transition-[color] duration-150"
+        className="grid snap-start cursor-pointer place-items-center text-sm font-semibold tabular-nums transition-[color] duration-150"
         style={{ height: ROW_HEIGHT }}
       >
         {item}
@@ -196,11 +213,9 @@ type TimeWheelProps = {
   value: string;
   onChange: (time: string) => void;
   label: string;
-  /** Dismisses the wheel. Every scroll already committed, so this only closes. */
-  onDone?: () => void;
 };
 
-export function TimeWheel({ value, onChange, label, onDone }: TimeWheelProps) {
+export function TimeWheel({ value, onChange, label }: TimeWheelProps) {
   const [hours, minutes] = value.split(":").map(Number);
   const hour = String(hours % 12 || 12);
   const minute = pad(minutes);
@@ -211,17 +226,28 @@ export function TimeWheel({ value, onChange, label, onDone }: TimeWheelProps) {
     onChange(`${pad(hour24)}:${nextMinute}`);
   }
 
-  return <div className="mt-2 rounded-2xl border border-[color-mix(in_srgb,var(--primary)_18%,var(--border))] bg-[var(--surface-subtle)] px-2 pt-1">
-    <div role="group" aria-label={label} className="relative">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 rounded-xl bg-[var(--primary-soft)]" style={{ height: ROW_HEIGHT }} />
+  // No frame of its own: TimeField draws the white card around it. Laid out
+  // like the calendar (DateField) so the two read as one set: quick chips,
+  // a header with arrows, column labels, then the wheel.
+  return <div>
+    <div className="flex gap-1.5 pb-3">
+      {QUICK_TIMES.map((chip) => <Button key={chip.value} type="button" size="sm" variant={value === chip.value ? "default" : "outline"} className="flex-1" onClick={() => onChange(chip.value)}>{chip.label}</Button>)}
+    </div>
+    <div className="flex items-center justify-between gap-2 border-t pt-3">
+      <Button type="button" variant="ghost" size="icon" aria-label="15 minutes earlier" className="size-11 sm:size-8" onClick={() => onChange(stepQuarter(value, -1))}><ChevronLeft className="size-4" /></Button>
+      <p aria-live="polite" className="text-sm font-semibold tabular-nums">{hour}:{minute} {meridiem}</p>
+      <Button type="button" variant="ghost" size="icon" aria-label="15 minutes later" className="size-11 sm:size-8" onClick={() => onChange(stepQuarter(value, 1))}><ChevronRight className="size-4" /></Button>
+    </div>
+    <div aria-hidden="true" className="mt-2 grid grid-cols-3 gap-1 text-center text-xs font-medium text-[var(--muted-foreground)]"><span className="py-1">Hour</span><span className="py-1">Minute</span><span className="py-1">AM / PM</span></div>
+    {/* mt-2 on the labels matches the calendar's weekday row to the pixel; the
+        4px the five 44px rows leave over sit under the wheel instead. */}
+    <div role="group" aria-label={label} className="relative mb-1">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 rounded-lg bg-[var(--primary-soft)]" style={{ top: ROWS_ABOVE * ROW_HEIGHT, height: ROW_HEIGHT }} />
       <div className="relative grid grid-cols-[1fr_1fr_1fr] gap-1">
         <Wheel items={HOURS} value={hour} onChange={(next) => emit(next, minute, meridiem)} label={`${label} hour`} loop />
         <Wheel items={MINUTES} value={minute} onChange={(next) => emit(hour, next, meridiem)} label={`${label} minute`} loop />
         <Wheel items={MERIDIEMS} value={meridiem} onChange={(next) => emit(hour, minute, next)} label={`${label} AM or PM`} />
       </div>
     </div>
-    {onDone && <div className="mt-1 flex justify-end border-t border-[color-mix(in_srgb,var(--border)_75%,transparent)] py-2">
-      <Button type="button" size="sm" onClick={onDone}><Check className="size-3.5" />Done</Button>
-    </div>}
   </div>;
 }

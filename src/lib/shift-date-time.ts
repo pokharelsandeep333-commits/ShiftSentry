@@ -132,3 +132,21 @@ export function addMinutesToLocalDateTime(value: string, minutes: number) {
 export function synchronizedEndDate(startDate: string, endDateFollowsStart: boolean) {
   return endDateFollowsStart && formatShiftDateOnly(startDate) ? startDate : null;
 }
+
+const QUARTER_MINUTES = 15;
+const DAY_MINUTES = 24 * 60;
+
+/**
+ * The previous or next quarter hour of an "HH:mm" time, wrapping round
+ * midnight: 10:57 steps to 10:45 or 11:00, and 10:45 to 10:30 or 11:00. The
+ * time wheel's arrows use it.
+ */
+export function stepQuarter(value: string, direction: -1 | 1) {
+  const [hours, minutes] = value.split(":").map(Number);
+  const total = hours * 60 + minutes;
+  const next = direction === 1
+    ? Math.floor(total / QUARTER_MINUTES) * QUARTER_MINUTES + QUARTER_MINUTES
+    : Math.ceil(total / QUARTER_MINUTES) * QUARTER_MINUTES - QUARTER_MINUTES;
+  const wrapped = ((next % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
+  return `${String(Math.floor(wrapped / 60)).padStart(2, "0")}:${String(wrapped % 60).padStart(2, "0")}`;
+}

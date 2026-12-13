@@ -9,6 +9,7 @@ import { getConnectionSummary } from "@/lib/google/connection";
 import { hasSyncingJob } from "@/lib/google/shift-sync";
 import { GoogleSyncTrigger } from "@/components/google-sync-trigger";
 import { getRunningTimer } from "@/lib/shift-timer-server";
+import { suggestedClockJob } from "@/lib/shift-timer";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 export const dynamic = "force-dynamic";
@@ -16,12 +17,16 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   if (!isSupabaseConfigured()) return <DashboardView data={demoDashboardFor(new Date())} />;
   const profile = await requireUser();
-  // The clock-in card lives on /shifts only; the overview still reads the
-  // running timer so the cap card counts its minutes as they tick.
+  // The running timer feeds both the cap card (counted as it ticks) and the
+  // Clock in card at the bottom of the page.
   // Whether a job syncs is read beside the connection rather than after it:
   // a cheap head-only count, and one round trip fewer on every visit.
   const google = isGoogleCalendarEnabled();
   const [data, connection, timer, anySyncing] = await Promise.all([getDashboardData(profile), google ? getConnectionSummary(profile.id) : null, getRunningTimer(profile.id), google ? hasSyncingJob(profile.id) : false]);
   const syncing = connection?.status === "active" && anySyncing;
-  return <>{syncing && <GoogleSyncTrigger />}<DashboardView data={data} timer={timer} /></>;
+  // The idle card starts on the job of a shift under way or about to start.
+  // This week's shifts are already in hand, so no extra query.
+  const weekShifts = data.weekDays.flatMap((day) => day.shifts).map((shift) => ({ id: shift.id, jobId: shift.jobId, startsAt: new Date(shift.startsAt), endsAt: new Date(shift.endsAt) }));
+  const clock = { timer, initialJobId: suggestedClockJob(weekShifts, new Date(data.snapshotAt)) };
+  return <>{syncing && <GoogleSyncTrigger />}<DashboardView data={data} timer={timer} clock={clock} /></>;
 }

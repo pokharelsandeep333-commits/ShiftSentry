@@ -4,6 +4,7 @@ import { AppShell } from "@/components/app-shell";
 import { requireUser } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getWeekMeter } from "@/lib/dashboard";
+import { getProfilePhotoVersion } from "@/lib/profile-photo-server";
 import { demoDashboardFor } from "@/lib/dashboard-demo";
 
 /**
@@ -26,9 +27,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // Not awaited: the header meter streams in behind its own Suspense boundary,
   // so no page waits on it. A revalidating Server Action refreshes every
   // dynamic segment, this layout included, so the meter follows each save.
+  // The avatar's photo version streams the same way (initials until it lands).
   // The admin announcement streams the same way, above the page body and
   // outside the page template, so it does not slide with page changes.
-  return <AppShell isAdmin={profile.role === "ADMIN"} userEmail={profile.email} userName={profile.display_name} weekMeter={getWeekMeter(profile)}>
+  return <AppShell isAdmin={profile.role === "ADMIN"} userEmail={profile.email} userName={profile.display_name} userPhoto={getProfilePhotoVersion()} weekMeter={getWeekMeter(profile)}>
     <Suspense fallback={null}><AnnouncementSlot /></Suspense>
     {children}
   </AppShell>;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addMinutesToLocalDateTime, addWeeksToLocalDateTime, combineShiftDateAndTime, formatShiftDateAndTime, formatShiftDateOnly, parseShiftDateTimeInput, synchronizedEndDate } from "./shift-date-time";
+import { addMinutesToLocalDateTime, addWeeksToLocalDateTime, combineShiftDateAndTime, formatShiftDateAndTime, formatShiftDateOnly, parseShiftDateTimeInput, stepQuarter, synchronizedEndDate } from "./shift-date-time";
 
 test("parses compact shift date and time input", () => {
   assert.deepEqual(parseShiftDateTimeInput("8252026300pm"), {
@@ -64,4 +64,14 @@ test("rejects unparseable or non-integer minute offsets", () => {
   assert.equal(addMinutesToLocalDateTime("", 30), "");
   assert.equal(addMinutesToLocalDateTime("2026-08-25T25:00", 30), "");
   assert.equal(addMinutesToLocalDateTime("2026-08-25T15:00", 0.5), "");
+});
+
+test("quarter-hour steps snap to the grid and wrap round midnight", () => {
+  assert.equal(stepQuarter("10:57", 1), "11:00");
+  assert.equal(stepQuarter("10:57", -1), "10:45");
+  assert.equal(stepQuarter("10:45", 1), "11:00");
+  assert.equal(stepQuarter("10:45", -1), "10:30");
+  assert.equal(stepQuarter("23:50", 1), "00:00");
+  assert.equal(stepQuarter("00:00", -1), "23:45");
+  assert.equal(stepQuarter("00:05", -1), "00:00");
 });

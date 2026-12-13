@@ -10,6 +10,7 @@ const PAIRS = [
   ["2026-11-02.1", "20261102120000_legal_hosting_update.sql"],
   ["2026-11-17.1", "20261118045051_break_period_weekly_caps.sql"],
   ["2026-11-23.1", "20261123120000_legal_storage_keys.sql"],
+  ["2026-12-13.1", "20261213120000_profile_photos.sql"],
 ];
 const start = "-- BEGIN LEGAL SNAPSHOT";
 const end = "-- END LEGAL SNAPSHOT";

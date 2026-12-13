@@ -717,6 +717,38 @@ export type Database = {
           },
         ];
       };
+      profile_photos: {
+        Row: {
+          content_type: string;
+          created_at: string;
+          image: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          content_type?: string;
+          created_at?: string;
+          image: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          content_type?: string;
+          created_at?: string;
+          image?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "profile_photos_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: true;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       profiles: {
         Row: {
           deletion_pending_at: string | null;

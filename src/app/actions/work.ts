@@ -450,13 +450,14 @@ export async function createJob(_previousState: FormActionState, formData: FormD
   revalidatePath("/"); revalidatePath("/jobs"); redirect(`/jobs/${createdId}?saved=job-created`);
 }
 
-export async function updateJobDetails(_previousState: FormActionState, formData: FormData): Promise<FormActionState> {
+/** Saves a job's details. Answers with state, not a redirect: the job page saves on every change (JobDetailsForm). */
+export async function updateJobDetails(_previousState: SavedFormState, formData: FormData): Promise<SavedFormState> {
   const profile = await requireUser();
   const jobId = resourceIdSchema.safeParse(formData.get("id"));
-  if (!jobId.success) return { message: "Invalid resource identifier." };
+  if (!jobId.success) return { message: "Invalid resource identifier.", savedAt: null };
   const id = jobId.data;
   const input = readJobForm(formData);
-  if (!input.ok) return rejected(input);
+  if (!input.ok) return { ...rejected(input), savedAt: null };
   const job = input.data;
   let rateTooHigh = false;
   const problem = await attempt(async () => {
@@ -470,10 +471,11 @@ export async function updateJobDetails(_previousState: FormActionState, formData
     const { error } = await supabase.from("jobs").update({ name: job.name, color: job.color, weekly_limit_minutes: job.weeklyLimitMinutes, hourly_rate_cents: job.hourlyRateCents, tax_rate_basis_points: job.taxRateBasisPoints, ...job.schedule }).eq("id", id).eq("user_id", profile.id);
     if (error) fail("Unable to update job details. Please try again.");
   });
-  if (problem) return { message: problem };
+  if (problem) return { message: problem, savedAt: null };
   // The tax rate is the field typed here; the deductions it meets are listed on the same page.
-  if (rateTooHigh) return { message: "", fieldErrors: { taxRate: COMBINED_RATE_MESSAGE } };
-  revalidatePath("/"); revalidatePath("/jobs"); revalidatePath(`/jobs/${id}`); redirect(`/jobs/${id}?saved=job-updated`);
+  if (rateTooHigh) return { message: "", fieldErrors: { taxRate: COMBINED_RATE_MESSAGE }, savedAt: null };
+  revalidatePath("/"); revalidatePath("/jobs"); revalidatePath(`/jobs/${id}`);
+  return { message: "", savedAt: Date.now() };
 }
 
 export async function addJobDeduction(_previousState: FormActionState, formData: FormData): Promise<FormActionState> {
@@ -539,10 +541,15 @@ export async function deleteJob(formData: FormData) {
 
 export async function unarchiveJob(formData: FormData) { const profile = await requireUser(); const id = resourceId(formData); const supabase = await createServerSupabaseClient(); const { error } = await supabase.from("jobs").update({ archived_at: null }).eq("id", id).eq("user_id", profile.id); if (error) fail("Unable to restore the job. Please try again."); revalidatePath("/"); revalidatePath("/jobs"); revalidatePath(`/jobs/${id}`); redirect("/jobs?saved=job-restored"); }
 
-export async function updateSettings(_previousState: FormActionState, formData: FormData): Promise<FormActionState> {
+/**
+ * Saves the Profile and week pane. It answers with state rather than
+ * redirecting, because the pane saves on every change (SettingsForm) and a
+ * redirect per change would reload Settings and toast each time.
+ */
+export async function updateSettings(_previousState: SavedFormState, formData: FormData): Promise<SavedFormState> {
   const profile = await requireUser();
   const input = readSettingsForm(formData);
-  if (!input.ok) return rejected(input);
+  if (!input.ok) return { ...rejected(input), savedAt: null };
   const settings = input.data;
   const problem = await attempt(async () => {
     const supabase = await createServerSupabaseClient();
@@ -550,8 +557,9 @@ export async function updateSettings(_previousState: FormActionState, formData: 
     forgetSession(profile.id);
     if (error) fail("Unable to update settings. Please try again.");
   });
-  if (problem) return { message: problem };
-  revalidatePath("/"); revalidatePath("/settings"); redirect("/settings?saved=1");
+  if (problem) return { message: problem, savedAt: null };
+  revalidatePath("/"); revalidatePath("/settings");
+  return { message: "", savedAt: Date.now() };
 }
 
 /** Notes are the one thing edited here on a shift that comes from Google Calendar. */

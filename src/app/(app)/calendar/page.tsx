@@ -24,7 +24,8 @@ export const dynamic = "force-dynamic";
  * leaving the header plus 2rem, 6rem in all -- and the grid takes
  * whatever the toolbar leaves, scrolling its hours inside rather than the page.
  * From `xl` a rail on the left holds Add shift, a month picker and the colour
- * legend; narrower, the grid keeps the width (Add shift is in the shell header).
+ * legend; narrower, the grid keeps the width (adding is by tapping a slot or day,
+ * or Add shift on the Shifts page).
  * The rail comes after the grid in the DOM, so the keyboard meets the grid first.
  */
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ view?: string | string[]; date?: string | string[] }> }) {

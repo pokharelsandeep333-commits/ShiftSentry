@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { FieldAffix, SettingRow } from "@/components/settings/setting-row";
+import { DateField } from "@/components/ui/date-field";
 import { fieldA11y } from "@/components/ui/field-error";
 import { PremiumSelect } from "@/components/ui/premium-select";
 import type { FieldErrors } from "@/lib/form-state";
@@ -29,7 +30,7 @@ function draftSchedule(frequency: PayFrequency, anchorDate: string, monthDay: st
  * page about which day it is. The input names are `createJob` and
  * `updateJobDetails`'s contract.
  */
-export function PayScheduleFields({ schedule, today, errors = {} }: { schedule: PaySchedule | null; today: string; errors?: FieldErrors }) {
+export function PayScheduleFields({ schedule, today, errors = {}, onEdit }: { schedule: PaySchedule | null; today: string; errors?: FieldErrors; /** Told after a select or the date changes, which fire no input event the form sees. */ onEdit?: () => void }) {
   const id = useId();
   const [frequency, setFrequency] = useState<PayFrequency>(payFrequencyOf(schedule));
   const [anchorDate, setAnchorDate] = useState(schedule?.kind === "every_n_weeks" ? schedule.anchorDate : "");
@@ -52,15 +53,15 @@ export function PayScheduleFields({ schedule, today, errors = {} }: { schedule: 
       error={errors.payFrequency}
       errorId={errorId("frequency")}
     >
-      <PremiumSelect name="payFrequency" labelledBy={`${id}-frequency`} defaultValue={frequency} options={PAY_FREQUENCY_OPTIONS} onValueChange={(value) => setFrequency(value as PayFrequency)} invalid={Boolean(errors.payFrequency)} describedBy={fieldA11y(errorId("frequency"), errors.payFrequency, `${id}-preview`)["aria-describedby"]} />
+      <PremiumSelect name="payFrequency" labelledBy={`${id}-frequency`} defaultValue={frequency} options={PAY_FREQUENCY_OPTIONS} onValueChange={(value) => { setFrequency(value as PayFrequency); onEdit?.(); }} invalid={Boolean(errors.payFrequency)} describedBy={fieldA11y(errorId("frequency"), errors.payFrequency, `${id}-preview`)["aria-describedby"]} />
     </SettingRow>
 
     {frequency === "monthly" && <SettingRow label="Each period starts on" labelId={`${id}-month-day`} hint="Shorter months start on their last day." error={errors.payMonthDay} errorId={errorId("month-day")}>
-      <PremiumSelect name="payMonthDay" labelledBy={`${id}-month-day`} defaultValue={monthDay} options={MONTH_DAY_OPTIONS} onValueChange={setMonthDay} invalid={Boolean(errors.payMonthDay)} describedBy={errors.payMonthDay ? errorId("month-day") : undefined} />
+      <PremiumSelect name="payMonthDay" labelledBy={`${id}-month-day`} defaultValue={monthDay} options={MONTH_DAY_OPTIONS} onValueChange={(value) => { setMonthDay(value); onEdit?.(); }} invalid={Boolean(errors.payMonthDay)} describedBy={errors.payMonthDay ? errorId("month-day") : undefined} />
     </SettingRow>}
 
     {frequency !== "none" && frequency !== "monthly" && <SettingRow label="A day a period started" labelFor={`${id}-anchor`} hint="Any one works, like the first day on a paystub." hintId={`${id}-anchor-hint`} error={errors.payAnchorDate} errorId={errorId("anchor")}>
-      <input id={`${id}-anchor`} name="payAnchorDate" type="date" required value={anchorDate} onChange={(event) => setAnchorDate(event.target.value)} {...fieldA11y(errorId("anchor"), errors.payAnchorDate, `${id}-anchor-hint`)} className="field-control" />
+      <DateField id={`${id}-anchor`} name="payAnchorDate" required value={anchorDate} onChange={(date) => { setAnchorDate(date); onEdit?.(); }} today={today} ariaLabel="A day a period started" describedBy={fieldA11y(errorId("anchor"), errors.payAnchorDate, `${id}-anchor-hint`)["aria-describedby"]} invalid={Boolean(errors.payAnchorDate)} compactLabel />
     </SettingRow>}
 
     {frequency !== "none" && <SettingRow label="Payday" labelFor={`${id}-payday`} hint="Days after a period ends. Optional." hintId={`${id}-payday-hint`} error={errors.paydayOffsetDays} errorId={errorId("payday")}>

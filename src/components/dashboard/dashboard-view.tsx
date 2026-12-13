@@ -11,7 +11,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { NextShiftCard } from "@/components/dashboard/next-shift-card";
 import { WeekCard } from "@/components/dashboard/week-card";
 import { useLiveWeekJobs } from "@/components/use-live-week";
-import type { LiveTimer } from "@/lib/shift-timer";
+import type { LiveTimer, RunningTimer } from "@/lib/shift-timer";
+import { ShiftClock } from "@/components/shifts/shift-clock";
 import { PayClimb } from "@/components/dashboard/pay-climb";
 import { PaydaySummary } from "@/components/dashboard/payday-summary";
 import { RecentShifts } from "@/components/dashboard/recent-shifts";
@@ -91,11 +92,19 @@ function useHoverPointer() {
 
 /**
  * `timer` is the viewer's running timer, which the cap card counts as it
- * ticks, as the header meter does. Starting and stopping it happens on /shifts
- * (`ShiftClock`); the overview only reads it.
+ * ticks, as the header meter does. `clock` is the Clock in card's data: the
+ * card sits at the bottom of the overview (moved from /shifts on 2026-12-13,
+ * owner's call) under `#clock`, which the header's timer chip links to. The
+ * demo has no clock.
  */
-export function DashboardView({ data, timer = null }: { data: DashboardData; timer?: LiveTimer | null }) {
+export function DashboardView({ data, timer = null, clock }: { data: DashboardData; timer?: LiveTimer | null; clock?: { timer: RunningTimer | null; initialJobId: string | null } }) {
   // Before the first-run early return, so the hook order never changes.
+  // A full load of /#clock (the header's timer chip, opened in a new tab) asks
+  // for the card before the streamed page has it, so the browser's own anchor
+  // jump finds nothing. Go there once it has rendered.
+  useEffect(() => {
+    if (window.location.hash === "#clock") document.getElementById("clock")?.scrollIntoView({ block: "start" });
+  }, []);
   const live = useLiveWeekJobs(data.weekCap.jobs, timer, data.snapshotAt, data.viewer.timeZone, data.viewer.weekStartsOn);
   // Nothing has been set up yet, so there is nothing to total. The full
   // dashboard here is a wall of zeros -- an empty hero, four $0.00 metrics, two
@@ -113,6 +122,9 @@ export function DashboardView({ data, timer = null }: { data: DashboardData; tim
     rangeLabel={weekRangeLabel(data.viewer, data.snapshotAt)}
     upcomingCount={new Set(upcomingShifts.map((shift) => shift.id)).size}
   />;
+  const clockCard = clock && <div id="clock" className="mt-5 scroll-mt-24">
+    <ShiftClock timer={clock.timer} jobs={data.jobs} initialJobId={clock.initialJobId} timeZone={data.viewer.timeZone} weekStartsOn={data.viewer.weekStartsOn} snapshotAt={data.snapshotAt} />
+  </div>;
   if (!data.hasAnyShift && data.jobs.length > 0 && !timer) {
     const job = data.jobs[0];
     return <div className={styles.root}>
@@ -125,6 +137,7 @@ export function DashboardView({ data, timer = null }: { data: DashboardData; tim
         </div>
         <Link href={`/shifts/new?jobId=${encodeURIComponent(job.id)}`} className={buttonVariants()}>Plan your first shift<ArrowRight aria-hidden="true" className="size-4" /></Link>
       </section>
+      {clockCard}
     </div>;
   }
   return <div className={styles.root}>
@@ -151,6 +164,7 @@ export function DashboardView({ data, timer = null }: { data: DashboardData; tim
 
     {data.payPeriods.length > 0 && <Reveal><PayPeriodsCard periods={data.payPeriods} today={formatInTimeZone(data.snapshotAt, data.viewer.timeZone, "yyyy-MM-dd")} /></Reveal>}
     <Reveal><RecentShifts shifts={data.recentShifts} timeZone={data.viewer.timeZone} /></Reveal>
+    {clockCard}
   </div>;
 }
 
