@@ -1,19 +1,14 @@
 "use client";
 
+import { useDisplay } from "@/components/display-provider";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { formatInTimeZone } from "date-fns-tz";
-import { DAY_MINUTES, SNAP_MINUTES, addLocalDays, clockLabel, dayBlocks, drawSelection, minuteOf, moveEnd, moveSelection, moveStart, overlapsBlock, placeSelection, trackPercent, weekDates, weekStartDate, type DayBlock, type Selection, type TrackShift } from "@/lib/day-track";
-import { formatMinutes } from "@/lib/utils";
+import { DAY_MINUTES, SNAP_MINUTES, addLocalDays, clockLabel as clock12, timeOf, dayBlocks, drawSelection, minuteOf, moveEnd, moveSelection, moveStart, overlapsBlock, placeSelection, trackPercent, weekDates, weekStartDate, type DayBlock, type Selection, type TrackShift } from "@/lib/day-track";
 
 type WeekShifts = Record<string, TrackShift[] | null>;
 type DragMode = "draw" | "move" | "start" | "end";
 type Drag = { mode: DragMode; pointerId: number; anchor: number; offset: number; moved: boolean; from: Selection | null };
-
-/** A `YYYY-MM-DD` read at UTC noon, so naming its weekday cannot slip a day. */
-function dayName(date: string, pattern: string) {
-  return formatInTimeZone(new Date(`${date}T12:00:00.000Z`), "UTC", pattern);
-}
 
 const HOUR_LABELS = [0, 3, 6, 9, 12, 15, 18, 21, 24];
 
@@ -73,6 +68,7 @@ type DayTrackProps = {
  * and the typed fields under the track stay the precise way in.
  */
 export function DayTrack({ date, selection, timeZone, weekStartsOn, excludeId, jobName, jobColor, defaultLength, onPickDate, onChange }: DayTrackProps) {
+  const { formatMinutes, dayLabel: dayName, is24, stamp } = useDisplay();
   const now = useMemo(() => {
     const instant = new Date();
     return { date: formatInTimeZone(instant, timeZone, "yyyy-MM-dd"), minute: minuteOf(formatInTimeZone(instant, timeZone, "HH:mm")) ?? 0 };
@@ -146,6 +142,7 @@ export function DayTrack({ date, selection, timeZone, weekStartsOn, excludeId, j
     onChange(handle === "start" ? moveStart(selection, target) : moveEnd(selection, target));
   }
 
+  const clockLabel = is24 ? timeOf : clock12;
   const dayLabel = date ? dayName(date, "EEEE, MMM d") : "";
   const endsNextDay = selection ? selection.end > DAY_MINUTES : false;
   const valueText = (minute: number) => `${clockLabel(minute)}${minute >= DAY_MINUTES ? `, ${dayName(addLocalDays(date, 1), "EEEE")}` : ""}`;
@@ -174,7 +171,7 @@ export function DayTrack({ date, selection, timeZone, weekStartsOn, excludeId, j
     </div>
 
     <div className="day-track" data-dragging={dragging ?? undefined} data-empty={!date || undefined}>
-      <div className="track-hours" aria-hidden="true">{HOUR_LABELS.map((hour) => <span key={hour} data-minor={hour % 6 !== 0 || undefined} style={{ left: `${(hour / 24) * 100}%` }}>{hourLabel(hour)}</span>)}</div>
+      <div className="track-hours" aria-hidden="true">{HOUR_LABELS.map((hour) => <span key={hour} data-minor={hour % 6 !== 0 || undefined} style={{ left: `${(hour / 24) * 100}%` }}>{is24 ? String(hour % 24).padStart(2, "0") : hourLabel(hour)}</span>)}</div>
       <div ref={lane} className="track-lane" role="group" aria-label={date ? `Times on ${dayLabel}` : "Pick a day first"} onPointerDown={(event) => begin(event, "draw")} onPointerMove={follow} onPointerUp={end} onPointerCancel={end}>
         {blocks.map((block) => <TrackBlock key={block.id} block={block} />)}
         {/* The server and the browser read the clock a moment apart, so the
@@ -196,7 +193,7 @@ export function DayTrack({ date, selection, timeZone, weekStartsOn, excludeId, j
           </>
             : <>Drag across {dayName(date, "EEE, MMM d")} to set the times, or tap to place {formatMinutes(defaultLength)}.</>}
       </p>
-      {blocks.length > 0 && <ul className="sr-only" aria-label={`Already on ${dayLabel}`}>{blocks.map((block) => <li key={block.id}>{block.jobName}, {formatInTimeZone(block.startsAt, timeZone, "EEE h:mm a")} to {formatInTimeZone(block.endsAt, timeZone, "EEE h:mm a")}</li>)}</ul>}
+      {blocks.length > 0 && <ul className="sr-only" aria-label={`Already on ${dayLabel}`}>{blocks.map((block) => <li key={block.id}>{block.jobName}, {stamp(block.startsAt, timeZone, "EEE h:mm a")} to {stamp(block.endsAt, timeZone, "EEE h:mm a")}</li>)}</ul>}
     </div>
   </div>;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useDisplay } from "@/components/display-provider";
 import { Suspense, use, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -8,7 +9,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { BriefcaseBusiness, CalendarDays, ChartNoAxesCombined, ChevronRight, CircleHelp, ClipboardClock, Drama, FileText, Lock, Mail, Menu, Moon, PanelLeftClose, PanelLeftOpen, Scale, Settings, ShieldCheck, Sun, Wallet, X } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { createLocalPreference } from "@/lib/local-preference";
-import { cn, formatMinutes } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { formatElapsed } from "@/lib/shift-timer";
 import { buildWeekMeter, limitPosition, type WeekMeter, type WeekMeterSource } from "@/lib/week-meter";
 import { useLiveWeekJobs } from "@/components/use-live-week";
@@ -435,7 +436,7 @@ function MobileNavigation({ pathname, isAdmin }: { pathname: string; isAdmin: bo
 // and in dark mode the mix only pales them against the dark card.
 const METER_TONE = { calm: "text-[var(--foreground)]", warning: "text-[color-mix(in_srgb,var(--warning)_60%,var(--foreground))]", danger: "text-[color-mix(in_srgb,var(--danger)_70%,var(--foreground))]" } as const;
 
-function meterNote(meter: WeekMeter) {
+function meterNote(meter: WeekMeter, formatMinutes: (minutes: number) => string) {
   if (meter.limitMinutes === null) return "No weekly limit";
   const over = meter.plannedMinutes - meter.limitMinutes;
   return over > 0 ? `${formatMinutes(over)} over` : `${formatMinutes(-over)} left`;
@@ -454,12 +455,13 @@ function WeekMeterLink({ weekMeter }: { weekMeter: Promise<WeekMeterSource | nul
 
 /** The meter, with a running timer's minutes counted as they tick (`useLiveWeekJobs`). */
 function LiveWeekMeter({ source }: { source: WeekMeterSource }) {
+  const { formatMinutes } = useDisplay();
   const { jobs } = useLiveWeekJobs(source.jobs, source.timer, source.countedAt, source.timeZone, source.weekStartsOn);
   const meter = buildWeekMeter(jobs, source.limitMinutes);
   const tick = limitPosition(meter);
   const summary = meter.limitMinutes === null
     ? `This week: ${formatMinutes(meter.plannedMinutes)} planned, no weekly limit set. Open overview.`
-    : `This week: ${formatMinutes(meter.plannedMinutes)} of ${formatMinutes(meter.limitMinutes)} planned, ${meterNote(meter)}. Open overview.`;
+    : `This week: ${formatMinutes(meter.plannedMinutes)} of ${formatMinutes(meter.limitMinutes)} planned, ${meterNote(meter, formatMinutes)}. Open overview.`;
 
   return <Link href="/" aria-label={summary} className="group flex h-9 min-w-0 items-center gap-3 rounded-full px-3.5 transition-colors hover:bg-[var(--surface-subtle)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]">
     <span aria-hidden="true" className="whitespace-nowrap text-xs font-medium text-[var(--muted-foreground)]">This week</span>
@@ -471,7 +473,7 @@ function LiveWeekMeter({ source }: { source: WeekMeterSource }) {
       <span className={METER_TONE[meter.tone]}>{formatMinutes(meter.plannedMinutes)}</span>
       {meter.limitMinutes !== null && <span className="font-medium text-[var(--muted-foreground)]"> / {formatMinutes(meter.limitMinutes)}</span>}
     </span>
-    <span aria-hidden="true" className={cn("hidden whitespace-nowrap text-xs font-medium xl:inline", meter.tone === "calm" ? "text-[var(--muted-foreground)]" : METER_TONE[meter.tone])}>{meterNote(meter)}</span>
+    <span aria-hidden="true" className={cn("hidden whitespace-nowrap text-xs font-medium xl:inline", meter.tone === "calm" ? "text-[var(--muted-foreground)]" : METER_TONE[meter.tone])}>{meterNote(meter, formatMinutes)}</span>
   </Link>;
 }
 
@@ -482,6 +484,7 @@ function LiveWeekMeter({ source }: { source: WeekMeterSource }) {
  * the server and first client render agree.
  */
 function TimerChip({ weekMeter }: { weekMeter: Promise<WeekMeterSource | null> }) {
+  const { formatMinutes } = useDisplay();
   const source = use(weekMeter);
   const timer = source?.timer ?? null;
   const [now, setNow] = useState(() => (source ? Date.parse(source.countedAt) : 0));

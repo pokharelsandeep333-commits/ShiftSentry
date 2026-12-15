@@ -1,0 +1,89 @@
+import { formatInTimeZone } from "date-fns-tz";
+import { formatMinutes } from "./utils";
+import { formatPayDay, formatPayPeriod, lastDayOf, type PayPeriod } from "./pay-period";
+
+export const DATE_FORMATS = ["named", "mdy", "dmy", "iso"] as const;
+export const TIME_FORMATS = ["12h", "24h"] as const;
+export const HOURS_FORMATS = ["duration", "decimal"] as const;
+export const CARDS = ["cap", "climb", "next", "payday", "earnings", "history", "periods", "recent", "clock"] as const;
+export type CardId = typeof CARDS[number];
+
+export type Formats = {
+  date_format: typeof DATE_FORMATS[number];
+  time_format: typeof TIME_FORMATS[number];
+  hours_format: typeof HOURS_FORMATS[number];
+};
+export const DEFAULT_FORMATS: Formats = { date_format: "named", time_format: "12h", hours_format: "duration" };
+type StoredFormats = Partial<Record<keyof Formats, string>>;
+
+function known<T extends string>(options: readonly T[], text?: string) {
+  return options.find((option) => option === text) ?? options[0];
+}
+
+export function formatsFor(profile: StoredFormats): Formats {
+  return {
+    date_format: known(DATE_FORMATS, profile.date_format),
+    time_format: known(TIME_FORMATS, profile.time_format),
+    hours_format: known(HOURS_FORMATS, profile.hours_format),
+  };
+}
+
+export function cardsFor(saved?: string[]): CardId[] {
+  return saved?.length && new Set(saved).size === saved.length && saved.every((id): id is CardId => CARDS.some((card) => card === id))
+    ? saved : [...CARDS];
+}
+
+export function moveCard(cards: CardId[], index: number, step: -1 | 1) {
+  const next = index + step;
+  if (!cards[index] || !cards[next]) return cards;
+  const result = [...cards];
+  [result[index], result[next]] = [result[next], result[index]];
+  return result;
+}
+
+// Preserve the paired desktop rows when adjacent. Every other arrangement
+// flows in the chosen reading order, including when cards are unavailable.
+export function dashboardRows(saved: CardId[], hasPeriods: boolean, hasClock: boolean, running: boolean) {
+  const ids = saved.filter((id) => (id !== "periods" || hasPeriods) && (id !== "clock" || hasClock));
+  if (running && hasClock && !ids.includes("clock")) ids.unshift("clock");
+  const rows: CardId[][] = [];
+  for (const id of ids) {
+    const row = rows.at(-1);
+    const prev = row?.at(-1);
+    if (row && ((prev === "climb" && (id === "next" || id === "payday")) ||
+      (prev === "next" && id === "payday") || (prev === "earnings" && id === "history"))) row.push(id);
+    else rows.push([id]);
+  }
+  return rows;
+}
+
+// Only the standard month/day labels are localized. ISO keys and isolated
+// day or month tokens used for calendar tiles pass through unchanged.
+const numericDate = { mdy: "MM/dd/yyyy", dmy: "dd/MM/yyyy", iso: "yyyy-MM-dd" };
+
+/** Display labels only. Date arithmetic, submitted values and CSV stay canonical. */
+export function displayFor(profile: StoredFormats) {
+  const formats = formatsFor(profile);
+  const date = formats.date_format;
+  const is24 = formats.time_format === "24h";
+  const decimal = formats.hours_format === "decimal";
+  function stamp(value: string | Date, zone: string, pattern: string) {
+    const clock = is24 ? pattern.replace("h:mm a", "HH:mm").replace("h a", "HH:mm") : pattern;
+    const label = date === "named" ? clock : clock.replace(/MMMM? d(, yyyy)?/, numericDate[date]);
+    return formatInTimeZone(value, zone, label);
+  }
+  function dayLabel(day: string, pattern = "MMM d, yyyy") {
+    return stamp(day + "T12:00:00Z", "UTC", pattern);
+  }
+  function range(start: string | Date, end: string | Date, zone: string) {
+    const compact = date === "named" && stamp(start, zone, "yyyy-MM") === stamp(end, zone, "yyyy-MM");
+    return stamp(start, zone, "MMM d") + " – " + stamp(end, zone, compact ? "d" : "MMM d");
+  }
+  return {
+    ...formats, is24, decimal, stamp, dayLabel, range,
+    formatMinutes: (minutes: number) => decimal ? Number((Math.max(0, minutes) / 60).toFixed(2)) + "h" : formatMinutes(minutes),
+    formatPayDay: (day: string, weekday = false) => date === "named" ? formatPayDay(day, weekday) : dayLabel(day, weekday ? "EEE, MMM d" : "MMM d"),
+    formatPayPeriod: (period: PayPeriod, year = false) => date === "named" ? formatPayPeriod(period, year) : dayLabel(period.start) + " – " + dayLabel(lastDayOf(period)),
+  };
+}
+export type Display = ReturnType<typeof displayFor>;

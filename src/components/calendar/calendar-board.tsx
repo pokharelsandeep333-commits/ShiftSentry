@@ -1,9 +1,9 @@
 "use client";
 
+import { useDisplay } from "@/components/display-provider";
 import { useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { formatInTimeZone } from "date-fns-tz";
 import { ChevronLeft, ChevronRight, TriangleAlert } from "lucide-react";
 import { AgendaList } from "@/components/calendar/agenda-list";
 import { CalendarLink, CalendarNavigateProvider, calendarHref, type CalendarTarget } from "@/components/calendar/calendar-link";
@@ -65,6 +65,7 @@ function remember(cache: Map<string, CalendarShiftInput[]>, key: string, shifts:
  *   per-user budget in `withCalendarAccess`.
  */
 export function CalendarBoard({ range, base, google, timeZone, weekStartsOn, syncing }: { range: CalendarRange; base: CalendarBase; google: Promise<CalendarGoogleData>; timeZone: string; weekStartsOn: number; syncing: boolean }) {
+  const { stamp, dayLabel, date_format } = useDisplay();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [shown, setShown] = useOptimistic(range);
@@ -125,7 +126,7 @@ export function CalendarBoard({ range, base, google, timeZone, weekStartsOn, syn
   const showSync = syncing && status === "ok";
   const issues = showSync ? googleData?.issues ?? [] : [];
   const note = status && status !== "off" && status !== "ok" ? GOOGLE_NOTES[status] : null;
-  const issueTime = (iso: string) => formatInTimeZone(iso, timeZone, "EEE MMM d, h:mm a");
+  const issueTime = (iso: string) => stamp(iso, timeZone, "EEE MMM d, h:mm a");
   const unit = shown.view === "week" ? "week" : "month";
   const selectedDays = shown.view === "week" ? shown.days : [];
   const unknown = shifts === null;
@@ -145,7 +146,7 @@ export function CalendarBoard({ range, base, google, timeZone, weekStartsOn, syn
             <CalendarLink view={shown.view} date={shown.today} className={cn(buttonVariants({ variant: "outline" }), "mr-1 h-10 rounded-full px-5 lg:h-9 lg:px-4")}>Today</CalendarLink>
             <CalendarLink view={shown.view} date={shown.prev} aria-label={`Previous ${unit}`} className={stepper}><ChevronLeft className="size-5" /></CalendarLink>
             <CalendarLink view={shown.view} date={shown.next} aria-label={`Next ${unit}`} className={stepper}><ChevronRight className="size-5" /></CalendarLink>
-            <h2 className="ml-1 min-w-0 truncate font-display text-base font-semibold tabular-nums sm:text-lg">{shown.label}</h2>
+            <h2 className="ml-1 min-w-0 truncate font-display text-base font-semibold tabular-nums sm:text-lg">{shown.view === "week" && date_format !== "named" ? dayLabel(shown.days[0]) + " – " + dayLabel(shown.days[6]) : shown.label}</h2>
           </div>
           {/* `contents` on a phone, so its two children take their own rows;
               from sm one right-aligned group that wraps as a unit. */}

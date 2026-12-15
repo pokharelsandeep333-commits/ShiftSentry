@@ -2,23 +2,13 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createAdminSupabaseClient, createServerSupabaseClient } from "@/lib/supabase/server";
 import { acceptancePath } from "./legal";
-import { SESSION_HEADER, decodeSessionProfile } from "./session-context";
+import { SESSION_HEADER, decodeSessionProfile, type SessionProfile as Profile } from "./session-context";
 import { hasCurrentLegalAcceptance } from "./legal-server";
 import { headers } from "next/headers";
 import { isAllowlisted, parseAdminAllowlist } from "./admin-allowlist";
-import { forgetSession } from "./session-cache";
+import { forgetSession, readCachedSession } from "./session-cache";
 
-type Profile = {
-  id: string;
-  email: string;
-  display_name: string | null;
-  role: "USER" | "ADMIN";
-  time_zone: string;
-  week_starts_on: number;
-  global_weekly_limit_minutes: number | null;
-  disabled_at: string | null;
-  deletion_pending_at: string | null;
-};
+const PROFILE_COLUMNS = "id,email,display_name,role,time_zone,week_starts_on,date_format,time_format,hours_format,dashboard_cards,global_weekly_limit_minutes,disabled_at,deletion_pending_at";
 
 function allowlisted(email: string) {
   return isAllowlisted(email, parseAdminAllowlist(process.env.ADMIN_EMAIL_ALLOWLIST));
@@ -46,8 +36,10 @@ export const getSignedInProfile = cache(async (): Promise<Profile | null> => {
   // verified user, on workspace paths (session-context.ts). Otherwise read it.
   const requestHeaders = await headers();
   let profile: Profile | null = decodeSessionProfile(requestHeaders.get(SESSION_HEADER), user.id);
-  if (!profile) {
-    const { data: initialProfile, error: profileError } = await supabase.from("profiles").select("id,email,display_name,role,time_zone,week_starts_on,global_weekly_limit_minutes,disabled_at,deletion_pending_at").eq("id", user.id).maybeSingle();
+  // A Server Action can invalidate the profile before the layout renders again
+  // on the very same request. Its forwarded header still predates the save.
+  if (!profile || !readCachedSession(user.id)) {
+    const { data: initialProfile, error: profileError } = await supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", user.id).maybeSingle();
     if (profileError) throw new Error("We could not load your account. Please try again.");
     profile = initialProfile as Profile | null;
   }
@@ -59,7 +51,7 @@ export const getSignedInProfile = cache(async (): Promise<Profile | null> => {
     if (!liveUser) return null;
     const { error } = await supabase.from("profiles").insert({ id: liveUser.id, email: liveUser.email! });
     if (error) throw error;
-    const result = await supabase.from("profiles").select("id,email,display_name,role,time_zone,week_starts_on,global_weekly_limit_minutes,disabled_at,deletion_pending_at").eq("id", user.id).single();
+    const result = await supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", user.id).single();
     if (result.error) throw result.error;
     profile = result.data;
   }
@@ -72,7 +64,7 @@ export const getSignedInProfile = cache(async (): Promise<Profile | null> => {
   if (role !== profile.role) {
     const admin = createAdminSupabaseClient();
     forgetSession(user.id);
-    const { data, error } = await admin.from("profiles").update({ role }).eq("id", user.id).select("id,email,display_name,role,time_zone,week_starts_on,global_weekly_limit_minutes,disabled_at,deletion_pending_at").single();
+    const { data, error } = await admin.from("profiles").update({ role }).eq("id", user.id).select(PROFILE_COLUMNS).single();
     if (error) throw error;
     profile = data;
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useDisplay } from "@/components/display-provider";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -92,6 +93,7 @@ function sameDayInMonth(month: Date, amount: number, day: number) {
 }
 
 export function DateField({ id, value, onChange, today, ariaLabel, describedBy, invalid, align = "left", compactLabel = false, name, required, min, max, autoFocus }: DateFieldProps) {
+  const { dayLabel, date_format } = useDisplay();
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -151,7 +153,7 @@ export function DateField({ id, value, onChange, today, ariaLabel, describedBy, 
   }
 
   const compactDate = compactLabel ? parseDate(value) : null;
-  const label = compactDate ? compactTriggerFormatter.format(compactDate) : formatDateLabel(value);
+  const label = date_format !== "named" && parseDate(value) ? dayLabel(value) : compactDate ? compactTriggerFormatter.format(compactDate) : formatDateLabel(value);
 
   return <div ref={rootRef} data-picker="" className="relative">
     {/* A real text input rather than type="hidden", so `required` takes part in
@@ -215,7 +217,7 @@ export function DateField({ id, value, onChange, today, ariaLabel, describedBy, 
             role="gridcell"
             tabIndex={focused ? 0 : -1}
             data-focused={focused ? "" : undefined}
-            aria-label={dayFormatter.format(day)}
+            aria-label={date_format === "named" ? dayFormatter.format(day) : dayLabel(dateValue(day), "EEEE, MMM d")}
             aria-selected={selected}
             aria-disabled={unavailable || undefined}
             aria-current={dayValue === today ? "date" : undefined}

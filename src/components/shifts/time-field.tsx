@@ -1,5 +1,6 @@
 "use client";
 
+import { useDisplay } from "@/components/display-provider";
 import { useCallback, useRef, useState } from "react";
 import { ChevronDown, Clock3 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -21,12 +22,13 @@ type TimeFieldProps = {
 };
 
 export function TimeField({ id, value, onChange, fallback, ariaLabel, describedBy, invalid }: TimeFieldProps) {
+  const { is24 } = useDisplay();
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
 
-  const display = draft ?? formatTimeOfDay(value);
+  const display = draft ?? (is24 ? value : formatTimeOfDay(value));
   // A half-typed time still steers the wheel, so the two halves of the field
   // never disagree about what is selected.
   const wheelValue = (draft === null ? null : parseTimeOfDay(draft)) ?? value ?? "";

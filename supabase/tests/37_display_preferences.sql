@@ -1,0 +1,46 @@
+\set ON_ERROR_STOP on
+
+begin;
+-- As in suite 30, the hosted role can resolve auth.uid() inside invoker triggers.
+grant usage on schema auth to authenticated;
+do $$
+declare
+  alice constant uuid := '11111111-1111-1111-1111-111111111111';
+  bob constant uuid := '22222222-2222-2222-2222-222222222222';
+  prefs jsonb;
+  bad text[];
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub', alice::text, true);
+  prefs := public.get_session_context()->'profile';
+  if prefs->>'time_format' is distinct from '12h' or prefs->'dashboard_cards' is distinct from
+    '["cap","climb","next","payday","earnings","history","periods","recent","clock"]'::jsonb
+    then raise exception 'wrong defaults'; end if;
+  update public.profiles set time_format='24h', date_format='dmy', hours_format='decimal',
+    dashboard_cards='{clock,history,cap}' where id=alice;
+  if not found then raise exception 'save failed'; end if;
+  prefs := public.get_session_context()->'profile';
+  if not prefs @> '{"time_format":"24h","date_format":"dmy","hours_format":"decimal"}'::jsonb
+    or prefs->'dashboard_cards' is distinct from '["clock","history","cap"]'::jsonb
+    then raise exception 'profile did not retain settings'; end if;
+  if not (public.export_account_data()->'profile') @> prefs then raise exception 'incomplete export'; end if;
+  update public.profiles set time_format='24h' where id=bob;
+  if found then raise exception 'updated another user'; end if;
+  for bad in select unnest(array['{}','{cap,cap}','{other}','{clock,NULL}'])::text[] loop
+    begin
+      update public.profiles set dashboard_cards=bad where id=alice;
+      raise exception 'invalid layout accepted';
+    exception when check_violation then null; end;
+  end loop;
+  begin
+    update public.profiles set date_format='invalid' where id=alice;
+    raise exception 'invalid format accepted';
+  exception when check_violation then null; end;
+  set local role anon;
+  perform set_config('request.jwt.claim.sub', '', true);
+  begin
+    update public.profiles set dashboard_cards='{clock}' where id=alice;
+    if found then raise exception 'anon updated preferences'; end if;
+  exception when insufficient_privilege then null; end;
+end $$;
+rollback;

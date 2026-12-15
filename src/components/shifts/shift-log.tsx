@@ -19,7 +19,7 @@ import { formatCents } from "@/lib/earnings";
 import { addWeeksToLocalDateTime } from "@/lib/shift-date-time";
 import { weekStartFor } from "@/lib/time";
 import { WEEKS_PER_PAGE, clampWeeks, isFiltered, readShiftFilters, shiftLogHref, type ShiftFilters } from "@/lib/shift-log";
-import { formatMinutes } from "@/lib/utils";
+import { displayFor, type Display } from "@/lib/display-preferences";
 import { GoogleSyncTrigger } from "@/components/google-sync-trigger";
 import { LoadError } from "@/components/load-error";
 import { isGoogleCalendarEnabled } from "@/lib/google/config";
@@ -158,6 +158,7 @@ export async function ShiftLog({ searchParams }: { searchParams: Promise<SearchP
   const groups = groupByWeek(rows, profile.time_zone, profile.week_starts_on, filtered ? [] : [currentWeekStart, ...noteWeeks]);
 
   return <ShiftLogView
+    display={displayFor(profile)}
     groups={groups}
     currentKey={currentWeekStart.toISOString()}
     timeZone={profile.time_zone}
@@ -174,6 +175,7 @@ export async function ShiftLog({ searchParams }: { searchParams: Promise<SearchP
 }
 
 type ShiftLogViewProps = {
+  display: Display;
   groups: WeekGroup[];
   currentKey: string;
   timeZone: string;
@@ -188,7 +190,7 @@ type ShiftLogViewProps = {
   issues: SyncIssue[];
 };
 
-export function ShiftLogView({ groups, currentKey, timeZone, weeks, filters, notes, jobs, olderCount, hasAnyShifts, saved, syncing, issues }: ShiftLogViewProps) {
+export function ShiftLogView({ display, groups, currentKey, timeZone, weeks, filters, notes, jobs, olderCount, hasAnyShifts, saved, syncing, issues }: ShiftLogViewProps) {
   const filtered = isFiltered(filters);
   const now = new Date();
   const firstRun = !jobs.length && !hasAnyShifts;
@@ -197,7 +199,7 @@ export function ShiftLogView({ groups, currentKey, timeZone, weeks, filters, not
     {syncing && <GoogleSyncTrigger />}
     {saved && <SavedToast message={saved} clearParams={["created", "skipped", "saved"]} />}
     <ShiftLogHeader weeks={weeks} filters={filters} jobs={jobs} />
-    <SyncIssuesNotice issues={issues} timeZone={timeZone} />
+    <SyncIssuesNotice display={display} issues={issues} timeZone={timeZone} />
 
     {firstRun ? <Card className="grid justify-items-center gap-4 px-6 py-12 text-center">
       <span className="grid size-12 place-items-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]"><BriefcaseBusiness className="size-6" aria-hidden="true" /></span>
@@ -211,16 +213,10 @@ export function ShiftLogView({ groups, currentKey, timeZone, weeks, filters, not
         <p className="text-sm text-[var(--muted-foreground)]">No shifts match these filters{olderCount ? " in the weeks loaded" : ""}.</p>
         <Link href={shiftLogHref(weeks, { show: "all", job: "" })} className="mt-3 inline-block text-sm font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Clear filters</Link>
       </Card>
-      : <div className="shift-weeks">{groups.map((group) => <ShiftWeek key={group.key} group={group} current={group.key === currentKey} timeZone={timeZone} weeks={weeks} filters={filters} notes={notes} canAdd={jobs.length > 0} canCopy={!filtered && group.start.getTime() >= Date.parse(currentKey) - COPYABLE_SINCE_MS} now={now} />)}</div>}
+      : <div className="shift-weeks">{groups.map((group) => <ShiftWeek display={display} key={group.key} group={group} current={group.key === currentKey} timeZone={timeZone} weeks={weeks} filters={filters} notes={notes} canAdd={jobs.length > 0} canCopy={!filtered && group.start.getTime() >= Date.parse(currentKey) - COPYABLE_SINCE_MS} now={now} />)}</div>}
 
     {olderCount ? <div className="older-wrap"><Link href={shiftLogHref(clampWeeks(weeks + WEEKS_PER_PAGE), filters)} scroll={false} className="shift-text-button">Load older weeks <span>({olderCount} older)</span><ChevronDown size={16} aria-hidden="true" /></Link></div> : null}
   </div>;
-}
-
-/** "Nov 15 – 21", or "Oct 29 – Nov 4" across a month. */
-function weekRange(start: Date, last: Date, timeZone: string) {
-  const sameMonth = formatInTimeZone(start, timeZone, "yyyy-MM") === formatInTimeZone(last, timeZone, "yyyy-MM");
-  return `${formatInTimeZone(start, timeZone, "MMM d")} – ${formatInTimeZone(last, timeZone, sameMonth ? "d" : "MMM d")}`;
 }
 
 function localDate(instant: Date | string, timeZone: string) {
@@ -259,8 +255,8 @@ function groupByDay(shifts: ShiftRow[], timeZone: string) {
   return [...days.entries()];
 }
 
-export function ShiftWeek({ group, current, timeZone, weeks, filters, notes, canAdd, canCopy = false, now }: { group: WeekGroup; current: boolean; timeZone: string; weeks: number; filters: ShiftFilters; notes: WeekNoteRow[] | null; canAdd: boolean; canCopy?: boolean; now: Date }) {
-  const range = weekRange(group.start, addDays(group.start, 6), timeZone);
+export function ShiftWeek({ display, group, current, timeZone, weeks, filters, notes, canAdd, canCopy = false, now }: { display: Display; group: WeekGroup; current: boolean; timeZone: string; weeks: number; filters: ShiftFilters; notes: WeekNoteRow[] | null; canAdd: boolean; canCopy?: boolean; now: Date }) {
+  const range = display.range(group.start, addDays(group.start, 6), timeZone);
   const weekStart = localDate(group.start, timeZone);
   const note = notes ? noteForWeek(notes, weekStart) : null;
   const count = group.shifts.length;
@@ -275,7 +271,7 @@ export function ShiftWeek({ group, current, timeZone, weeks, filters, notes, can
       <span className="week-title"><strong>{current ? "This week" : range}</strong><span>{current ? `${range} · ${counted}` : counted}</span></span>
       {note && <span className="week-note-flag" title="Has a note"><NotebookPen aria-hidden="true" size={15} /><span className="sr-only">Has a note</span></span>}
       <span className="week-totals">
-        <span className="week-hours">{formatMinutes(group.minutes)}</span>
+        <span className="week-hours">{display.formatMinutes(group.minutes)}</span>
         <span className="week-net">{formatCents(group.netCents)}{estimate ? <small>est.</small> : null}<span className="sr-only"> net{estimate ? ", estimated" : ""}</span></span>
       </span>
     </>}
@@ -284,7 +280,7 @@ export function ShiftWeek({ group, current, timeZone, weeks, filters, notes, can
     {count ? <ol className="shift-days" aria-label={`Shifts for ${range}`}>
       {groupByDay(sorted, timeZone).map(([date, shifts]) => <li key={date} className="shift-day">
         <time dateTime={date} className="day-tile" data-today={date === today || undefined}><span>{dayName(date, "EEE")}</span><span>{dayName(date, "d")}</span></time>
-        <ul className="day-shifts">{shifts.map((shift) => <ShiftListRow key={shift.id} shift={shift} timeZone={timeZone} weeks={weeks} filters={filters} upcoming={upcoming(shift)} />)}</ul>
+        <ul className="day-shifts">{shifts.map((shift) => <ShiftListRow display={display} key={shift.id} shift={shift} timeZone={timeZone} weeks={weeks} filters={filters} upcoming={upcoming(shift)} />)}</ul>
       </li>)}
     </ol>
       : null}
@@ -302,11 +298,11 @@ export function ShiftWeek({ group, current, timeZone, weeks, filters, notes, can
  * stretched over the row (`.shift-row-link::after` in shifts.css), which keeps
  * the actions menu a separate, real button rather than a button inside a link.
  */
-function ShiftListRow({ shift, timeZone, weeks, filters, upcoming }: { shift: ShiftRow; timeZone: string; weeks: number; filters: ShiftFilters; upcoming: boolean }) {
+function ShiftListRow({ display, shift, timeZone, weeks, filters, upcoming }: { display: Display; shift: ShiftRow; timeZone: string; weeks: number; filters: ShiftFilters; upcoming: boolean }) {
   const job = jobOf(shift);
   const overnight = localDate(shift.starts_at, timeZone) !== localDate(shift.ends_at, timeZone);
-  const date = formatInTimeZone(shift.starts_at, timeZone, "EEE, MMM d");
-  const time = `${formatInTimeZone(shift.starts_at, timeZone, "h:mm a")} – ${formatInTimeZone(shift.ends_at, timeZone, "h:mm a")}`;
+  const date = display.stamp(shift.starts_at, timeZone, "EEE, MMM d");
+  const time = `${display.stamp(shift.starts_at, timeZone, "h:mm a")} – ${display.stamp(shift.ends_at, timeZone, "h:mm a")}`;
   const minutes = shiftMinutes(shift);
   return <li className="shift-entry" data-upcoming={upcoming || undefined} style={jobColor(job?.color ?? NO_JOB_COLOR)}>
     <span className="entry-main">
@@ -317,12 +313,12 @@ function ShiftListRow({ shift, timeZone, weeks, filters, upcoming }: { shift: Sh
       </span>
       <span className="entry-time">
         <span>{time}</span>
-        {overnight && <span>ends {formatInTimeZone(shift.ends_at, timeZone, "EEE")}</span>}
+        {overnight && <span>ends {display.stamp(shift.ends_at, timeZone, "EEE")}</span>}
         {upcoming && <span className="entry-tag">Upcoming</span>}
       </span>
       {shift.notes && <span className="entry-note"><NotebookPen aria-hidden="true" size={12} /><span className="line-clamp-1">{shift.notes}</span></span>}
     </span>
-    <span className="entry-hours">{formatMinutes(minutes)}</span>
+    <span className="entry-hours">{display.formatMinutes(minutes)}</span>
     <span className="entry-net">{shift.net_cents === null ? "–" : formatCents(shift.net_cents)}<span className="sr-only"> net{upcoming ? ", estimated" : ""}</span></span>
     <span className="entry-actions"><ShiftRowActions shiftId={shift.id} editHref={`/shifts/${shift.id}/edit`} duplicateHref={job && !job.archived_at ? duplicateHref(shift, timeZone) : undefined} weeks={weeks} filters={filters} repeating={Boolean(shift.google_event_id && seriesIdOf({ id: shift.google_event_id }))} /></span>
   </li>;

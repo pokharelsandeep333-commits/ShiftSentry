@@ -1,7 +1,8 @@
+import { useDisplay } from "@/components/display-provider";
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { buildWeekMeter, limitPosition, type WeekMeter, type CapJob } from "@/lib/week-meter";
-import { cn, formatMinutes, splitMinutes } from "@/lib/utils";
+import { cn, splitMinutes } from "@/lib/utils";
 import styles from "./dashboard.module.css";
 
 // Text tones mixed toward the ink, as in the header meter and the shift log:
@@ -29,6 +30,7 @@ function StatusPill({ meter }: { meter: WeekMeter }) {
 
 /** The compact global cap summary; the days and job limits live in the week panel below it. */
 export function WeekCard({ jobs, workedMinutes, limitMinutes, activeBreakLabel, rangeLabel, upcomingCount }: { jobs: CapJob[]; workedMinutes: number; limitMinutes: number | null; activeBreakLabel: string | null; rangeLabel: string; upcomingCount: number }) {
+  const { formatMinutes, decimal } = useDisplay();
   const meter = buildWeekMeter(jobs, limitMinutes);
   const archivedMinutes = jobs.reduce((sum, job) => job.archived ? sum + job.usedMinutes + job.scheduledMinutes : sum, 0);
   const planned = splitMinutes(meter.plannedMinutes);
@@ -46,7 +48,7 @@ export function WeekCard({ jobs, workedMinutes, limitMinutes, activeBreakLabel, 
       </div>
       {activeBreakLabel && limitMinutes !== null && <p className="mt-2 break-words text-sm text-[var(--muted-foreground)]"><Link href="/settings#break-periods" className="font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">{activeBreakLabel}</Link> · {formatMinutes(limitMinutes)} cap this week</p>}
       <p className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="font-display text-[2.5rem] font-semibold leading-none tracking-[-0.035em] normal-nums sm:text-6xl">{planned.hours}<span className="ml-0.5 text-2xl text-[var(--muted-foreground)] sm:text-3xl">h</span>{planned.minutes > 0 && <span className="ml-2 text-2xl text-[var(--muted-foreground)] sm:text-3xl">{planned.minutes}m</span>}</span>
+        <span className="font-display text-[2.5rem] font-semibold leading-none tracking-[-0.035em] normal-nums sm:text-6xl">{decimal ? formatMinutes(meter.plannedMinutes).slice(0, -1) : planned.hours}<span className="ml-0.5 text-2xl text-[var(--muted-foreground)] sm:text-3xl">h</span>{!decimal && planned.minutes > 0 && <span className="ml-2 text-2xl text-[var(--muted-foreground)] sm:text-3xl">{planned.minutes}m</span>}</span>
         <span className="text-sm text-[var(--muted-foreground)]">{limitMinutes === null ? "planned · no cap set" : `of ${formatMinutes(limitMinutes)}`}</span>
       </p>
       <div className="relative mt-5 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--foreground)_7%,transparent)] shadow-inner" role="progressbar" aria-label="Global weekly cap" aria-valuemin={0} aria-valuemax={100} aria-valuenow={width} aria-valuetext={`${formatMinutes(meter.plannedMinutes)} planned${limitMinutes === null ? ", no cap set" : ` of ${formatMinutes(limitMinutes)}`}`}>

@@ -1,5 +1,6 @@
 export const metadata = { title: "Jobs | ShiftSentry" };
 
+import { displayFor } from "@/lib/display-preferences";
 import Link from "next/link";
 import { BriefcaseBusiness, ChevronRight, Plus } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
@@ -42,6 +43,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const supabase = await createServerSupabaseClient();
   const { data: allJobs, error: jobsError } = await supabase.from("jobs").select(`id,name,color,archived_at,weekly_limit_minutes,hourly_rate_cents,tax_rate_basis_points,google_sync,${JOB_PAY_COLUMNS},job_deductions(id,name,rate_basis_points),shifts(count)`).eq("user_id", profile.id).order("name");
   const jobs = (allJobs ?? []).filter((job) => !job.archived_at);
+  const display = displayFor(profile);
   const archivedJobs = (allJobs ?? []).filter((job) => job.archived_at);
   const savedMessage = jobSavedMessage(saved);
   const googleOn = isGoogleCalendarEnabled();
@@ -54,7 +56,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     {header}
 
     {jobs.length ? <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {jobs.map((job) => <li key={job.id}><JobCard job={job} googleOn={googleOn} /></li>)}
+      {jobs.map((job) => <li key={job.id}><JobCard display={display} job={job} googleOn={googleOn} /></li>)}
     </ul> : <Card className="grid justify-items-center gap-4 px-6 py-12 text-center">
       <span className="grid size-12 place-items-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]"><BriefcaseBusiness className="size-6" aria-hidden="true" /></span>
       <div>
@@ -73,7 +75,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         <p className="mb-2 max-w-2xl text-sm leading-6 text-[var(--muted-foreground)]">Archived shifts still count toward your global weekly cap. Archived jobs are excluded from dashboard earnings. Restore one to log shifts against it again. A job can only be deleted once it has no shifts, so its earnings history is never lost.</p>
         <ul className="divide-y">{archivedJobs.map((job) => <li key={job.id} className="flex flex-wrap items-center gap-3 py-3">
           <JobAvatar name={job.name} color={job.color} muted />
-          <div className="min-w-0 flex-1"><p className="truncate font-medium">{job.name}</p><p className="mt-0.5 text-xs text-[var(--muted-foreground)]">{formatCents(job.hourly_rate_cents)}/hr · archived {new Date(job.archived_at!).toLocaleDateString()}{shiftCount(job) ? ` · ${shiftCount(job)} shift${shiftCount(job) === 1 ? "" : "s"} logged` : ""}</p></div>
+          <div className="min-w-0 flex-1"><p className="truncate font-medium">{job.name}</p><p className="mt-0.5 text-xs text-[var(--muted-foreground)]">{formatCents(job.hourly_rate_cents)}/hr · archived {display.stamp(job.archived_at!, profile.time_zone, "MMM d, yyyy")}{shiftCount(job) ? ` · ${shiftCount(job)} shift${shiftCount(job) === 1 ? "" : "s"} logged` : ""}</p></div>
           <div className="flex items-center gap-2">
             {!shiftCount(job) && <form action={deleteJob}><input type="hidden" name="id" value={job.id} /><ConfirmSubmit label="Delete" confirmLabel="Delete job?" size="sm" /></form>}
             <form action={unarchiveJob}><input type="hidden" name="id" value={job.id} /><Button variant="outline" size="sm">Restore</Button></form>

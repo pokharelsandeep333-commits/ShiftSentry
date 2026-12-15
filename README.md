@@ -31,7 +31,7 @@
 | 🔁 **Rules enforced twice** | Weekly caps, the pay snapshot, the tax-and-deductions ceiling and the no-overlap rule live in a TypeScript helper **and** a Postgres trigger or constraint. A direct authenticated write through the API hits the same wall |
 | 🕰️ **Your time, your week** | Hours count in the user's time zone and chosen week start. An overnight shift is split at local midnight, and every total (week, month, all time) is built the same way, so one shift is never worth two amounts |
 | 💵 **Money without floats** | Cents and basis points as integers end to end. Input is parsed with dedicated helpers, never `parseFloat` |
-| 🧪 **Tested at both layers** | 50 TypeScript test files and 3 script tests, plus 34 SQL suites that apply all 45 migrations to a throwaway Postgres and attack the triggers, policies and grants directly |
+| 🧪 **Tested at both layers** | 53 TypeScript test files and 3 script tests, plus 37 SQL suites that apply all 48 migrations to a throwaway Postgres and attack the triggers, policies and grants directly |
 | 🚀 **Merge is deploy** | Six required checks gate `main`. A merge builds an immutable image, applies migrations, promotes it to `stable`, and the server pulls it within five minutes |
 
 ## 📸 Screens
@@ -73,6 +73,8 @@
 | 🗓️ | **Calendar** | Week and month views show overnight shifts on both days and mark clashes. Click an empty half hour (or a day on a phone) to start a shift at that time |
 | 🔗 | **Google Calendar** *(optional)* | Read-only. Shows your events beside your shifts, warns when a new shift clashes, and can turn matching events into shifts for jobs that opt in. Nothing is ever written to Google |
 | 📝 | **Shift log** | Paged by week, filterable by job and by worked or upcoming, with a note per week. **Copy to next week** previews which shifts fit before copying them |
+| 🕒 | **Date and time** | Choose named dates, MM/DD/YYYY, DD/MM/YYYY or ISO dates, a 12- or 24-hour clock, and hours with minutes or decimal hours. These display choices sync across devices and leave calculations and CSV values unchanged. |
+| 🎛️ | **Dashboard** | Show, hide and reorder nine Overview cards in Settings. A running shift clock stays accessible, and Restore defaults brings back the original layout. |
 | 📋 | **Timesheets** | One pay period day by day, with per-job totals, a weekly-cap check and a CSV download |
 | 🔒 | **Account rights** | Versioned Terms with a 16+ confirmation, a JSON export of everything stored, and confirmed permanent deletion from `/account` |
 | 🛠️ | **Admin area** | Users, audit log, health, integrations, announcements and game moderation. It never shows job names, shift times or note contents |
@@ -214,8 +216,8 @@ flowchart LR
 ├── 🧭 src/app/                  App Router pages, Server Actions, auth and OAuth callbacks, /api/health
 ├── 🧩 src/components/           Dashboard, calendar, shifts, game, admin, and the UI primitives
 ├── 🧮 src/lib/                  Money, time, limits, period totals, Supabase clients, Google, CSP (+ unit tests)
-├── 🗄️ supabase/migrations/      45 immutable, timestamped migrations: schema, RLS, triggers, RPCs
-├── 🧪 supabase/tests/           34 SQL suites and the harness they run in
+├── 🗄️ supabase/migrations/      48 immutable, timestamped migrations: schema, RLS, triggers, RPCs
+├── 🧪 supabase/tests/           37 SQL suites and the harness they run in
 ├── 🔷 prisma/                   Typed mirror of the schema for the admin client (the SQL is the source of truth)
 ├── 🛠️ scripts/                  SQL test runner, audit gate, retention purge, legal snapshot, license notices, landing-art renderer, dashboard capture
 ├── 🎨 public/                   Service worker and the pre-rendered landing art

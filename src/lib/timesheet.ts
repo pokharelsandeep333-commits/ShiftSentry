@@ -1,3 +1,4 @@
+import type { Display } from "@/lib/display-preferences";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { z } from "zod";
 import { breakPeriodForWeek, type BreakPeriod } from "@/lib/break-periods";
@@ -317,7 +318,7 @@ export function decimalHours(minutes: number) {
  * A week still in progress counts its planned shifts, as the trigger does, so
  * the answer for a current period reads as a forecast, not a record.
  */
-function weeklyVerdict(weeks: TimesheetWeek[], limitLabel: string): TimesheetVerdict {
+export function weeklyVerdict(weeks: TimesheetWeek[], limitLabel: string, display?: Display): TimesheetVerdict {
   const peak = weeks.reduce<TimesheetWeek | null>((best, week) => (!best || week.minutes > best.minutes ? week : best), null);
   const peakMinutes = peak?.minutes ?? 0;
   const peakWeekStart = peak && peak.minutes > 0 ? peak.start : null;
@@ -326,7 +327,7 @@ function weeklyVerdict(weeks: TimesheetWeek[], limitLabel: string): TimesheetVer
   const capped = weeks.filter((week) => week.limitMinutes !== null);
   const limitsVary = new Set(weeks.map((week) => week.limitMinutes)).size > 1;
   const limitMinutes = limitsVary ? null : capped[0]?.limitMinutes ?? null;
-  const peakText = peakWeekStart ? `Busiest week: ${formatMinutes(peakMinutes)}, week of ${formatPayDay(peakWeekStart)}.` : "No hours in any of these weeks.";
+  const peakText = peakWeekStart ? `Busiest week: ${(display?.formatMinutes ?? formatMinutes)(peakMinutes)}, week of ${(display?.formatPayDay ?? formatPayDay)(peakWeekStart)}.` : "No hours in any of these weeks.";
   const planned = provisional ? " Weeks that haven't ended include planned shifts." : "";
   const varying = limitsVary ? " The table shows the cap that applies to each week." : "";
   const base = { limitMinutes, limitsVary, peakMinutes, peakWeekStart, overWeeks, provisional };
@@ -334,7 +335,7 @@ function weeklyVerdict(weeks: TimesheetWeek[], limitLabel: string): TimesheetVer
   if (capped.length === 0) {
     return { ...base, kind: "no_cap", headline: `${limitLabel}No weekly cap set`, detail: `${peakText}${planned}` };
   }
-  const cap = limitMinutes === null ? "the cap" : decimalHours(limitMinutes);
+  const cap = limitMinutes === null ? "the cap" : display ? display.formatMinutes(limitMinutes) : decimalHours(limitMinutes);
   const weekWord = (count: number) => `${count} ${count === 1 ? "week" : "weeks"}`;
   if (overWeeks > 0) {
     return { ...base, kind: "over", headline: `${limitLabel}Over ${cap} in ${overWeeks} of ${weekWord(capped.length)}${capped.length < weeks.length ? " with a cap" : ""}`, detail: `${peakText}${varying}${planned}` };
