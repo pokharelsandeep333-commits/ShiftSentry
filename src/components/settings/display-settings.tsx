@@ -1,11 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Check, RotateCcw } from "lucide-react";
+import { Check, RotateCcw } from "lucide-react";
 import { updateDisplay } from "@/app/actions/work";
 import { Button } from "@/components/ui/button";
 import { AutoSaveStatus, useAutoSave } from "@/components/ui/use-auto-save";
-import { CARDS, DEFAULT_FORMATS, displayFor, moveCard, type CardId, type Formats } from "@/lib/display-preferences";
+import { CARDS, DEFAULT_FORMATS, displayFor, type CardId, type Formats } from "@/lib/display-preferences";
+import { DashboardLayoutEditor } from "@/components/settings/dashboard-layout-editor";
 import { cn } from "@/lib/utils";
 
 function usePreference<T>(initial: T, serialize: (value: T) => FormData) {
@@ -62,11 +63,6 @@ export function DateTimeSettings({ initial }: { initial: Formats }) {
   </>;
 }
 
-const names: Record<CardId, string> = {
-  cap: "Global weekly cap", climb: "Weekly pay forecast", next: "Next shift", payday: "Payday",
-  earnings: "Earnings", history: "Monthly history", periods: "Pay periods", recent: "Recent shifts", clock: "Shift clock",
-};
-
 export function DashboardSettings({ initial }: { initial: CardId[] }) {
   const { value, change, save } = usePreference(initial, (cards) => {
     const form = new FormData();
@@ -74,37 +70,11 @@ export function DashboardSettings({ initial }: { initial: CardId[] }) {
     return form;
   });
   const [notice, setNotice] = useState("");
-  const hidden = CARDS.filter((id) => !value.includes(id));
   return <>
-    <p className="text-xs font-medium text-[var(--muted-foreground)]">Keep at least one card. The Pay periods card needs a job with a pay schedule.</p>
-    <ol className="mt-3 divide-y">
-      {[...value, ...hidden].map((id, index) => {
-        const shown = index < value.length;
-        const name = names[id];
-        return <li key={id} className="flex min-h-14 items-center gap-1">
-          <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 text-sm font-medium">
-            <input className="size-5 shrink-0 accent-[var(--primary)]" type="checkbox" checked={shown} disabled={shown && value.length === 1}
-              onChange={() => {
-                change(shown ? value.filter((card) => card !== id) : [...value, id]);
-                setNotice(shown ? name + " hidden" : name + " added to the end");
-              }} />
-            <span className={shown ? "" : "text-[var(--muted-foreground)]"}>{name}</span>
-          </label>
-          {shown && ([-1, 1] as const).map((step) => {
-            const Icon = step < 0 ? ArrowUp : ArrowDown;
-            const label = "Move " + name + (step < 0 ? " up" : " down");
-            const blocked = !value[index + step];
-            return <Button key={step} type="button" size="icon" variant="ghost" aria-disabled={blocked}
-              className="aria-disabled:cursor-default aria-disabled:opacity-30" title={label} aria-label={label}
-              onClick={() => {
-                if (blocked) return;
-                change(moveCard(value, index, step));
-                setNotice(name + " moved to position " + (index + step + 1) + " of " + value.length);
-              }}><Icon className="size-4" aria-hidden="true" /></Button>;
-          })}
-        </li>;
-      })}
-    </ol>
+    <p className="text-xs font-medium text-[var(--muted-foreground)]">Overview keeps at least one card. The Pay periods card shows once a job has a pay schedule.</p>
+    <div className="mt-3">
+      <DashboardLayoutEditor value={value} onChange={(cards, message) => { change(cards); setNotice(message); }} />
+    </div>
     <span role="status" className="sr-only">{notice}</span>
     <Footer save={save} changed={value.join() !== CARDS.join()} reset={() => { change([...CARDS]); setNotice("Default dashboard restored"); }} />
   </>;
