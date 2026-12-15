@@ -1,10 +1,11 @@
 "use client";
 
+import { useDisplay } from "@/components/display-provider";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { formatInTimeZone } from "date-fns-tz";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { CalendarLink } from "@/components/calendar/calendar-link";
-import { addLocalDays, addMonths, longDayLabel, monthGridDays, monthLabel } from "@/lib/calendar-range";
+import { addLocalDays, addMonths, monthGridDays, monthLabel } from "@/lib/calendar-range";
 import { cn } from "@/lib/utils";
 
 const MOVES: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
@@ -20,6 +21,7 @@ const fullWeekday = (day: string) => formatInTimeZone(`${day}T12:00:00.000Z`, "U
  * arrow keys move between days, so the 42 links are one tab stop, not 42.
  */
 export function MiniMonth({ anchor, today, view, weekStartsOn, selectedDays }: { anchor: string; today: string; view: "week" | "month"; weekStartsOn: number; selectedDays: string[] }) {
+  const { dayLabel } = useDisplay();
   const [month, setMonth] = useState(anchor.slice(0, 7));
   const [focusDay, setFocusDay] = useState(anchor);
   const moved = useRef(false);
@@ -80,7 +82,7 @@ export function MiniMonth({ anchor, today, view, weekStartsOn, selectedDays }: {
             tabIndex={day === tabbable ? 0 : -1}
             onKeyDown={(event) => onKeyDown(event, day, index)}
             onFocus={() => setFocusDay(day)}
-            aria-label={`${longDayLabel(day)}${isToday ? ", today" : ""}`}
+            aria-label={`${dayLabel(day, "EEEE, MMMM d")}${isToday ? ", today" : ""}`}
             aria-current={day === anchor ? "date" : undefined}
             className={cn(
               "grid size-9 place-items-center rounded-full text-xs tabular-nums lg:size-7 lg:text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]",

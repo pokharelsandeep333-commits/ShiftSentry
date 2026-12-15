@@ -1,3 +1,4 @@
+import { displayFor } from "@/lib/display-preferences";
 import { formatInTimeZone } from "date-fns-tz";
 import { PayHistoryView } from "@/components/pay-periods/pay-history-view";
 import { requireUser } from "@/lib/auth";
@@ -13,5 +14,5 @@ export default async function PayPeriodsPage({ searchParams }: { searchParams: P
   const params = await searchParams;
   const count = clampPeriodCount(single(params.periods));
   const history = await getPayHistory(profile, single(params.job), count);
-  return <PayHistoryView history={history} count={count} today={formatInTimeZone(new Date(), profile.time_zone, "yyyy-MM-dd")} />;
+  return <PayHistoryView display={displayFor(profile)} history={history} count={count} today={formatInTimeZone(new Date(), profile.time_zone, "yyyy-MM-dd")} />;
 }

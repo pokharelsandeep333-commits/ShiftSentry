@@ -1,12 +1,13 @@
 "use client";
 
+import { useDisplay } from "@/components/display-provider";
 import { useId, useState } from "react";
 import { FieldAffix, SettingRow } from "@/components/settings/setting-row";
 import { DateField } from "@/components/ui/date-field";
 import { fieldA11y } from "@/components/ui/field-error";
 import { PremiumSelect } from "@/components/ui/premium-select";
 import type { FieldErrors } from "@/lib/form-state";
-import { PAY_FREQUENCY_OPTIONS, formatPayPeriod, isCalendarDate, payFrequencyOf, payPeriodFor, type PayFrequency, type PaySchedule } from "@/lib/pay-period";
+import { PAY_FREQUENCY_OPTIONS, isCalendarDate, payFrequencyOf, payPeriodFor, type PayFrequency, type PaySchedule } from "@/lib/pay-period";
 
 const MONTH_DAY_OPTIONS = Array.from({ length: 31 }, (_, index) => {
   const day = index + 1;
@@ -31,6 +32,7 @@ function draftSchedule(frequency: PayFrequency, anchorDate: string, monthDay: st
  * `updateJobDetails`'s contract.
  */
 export function PayScheduleFields({ schedule, today, errors = {}, onEdit }: { schedule: PaySchedule | null; today: string; errors?: FieldErrors; /** Told after a select or the date changes, which fire no input event the form sees. */ onEdit?: () => void }) {
+  const { formatPayPeriod } = useDisplay();
   const id = useId();
   const [frequency, setFrequency] = useState<PayFrequency>(payFrequencyOf(schedule));
   const [anchorDate, setAnchorDate] = useState(schedule?.kind === "every_n_weeks" ? schedule.anchorDate : "");

@@ -1,3 +1,4 @@
+import { displayFor } from "@/lib/display-preferences";
 import { notFound } from "next/navigation";
 import { formatInTimeZone } from "date-fns-tz";
 import { JobEditor } from "@/components/jobs/job-editor";
@@ -31,5 +32,5 @@ export default async function JobPage({ params, searchParams }: { params: Promis
 
   const googleCalendars = googleConnection ? (googleAccess?.status === "ok" ? googleAccess.value : []) : null;
   const today = formatInTimeZone(new Date(), profile.time_zone, "yyyy-MM-dd");
-  return <JobEditor job={job} googleOn={googleOn} googleCalendars={googleCalendars} today={today} savedMessage={jobSavedMessage(saved)} />;
+  return <JobEditor archivedOn={job.archived_at ? displayFor(profile).stamp(job.archived_at, profile.time_zone, "MMM d, yyyy") : null} job={job} googleOn={googleOn} googleCalendars={googleCalendars} today={today} savedMessage={jobSavedMessage(saved)} />;
 }

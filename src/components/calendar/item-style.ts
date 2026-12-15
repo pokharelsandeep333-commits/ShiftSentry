@@ -36,20 +36,21 @@ export function itemStyle(item: CalendarItem): CSSProperties {
 }
 
 /** Google's compact clock: "8", "10:30", with the meridiem separate. */
-function clock(iso: string, timeZone: string) {
+function clock(iso: string, timeZone: string, is24 = false) {
+  if (is24) return { text: formatInTimeZone(iso, timeZone, "HH:mm"), meridiem: "" };
   const minutes = formatInTimeZone(iso, timeZone, "mm");
   return { text: formatInTimeZone(iso, timeZone, minutes === "00" ? "h" : "h:mm"), meridiem: formatInTimeZone(iso, timeZone, "aaa") };
 }
 
 /** "4pm", "10:45am". */
-export function shortTime(iso: string, timeZone: string) {
-  const { text, meridiem } = clock(iso, timeZone);
+export function shortTime(iso: string, timeZone: string, is24 = false) {
+  const { text, meridiem } = clock(iso, timeZone, is24);
   return `${text}${meridiem}`;
 }
 
 /** "8 – 10:30am", or "10:45am – 1:45pm" across noon. */
-export function timeRange(startsAt: string, endsAt: string, timeZone: string) {
-  const start = clock(startsAt, timeZone);
-  const end = clock(endsAt, timeZone);
+export function timeRange(startsAt: string, endsAt: string, timeZone: string, is24 = false) {
+  const start = clock(startsAt, timeZone, is24);
+  const end = clock(endsAt, timeZone, is24);
   return start.meridiem === end.meridiem ? `${start.text} – ${end.text}${end.meridiem}` : `${start.text}${start.meridiem} – ${end.text}${end.meridiem}`;
 }

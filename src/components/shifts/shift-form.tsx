@@ -1,5 +1,6 @@
 "use client";
 
+import { useDisplay } from "@/components/display-provider";
 import { useActionState, useMemo, useState, type CSSProperties } from "react";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { History, NotebookPen, Timer } from "lucide-react";
@@ -13,7 +14,6 @@ import { ShiftScheduleFields, type ShiftDateTimeParts, type ShiftSchedule } from
 import { calculateEarnings, repeatPayEstimate, formatCents, type DeductionSnapshot, type PaySnapshot } from "@/lib/earnings";
 import { combineShiftDateAndTime, parseShiftDateTimeInput } from "@/lib/shift-date-time";
 import { addLocalDays, minuteOf, scheduleOf, selectionOf, weekStartDate, type Selection } from "@/lib/day-track";
-import { formatMinutes } from "@/lib/utils";
 
 type ShiftField = "startsAt" | "endsAt";
 
@@ -106,6 +106,7 @@ function previewMinutes(startsAt: ShiftDateTimeParts, endsAt: ShiftDateTimeParts
 }
 
 export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, initialJobId, calendarCheck = false, lastTimes = {}, weekStartsOn, timerStartedAt }: ShiftFormProps) {
+  const { is24 } = useDisplay();
   // A new, blank shift starts on today: the track needs a day to draw.
   const initialStart = initialShift ? partsFromValue(initialShift.startsAt) : { date: initialDate ?? formatInTimeZone(new Date(), timeZone, "yyyy-MM-dd"), time: "" };
   const initialEnd = initialDate && !initialShift ? { date: initialDate, time: "" } : partsFromValue(initialShift?.endsAt);
@@ -229,7 +230,7 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
     <section className="composer-section composer-when" aria-labelledby="shift-when">
       <div className="composer-head">
         <h2 id="shift-when" className="composer-label">When</h2>
-        {last && !lastApplied && <button type="button" className="shift-last-time" onClick={applyLastTimes}><History aria-hidden="true" /><span>Same as last time</span><span className="shift-last-time-value">{clockLabel(last.start)} – {clockLabel(last.end)}</span></button>}
+        {last && !lastApplied && <button type="button" className="shift-last-time" onClick={applyLastTimes}><History aria-hidden="true" /><span>Same as last time</span><span className="shift-last-time-value">{is24 ? last.start : clockLabel(last.start)} – {is24 ? last.end : clockLabel(last.end)}</span></button>}
       </div>
       <DayTrack date={startsAt.date} selection={selection} timeZone={timeZone} weekStartsOn={weekStartsOn} excludeId={initialShift?.id} jobName={selectedJob?.name ?? "Shift"} jobColor={selectedJob?.color ?? "#98a2b3"} defaultLength={defaultLength} onPickDate={pickDate} onChange={moveOnTrack} />
       <div className="composer-exact">
@@ -288,6 +289,7 @@ function lengthOf(times: LastTimes) {
  * that would be refused leaves it to them.
  */
 function ShiftSum({ preview, repeatWeeks, check, checkStatus, timeZone, weekStartsOn }: { checkStatus: ReturnType<typeof useLimitCheck>["status"]; preview: { minutes: number; pay: ReturnType<typeof calculateEarnings>; snapshot: PaySnapshot } | null; repeatWeeks: number; check: LimitCheck | null; timeZone: string; weekStartsOn: number }) {
+  const { formatMinutes, stamp } = useDisplay();
   if (repeatWeeks > 1) {
     const estimate = check && preview ? repeatPayEstimate(check.occurrences, preview.snapshot) : null;
     const hint = checkStatus === "incomplete" ? "Set start and end times." : checkStatus === "unavailable" ? "Preview unavailable. Saving will check each shift." : "Checking weekly limits and overlaps…";
@@ -301,7 +303,7 @@ function ShiftSum({ preview, repeatWeeks, check, checkStatus, timeZone, weekStar
   const first = check?.occurrences[0];
   const week = first?.fits ? first.weeks[0] : undefined;
   const thisWeek = weekStartDate(formatInTimeZone(new Date(), timeZone, "yyyy-MM-dd"), weekStartsOn);
-  const weekName = week ? formatInTimeZone(week.weekStart, timeZone, "yyyy-MM-dd") === thisWeek ? "This week" : `Week of ${formatInTimeZone(week.weekStart, timeZone, "MMM d")}` : "";
+  const weekName = week ? formatInTimeZone(week.weekStart, timeZone, "yyyy-MM-dd") === thisWeek ? "This week" : `Week of ${stamp(week.weekStart, timeZone, "MMM d")}` : "";
   return <div className="composer-sum" aria-live="polite">
     {preview
       ? <p className="sum-net"><strong>{formatCents(preview.pay.netCents)}</strong><span>estimated net pay</span></p>

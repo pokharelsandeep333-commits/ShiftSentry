@@ -1,5 +1,8 @@
 "use client";
 
+import { useDisplay } from "@/components/display-provider";
+import { DashboardGrid } from "./dashboard-grid";
+import { dashboardRows, type Display } from "@/lib/display-preferences";
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -25,9 +28,9 @@ import { greetingForDate } from "@/lib/greeting";
 import { createLocalPreference } from "@/lib/local-preference";
 import { niceAxisTicks } from "@/lib/chart-ticks";
 import { combineMonthTotals } from "@/lib/period-totals";
-import { daysBetween, formatPayDay, formatPayPeriod, type PayPeriodSummary } from "@/lib/pay-period";
+import { daysBetween, type PayPeriodSummary } from "@/lib/pay-period";
 import { weekEndFor, weekStartFor } from "@/lib/time";
-import { cn, formatMinutes } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { DashboardData, DashboardTotals, MonthlyJobAllocation, PeriodJobTotal } from "@/lib/types";
 import styles from "./dashboard.module.css";
 
@@ -93,11 +96,12 @@ function useHoverPointer() {
 /**
  * `timer` is the viewer's running timer, which the cap card counts as it
  * ticks, as the header meter does. `clock` is the Clock in card's data: the
- * card sits at the bottom of the overview (moved from /shifts on 2026-12-13,
- * owner's call) under `#clock`, which the header's timer chip links to. The
+ * card defaults to the bottom of Overview under the header's #clock link. The
  * demo has no clock.
  */
 export function DashboardView({ data, timer = null, clock }: { data: DashboardData; timer?: LiveTimer | null; clock?: { timer: RunningTimer | null; initialJobId: string | null } }) {
+  const display = useDisplay();
+  const { cards } = display;
   // Before the first-run early return, so the hook order never changes.
   // A full load of /#clock (the header's timer chip, opened in a new tab) asks
   // for the card before the streamed page has it, so the browser's own anchor
@@ -110,26 +114,27 @@ export function DashboardView({ data, timer = null, clock }: { data: DashboardDa
   // dashboard here is a wall of zeros -- an empty hero, four $0.00 metrics, two
   // blank charts and three separate empty states -- which says what is missing
   // without saying what to do about it.
-  if (!data.isDemo && data.jobs.length === 0 && !live.jobs.some((job) => job.usedMinutes + job.scheduledMinutes > 0)) return <div className={styles.root}><DashboardHeading data={data} /><FirstRun /></div>;
+  if (!timer && !data.isDemo && data.jobs.length === 0 && !live.jobs.some((job) => job.usedMinutes + job.scheduledMinutes > 0)) return <div className={styles.root}><DashboardHeading data={data} /><FirstRun /></div>;
 
   const upcomingShifts = data.weekDays.flatMap((day) => day.shifts)
     .filter((shift) => Date.parse(shift.startsAt) > Date.parse(data.snapshotAt));
+  const rangeLabel = weekRangeLabel(data.viewer, data.snapshotAt, display);
   const capCard = <WeekCard
     jobs={live.jobs}
     workedMinutes={data.weekCap.workedMinutes + live.workedDelta}
     limitMinutes={data.globalLimitMinutes}
     activeBreakLabel={data.activeBreakLabel}
-    rangeLabel={weekRangeLabel(data.viewer, data.snapshotAt)}
+    rangeLabel={rangeLabel}
     upcomingCount={new Set(upcomingShifts.map((shift) => shift.id)).size}
   />;
-  const clockCard = clock && <div id="clock" className="mt-5 scroll-mt-24">
+  const clockCard = clock && <div id="clock" className="scroll-mt-24">
     <ShiftClock timer={clock.timer} jobs={data.jobs} initialJobId={clock.initialJobId} timeZone={data.viewer.timeZone} weekStartsOn={data.viewer.weekStartsOn} snapshotAt={data.snapshotAt} />
   </div>;
   if (!data.hasAnyShift && data.jobs.length > 0 && !timer) {
     const job = data.jobs[0];
     return <div className={styles.root}>
       <DashboardHeading data={data} />
-      {capCard}
+      {cards.includes("cap") && capCard}
       <section className="premium-card mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-[var(--card)] p-5">
         <div className="min-w-0">
           <h2 className="break-words font-display text-lg font-semibold">{job.name} is ready</h2>
@@ -137,34 +142,26 @@ export function DashboardView({ data, timer = null, clock }: { data: DashboardDa
         </div>
         <Link href={`/shifts/new?jobId=${encodeURIComponent(job.id)}`} className={buttonVariants()}>Plan your first shift<ArrowRight aria-hidden="true" className="size-4" /></Link>
       </section>
-      {clockCard}
+      {cards.includes("clock") && <div className="mt-5">{clockCard}</div>}
     </div>;
   }
+  const rows = dashboardRows(cards, data.payPeriods.length > 0, !!clock && (!!timer || data.jobs.length > 0), !!timer);
+  const content = {
+    cap: capCard,
+    climb: <Reveal className={styles.workPanel}><PayClimb steps={data.payClimb} days={data.weekDays} jobs={data.jobs} weekStartsAt={data.weekStartsAt} weekEndsAt={data.weekEndsAt} snapshotAt={data.snapshotAt} timeZone={data.viewer.timeZone} rangeLabel={rangeLabel} remainingShiftCount={data.weekForecast.remainingShiftCount} /></Reveal>,
+    next: <div className={styles.upNext}><NextShiftCard current={data.currentShift} upcoming={data.upcomingShifts} timeZone={data.viewer.timeZone} snapshotAt={data.snapshotAt} /></div>,
+    payday: <PaydaySummary periods={data.payPeriods} snapshotAt={data.snapshotAt} timeZone={data.viewer.timeZone}
+      onShowDetails={cards.includes("periods") ? () => payPeriodsPreference.write("open") : undefined} />,
+    earnings: <EarningsCard totals={data.totals} comparison={{ ...data.weekComparison, throughLabel: display.stamp(data.snapshotAt, data.viewer.timeZone, "EEEE, h:mm a") }} />,
+    history: <HistoryChart allocation={data.monthlyJobAllocation} />,
+    periods: <PayPeriodsCard periods={data.payPeriods} today={formatInTimeZone(data.snapshotAt, data.viewer.timeZone, "yyyy-MM-dd")} />,
+    recent: <RecentShifts shifts={data.recentShifts} timeZone={data.viewer.timeZone} />,
+    clock: clockCard,
+  };
   return <div className={styles.root}>
     <DashboardHeading data={data} />
-    {capCard}
-
-    {/* The week, then what is next: the same order stacked and side by side. */}
-    <section className={styles.topGrid}>
-      <Reveal className={styles.workPanel} delay={0.05}>
-        <PayClimb steps={data.payClimb} days={data.weekDays} jobs={data.jobs} weekStartsAt={data.weekStartsAt} weekEndsAt={data.weekEndsAt} snapshotAt={data.snapshotAt} timeZone={data.viewer.timeZone} rangeLabel={weekRangeLabel(data.viewer, data.snapshotAt)} remainingShiftCount={data.weekForecast.remainingShiftCount} />
-      </Reveal>
-      <aside className={cn("premium-card", styles.rail)} aria-label="Upcoming work and pay">
-        <div className={styles.upNext}><NextShiftCard current={data.currentShift} upcoming={data.upcomingShifts} timeZone={data.viewer.timeZone} snapshotAt={data.snapshotAt} /></div>
-        <PaydaySummary periods={data.payPeriods} snapshotAt={data.snapshotAt} timeZone={data.viewer.timeZone} onShowDetails={() => payPeriodsPreference.write("open")} />
-      </aside>
-    </section>
-
-    {/* Then money: what this period came to, beside how it compares with the
-        months before. Pay periods follow, then the latest completed shifts. */}
-    <section className="mt-5 grid grid-cols-1 items-stretch gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <Reveal className="min-w-0"><EarningsCard totals={data.totals} comparison={data.weekComparison} /></Reveal>
-      <Reveal className="min-w-0" delay={0.06}><HistoryChart allocation={data.monthlyJobAllocation} /></Reveal>
-    </section>
-
-    {data.payPeriods.length > 0 && <Reveal><PayPeriodsCard periods={data.payPeriods} today={formatInTimeZone(data.snapshotAt, data.viewer.timeZone, "yyyy-MM-dd")} /></Reveal>}
-    <Reveal><RecentShifts shifts={data.recentShifts} timeZone={data.viewer.timeZone} /></Reveal>
-    {clockCard}
+    {rows.length ? <DashboardGrid rows={rows} content={content} />
+      : <Link className={buttonVariants({ variant: "outline" })} href="/settings#dashboard">Choose dashboard cards</Link>}
   </div>;
 }
 
@@ -204,6 +201,7 @@ function useStoredEarningsRange() {
 }
 
 function EarningsCard({ totals, comparison }: { totals: DashboardTotals; comparison: DashboardData["weekComparison"] }) {
+  const { formatMinutes } = useDisplay();
   const pickerId = useId();
   const months = totals.months;
   const { range: stored, hydrated, setRange } = useStoredEarningsRange();
@@ -309,6 +307,7 @@ function EarningsCard({ totals, comparison }: { totals: DashboardTotals; compari
 }
 
 function WeeklyComparison({ current, comparison }: { current: DashboardTotals["week"]; comparison: DashboardData["weekComparison"] }) {
+  const { formatMinutes } = useDisplay();
   const netChange = current.earnings.netCents - comparison.previous.earnings.netCents;
   const hoursChange = current.minutes - comparison.previous.minutes;
   const signed = (value: number, format: (value: number) => string) => value === 0 ? "No change" : `${value > 0 ? "+" : "−"}${format(Math.abs(value))}`;
@@ -352,7 +351,7 @@ function PayPeriodsCard({ periods, today }: { periods: PayPeriodSummary[]; today
   const contentId = useId();
   const { open, canAnimate, toggle } = usePayPeriodsOpen();
 
-  return <Card id="pay-periods" className="mt-5 scroll-mt-5 overflow-hidden">
+  return <Card id="pay-periods" className="scroll-mt-5 overflow-hidden">
     {/* The whole header is the toggle, not just the chevron. */}
     <h2>
       <button type="button" onClick={toggle} aria-expanded={open} aria-controls={contentId} className="group flex w-full items-center justify-between gap-3 p-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--primary)] sm:px-6">
@@ -371,6 +370,7 @@ function PayPeriodsCard({ periods, today }: { periods: PayPeriodSummary[]; today
 }
 
 function PayStub({ period, today }: { period: PayPeriodSummary; today: string }) {
+  const { formatMinutes, formatPayDay, formatPayPeriod } = useDisplay();
   const { current } = period;
   const days = current.payday ? daysBetween(today, current.payday) : null;
   const when = days === null ? null : days <= 0 ? "Today" : days === 1 ? "Tomorrow" : `in ${days} days`;
@@ -450,6 +450,7 @@ function breakdownFor(allocation: MonthlyJobAllocation, monthKey: string | null,
 }
 
 function MonthBreakdown({ label, rows, total, isEarnings, className }: MonthBreakdownData & { isEarnings: boolean; className?: string }) {
+  const { formatMinutes } = useDisplay();
   const format = (value: number) => isEarnings ? formatCents(value) : formatMinutes(value);
 
   // `box-shadow` rather than a `drop-shadow` filter on the wrapper: Recharts
@@ -583,12 +584,11 @@ function HistoryChart({ allocation }: { allocation: MonthlyJobAllocation }) {
 /** The week every figure is measured in: the viewer's zone and week-start day,
  *  the same `weekStartFor` the totals use, the last day being the instant
  *  before `weekEndFor`'s midnight. */
-function weekRangeLabel({ timeZone, weekStartsOn }: DashboardData["viewer"], snapshotAt: string) {
+function weekRangeLabel({ timeZone, weekStartsOn }: DashboardData["viewer"], snapshotAt: string, display: Display) {
   const now = new Date(snapshotAt);
   const first = weekStartFor(now, timeZone, weekStartsOn);
   const last = new Date(weekEndFor(now, timeZone, weekStartsOn).getTime() - 1);
-  const sameMonth = formatInTimeZone(first, timeZone, "yyyy-MM") === formatInTimeZone(last, timeZone, "yyyy-MM");
-  return `${formatInTimeZone(first, timeZone, "MMM d")} – ${formatInTimeZone(last, timeZone, sameMonth ? "d" : "MMM d")}`;
+  return display.range(first, last, timeZone);
 }
 
 /**
@@ -598,6 +598,7 @@ function weekRangeLabel({ timeZone, weekStartsOn }: DashboardData["viewer"], sna
  * stands alone.
  */
 function DashboardHeading({ data }: { data: DashboardData }) {
+  const { stamp } = useDisplay();
   const { timeZone } = data.viewer;
   const now = new Date(data.snapshotAt);
   const firstName = data.viewer.name?.trim().split(/\s+/)[0];
@@ -607,7 +608,7 @@ function DashboardHeading({ data }: { data: DashboardData }) {
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3 sm:items-end">
       <div className="min-w-0">
         <h1 className="font-display text-2xl font-semibold tracking-[-0.025em] sm:text-[1.75rem]">{firstName ? `${greeting}, ${firstName}.` : `${greeting}.`}</h1>
-        <p className="mt-1 text-xs leading-6 text-[var(--muted-foreground)]" title={`Times shown in ${timeZone}`}>{formatInTimeZone(now, timeZone, "EEEE, MMMM d")}</p>
+        <p className="mt-1 text-xs leading-6 text-[var(--muted-foreground)]" title={`Times shown in ${timeZone}`}>{stamp(now, timeZone, "EEEE, MMMM d")}</p>
       </div>
       {data.isDemo && <Badge variant="muted" className="mt-1.5 shrink-0 rounded-xl px-3 py-1.5 sm:mt-0">Sample data</Badge>}
     </div>

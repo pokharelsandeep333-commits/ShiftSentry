@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { CARDS, DEFAULT_FORMATS, cardsFor, dashboardRows, displayFor, formatsFor, moveCard, type CardId } from "./display-preferences";
+import { parseDurationToMinutes } from "../components/shifts/time-parsing";
+
+test("defaults preserve the original dashboard and formats", () => {
+  assert.deepEqual(formatsFor({ time_format: "other", date_format: "x" }), DEFAULT_FORMATS);
+  const display = displayFor({});
+  assert.equal(display.dayLabel("2026-12-18"), "Dec 18, 2026");
+  assert.equal(display.formatMinutes(270), "4h 30m");
+  assert.equal(display.stamp("2026-12-18T18:00Z", "America/Chicago", "h:mm a"), "12:00 PM");
+  assert.deepEqual(dashboardRows(cardsFor(), true, true, false), [["cap"], ["climb", "next", "payday"], ["earnings", "history"], ["periods"], ["recent"], ["clock"]]);
+});
+
+test("numeric formats use local dates and 24-hour time without changing date keys", () => {
+  const display = displayFor({ date_format: "dmy", time_format: "24h" });
+  assert.equal(display.stamp("2026-12-18T03:05Z", "America/Chicago", "EEE, MMM d, h:mm a"), "Thu, 17/12/2026, 21:05");
+  assert.equal(display.stamp("2026-12-18T06:00Z", "America/Chicago", "h:mm a"), "00:00");
+  assert.equal(display.stamp("2026-12-18T03:05Z", "America/Chicago", "yyyy-MM-dd"), "2026-12-17");
+  assert.equal(display.formatPayPeriod({ start: "2026-12-28", end: "2027-01-04" }), "28/12/2026 – 03/01/2027");
+  assert.equal(displayFor({ date_format: "mdy" }).dayLabel("2026-12-18"), "12/18/2026");
+  assert.equal(displayFor({ date_format: "iso" }).dayLabel("2026-12-18"), "2026-12-18");
+});
+
+test("decimal hours preserve every editable minute when parsed", () => {
+  const display = displayFor({ hours_format: "decimal" });
+  assert.equal(display.formatMinutes(270), "4.5h");
+  for (let minutes = 0; minutes <= 1440; minutes++) assert.equal(parseDurationToMinutes(display.formatMinutes(minutes)), minutes);
+});
+
+test("saved cards are ordered, validated and movable without mutating defaults", () => {
+  for (const invalid of [[], ["cap", "cap"], ["other"], ["constructor"]]) assert.deepEqual(cardsFor(invalid), CARDS);
+  const cards = cardsFor(["recent", "clock", "cap"]);
+  assert.deepEqual(moveCard(cards, 1, -1), ["clock", "recent", "cap"]);
+  assert.deepEqual(moveCard(cards, 0, -1), cards);
+  assert.deepEqual(moveCard(cards, 2, 1), cards);
+  assert.deepEqual(cards, ["recent", "clock", "cap"]);
+});
+
+test("rows keep every visible card exactly once and keep a running clock reachable", () => {
+  assert.deepEqual(dashboardRows(["cap", "periods"], false, true, true), [["clock"], ["cap"]]);
+  assert.deepEqual(dashboardRows(["periods", "clock"], false, false, false), []);
+  for (let mask = 1; mask < 2 ** CARDS.length; mask++) {
+    const cards: CardId[] = CARDS.filter((_, i) => mask & (1 << i));
+    assert.deepEqual(dashboardRows(cards, true, true, false).flat(), cards);
+    assert.deepEqual(dashboardRows(cards.reverse(), true, true, false).flat(), cards);
+  }
+});

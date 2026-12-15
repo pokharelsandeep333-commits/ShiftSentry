@@ -762,6 +762,10 @@ export type Database = {
           time_zone: string;
           updated_at: string;
           week_starts_on: number;
+          date_format: string;
+          time_format: string;
+          hours_format: string;
+          dashboard_cards: string[];
         };
         Insert: {
           deletion_pending_at?: string | null;
@@ -775,6 +779,10 @@ export type Database = {
           time_zone?: string;
           updated_at?: string;
           week_starts_on?: number;
+          date_format?: string;
+          time_format?: string;
+          hours_format?: string;
+          dashboard_cards?: string[];
         };
         Update: {
           deletion_pending_at?: string | null;
@@ -788,6 +796,10 @@ export type Database = {
           time_zone?: string;
           updated_at?: string;
           week_starts_on?: number;
+          date_format?: string;
+          time_format?: string;
+          hours_format?: string;
+          dashboard_cards?: string[];
         };
         Relationships: [];
       };

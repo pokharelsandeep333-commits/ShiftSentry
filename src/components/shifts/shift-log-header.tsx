@@ -1,6 +1,6 @@
+import type { Display } from "@/lib/display-preferences";
 import Link from "next/link";
 import { Plus, TriangleAlert } from "lucide-react";
-import { formatInTimeZone } from "date-fns-tz";
 import { PageHeader } from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { isFiltered, shiftLogHref, type ShiftFilters, type ShiftShow } from "@/lib/shift-log";
@@ -62,7 +62,7 @@ export function ShiftLogHeader({ weeks, filters, jobs }: { weeks: number; filter
  * page shows: each is the user's own job, times and the reason the database
  * gave. Every sync replaces it, so it clears itself once the cause is fixed.
  */
-export function SyncIssuesNotice({ issues, timeZone }: { issues: SyncIssue[]; timeZone: string }) {
+export function SyncIssuesNotice({ display, issues, timeZone }: { display: Display; issues: SyncIssue[]; timeZone: string }) {
   if (!issues.length) return null;
   return <details className="group mb-5 rounded-2xl border border-[color-mix(in_srgb,var(--warning)_40%,var(--border))] bg-[color-mix(in_srgb,var(--warning)_8%,var(--card))] px-4 py-3 text-sm">
     <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2.5 font-semibold [&::-webkit-details-marker]:hidden">
@@ -71,7 +71,7 @@ export function SyncIssuesNotice({ issues, timeZone }: { issues: SyncIssue[]; ti
       <span className="text-xs font-medium text-[var(--muted-foreground)] group-open:hidden">Show</span>
     </summary>
     <ul className="mt-2 grid gap-1.5 pb-1 text-[var(--muted-foreground)]">
-      {issues.map((issue, index) => <li key={index} className="break-words"><span className="font-medium text-[var(--foreground)]">{issue.jobName}</span> · {formatInTimeZone(issue.startsAt, timeZone, "EEE, MMM d, h:mm a")} · {issue.reason}</li>)}
+      {issues.map((issue, index) => <li key={index} className="break-words"><span className="font-medium text-[var(--foreground)]">{issue.jobName}</span> · {display.stamp(issue.startsAt, timeZone, "EEE, MMM d, h:mm a")} · {issue.reason}</li>)}
     </ul>
     <p className="pb-1 text-xs text-[var(--muted-foreground)]">Fix the limit or overlap, or add the shift yourself. The list updates on the next sync.</p>
   </details>;

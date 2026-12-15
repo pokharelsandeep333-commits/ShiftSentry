@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
+import { z } from "zod";
+import { CARDS, DATE_FORMATS, TIME_FORMATS, HOURS_FORMATS, displayFor, type Display } from "@/lib/display-preferences";
 import { requireUser } from "@/lib/auth";
 import type { BreakPeriodActionState } from "@/lib/break-periods";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -17,7 +19,6 @@ import { clampWeeks, readShiftFilters, shiftLogHref } from "@/lib/shift-log";
 import { emptyTimerState, type FieldErrors, type FormActionState, type SavedFormState, type TimerActionState } from "@/lib/form-state";
 import { readDeductionForm, readJobForm, readSettingsForm, readWeeklyLimit } from "@/lib/form-input";
 import { ADOPT_EARLY_MINUTES, adoptableShift, timerEditorHref, timerShift } from "@/lib/shift-timer";
-import { formatMinutes } from "@/lib/utils";
 import { readCapShifts } from "@/lib/cap-shifts";
 import { COPY_WEEK_MAX_SHIFTS, copySkipFromDatabase, planWeekCopy, type CopyPlanItem, type CopySkipReason, type CopySource, type CopyWeekItem, type CopyWeekOutcome, type CopyWeekPreview } from "@/lib/copy-week";
 import { createRateLimiter } from "@/lib/rate-limit";
@@ -314,7 +315,8 @@ export async function startShiftTimer(_previous: TimerActionState, formData: For
   const adoption = adoptableShift((nearby ?? []).map((row) => ({ ...row, jobId: row.job_id, startsAt: new Date(row.starts_at), endsAt: new Date(row.ends_at) })), job.id, now);
   if (adoption && !adoption.sameJob) {
     const name = adoption.shift.jobs?.name ?? "Another job";
-    const span = `${formatInTimeZone(adoption.shift.starts_at, profile.time_zone, "h:mm a")}–${formatInTimeZone(adoption.shift.ends_at, profile.time_zone, "h:mm a")}`;
+    const { stamp } = displayFor(profile);
+    const span = `${stamp(adoption.shift.starts_at, profile.time_zone, "h:mm a")}–${stamp(adoption.shift.ends_at, profile.time_zone, "h:mm a")}`;
     return timerError(`${name} ${span} is logged for right now. Choose ${name} to clock into it, or edit that shift if you are working something else.`, `/shifts/${adoption.shift.id}/edit`);
   }
 
@@ -397,7 +399,7 @@ export async function stopShiftTimer(_previous: TimerActionState, formData: Form
   const { error: clearError } = await supabase.from("shift_timers").delete().eq("user_id", profile.id).eq("started_at", timer.started_at);
   revalidateTimer(); revalidatePath("/calendar");
   if (adopted) revalidatePath(`/shifts/${adopted.id}/edit`);
-  const logged = `Logged ${formatMinutes(shift.minutes)}${jobName ? ` at ${jobName}` : ""}`;
+  const logged = `Logged ${displayFor(profile).formatMinutes(shift.minutes)}${jobName ? ` at ${jobName}` : ""}`;
   // Saved, but the clock is still showing: a later Stop would overlap this
   // shift and be refused, so say so rather than leave it to look stuck.
   if (clearError) return { ...timerError(`${logged}, but the timer kept running. Discard it.`), logged, loggedAt: Date.now() };
@@ -541,11 +543,33 @@ export async function deleteJob(formData: FormData) {
 
 export async function unarchiveJob(formData: FormData) { const profile = await requireUser(); const id = resourceId(formData); const supabase = await createServerSupabaseClient(); const { error } = await supabase.from("jobs").update({ archived_at: null }).eq("id", id).eq("user_id", profile.id); if (error) fail("Unable to restore the job. Please try again."); revalidatePath("/"); revalidatePath("/jobs"); revalidatePath(`/jobs/${id}`); redirect("/jobs?saved=job-restored"); }
 
-/**
- * Saves the Profile and week pane. It answers with state rather than
- * redirecting, because the pane saves on every change (SettingsForm) and a
- * redirect per change would reload Settings and toast each time.
- */
+const displayUpdate = z.union([
+  z.strictObject({
+    date_format: z.enum(DATE_FORMATS),
+    time_format: z.enum(TIME_FORMATS),
+    hours_format: z.enum(HOURS_FORMATS),
+  }),
+  z.strictObject({ dashboard_cards: z.array(z.enum(CARDS)).min(1).max(CARDS.length).refine((cards) => new Set(cards).size === cards.length) }),
+]);
+
+export async function updateDisplay(_previous: SavedFormState, form: FormData): Promise<SavedFormState> {
+  const profile = await requireUser();
+  const input = displayUpdate.safeParse(form.has("dashboard_cards")
+    ? { dashboard_cards: form.getAll("dashboard_cards") }
+    : { date_format: form.get("date_format"), time_format: form.get("time_format"), hours_format: form.get("hours_format") });
+  if (!input.success) return { message: "Check your display choices and try again.", savedAt: null };
+  const problem = await attempt(async () => {
+    const supabase = await createServerSupabaseClient();
+    const { error } = await supabase.from("profiles").update(input.data).eq("id", profile.id).select("id").single();
+    if (error) fail("Couldn't save your preferences. Try again.");
+    forgetSession(profile.id);
+  });
+  if (problem) return { message: problem, savedAt: null };
+  revalidatePath("/", "layout");
+  return { message: "", savedAt: Date.now() };
+}
+
+/** Save the Profile and week pane in place on every change. */
 export async function updateSettings(_previousState: SavedFormState, formData: FormData): Promise<SavedFormState> {
   const profile = await requireUser();
   const input = readSettingsForm(formData);
@@ -666,15 +690,15 @@ const allowCopyWeek = createRateLimiter({ limit: 6, windowMs: 60_000 });
 
 type CopyJobRow = JobPayRow & { id: string; name: string; color: string; archived_at: string | null; weekly_limit_minutes: number | null };
 
-function copyWeekItem(item: CopyPlanItem, job: CopyJobRow | undefined, timeZone: string, skip: CopySkipReason | null): CopyWeekItem {
+function copyWeekItem(display: Display, item: CopyPlanItem, job: CopyJobRow | undefined, timeZone: string, skip: CopySkipReason | null): CopyWeekItem {
   const startsAt = item.startsAt ?? item.source.startsAt;
   const endsAt = item.endsAt ?? item.source.endsAt;
   const overnight = formatInTimeZone(startsAt, timeZone, "yyyy-MM-dd") !== formatInTimeZone(endsAt, timeZone, "yyyy-MM-dd");
   return {
     jobName: job?.name ?? "Archived job",
     color: job?.color ?? "#98a2b3",
-    day: formatInTimeZone(startsAt, timeZone, "EEE, MMM d"),
-    time: `${formatInTimeZone(startsAt, timeZone, "h:mm a")} – ${formatInTimeZone(endsAt, timeZone, "h:mm a")}`,
+    day: display.stamp(startsAt, timeZone, "EEE, MMM d"),
+    time: `${display.stamp(startsAt, timeZone, "h:mm a")} – ${display.stamp(endsAt, timeZone, "h:mm a")}`,
     endsOn: overnight ? formatInTimeZone(endsAt, timeZone, "EEE") : null,
     skip,
   };
@@ -717,8 +741,7 @@ async function planCopyOfWeek(profile: Awaited<ReturnType<typeof requireUser>>, 
   });
   const plan = planWeekCopy({ sources, existing, timeZone, weekStartsOn, globalLimit: profile.global_weekly_limit_minutes, breakPeriods: breaks.data, now: new Date() });
   const lastDay = new Date(targetEnd.getTime() - 60_000);
-  const sameMonth = formatInTimeZone(targetStart, timeZone, "yyyy-MM") === formatInTimeZone(lastDay, timeZone, "yyyy-MM");
-  const targetRange = `${formatInTimeZone(targetStart, timeZone, "MMM d")} – ${formatInTimeZone(lastDay, timeZone, sameMonth ? "d" : "MMM d")}`;
+  const targetRange = displayFor(profile).range(targetStart, lastDay, timeZone);
   return { supabase, plan, jobs, targetRange };
 }
 
@@ -728,7 +751,7 @@ export async function previewWeekCopy(weekStart: string): Promise<CopyWeekPrevie
   if (!allowCopyPreview(profile.id)) return { status: "error", message: "Too many requests. Wait a minute and try again." };
   const planned = await planCopyOfWeek(profile, weekStart);
   if ("error" in planned) return { status: "error", message: planned.error ?? "Something went wrong. Please try again." };
-  return { status: "ok", targetRange: planned.targetRange, items: planned.plan.map((item) => copyWeekItem(item, planned.jobs.get(item.source.jobId), profile.time_zone, item.skip)) };
+  return { status: "ok", targetRange: planned.targetRange, items: planned.plan.map((item) => copyWeekItem(displayFor(profile), item, planned.jobs.get(item.source.jobId), profile.time_zone, item.skip)) };
 }
 
 /**
@@ -760,7 +783,7 @@ export async function copyWeekToNext(weekStart: string): Promise<CopyWeekOutcome
         else created += 1;
       }
     } else if (!skip) skip = "not-saved";
-    items.push(copyWeekItem(item, job, profile.time_zone, skip));
+    items.push(copyWeekItem(displayFor(profile), item, job, profile.time_zone, skip));
   }
 
   if (created) { revalidatePath("/"); revalidatePath("/shifts"); revalidatePath("/calendar"); }

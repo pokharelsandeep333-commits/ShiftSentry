@@ -13,6 +13,8 @@ export const SETTINGS_SECTIONS = [
   { id: "week", label: "Profile and week", summary: "Name, time zone, and weekly limit", group: 0 },
   { id: "break-periods", label: "Break periods", summary: "Dates and adjusted hour limits", group: 0 },
   { id: "google-calendar", label: "Google Calendar", summary: "Connection and calendar access", group: 1 },
+  { id: "date-time", label: "Date and time", summary: "Date format, clock and hours", group: 1 },
+  { id: "dashboard", label: "Dashboard", summary: "Visible cards and their order on Overview", group: 1 },
   { id: "appearance", label: "Appearance", summary: "Theme and accent color", group: 1 },
   { id: "account", label: "Account and privacy", summary: "Data, agreements, and account deletion", group: 2 },
 ] as const;

@@ -55,9 +55,9 @@ export function formatElapsed(ms: number) {
 }
 
 /** When the timer started, as the viewer reads it: the time alone today, the weekday and time otherwise. */
-export function startedLabel(startedAt: Date, now: Date, timeZone: string) {
+export function startedLabel(startedAt: Date, now: Date, timeZone: string, is24 = false) {
   const sameDay = formatInTimeZone(startedAt, timeZone, "yyyy-MM-dd") === formatInTimeZone(now, timeZone, "yyyy-MM-dd");
-  return formatInTimeZone(startedAt, timeZone, sameDay ? "h:mm a" : "EEE h:mm a");
+  return formatInTimeZone(startedAt, timeZone, (sameDay ? "" : "EEE ") + (is24 ? "HH:mm" : "h:mm a"));
 }
 
 const LOCAL = "yyyy-MM-dd'T'HH:mm";
