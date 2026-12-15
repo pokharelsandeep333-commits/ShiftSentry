@@ -75,7 +75,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     "date-time": <SettingsSection plain id="date-time" title="Date and time" description="Choose how your schedule and work hours appear across devices. Your time zone stays the same.">
       <DateTimeSettings initial={formatsFor(profile)} />
     </SettingsSection>,
-    dashboard: <SettingsSection plain id="dashboard" title="Dashboard" description="Choose cards for Overview and move them up or down. A running clock always stays visible.">
+    dashboard: <SettingsSection plain id="dashboard" title="Dashboard" description="Arrange Overview: drag a card to move it, tap it to hide it. A running shift clock always stays visible.">
       <DashboardSettings initial={cardsFor(profile.dashboard_cards)} />
     </SettingsSection>,
     appearance: <SettingsSection plain id="appearance" title="Appearance" description="How ShiftSentry looks on this device. The moon and sun in the header switch light and dark too.">
