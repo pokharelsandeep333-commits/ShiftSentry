@@ -41,6 +41,27 @@ export function moveCard(cards: CardId[], index: number, step: -1 | 1) {
   return result;
 }
 
+/**
+ * Puts `id` at `index` of the shown cards, taking it from wherever it was, or
+ * from the hidden tray when it was not shown. The index is clamped, so a drop
+ * past the last card lands at the end. Never mutates `cards`.
+ */
+export function placeCard(cards: CardId[], id: CardId, index: number) {
+  const rest = cards.filter((card) => card !== id);
+  const at = Math.max(0, Math.min(Math.round(index), rest.length));
+  return [...rest.slice(0, at), id, ...rest.slice(at)];
+}
+
+/** Takes `id` off Overview. The last shown card stays: Overview keeps one. */
+export function hideCard(cards: CardId[], id: CardId) {
+  return cards.length > 1 && cards.includes(id) ? cards.filter((card) => card !== id) : cards;
+}
+
+/** Moves a shown card one place earlier (-1) or later (1) in reading order. */
+export function stepCard(cards: CardId[], id: CardId, step: -1 | 1) {
+  return moveCard(cards, cards.indexOf(id), step);
+}
+
 // Preserve the paired desktop rows when adjacent. Every other arrangement
 // flows in the chosen reading order, including when cards are unavailable.
 export function dashboardRows(saved: CardId[], hasPeriods: boolean, hasClock: boolean, running: boolean) {

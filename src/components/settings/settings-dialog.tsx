@@ -25,14 +25,25 @@ function subscribeToHash(notify: () => void) {
   return () => window.removeEventListener("hashchange", notify);
 }
 
+/** The pane the hash names, if it is one of `paneIds` (space-separated). */
+function paneFromHash(paneIds: string): SettingsSectionId | null {
+  const hash = window.location.hash.slice(1);
+  return hash && paneIds.split(" ").includes(hash) ? hash as SettingsSectionId : null;
+}
+
+/**
+ * Writes the open pane into the address. The state argument is `null`, as in
+ * saved-toast.tsx and sign-in-panel.tsx: Next's patched `replaceState` then
+ * copies its own history state across and records the new URL in the router.
+ * Passing `window.history.state` (which carries Next's `__NA` marker) made it
+ * skip that step, so the router never learned the `#pane`, and the refresh
+ * after each auto-save rewrote the address without it, closing the pane.
+ */
 function replaceSectionHash(id?: SettingsSectionId) {
   const url = new URL(window.location.href);
-  const oldURL = url.href;
   url.hash = id ?? "";
-  if (url.href === oldURL) return;
-  window.history.replaceState(window.history.state, "", url);
-  // replaceState does not emit hashchange, which also handles incoming deep links.
-  window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL, newURL: url.href }));
+  if (url.href === window.location.href) return;
+  window.history.replaceState(null, "", url);
 }
 
 type SettingsPane = (typeof SETTINGS_SECTIONS)[number] & { content: ReactNode };
@@ -51,10 +62,13 @@ type SettingsPane = (typeof SETTINGS_SECTIONS)[number] & { content: ReactNode };
  * Settings (`LAST_PAGE_KEY`, written by the app shell), or the dashboard.
  *
  * Panes are rendered on the server and only hidden here, so a half-filled form
- * keeps its values when you switch away and back. The active pane follows the
- * hash, so `/settings#google-calendar` still opens that pane; switching
- * rewrites the hash with `replaceState`. The server can open a pane after a
- * save or a return from Google even when the URL has no fragment.
+ * keeps its values when you switch away and back. The open pane is component
+ * state, seeded from the hash, so `/settings#google-calendar` still opens that
+ * pane and a link that changes the hash later switches to it. Switching writes
+ * the hash with `replaceState`, but the address is only a mirror: an auto-save
+ * refreshes the page's data, and nothing in that refresh can close the pane.
+ * Only Back (phones) or picking another pane changes it. The server can open a
+ * pane after a return from Google even when the URL has no fragment.
  */
 export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; initial: SettingsSectionId | null }) {
   const router = useRouter();
@@ -62,10 +76,34 @@ export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; init
   const contentRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
-  const hash = useSyncExternalStore(subscribeToHash, () => window.location.hash.slice(1), () => "");
-  const [dismissedInitial, setDismissedInitial] = useState<SettingsSectionId | null>(null);
-  const section = panes.find((pane) => pane.id === hash)?.id ?? (dismissedInitial === initial ? null : initial);
+  // The pane you opened, once known. `undefined` means nothing has picked one
+  // yet, so the hash (a deep link) or the server's pick decides.
+  const [chosen, setChosen] = useState<SettingsSectionId | null | undefined>(undefined);
+  const paneIds = panes.map((pane) => pane.id).join(" ");
+  const hashPane = useSyncExternalStore(subscribeToHash, () => paneFromHash(paneIds), () => null);
+  // Adopt a deep-linked pane as soon as hydration reads it, so a later refresh
+  // that rewrites the address can't take it away.
+  if (chosen === undefined && hashPane) setChosen(hashPane);
+  // A new `initial` from the server (back from Google) opens its pane again.
+  const [seenInitial, setSeenInitial] = useState(initial);
+  if (seenInitial !== initial) {
+    setSeenInitial(initial);
+    if (initial) setChosen(initial);
+  }
+  const section = chosen !== undefined ? chosen : hashPane ?? initial;
   const active = section ?? "week";
+
+  useEffect(() => {
+    // Something else changed the hash while Settings is open (an in-app link
+    // to /settings#break-periods): follow it. An empty hash never closes the
+    // pane; Back is the only way out of one.
+    function follow() {
+      const next = paneFromHash(paneIds);
+      if (next) setChosen(next);
+    }
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, [paneIds]);
 
   const close = useCallback(() => {
     // Came here from a page of the app: step back, so Back afterwards does not
@@ -100,7 +138,7 @@ export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; init
   function choose(event: MouseEvent<HTMLAnchorElement>, id: SettingsSectionId) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    setDismissedInitial(null);
+    setChosen(id);
     if (id === section) contentRef.current?.scrollTo({ top: 0 });
     replaceSectionHash(id);
     requestAnimationFrame(() => {
@@ -109,7 +147,7 @@ export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; init
   }
 
   function showSections() {
-    setDismissedInitial(initial);
+    setChosen(null);
     replaceSectionHash();
     requestAnimationFrame(() => {
       navRef.current?.querySelector<HTMLAnchorElement>(`a[href="#${section}"]`)?.focus();

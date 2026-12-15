@@ -1,0 +1,242 @@
+/* The Dashboard pane's layout editor (dashboard-layout-editor.tsx): a small
+   copy of Overview on a tinted ground, with a tray of hidden cards under it.
+   Colours come from the app tokens only, so the accent setting and dark mode
+   reach every part of it. */
+
+.root { position: relative; display: grid; gap: 14px; }
+
+/* ---- The Overview copy ------------------------------------------------ */
+
+.frame {
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 12px;
+  background:
+    radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--primary) 7%, transparent), transparent 60%),
+    var(--surface-subtle);
+}
+.frameHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 4px 10px; }
+.frameTitle { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: 0.875rem; font-weight: 600; }
+.frameTitle::before { content: ""; width: 8px; height: 8px; border-radius: 999px; background: var(--primary); box-shadow: 0 0 0 4px var(--primary-soft); }
+.hintFine, .hintCoarse { font-size: 0.75rem; font-weight: 500; color: var(--muted-foreground); }
+.hintCoarse { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .hintFine { display: none; }
+  .hintCoarse { display: inline; }
+}
+
+/* The same rows Overview builds with dashboardRows(): the forecast beside the
+   Up next rail, earnings beside history, everything else full width. */
+.board { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.top { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 10px; }
+.rail { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); gap: 10px; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 10px; }
+
+/* ---- A card ----------------------------------------------------------- */
+
+.tile {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 64px;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 10px 11px 11px;
+  background: var(--card);
+  color: var(--foreground);
+  text-align: start;
+  cursor: grab;
+  box-shadow: 0 1px 2px rgb(var(--shadow-color) / 0.5);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    translate 300ms var(--ease-out),
+    scale 420ms var(--spring),
+    box-shadow 240ms ease-out,
+    border-color 240ms ease-out,
+    background-color 240ms ease-out;
+}
+.tile[data-card="cap"] { min-height: 76px; }
+.tile[data-card="climb"] { min-height: 138px; }
+.tile[data-card="earnings"], .tile[data-card="history"] { min-height: 104px; }
+.tile[data-card="recent"] { min-height: 100px; }
+.railTile { min-height: 64px; }
+
+@media (hover: hover) {
+  .tile:hover {
+    translate: 0 -2px;
+    border-color: color-mix(in srgb, var(--primary) 40%, var(--border));
+    box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--primary) 55%, transparent), 0 1px 2px rgb(var(--shadow-color) / 0.5);
+  }
+  .tile:hover .hideHint { opacity: 1; translate: 0 0; }
+}
+.tile:active { scale: 0.98; transition: scale var(--dur-press) var(--ease-out); }
+.tile:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.tile:focus-visible .hideHint { opacity: 1; translate: 0 0; }
+
+.tileHead { display: flex; min-width: 0; align-items: center; gap: 8px; }
+.tileIcon {
+  display: grid; flex: none; place-items: center;
+  width: 24px; height: 24px; border-radius: 8px;
+  background: var(--primary-soft); color: var(--primary);
+}
+.tileIcon svg { width: 14px; height: 14px; }
+.tileName { min-width: 0; flex: 1; overflow: hidden; font-size: 0.75rem; font-weight: 600; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.hideHint {
+  flex: none; width: 14px; height: 14px; color: var(--muted-foreground);
+  opacity: 0; translate: 0 2px;
+  transition: opacity 180ms ease-out, translate 240ms var(--ease-out);
+}
+.badge {
+  flex: none; border-radius: 999px; padding: 2px 7px;
+  background: var(--primary); color: var(--primary-foreground);
+  font-size: 0.625rem; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase;
+}
+
+/* Picked up from the keyboard: lifted, ringed, waiting for the arrow keys. */
+.tile[data-picked] {
+  translate: 0 -3px;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px var(--primary-soft), 0 16px 32px -18px color-mix(in srgb, var(--primary) 70%, transparent);
+  cursor: grabbing;
+}
+
+/* The slot a dragged card will land in. */
+.tile[data-placeholder] {
+  border: 1.5px dashed color-mix(in srgb, var(--primary) 55%, transparent);
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
+  box-shadow: none;
+  translate: 0 0;
+}
+.tile[data-placeholder] > * { opacity: 0; }
+
+/* The card under the pointer. Moved by `--x`/`--y` alone (no layout), so it
+   follows a finger at the display's frame rate. */
+.ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  pointer-events: none;
+  transform: translate3d(var(--x), var(--y), 0) rotate(-1.5deg) scale(1.04);
+  border-color: color-mix(in srgb, var(--primary) 50%, var(--border));
+  box-shadow: 0 28px 48px -20px color-mix(in srgb, var(--primary) 60%, rgb(0 0 0 / 0.4)), 0 2px 6px rgb(0 0 0 / 0.08);
+  cursor: grabbing;
+  animation: ghost-lift 220ms var(--ease-out);
+  transition: none;
+  will-change: transform;
+}
+.ghost[data-over-tray] { opacity: 0.82; transform: translate3d(var(--x), var(--y), 0) rotate(0deg) scale(0.94); transition: opacity 160ms ease-out; }
+.root[data-dragging], .root[data-dragging] * { cursor: grabbing; }
+@keyframes ghost-lift { from { transform: translate3d(var(--x), var(--y), 0) rotate(0deg) scale(1); box-shadow: 0 1px 2px rgb(var(--shadow-color) / 0.5); } }
+
+/* ---- Sketches: a few strokes of each card's content ------------------- */
+
+.sketch { display: flex; min-height: 0; flex: 1; align-items: flex-end; }
+.sketch b, .sketch i, .sketch em { display: block; }
+.sketch i, .sketch em { height: 5px; border-radius: 999px; background: color-mix(in srgb, var(--foreground) 11%, transparent); }
+
+/* A track with the week's hours filled most of the way, over two facts. */
+.capSketch { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7px; }
+.capSketch::before { content: ""; grid-column: 1 / -1; grid-row: 1; height: 7px; border-radius: 999px; background: var(--primary-soft); }
+.capSketch b { grid-column: 1 / -1; grid-row: 1; height: 7px; border-radius: 999px; background: linear-gradient(90deg, var(--primary), color-mix(in srgb, var(--primary) 60%, var(--card))); }
+.capSketch i:nth-of-type(2) { width: 60%; justify-self: end; }
+
+.barsSketch { display: flex; width: 100%; height: 100%; min-height: 44px; align-items: flex-end; gap: 5px; }
+.barsSketch b { flex: 1; min-height: 4px; border-radius: 5px 5px 2px 2px; background: color-mix(in srgb, var(--primary) 26%, transparent); }
+.barsSketch b[data-today] { background: var(--primary); }
+.barsSketch[data-even] b:last-child { background: var(--primary); }
+
+.rowSketch { display: flex; width: 100%; align-items: center; gap: 8px; }
+.rowSketch > b { width: 22px; height: 22px; flex: none; border-radius: 7px; background: var(--primary-soft); box-shadow: inset 3px 0 0 var(--primary); }
+.rowSketch > span { display: grid; flex: 1; gap: 5px; }
+.rowSketch > span i:last-child { width: 55%; }
+
+.moneySketch { display: grid; width: 100%; gap: 6px; }
+.moneySketch b { width: 58%; height: 9px; border-radius: 999px; background: color-mix(in srgb, var(--success) 70%, transparent); }
+.moneySketch i { width: 38%; }
+
+.lineSketch { width: 100%; height: 44px; overflow: visible; }
+.lineSketch path:first-child { fill: var(--primary-soft); }
+.lineSketch path:last-child { stroke: var(--primary); stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+
+.periodSketch { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.periodSketch b { height: 9px; border-radius: 4px; background: color-mix(in srgb, var(--primary) 22%, transparent); }
+.periodSketch b[data-now] { background: var(--primary); }
+
+.listSketch { display: grid; width: 100%; gap: 7px; }
+.listSketch > span { display: grid; grid-template-columns: 14px minmax(0, 1fr) 28px; align-items: center; gap: 8px; }
+.listSketch > span b { width: 14px; height: 14px; border-radius: 5px; background: var(--primary-soft); }
+.listSketch > span em { background: color-mix(in srgb, var(--primary) 35%, transparent); }
+
+.clockSketch { display: flex; width: 100%; align-items: center; gap: 9px; }
+.clockSketch > b {
+  width: 22px; height: 22px; flex: none; border-radius: 999px;
+  background: conic-gradient(var(--primary) 0 68%, var(--primary-soft) 68% 100%);
+  -webkit-mask: radial-gradient(circle at center, transparent 6px, #000 6.5px);
+  mask: radial-gradient(circle at center, transparent 6px, #000 6.5px);
+}
+.clockSketch > span { display: grid; flex: 1; gap: 5px; }
+.clockSketch > span i:first-child { width: 46%; height: 7px; background: color-mix(in srgb, var(--foreground) 22%, transparent); }
+
+/* ---- The hidden tray -------------------------------------------------- */
+
+.tray {
+  position: relative;
+  border: 1.5px dashed var(--border);
+  border-radius: 18px;
+  padding: 12px 12px 14px;
+  transition: border-color 200ms ease-out, background-color 200ms ease-out, scale 360ms var(--spring);
+}
+.trayHead { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); }
+.trayHead h3 { color: var(--foreground); }
+.count {
+  display: inline-grid; min-width: 20px; height: 20px; place-items: center; border-radius: 999px; padding: 0 6px;
+  background: var(--surface-subtle); color: var(--muted-foreground); font-size: 0.6875rem; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.chipItem { min-width: 0; max-width: 100%; animation: chip-arrive 320ms var(--ease-out); }
+@keyframes chip-arrive { from { opacity: 0; translate: 0 6px; scale: 0.94; } }
+.chip {
+  display: inline-flex; max-width: 100%; min-height: 44px; align-items: center; gap: 8px;
+  border: 1px solid var(--border); border-radius: 999px; padding: 0 12px 0 11px;
+  background: var(--card); color: var(--muted-foreground);
+  font-size: 0.8125rem; font-weight: 600;
+  cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: translate 300ms var(--ease-out), scale 420ms var(--spring), color 200ms ease-out, border-color 200ms ease-out, background-color 200ms ease-out;
+}
+.chipPlus { color: var(--primary); }
+@media (hover: hover) {
+  .chip:hover { translate: 0 -1px; border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); background: var(--primary-soft); color: var(--primary); }
+}
+.chip:active { scale: 0.96; transition: scale var(--dur-press) var(--ease-out); }
+.chip:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.chip[data-placeholder] { opacity: 0.4; border-style: dashed; }
+@media (min-width: 40rem) { .chip { min-height: 36px; } }
+.trayEmpty { margin-top: 8px; max-width: 52ch; font-size: 0.8125rem; line-height: 1.5; color: var(--muted-foreground); }
+
+/* While a card is dragged, the tray offers itself as the way to hide it. */
+.dropHint {
+  position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit;
+  background: color-mix(in srgb, var(--card) 70%, transparent);
+  color: var(--primary); font-size: 0.875rem; font-weight: 700;
+  opacity: 0; pointer-events: none; transition: opacity 180ms ease-out;
+  backdrop-filter: blur(2px);
+}
+.root[data-dragging] .tray { border-color: color-mix(in srgb, var(--primary) 35%, var(--border)); }
+.tray[data-over] { border-color: var(--primary); background: var(--primary-soft); scale: 1.015; }
+.tray[data-over] .dropHint { opacity: 1; }
+.tray[data-refused] { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, transparent); }
+.tray[data-refused] .dropHint { color: var(--danger-ink); }
+
+@media (max-width: 30rem) {
+  .frame { padding: 10px; border-radius: 18px; }
+  .board, .top, .rail, .pair { gap: 8px; }
+  .tile { padding: 9px 9px 10px; gap: 8px; }
+}
