@@ -3,6 +3,7 @@ import { breakPeriodForWeek } from "@/lib/break-periods";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { allocateShiftMinutes, weekEndFor, weekStartDateFor, weekStartFor } from "@/lib/time";
 import type { DashboardData, MonthTotals } from "@/lib/types";
+import { dashboardOptionsFor } from "@/lib/dashboard-options";
 import type { DeductionSnapshot } from "@/lib/earnings";
 import { addWorkedMinutes, bucketWorkedShiftsByMonth, createTotals, finalizeTotals } from "@/lib/period-totals";
 import { buildMonthlyJobAllocation, monthlyAllocationWindow } from "@/lib/job-allocation";
@@ -40,7 +41,7 @@ function deductionsOf(row: { deductions_snapshot: DeductionSnapshot[] }) {
  * it. The pay snapshot and shift id also supply the latest completed shifts,
  * and archived jobs stay excluded from earnings and activity.
  */
-async function fetchHistory(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, userId: string, now: Date, timeZone: string): Promise<{ months: MonthTotals[]; recentShifts: RecentCompletedShift[] }> {
+async function fetchHistory(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, userId: string, now: Date, timeZone: string, recentCount: number): Promise<{ months: MonthTotals[]; recentShifts: RecentCompletedShift[] }> {
   const shifts: DashboardShift[] = [];
 
   for (let page = 0; ; page += 1) {
@@ -69,7 +70,7 @@ async function fetchHistory(supabase: Awaited<ReturnType<typeof createServerSupa
     }));
     if (rows.length < ALL_TIME_PAGE_SIZE) break;
   }
-  return { months: bucketWorkedShiftsByMonth(shifts, now, timeZone), recentShifts: recentCompletedShifts(shifts, now, timeZone) };
+  return { months: bucketWorkedShiftsByMonth(shifts, now, timeZone), recentShifts: recentCompletedShifts(shifts, now, timeZone, recentCount) };
 }
 
 /**
@@ -113,7 +114,8 @@ const loadCapWeek = cache(async (userId: string, timeZone: string, weekStartsOn:
   return summarizeCapWeek(shifts, now, timeZone, weekStartsOn, timerJob);
 });
 
-export async function getDashboardData(profile: { id: string; email: string; display_name: string | null; time_zone: string; week_starts_on: number; global_weekly_limit_minutes: number | null }): Promise<DashboardData> {
+export async function getDashboardData(profile: { id: string; email: string; display_name: string | null; time_zone: string; week_starts_on: number; global_weekly_limit_minutes: number | null; dashboard_options?: unknown }): Promise<DashboardData> {
+  const options = dashboardOptionsFor(profile.dashboard_options);
   const now = renderTime();
   const weekStartDate = weekStartDateFor(now, profile.time_zone, profile.week_starts_on);
   const weekEnd = weekEndFor(now, profile.time_zone, profile.week_starts_on);
@@ -130,7 +132,7 @@ export async function getDashboardData(profile: { id: string; email: string; dis
   const [jobsResult, shiftsResult, history, breakPeriod, weekCap, firstShift] = await Promise.all([
     supabase.from("jobs").select(`id,name,color,weekly_limit_minutes,${JOB_PAY_COLUMNS}`).eq("user_id", profile.id).is("archived_at", null).order("created_at"),
     supabase.from("shifts").select(`id,notes,${SHIFT_COLUMNS}`).eq("user_id", profile.id).is("jobs.archived_at", null).lt("starts_at", shiftQueryEnd.toISOString()).gt("ends_at", shiftQueryStart.toISOString()).order("starts_at"),
-    fetchHistory(supabase, profile.id, now, profile.time_zone),
+    fetchHistory(supabase, profile.id, now, profile.time_zone, options.recentCount ?? 5),
     loadWeekBreak(profile.id, weekStartDate),
     loadCapWeek(profile.id, profile.time_zone, profile.week_starts_on),
     supabase.from("shifts").select("id").eq("user_id", profile.id).limit(1),
@@ -177,8 +179,10 @@ export async function getDashboardData(profile: { id: string; email: string; dis
   const jobs = allocateWeekMinutes(jobRows.map((job) => ({ id: job.id, name: job.name, color: job.color, weeklyLimitMinutes: job.weekly_limit_minutes })), workedShifts, now, profile.time_zone, profile.week_starts_on);
   const loggedMinutes = jobs.reduce((total, job) => total + job.usedMinutes, 0);
   const scheduledMinutes = jobs.reduce((total, job) => total + job.scheduledMinutes, 0);
+  const historyJobs = new Set(options.historyJobs);
+  const filterHistory = jobRows.some((job) => historyJobs.has(job.id));
   const monthlyJobAllocation = buildMonthlyJobAllocation({
-    shifts: workedShifts,
+    shifts: filterHistory ? workedShifts.filter((shift) => historyJobs.has(shift.jobId)) : workedShifts,
     now,
     timeZone: profile.time_zone,
     window: allocationWindow,

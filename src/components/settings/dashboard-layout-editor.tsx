@@ -3,6 +3,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { CalendarClock, CalendarRange, ChartColumn, ChartLine, EyeOff, Gauge, History, Plus, Timer, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
 import { CARDS, dashboardRows, hideCard, placeCard, stepCard, type CardId } from "@/lib/display-preferences";
+import type { CardWidths } from "@/lib/dashboard-options";
+import { DashboardGrid } from "@/components/dashboard/dashboard-grid";
 import { cn } from "@/lib/utils";
 import styles from "./dashboard-layout-editor.module.css";
 
@@ -67,7 +69,7 @@ function inside(rect: DOMRect, x: number, y: number) {
  *   finger after resting on the card for `HOLD_MS` (a quick swipe still scrolls
  *   the pane). The dragging is hand-built on pointer events, like the shift
  *   editor's day track, so it adds no library.
- * - Tap (or click, or Enter) a card to hide it. Hidden cards wait in the tray
+ * - Tap (or click, or Enter) a card to open its settings. Hidden cards wait in the tray
  *   underneath; tap one to add it at the end, or drag it to where it goes.
  *   Dragging a card onto the tray hides it too. Overview always keeps one.
  * - Keyboard: Space picks a card up, the arrow keys (or Home and End) move it,
@@ -78,7 +80,15 @@ function inside(rect: DOMRect, x: number, y: number) {
  * animate FLIP-style: each card's old box is measured before the change and it
  * glides from there to its new one.
  */
-export function DashboardLayoutEditor({ value, onChange }: { value: CardId[]; onChange: (cards: CardId[], notice: string) => void }) {
+export function DashboardLayoutEditor({ value, onChange, content, widths, view, selected, onSelect }: {
+  value: CardId[];
+  onChange: (cards: CardId[], notice: string) => void;
+  content: Record<CardId, ReactNode>;
+  widths?: CardWidths;
+  view: "phone" | "desktop";
+  selected: CardId | null;
+  onSelect: (id: CardId) => void;
+}) {
   const instructionsId = useId();
   const [draft, setDraft] = useState<CardId[] | null>(null);
   const [ghost, setGhost] = useState<Ghost | null>(null);
@@ -86,7 +96,7 @@ export function DashboardLayoutEditor({ value, onChange }: { value: CardId[]; on
   const [liveNotice, setLiveNotice] = useState("");
   const shown = draft ?? value;
   const hidden = CARDS.filter((id) => !shown.includes(id));
-  const rows = dashboardRows(shown, true, true, false);
+  const rows = dashboardRows(shown, true, true, false, widths);
 
   const root = useRef<HTMLDivElement>(null);
   const board = useRef<HTMLDivElement>(null);
@@ -114,7 +124,7 @@ export function DashboardLayoutEditor({ value, onChange }: { value: CardId[]; on
   /** Records every card's box, so the next render can glide from it. */
   function measure(override?: [CardId, DOMRect]) {
     const rects = new Map<CardId, DOMRect>();
-    tiles.current.forEach((el, id) => rects.set(id, el.getBoundingClientRect()));
+    tiles.current.forEach((el, id) => rects.set(id, (el.parentElement ?? el).getBoundingClientRect()));
     if (override) rects.set(...override);
     before.current = rects;
   }
@@ -123,7 +133,8 @@ export function DashboardLayoutEditor({ value, onChange }: { value: CardId[]; on
     const rects = before.current;
     before.current = null;
     if (rects) {
-      tiles.current.forEach((el, id) => {
+      tiles.current.forEach((control, id) => {
+        const el = control.parentElement ?? control;
         const from = rects.get(id);
         if (!from) {
           el.animate([{ opacity: 0, transform: "scale(0.9)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: EASE_OUT });
@@ -166,16 +177,6 @@ export function DashboardLayoutEditor({ value, onChange }: { value: CardId[]; on
       { duration: 360, easing: "ease-out" },
     );
     announce("Overview keeps at least one card, so " + CARD_NAMES[id] + " stays.");
-  }
-
-  function hide(id: CardId) {
-    if (value.length <= 1) { refuse(id); return; }
-    const order = value;
-    const index = order.indexOf(id);
-    const neighbour = order[index + 1] ?? order[index - 1];
-    measure();
-    focusNext.current = neighbour ? { id: neighbour, where: "board" } : null;
-    onChange(hideCard(value, id), CARD_NAMES[id] + " hidden. It is in the hidden cards tray.");
   }
 
   function show(id: CardId, index = value.length) {
@@ -416,7 +417,13 @@ export function DashboardLayoutEditor({ value, onChange }: { value: CardId[]; on
       if (event.key === "Enter" || event.key === "Tab") event.preventDefault();
       return;
     }
-    if (event.key === "Delete" || event.key === "Backspace") { event.preventDefault(); hide(id); }
+    if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      if (value.length <= 1) { refuse(id); return; }
+      measure();
+      focusNext.current = { id, where: "tray" };
+      onChange(hideCard(value, id), name + " hidden.");
+    }
   }
 
   // Focus leaving a picked-up card (a click elsewhere, Tab is held above)
@@ -440,55 +447,48 @@ export function DashboardLayoutEditor({ value, onChange }: { value: CardId[]; on
 
   const dragging = ghost?.id ?? null;
 
-  function tile(id: CardId, extra?: string) {
+  function tile(id: CardId) {
     const name = CARD_NAMES[id];
-    const Icon = ICONS[id];
     const isPicked = picked === id;
-    return <button
-      key={id}
-      ref={(el) => { if (el) tiles.current.set(id, el); else tiles.current.delete(id); }}
-      type="button"
-      data-card={id}
-      data-placeholder={dragging === id || undefined}
-      data-picked={isPicked || undefined}
-      className={cn(styles.tile, extra)}
-      aria-label={name + ", " + position(shown, id) + (isPicked ? ", picked up" : "")}
-      aria-describedby={instructionsId}
-      onPointerDown={(event) => begin(event, id, "board")}
-      onContextMenu={(event) => { if (gesture.current) event.preventDefault(); }}
-      onClick={() => {
-        if (suppressClick.current) { suppressClick.current = false; return; }
-        if (!picked) hide(id);
-      }}
-      onKeyDown={(event) => keyDown(event, id)}
-      onKeyUp={(event) => { if (event.key === " ") event.preventDefault(); }}
-      onBlur={() => blur(id)}
-    >
-      <TileBody id={id} icon={Icon} name={name} badge={isPicked ? "Moving" : undefined} />
-    </button>;
+    return <div key={id} className={styles.previewCard} data-placeholder={dragging === id || undefined}>
+      <div className={styles.previewContent} inert aria-hidden="true">{content[id]}</div>
+      <button
+        ref={(el) => { if (el) tiles.current.set(id, el); else tiles.current.delete(id); }}
+        type="button"
+        data-card={id}
+        data-picked={isPicked || undefined}
+        className={styles.cardControl}
+        aria-label={name + " options, " + position(shown, id) + (isPicked ? ", picked up" : "")}
+        aria-expanded={selected === id}
+        aria-describedby={instructionsId}
+        onPointerDown={(event) => begin(event, id, "board")}
+        onContextMenu={(event) => { if (gesture.current) event.preventDefault(); }}
+        onClick={() => {
+          if (suppressClick.current) { suppressClick.current = false; return; }
+          if (!picked) onSelect(id);
+        }}
+        onKeyDown={(event) => keyDown(event, id)}
+        onKeyUp={(event) => { if (event.key === " ") event.preventDefault(); }}
+        onBlur={() => blur(id)}
+      />
+    </div>;
   }
 
   return <div ref={root} className={styles.root} data-dragging={dragging ? "true" : undefined}>
     <p id={instructionsId} className="sr-only">
-      Each card is a button. Press Enter to hide it. Press Space to pick it up, the arrow keys to move it, and Space again to drop it. Escape cancels a move.
+      Press Enter for card options or Delete to hide. Press Space to pick a card up, the arrow keys to move it, and Space again to drop it. Escape cancels a move.
     </p>
     <div className={styles.frame}>
       <div className={styles.frameHead} aria-hidden="true">
-        <span className={styles.frameTitle}>Overview</span>
-        <span className={styles.hintFine}>Drag to move · Click to hide</span>
-        <span className={styles.hintCoarse}>Hold to move · Tap to hide</span>
+        <span className={styles.frameTitle}>Overview preview</span>
+        <span className={styles.hintFine}>Drag to move · Click for options</span>
+        <span className={styles.hintCoarse}>Hold to move · Tap for options</span>
       </div>
-      <div ref={board} className={styles.board} role="group" aria-label="Overview cards, in order">
-        {rows.map((row) => {
-          const [first] = row;
-          if (row.length === 2 && first === "earnings") return <div key={row.join()} className={styles.pair}>{tile("earnings")}{tile("history")}</div>;
-          if (row.includes("next") || row.includes("payday")) {
-            const rail = row.filter((id) => id !== "climb");
-            const railCards = <div key={row.join() + "-rail"} className={styles.rail}>{rail.map((id) => tile(id, styles.railTile))}</div>;
-            return first === "climb" ? <div key={row.join()} className={styles.top}>{tile("climb")}{railCards}</div> : railCards;
-          }
-          return tile(first);
-        })}
+      <div className={styles.viewport} data-view={view} role="group" aria-label={view === "phone" ? "Phone overview preview" : "Desktop overview preview"}>
+        <div ref={board} className={styles.previewPage}>
+          <DashboardGrid rows={rows} widths={widths} preview={view}
+            content={Object.fromEntries(CARDS.map((id) => [id, tile(id)])) as Record<CardId, ReactNode>} />
+        </div>
       </div>
     </div>
 
@@ -497,6 +497,7 @@ export function DashboardLayoutEditor({ value, onChange }: { value: CardId[]; on
         <EyeOff aria-hidden="true" className="size-4" />
         <h3 className="text-sm font-semibold">Hidden cards</h3>
         <span className={styles.count}>{hidden.length}</span>
+        {hidden.length === 0 && <p className={styles.trayEmpty}>Drag a card here to hide it.</p>}
       </div>
       {hidden.length > 0
         ? <ul className={styles.chips} aria-label="Hidden cards">
@@ -507,6 +508,7 @@ export function DashboardLayoutEditor({ value, onChange }: { value: CardId[]; on
                 ref={(el) => { if (el) chips.current.set(id, el); else chips.current.delete(id); }}
                 type="button"
                 className={styles.chip}
+                data-card={id}
                 data-placeholder={dragging === id || undefined}
                 aria-label={"Show " + CARD_NAMES[id] + " on Overview"}
                 onPointerDown={(event) => begin(event, id, "tray")}
@@ -523,7 +525,7 @@ export function DashboardLayoutEditor({ value, onChange }: { value: CardId[]; on
             </li>;
           })}
         </ul>
-        : <p className={styles.trayEmpty}>Every card is on Overview. Tap a card above to hide it, and it waits here until you bring it back.</p>}
+        : null}
       <div className={styles.dropHint} aria-hidden="true">{ghost?.refused ? "Overview keeps at least one card" : "Drop to hide"}</div>
     </div>
 
