@@ -1,8 +1,8 @@
 "use client";
 
+import { useDisplay } from "@/components/display-provider";
 import { useActionState, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from "react";
 import Link from "next/link";
-import { formatInTimeZone } from "date-fns-tz";
 import { TimerReset } from "lucide-react";
 import { discardShiftTimer, startShiftTimer, stopShiftTimer } from "@/app/actions/work";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { useToast } from "@/components/ui/toast-provider";
 import { emptyTimerState, type TimerActionState } from "@/lib/form-state";
 import { createLocalPreference } from "@/lib/local-preference";
 import { LONG_TIMER_MS, MAX_SHIFT_MS, formatElapsed, limitCheckQuery, startedLabel, timerEditorHref, timerOutlook, type LimitCheckReply, type RunningTimer, type TimerOutlook } from "@/lib/shift-timer";
-import { cn, formatMinutes } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 type ClockJob = { id: string; name: string; color: string };
 
@@ -125,6 +125,7 @@ function IdleClock({ jobs, initialJobId, onJobChange }: { jobs: ClockJob[]; init
 }
 
 function RunningClock({ timer, timeZone, weekStartsOn, snapshotAt, stopState: state, stopAction: action }: { timer: RunningTimer; timeZone: string; weekStartsOn: number; snapshotAt: string; stopState: TimerActionState; stopAction: (formData: FormData) => void }) {
+  const { formatMinutes, stamp, is24 } = useDisplay();
   const headingId = useId();
   const now = useNow(snapshotAt);
   const outlook = useTimerOutlook(timer, timeZone, weekStartsOn);
@@ -150,7 +151,7 @@ function RunningClock({ timer, timeZone, weekStartsOn, snapshotAt, stopState: st
           <span className="truncate">On the clock · {timer.jobName}</span>
         </h2>
         <p className="mt-1.5 font-display text-[2.6rem] font-semibold leading-none tracking-[-0.035em] tabular-nums sm:text-5xl" role="timer" aria-label={`Running for ${formatMinutes(Math.floor(Math.max(0, elapsed) / 60_000))}`}>{formatElapsed(elapsed)}</p>
-        <p className="mt-2 text-xs text-[var(--muted-foreground)]">Started {startedLabel(startedAt, now, timeZone)}{timer.adopted && <> · your {formatInTimeZone(timer.adopted.startsAt, timeZone, "h:mm a")}–{formatInTimeZone(timer.adopted.endsAt, timeZone, "h:mm a")} shift</>}</p>
+        <p className="mt-2 text-xs text-[var(--muted-foreground)]">Started {startedLabel(startedAt, now, timeZone, is24)}{timer.adopted && <> · your {stamp(timer.adopted.startsAt, timeZone, "h:mm a")}–{stamp(timer.adopted.endsAt, timeZone, "h:mm a")} shift</>}</p>
       </div>
       {overDay
         ? <Link href={editHref} className={cn(buttonVariants({ size: "lg" }), "w-full rounded-full sm:w-auto")}><TimerReset className="size-4" aria-hidden="true" />Set end time</Link>
@@ -214,6 +215,7 @@ function useScrolledPast(ref: RefObject<HTMLElement | null>) {
 
 /** One line under the clock: what stopping now would meet, and when a limit would be reached. */
 function ClockOutlook({ outlook, now, elapsed, archived, timeZone }: { outlook: TimerOutlook | null; now: Date; elapsed: number; archived: boolean; timeZone: string }) {
+  const { formatMinutes, stamp, is24 } = useDisplay();
   const tone = (kind: "quiet" | "warn" | "bad") => cn("text-sm leading-6", kind === "quiet" && "text-[var(--muted-foreground)]", kind === "warn" && "text-[var(--warning-ink)]", kind === "bad" && "text-[var(--danger-ink)]");
 
   if (archived) return <p className={tone("bad")}>This job was archived while the shift was running. Restore it under Jobs to log it, or discard the timer.</p>;
@@ -223,7 +225,7 @@ function ClockOutlook({ outlook, now, elapsed, archived, timeZone }: { outlook: 
 
   if (outlook.kind === "refused") {
     if (outlook.reason === "overlap" && outlook.overlap) {
-      const span = `${formatInTimeZone(outlook.overlap.startsAt, timeZone, "h:mm a")}–${formatInTimeZone(outlook.overlap.endsAt, timeZone, "h:mm a")}`;
+      const span = `${stamp(outlook.overlap.startsAt, timeZone, "h:mm a")}–${stamp(outlook.overlap.endsAt, timeZone, "h:mm a")}`;
       return <p className={tone("bad")}>Overlaps {outlook.overlap.jobName} {span}, so stopping now would be refused.</p>;
     }
     if (outlook.reason === "span") return <p className={tone("bad")}>Over 24 hours, longer than one shift can be. Set the time you actually stopped.</p>;
@@ -236,7 +238,7 @@ function ClockOutlook({ outlook, now, elapsed, archived, timeZone }: { outlook: 
   const left = Math.max(0, Math.round((outlook.capAt.getTime() - 60_000 - now.getTime()) / 60_000));
   // A deadline half a day away is not one; a nearer one names its weekday when it is not today.
   if (left > 12 * 60) return <p className={tone("quiet")}>{formatMinutes(left)} left under {which} this week.</p>;
-  const at = startedLabel(new Date(outlook.capAt.getTime() - 60_000), now, timeZone);
+  const at = startedLabel(new Date(outlook.capAt.getTime() - 60_000), now, timeZone, is24);
   return <p className={tone(left <= 60 ? "warn" : "quiet")}>{left > 0 ? <>{formatMinutes(left)} left under {which}. Stop by <span className="font-semibold tabular-nums">{at}</span>.</> : <>You have reached {which}. Stop now to log this shift.</>}</p>;
 }
 

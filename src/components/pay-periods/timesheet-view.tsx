@@ -1,15 +1,15 @@
+import type { Display } from "@/lib/display-preferences";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CircleAlert, CircleCheck, Download, Gauge } from "lucide-react";
-import { formatInTimeZone } from "date-fns-tz";
 import { PageHeader } from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { PrintButton, TimesheetPeriodPicker } from "@/components/pay-periods/timesheet-controls";
 import { formatCents } from "@/lib/earnings";
-import { addDays, formatPayDay, formatPayPeriod } from "@/lib/pay-period";
-import { entryStatusLabel, timesheetHref, type Timesheet, type TimesheetAmount, type TimesheetScope, type TimesheetWeek } from "@/lib/timesheet";
+import { addDays } from "@/lib/pay-period";
+import { weeklyVerdict, entryStatusLabel, timesheetHref, type Timesheet, type TimesheetAmount, type TimesheetScope, type TimesheetWeek } from "@/lib/timesheet";
 import type { TimesheetData } from "@/lib/timesheet-data";
-import { cn, formatMinutes } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 const MONEY = "text-[var(--success-ink)]";
 const CELL = "px-3 py-2.5 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6 print:px-2 print:py-1 print:first:pl-0 print:last:pr-0";
@@ -17,10 +17,6 @@ const HEAD = cn(CELL, "text-left text-xs font-semibold text-[var(--muted-foregro
 const NUM = "whitespace-nowrap text-right tabular-nums";
 const WIDE = "hidden sm:table-cell print:table-cell";
 const NARROW = "sm:hidden print:hidden";
-
-function hours(minutes: number) {
-  return minutes === 0 ? "–" : formatMinutes(minutes);
-}
 
 function plural(count: number, word: string) {
   return `${count} ${count === 1 ? word : `${word}s`}`;
@@ -37,7 +33,8 @@ function Section({ title, children, className }: { title: string; children: Reac
   </section>;
 }
 
-function WeekRow({ week }: { week: TimesheetWeek }) {
+function WeekRow({ display, week }: { display: Display; week: TimesheetWeek }) {
+  const { formatMinutes, formatPayDay } = display;
   const fill = week.limitMinutes ? Math.min(100, (week.minutes / week.limitMinutes) * 100) : 0;
   const status = week.limitMinutes === null ? "No cap" : week.over ? "Over cap" : week.minutes === week.limitMinutes ? "At cap" : "Under cap";
   return <tr className="border-t first:border-t-0">
@@ -60,8 +57,8 @@ function WeekRow({ week }: { week: TimesheetWeek }) {
   </tr>;
 }
 
-function Verdict({ sheet, scope, jobName }: { sheet: Timesheet; scope: TimesheetScope; jobName: string }) {
-  const { verdict } = sheet;
+function Verdict({ display, sheet, scope, jobName }: { display: Display; sheet: Timesheet; scope: TimesheetScope; jobName: string }) {
+  const verdict = weeklyVerdict(sheet.weeks, scope === "job" ? jobName + ": " : "", display);
   const Icon = verdict.kind === "over" ? CircleAlert : verdict.kind === "no_cap" ? Gauge : CircleCheck;
   const tone = verdict.kind === "over" ? "text-[var(--danger-ink)]" : verdict.kind === "no_cap" ? "text-[var(--muted-foreground)]" : MONEY;
   return <Section title="Weekly cap check" className="timesheet-weekly">
@@ -80,7 +77,7 @@ function Verdict({ sheet, scope, jobName }: { sheet: Timesheet; scope: Timesheet
         <th scope="col" className={cn(HEAD, NUM, WIDE)}>Cap</th>
         <th scope="col" className={HEAD}>Status</th>
       </tr></thead>
-      <tbody>{sheet.weeks.map((week) => <WeekRow key={week.start} week={week} />)}</tbody>
+      <tbody>{sheet.weeks.map((week) => <WeekRow display={display} key={week.start} week={week} />)}</tbody>
     </table>
     <p className="timesheet-cap-note border-t px-5 py-3 text-xs leading-5 text-[var(--muted-foreground)] sm:px-6">
       {scope === "all"
@@ -113,7 +110,9 @@ function ShiftTableHeading({ children, scope, showJobColumn }: { children: React
   </>;
 }
 
-export function TimesheetView({ data, viewerName, timeZone, generatedAt }: { data: TimesheetData; viewerName: string; timeZone: string; generatedAt: Date }) {
+export function TimesheetView({ display, data, viewerName, timeZone, generatedAt }: { display: Display; data: TimesheetData; viewerName: string; timeZone: string; generatedAt: Date }) {
+  const { formatMinutes, formatPayDay, formatPayPeriod, stamp } = display;
+  const hours = (minutes: number) => minutes === 0 ? "–" : formatMinutes(minutes);
   const { jobs, selected, periods, sheet, scope, today } = data;
   if (!selected || !sheet) return <>
     <PageHeader title="Timesheet" />
@@ -216,7 +215,7 @@ export function TimesheetView({ data, viewerName, timeZone, generatedAt }: { dat
             </tr>
             {day.entries.map((entry) => <tr key={`${entry.shiftId}-${entry.date}`} className="border-t border-dashed">
               <td className={cn(CELL, "tabular-nums")}>
-                {entry.continuesFromPreviousDay ? "Midnight" : formatInTimeZone(entry.startsAt, timeZone, "h:mm a")} – {entry.endsAtNextMidnight ? "midnight" : formatInTimeZone(entry.endsAt, timeZone, "h:mm a")}
+                {entry.continuesFromPreviousDay ? "Midnight" : stamp(entry.startsAt, timeZone, "h:mm a")} – {entry.endsAtNextMidnight ? "midnight" : stamp(entry.endsAt, timeZone, "h:mm a")}
                 {showJobColumn && <span className={cn(NARROW, "block text-xs text-[var(--muted-foreground)] [overflow-wrap:anywhere]")}>{entry.jobName}</span>}
                 {(entry.continuesFromPreviousDay || entry.continuesNextDay) && <span className="block text-xs text-[var(--muted-foreground)]">{entry.continuesNextDay ? "Continues the next day" : "Continued from the day before"}</span>}
               </td>
@@ -253,10 +252,10 @@ export function TimesheetView({ data, viewerName, timeZone, generatedAt }: { dat
       </table>
     </Section>}
 
-    <Verdict sheet={sheet} scope={scope} jobName={selected.name} />
+    <Verdict display={display} sheet={sheet} scope={scope} jobName={selected.name} />
 
     <p className="timesheet-note mt-5 text-xs leading-5 text-[var(--muted-foreground)]">
-      Times are in {timeZone}. Overnight shifts are split at midnight. Pay totals estimate earnings for worked hours using each shift&apos;s saved rate, tax and deductions. Generated {formatInTimeZone(generatedAt, timeZone, "MMM d, yyyy h:mm a")}.
+      Times are in {timeZone}. Overnight shifts are split at midnight. Pay totals estimate earnings for worked hours using each shift&apos;s saved rate, tax and deductions. Generated {stamp(generatedAt, timeZone, "MMM d, yyyy h:mm a")}.
     </p>
   </div>;
 }

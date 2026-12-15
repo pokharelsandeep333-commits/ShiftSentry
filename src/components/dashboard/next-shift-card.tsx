@@ -1,39 +1,44 @@
+import { useDisplay } from "@/components/display-provider";
 import Link from "next/link";
 import { ArrowUpRight, Plus } from "lucide-react";
-import { formatInTimeZone } from "date-fns-tz";
-import { formatMinutes } from "@/lib/utils";
 import type { ShiftSummary } from "@/lib/types";
 import { addDays } from "@/lib/pay-period";
 
 const MINUTE = 60_000;
 
-/** "Today", "Tomorrow", or the date, by the viewer's own calendar. */
-function dayLabel(iso: string, now: Date, timeZone: string, short = false) {
-  const day = formatInTimeZone(iso, timeZone, "yyyy-MM-dd");
-  const today = formatInTimeZone(now, timeZone, "yyyy-MM-dd");
-  const tomorrow = addDays(today, 1);
-  if (day === today) return "Today";
-  if (day === tomorrow) return "Tomorrow";
-  return formatInTimeZone(iso, timeZone, short ? "EEE, MMM d" : "EEEE, MMM d");
+function useShiftLabels() {
+  const { stamp, formatMinutes } = useDisplay();
+  /** "Today", "Tomorrow", or the date, by the viewer's own calendar. */
+  function dayLabel(iso: string, now: Date, timeZone: string, short = false) {
+    const day = stamp(iso, timeZone, "yyyy-MM-dd");
+    const today = stamp(now, timeZone, "yyyy-MM-dd");
+    const tomorrow = addDays(today, 1);
+    if (day === today) return "Today";
+    if (day === tomorrow) return "Tomorrow";
+    return stamp(iso, timeZone, short ? "EEE, MMM d" : "EEEE, MMM d");
+  }
+
+  /** How soon, to the minute while it is close and in days once it is not. */
+  function startsIn(iso: string, now: Date) {
+    const minutes = Math.max(1, Math.round((Date.parse(iso) - now.getTime()) / MINUTE));
+    if (minutes < 60) return `in ${minutes} min`;
+    if (minutes < 24 * 60) return `in ${formatMinutes(minutes - (minutes % 5))}`;
+    const days = Math.round(minutes / (24 * 60));
+    return `in ${days} day${days === 1 ? "" : "s"}`;
+  }
+
+  const time = (iso: string, timeZone: string) => stamp(iso, timeZone, "h:mm a");
+
+  function length(shift: ShiftSummary) {
+    return formatMinutes(Math.round((Date.parse(shift.endsAt) - Date.parse(shift.startsAt)) / MINUTE));
+  }
+
+  return { time, dayLabel, length, startsIn, formatMinutes };
 }
 
-/** How soon, to the minute while it is close and in days once it is not. */
-function startsIn(iso: string, now: Date) {
-  const minutes = Math.max(1, Math.round((Date.parse(iso) - now.getTime()) / MINUTE));
-  if (minutes < 60) return `in ${minutes} min`;
-  if (minutes < 24 * 60) return `in ${formatMinutes(minutes - (minutes % 5))}`;
-  const days = Math.round(minutes / (24 * 60));
-  return `in ${days} day${days === 1 ? "" : "s"}`;
-}
-
-const time = (iso: string, timeZone: string) => formatInTimeZone(iso, timeZone, "h:mm a");
-
-function length(shift: ShiftSummary) {
-  return formatMinutes(Math.round((Date.parse(shift.endsAt) - Date.parse(shift.startsAt)) / MINUTE));
-}
-
-/** The one shift that matters most right now, in its job's colour. */
+/** The one shift that matters most right now, in its job colour. */
 function Feature({ shift, live, now, timeZone }: { shift: ShiftSummary; live: boolean; now: Date; timeZone: string }) {
+  const { time, dayLabel, length, startsIn, formatMinutes } = useShiftLabels();
   const start = Date.parse(shift.startsAt);
   const end = Date.parse(shift.endsAt);
   const elapsed = live ? Math.min(100, Math.max(0, ((now.getTime() - start) / (end - start)) * 100)) : 0;
@@ -60,6 +65,7 @@ function Feature({ shift, live, now, timeZone }: { shift: ShiftSummary; live: bo
  * Monday ahead.
  */
 export function NextShiftCard({ current, upcoming, timeZone, snapshotAt }: { current: ShiftSummary | null; upcoming: ShiftSummary[]; timeZone: string; snapshotAt: string }) {
+  const { time, dayLabel, length } = useShiftLabels();
   const now = new Date(snapshotAt);
   const featured = current ?? upcoming[0] ?? null;
   const later = current ? upcoming.slice(0, 3) : upcoming.slice(1, 4);

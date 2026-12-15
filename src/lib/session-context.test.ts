@@ -4,6 +4,7 @@ import { decodeSessionProfile, encodeSessionProfile, type SessionProfile } from 
 
 const profile: SessionProfile = {
   id: "11111111-1111-1111-1111-111111111111", email: "sandeep@example.com", display_name: "Sändeep ✓", role: "ADMIN",
+  date_format: "dmy", time_format: "24h", hours_format: "decimal", dashboard_cards: ["clock", "cap"],
   time_zone: "America/Chicago", week_starts_on: 0, global_weekly_limit_minutes: 1200, disabled_at: null, deletion_pending_at: null,
 };
 

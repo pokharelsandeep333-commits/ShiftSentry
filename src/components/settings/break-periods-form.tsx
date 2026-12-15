@@ -1,5 +1,6 @@
 "use client";
 
+import { useDisplay } from "@/components/display-provider";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { deleteBreakPeriod, saveBreakPeriod } from "@/app/actions/work";
 import { Button, PendingLabel } from "@/components/ui/button";
@@ -8,12 +9,9 @@ import { SettingsGroup } from "@/components/settings/settings-section";
 import { useSettingsFormDirty } from "@/components/settings/use-settings-form-dirty";
 import type { BreakPeriod, BreakPeriodActionState, BreakPeriodImpact } from "@/lib/break-periods";
 import { emptySavedFormState } from "@/lib/form-state";
-import { formatMinutes } from "@/lib/utils";
-
-const dateLabel = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
-const formatDate = (date: string) => dateLabel.format(new Date(`${date}T12:00:00Z`));
 
 function BreakImpact({ impact, pending }: { impact: BreakPeriodImpact; pending: boolean }) {
+  const { formatMinutes, dayLabel: formatDate } = useDisplay();
   const heading = useRef<HTMLParagraphElement>(null);
   useEffect(() => { heading.current?.focus(); }, []);
   return <div className="grid gap-2 rounded-xl border border-[var(--warning)] p-3 text-sm">
@@ -109,6 +107,7 @@ function PeriodRemoval({ period, onClose, onDeleted }: { period: BreakPeriod; on
 }
 
 export function BreakPeriodsForm({ periods, today, bare = false }: { periods: BreakPeriod[]; /** The viewer's local date, for the pickers' "Today". */ today: string; /** In its own Settings pane: no rule above, heading for screen readers only. */ bare?: boolean }) {
+  const { formatMinutes, dayLabel: formatDate } = useDisplay();
   const [selection, setSelection] = useState<{ id: string; mode: "edit" | "delete" } | "add" | null>(null);
   const [status, setStatus] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);

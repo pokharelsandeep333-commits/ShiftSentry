@@ -1,3 +1,4 @@
+import { displayFor } from "@/lib/display-preferences";
 import { TimesheetView } from "@/components/pay-periods/timesheet-view";
 import { requireUser } from "@/lib/auth";
 import { readTimesheetParams } from "@/lib/timesheet";
@@ -13,5 +14,5 @@ export default async function TimesheetPage({ searchParams }: { searchParams: Pr
   const params = await searchParams;
   const generatedAt = new Date();
   const data = await getTimesheet(profile, readTimesheetParams((name) => single(params[name])), generatedAt);
-  return <TimesheetView data={data} viewerName={profile.display_name || profile.email} timeZone={profile.time_zone} generatedAt={generatedAt} />;
+  return <TimesheetView display={displayFor(profile)} data={data} viewerName={profile.display_name || profile.email} timeZone={profile.time_zone} generatedAt={generatedAt} />;
 }

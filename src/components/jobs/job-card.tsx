@@ -4,7 +4,7 @@ import { JobAvatar, formatPercent, takeHomePerHourCents, withheldBasisPoints } f
 import { Card } from "@/components/ui/card";
 import { formatCents } from "@/lib/earnings";
 import { describePaySchedule, payScheduleFromColumns, type JobPayColumns } from "@/lib/pay-period";
-import { formatMinutes } from "@/lib/utils";
+import type { Display } from "@/lib/display-preferences";
 
 export type CardJob = JobPayColumns & {
   id: string;
@@ -32,7 +32,7 @@ function Figure({ label, value }: { label: string; value: string }) {
  * figures, and the pay period with any limit or sync. `shifts` is PostgREST's
  * embedded count, a one-row array.
  */
-export function JobCard({ job, googleOn }: { job: CardJob; googleOn: boolean }) {
+export function JobCard({ display, job, googleOn }: { display: Display; job: CardJob; googleOn: boolean }) {
   const schedule = payScheduleFromColumns(job);
   const deductions = job.job_deductions.length;
   const shifts = job.shifts[0]?.count ?? 0;
@@ -61,7 +61,7 @@ export function JobCard({ job, googleOn }: { job: CardJob; googleOn: boolean }) 
         </p>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--muted-foreground)]">
           <span className="tabular-nums">{shifts} shift{shifts === 1 ? "" : "s"} logged</span>
-          {job.weekly_limit_minutes ? <><span aria-hidden="true">·</span><span>{formatMinutes(job.weekly_limit_minutes)} a week max</span></> : null}
+          {job.weekly_limit_minutes ? <><span aria-hidden="true">·</span><span>{display.formatMinutes(job.weekly_limit_minutes)} a week max</span></> : null}
           {synced && <><span aria-hidden="true">·</span><span className="inline-flex items-center gap-1"><RefreshCw className="size-3 text-[var(--success)]" aria-hidden="true" />Google sync</span></>}
         </p>
       </div>

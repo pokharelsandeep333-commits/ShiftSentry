@@ -1,9 +1,9 @@
 "use client";
 
+import { useDisplay } from "@/components/display-provider";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CalendarCheck2, TriangleAlert } from "lucide-react";
-import { formatInTimeZone } from "date-fns-tz";
 
 type Clash = { id: string; title: string; startsAt: string; endsAt: string };
 // Each result carries the span it answers, so a result for the previous times
@@ -17,6 +17,7 @@ type ClashState = { span: string } & ({ status: "idle" } | { status: "ok"; clash
  * only: nothing here touches the form's submission.
  */
 export function CalendarClashNotice({ startsAt, endsAt, jobId, timeZone, repeatWeeks }: { startsAt: string | null; endsAt: string | null; jobId: string; timeZone: string; repeatWeeks: number }) {
+  const { stamp } = useDisplay();
   const [state, setState] = useState<ClashState>({ span: "", status: "idle" });
   const span = `${startsAt}|${endsAt}|${jobId}`;
 
@@ -43,7 +44,7 @@ export function CalendarClashNotice({ startsAt, endsAt, jobId, timeZone, repeatW
   const matchNote = state.matches.length > 0 && <p className="shift-check shift-check-quiet"><CalendarCheck2 aria-hidden="true" /><span className="min-w-0">Matches <b className="font-semibold text-[var(--foreground)]">{state.matches[0].title}</b> in your Google Calendar.</span></p>;
   if (state.clashes.length === 0) return matchNote || null;
 
-  const time = (iso: string) => formatInTimeZone(iso, timeZone, "h:mm a");
+  const time = (iso: string) => stamp(iso, timeZone, "h:mm a");
   return <>{matchNote}<div role="status" className="shift-check shift-check-warn">
     <TriangleAlert aria-hidden="true" />
     <div className="min-w-0">
