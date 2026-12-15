@@ -90,7 +90,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     "date-time": <SettingsSection plain id="date-time" title="Date and time" description="Choose how your schedule and work hours appear across devices. Your time zone stays the same.">
       <DateTimeSettings initial={formatsFor(profile)} />
     </SettingsSection>,
-    dashboard: <SettingsSection plain id="dashboard" title="Dashboard" description="Arrange Overview and choose what each card shows. A running shift clock always stays visible.">
+    dashboard: <SettingsSection plain id="dashboard" title="Dashboard" description="Move or hide cards on Overview. A running shift clock stays visible.">
       <DashboardSettings initial={{ cards: cardsFor(profile.dashboard_cards), options: dashboardOptionsFor(profile.dashboard_options) }}
         optionsAvailable={profile.dashboard_options !== undefined} jobs={dashboardJobs} />
     </SettingsSection>,
