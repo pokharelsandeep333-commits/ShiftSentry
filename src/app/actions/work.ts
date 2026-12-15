@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { z } from "zod";
+import { dashboardOptionsSchema, missingDashboardOptionsColumn } from "@/lib/dashboard-options";
 import { CARDS, DATE_FORMATS, TIME_FORMATS, HOURS_FORMATS, displayFor, type Display } from "@/lib/display-preferences";
 import { requireUser } from "@/lib/auth";
 import type { BreakPeriodActionState } from "@/lib/break-periods";
@@ -549,18 +550,25 @@ const displayUpdate = z.union([
     time_format: z.enum(TIME_FORMATS),
     hours_format: z.enum(HOURS_FORMATS),
   }),
-  z.strictObject({ dashboard_cards: z.array(z.enum(CARDS)).min(1).max(CARDS.length).refine((cards) => new Set(cards).size === cards.length) }),
+  z.strictObject({ dashboard_cards: z.array(z.enum(CARDS)).min(1).max(CARDS.length).refine((cards) => new Set(cards).size === cards.length), dashboard_options: dashboardOptionsSchema.optional() }),
 ]);
 
 export async function updateDisplay(_previous: SavedFormState, form: FormData): Promise<SavedFormState> {
   const profile = await requireUser();
+  const rawOptions = form.get("dashboard_options");
+  let options: unknown;
+  if (rawOptions !== null) {
+    if (typeof rawOptions !== "string" || rawOptions.length > 3000) return { message: "Check your dashboard choices and try again.", savedAt: null };
+    try { options = JSON.parse(rawOptions); } catch { return { message: "Check your dashboard choices and try again.", savedAt: null }; }
+  }
   const input = displayUpdate.safeParse(form.has("dashboard_cards")
-    ? { dashboard_cards: form.getAll("dashboard_cards") }
+    ? { dashboard_cards: form.getAll("dashboard_cards"), dashboard_options: options }
     : { date_format: form.get("date_format"), time_format: form.get("time_format"), hours_format: form.get("hours_format") });
   if (!input.success) return { message: "Check your display choices and try again.", savedAt: null };
   const problem = await attempt(async () => {
     const supabase = await createServerSupabaseClient();
     const { error } = await supabase.from("profiles").update(input.data).eq("id", profile.id).select("id").single();
+    if (missingDashboardOptionsColumn(error)) fail("This database needs the Dashboard settings update before it can save card options.");
     if (error) fail("Couldn't save your preferences. Try again.");
     forgetSession(profile.id);
   });

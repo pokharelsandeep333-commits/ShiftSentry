@@ -74,7 +74,7 @@
 | 🔗 | **Google Calendar** *(optional)* | Read-only. Shows your events beside your shifts, warns when a new shift clashes, and can turn matching events into shifts for jobs that opt in. Nothing is ever written to Google |
 | 📝 | **Shift log** | Paged by week, filterable by job and by worked or upcoming, with a note per week. **Copy to next week** previews which shifts fit before copying them |
 | 🕒 | **Date and time** | Choose named dates, MM/DD/YYYY, DD/MM/YYYY or ISO dates, a 12- or 24-hour clock, and hours with minutes or decimal hours. These display choices sync across devices and leave calculations and CSV values unchanged. |
-| 🎛️ | **Dashboard** | Show, hide and reorder nine Overview cards in Settings. A running shift clock stays accessible, and Restore defaults brings back the original layout. |
+| 🎛️ | **Dashboard** | Preview and arrange nine Overview cards in Settings. Change desktop widths and card details, filter monthly history by job, and undo the latest edit. A running shift clock stays accessible. |
 | 📋 | **Timesheets** | One pay period day by day, with per-job totals, a weekly-cap check and a CSV download |
 | 🔒 | **Account rights** | Versioned Terms with a 16+ confirmation, a JSON export of everything stored, and confirmed permanent deletion from `/account` |
 | 🛠️ | **Admin area** | Users, audit log, health, integrations, announcements and game moderation. It never shows job names, shift times or note contents |

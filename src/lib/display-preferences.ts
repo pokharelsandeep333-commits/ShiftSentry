@@ -1,6 +1,7 @@
 import { formatInTimeZone } from "date-fns-tz";
 import { formatMinutes } from "./utils";
 import { formatPayDay, formatPayPeriod, lastDayOf, type PayPeriod } from "./pay-period";
+import type { CardWidths } from "./dashboard-options";
 
 export const DATE_FORMATS = ["named", "mdy", "dmy", "iso"] as const;
 export const TIME_FORMATS = ["12h", "24h"] as const;
@@ -64,16 +65,26 @@ export function stepCard(cards: CardId[], id: CardId, step: -1 | 1) {
 
 // Preserve the paired desktop rows when adjacent. Every other arrangement
 // flows in the chosen reading order, including when cards are unavailable.
-export function dashboardRows(saved: CardId[], hasPeriods: boolean, hasClock: boolean, running: boolean) {
+export function dashboardRows(saved: CardId[], hasPeriods: boolean, hasClock: boolean, running: boolean, widths: CardWidths = {}) {
   const ids = saved.filter((id) => (id !== "periods" || hasPeriods) && (id !== "clock" || hasClock));
   if (running && hasClock && !ids.includes("clock")) ids.unshift("clock");
   const rows: CardId[][] = [];
-  for (const id of ids) {
-    const row = rows.at(-1);
-    const prev = row?.at(-1);
-    if (row && ((prev === "climb" && (id === "next" || id === "payday")) ||
-      (prev === "next" && id === "payday") || (prev === "earnings" && id === "history"))) row.push(id);
-    else rows.push([id]);
+  for (let index = 0; index < ids.length;) {
+    const id = ids[index];
+    const next = ids[index + 1];
+    const following = ids[index + 2];
+    const row = [id];
+    const auto = (card: CardId) => !widths[card] || widths[card] === "auto";
+    if (next && widths[id] === "pair" && widths[next] !== "full") {
+      row.push(next);
+    } else if (next && auto(id) && auto(next) &&
+      ((id === "climb" && (next === "next" || next === "payday")) ||
+        (id === "next" && next === "payday") || (id === "earnings" && next === "history"))) {
+      row.push(next);
+      if (id === "climb" && next === "next" && following === "payday" && auto(following)) row.push(following);
+    }
+    rows.push(row);
+    index += row.length;
   }
   return rows;
 }

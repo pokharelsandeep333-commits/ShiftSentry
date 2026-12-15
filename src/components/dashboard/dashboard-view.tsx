@@ -2,8 +2,9 @@
 
 import { useDisplay } from "@/components/display-provider";
 import { DashboardGrid } from "./dashboard-grid";
-import { dashboardRows, type Display } from "@/lib/display-preferences";
-import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
+import { dashboardRows, type CardId, type Display } from "@/lib/display-preferences";
+import type { DashboardOptions } from "@/lib/dashboard-options";
+import { useEffect, useId, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { formatInTimeZone } from "date-fns-tz";
@@ -99,16 +100,20 @@ function useHoverPointer() {
  * card defaults to the bottom of Overview under the header's #clock link. The
  * demo has no clock.
  */
-export function DashboardView({ data, timer = null, clock }: { data: DashboardData; timer?: LiveTimer | null; clock?: { timer: RunningTimer | null; initialJobId: string | null } }) {
+type DashboardPreview = { cards: CardId[]; options: DashboardOptions; render: (content: Record<CardId, ReactNode>) => ReactNode };
+
+export function DashboardView({ data, timer = null, clock, preview }: { data: DashboardData; timer?: LiveTimer | null; clock?: { timer: RunningTimer | null; initialJobId: string | null }; preview?: DashboardPreview }) {
   const display = useDisplay();
-  const { cards } = display;
+  const cards = preview?.cards ?? display.cards;
+  const options = preview?.options ?? display.dashboardOptions;
+  const previewing = Boolean(preview);
   // Before the first-run early return, so the hook order never changes.
   // A full load of /#clock (the header's timer chip, opened in a new tab) asks
   // for the card before the streamed page has it, so the browser's own anchor
   // jump finds nothing. Go there once it has rendered.
   useEffect(() => {
-    if (window.location.hash === "#clock") document.getElementById("clock")?.scrollIntoView({ block: "start" });
-  }, []);
+    if (!previewing && window.location.hash === "#clock") document.getElementById("clock")?.scrollIntoView({ block: "start" });
+  }, [previewing]);
   const live = useLiveWeekJobs(data.weekCap.jobs, timer, data.snapshotAt, data.viewer.timeZone, data.viewer.weekStartsOn);
   // Nothing has been set up yet, so there is nothing to total. The full
   // dashboard here is a wall of zeros -- an empty hero, four $0.00 metrics, two
@@ -126,6 +131,7 @@ export function DashboardView({ data, timer = null, clock }: { data: DashboardDa
     activeBreakLabel={data.activeBreakLabel}
     rangeLabel={rangeLabel}
     upcomingCount={new Set(upcomingShifts.map((shift) => shift.id)).size}
+    detail={options.capDetail}
   />;
   const clockCard = clock && <div id="clock" className="scroll-mt-24">
     <ShiftClock timer={clock.timer} jobs={data.jobs} initialJobId={clock.initialJobId} timeZone={data.viewer.timeZone} weekStartsOn={data.viewer.weekStartsOn} snapshotAt={data.snapshotAt} />
@@ -145,22 +151,23 @@ export function DashboardView({ data, timer = null, clock }: { data: DashboardDa
       {cards.includes("clock") && <div className="mt-5">{clockCard}</div>}
     </div>;
   }
-  const rows = dashboardRows(cards, data.payPeriods.length > 0, !!clock && (!!timer || data.jobs.length > 0), !!timer);
+  const rows = dashboardRows(cards, data.payPeriods.length > 0, !!clock && (!!timer || data.jobs.length > 0), !!timer, options.widths);
   const content = {
     cap: capCard,
     climb: <Reveal className={styles.workPanel}><PayClimb steps={data.payClimb} days={data.weekDays} jobs={data.jobs} weekStartsAt={data.weekStartsAt} weekEndsAt={data.weekEndsAt} snapshotAt={data.snapshotAt} timeZone={data.viewer.timeZone} rangeLabel={rangeLabel} remainingShiftCount={data.weekForecast.remainingShiftCount} /></Reveal>,
-    next: <div className={styles.upNext}><NextShiftCard current={data.currentShift} upcoming={data.upcomingShifts} timeZone={data.viewer.timeZone} snapshotAt={data.snapshotAt} /></div>,
+    next: <div className={styles.upNext}><NextShiftCard current={data.currentShift} upcoming={data.upcomingShifts} timeZone={data.viewer.timeZone} snapshotAt={data.snapshotAt} count={options.nextCount} /></div>,
     payday: <PaydaySummary periods={data.payPeriods} snapshotAt={data.snapshotAt} timeZone={data.viewer.timeZone}
       onShowDetails={cards.includes("periods") ? () => payPeriodsPreference.write("open") : undefined} />,
-    earnings: <EarningsCard totals={data.totals} comparison={{ ...data.weekComparison, throughLabel: display.stamp(data.snapshotAt, data.viewer.timeZone, "EEEE, h:mm a") }} />,
+    earnings: <EarningsCard key={options.earningsDefault} totals={data.totals} periods={data.payPeriods} openingRange={options.earningsDefault} preview={previewing} comparison={{ ...data.weekComparison, throughLabel: display.stamp(data.snapshotAt, data.viewer.timeZone, "EEEE, h:mm a") }} />,
     history: <HistoryChart allocation={data.monthlyJobAllocation} />,
     periods: <PayPeriodsCard periods={data.payPeriods} today={formatInTimeZone(data.snapshotAt, data.viewer.timeZone, "yyyy-MM-dd")} />,
-    recent: <RecentShifts shifts={data.recentShifts} timeZone={data.viewer.timeZone} />,
+    recent: <RecentShifts shifts={data.recentShifts.slice(0, options.recentCount ?? 5)} timeZone={data.viewer.timeZone} />,
     clock: clockCard,
   };
+  if (preview) return <div className={styles.root}>{preview.render(content)}</div>;
   return <div className={styles.root}>
     <DashboardHeading data={data} />
-    {rows.length ? <DashboardGrid rows={rows} content={content} />
+    {rows.length ? <DashboardGrid rows={rows} content={content} widths={options.widths} />
       : <Link className={buttonVariants({ variant: "outline" })} href="/settings#dashboard">Choose dashboard cards</Link>}
   </div>;
 }
@@ -171,14 +178,15 @@ function withheld(cents: number) {
   return cents === 0 ? formatCents(0) : `−${formatCents(cents)}`;
 }
 
-type StoredEarningsRange = { preset: EarningsRangePreset; custom: { from: string; to: string } | null };
+type DashboardRange = EarningsRangePreset | "payPeriod";
+type StoredEarningsRange = { preset: DashboardRange; custom: { from: string; to: string } | null };
 
 const DEFAULT_EARNINGS_RANGE: StoredEarningsRange = { preset: "week", custom: null };
 
 function reviveEarningsRange(parsed: unknown): StoredEarningsRange | null {
   if (!parsed || typeof parsed !== "object") return null;
   const value = parsed as Partial<StoredEarningsRange>;
-  const preset = EARNINGS_RANGE_PRESETS.find((entry) => entry.key === value.preset)?.key;
+  const preset = value.preset === "payPeriod" ? value.preset : EARNINGS_RANGE_PRESETS.find((entry) => entry.key === value.preset)?.key;
   if (!preset) return null;
   const custom = value.custom && typeof value.custom.from === "string" && typeof value.custom.to === "string" ? { from: value.custom.from, to: value.custom.to } : null;
   return { preset, custom };
@@ -200,15 +208,22 @@ function useStoredEarningsRange() {
   return { range, hydrated, setRange: earningsRange.write };
 }
 
-function EarningsCard({ totals, comparison }: { totals: DashboardTotals; comparison: DashboardData["weekComparison"] }) {
-  const { formatMinutes } = useDisplay();
+function EarningsCard({ totals, comparison, periods, openingRange = "remember", preview }: { totals: DashboardTotals; comparison: DashboardData["weekComparison"]; periods: PayPeriodSummary[]; openingRange?: DashboardOptions["earningsDefault"]; preview: boolean }) {
+  const { formatMinutes, formatPayPeriod } = useDisplay();
   const pickerId = useId();
   const months = totals.months;
   const { range: stored, hydrated, setRange } = useStoredEarningsRange();
-  const { preset, custom } = stored;
+  const [choice, setChoice] = useState<StoredEarningsRange | null>(null);
+  const [periodJob, setPeriodJob] = useState<string>();
+  const remember = openingRange === "remember" && !preview;
+  const { preset: requested, custom } = remember ? stored : choice ?? { preset: openingRange === "remember" ? "week" : openingRange, custom: null };
+  const period = periods.find((entry) => entry.jobId === periodJob) ?? periods[0];
+  const preset = requested === "payPeriod" ? (period ? requested : "week") : (!months.length ? "week" : requested);
+  const worked = preset === "payPeriod" ? period?.current.worked : undefined;
+  const changeRange = remember ? setRange : setChoice;
 
   const span = useMemo(() => {
-    const selection = preset === "week" ? null : preset === "custom" ? custom : monthRangeForPreset(preset, months);
+    const selection = preset === "week" || preset === "payPeriod" ? null : preset === "custom" ? custom : monthRangeForPreset(preset, months);
     const first = months[0]?.key;
     const last = months[months.length - 1]?.key;
     if (!selection || !first || !last) return null;
@@ -236,27 +251,30 @@ function EarningsCard({ totals, comparison }: { totals: DashboardTotals; compari
    * An active custom span replaces the generic label, so the trigger still
    * states the period the figures below it cover.
    */
-  const rangeOptions = useMemo(() => EARNINGS_RANGE_PRESETS
+  const rangeOptions: { value: DashboardRange; label: string }[] = EARNINGS_RANGE_PRESETS
     // With no history every month preset totals zero, which would be six ways
     // of reading the same empty card.
     .filter((entry) => entry.key === "week" || months.length > 0)
     .map((entry) => ({
       value: entry.key,
       label: entry.key === "custom" && preset === "custom" && span ? monthSpanLabel(span.from, span.to) : entry.label,
-    })), [months.length, preset, span]);
+    }));
+  if (periods.length) rangeOptions.splice(1, 0, { value: "payPeriod", label: "This pay period" });
 
-  const description = preset === "week" ? "Worked so far, including a shift under way."
+  const description = worked ? `${period.jobName} · ${formatPayPeriod(period.current)}`
+    : preset === "week" ? "Worked so far, including a shift under way."
     : !span ? "Nothing has been logged yet."
     : span.from === span.to ? `Everything you worked in ${monthKeyLabel(span.from)}.`
     : `Everything you worked from ${monthKeyLabel(span.from)} to ${monthKeyLabel(span.to)}.`;
 
   const monthOptions = months.map((month) => ({ value: month.key, label: month.label }));
 
-  function choosePreset(next: EarningsRangePreset) {
+  function choosePreset(next: DashboardRange) {
     // Opening the custom picker on a blank pair would show zeros; it starts on
     // the last three months, which is the span most people narrow from.
-    setRange({ preset: next, custom: next === "custom" ? custom ?? monthRangeForPreset("last3", months) : custom });
+    changeRange({ preset: next, custom: next === "custom" ? custom ?? monthRangeForPreset("last3", months) : custom });
   }
+  const netCents = worked?.netCents ?? summary.earnings.netCents;
 
   return <Card className="@container min-w-0 h-full">
     <CardHeader>
@@ -267,19 +285,23 @@ function EarningsCard({ totals, comparison }: { totals: DashboardTotals; compari
         </div>
         <div className="w-full @min-[28rem]:w-44 @min-[28rem]:shrink-0">
           <span id={`${pickerId}-range`} className="sr-only">Earnings period</span>
-          <PremiumSelect key={hydrated ? "hydrated" : "initial"} name="earnings-range" labelledBy={`${pickerId}-range`} defaultValue={preset} options={rangeOptions} onValueChange={(value) => choosePreset(value as EarningsRangePreset)} />
+          <PremiumSelect key={`${remember && hydrated}-${Boolean(period)}-${Boolean(months.length)}`} name="earnings-range" labelledBy={`${pickerId}-range`} defaultValue={preset} options={rangeOptions} onValueChange={(value) => choosePreset(value as DashboardRange)} />
         </div>
       </div>
     </CardHeader>
     <CardContent>
+      {worked && periods.length > 1 && <div className="mb-4">
+        <p id={`${pickerId}-job`} className="mb-1.5 text-sm font-medium">Pay period job</p>
+        <PremiumSelect name="earnings-job" labelledBy={`${pickerId}-job`} defaultValue={period.jobId} options={periods.map(({ jobId, jobName }) => ({ value: jobId, label: jobName }))} onValueChange={setPeriodJob} />
+      </div>}
       {preset === "custom" && custom && <div className="mb-5 grid gap-3 sm:grid-cols-2">
         <div>
           <p id={`${pickerId}-from`} className="mb-1.5 text-sm font-medium text-[var(--muted-foreground)]">From</p>
-          <PremiumSelect name="earnings-range-from" labelledBy={`${pickerId}-from`} defaultValue={custom.from} options={monthOptions} onValueChange={(value) => setRange({ preset, custom: { from: value, to: custom.to } })} />
+          <PremiumSelect name="earnings-range-from" labelledBy={`${pickerId}-from`} defaultValue={custom.from} options={monthOptions} onValueChange={(value) => changeRange({ preset, custom: { from: value, to: custom.to } })} />
         </div>
         <div>
           <p id={`${pickerId}-to`} className="mb-1.5 text-sm font-medium text-[var(--muted-foreground)]">To</p>
-          <PremiumSelect name="earnings-range-to" labelledBy={`${pickerId}-to`} defaultValue={custom.to} options={monthOptions} onValueChange={(value) => setRange({ preset, custom: { from: custom.from, to: value } })} />
+          <PremiumSelect name="earnings-range-to" labelledBy={`${pickerId}-to`} defaultValue={custom.to} options={monthOptions} onValueChange={(value) => changeRange({ preset, custom: { from: custom.from, to: value } })} />
         </div>
       </div>}
       {/* Net is the answer, so it is the one large figure; hours sit beside it.
@@ -288,20 +310,22 @@ function EarningsCard({ totals, comparison }: { totals: DashboardTotals; compari
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
         <div className="min-w-0">
           <p className="text-sm font-medium text-[var(--muted-foreground)]">Net earned</p>
-          <p className={cn("mt-1 whitespace-nowrap font-display text-[2.5rem] font-semibold leading-none tracking-[-0.035em] tabular-nums sm:text-[3.1rem]", moneyText(summary.earnings.netCents))}>{formatCents(summary.earnings.netCents)}</p>
+          <p className={cn("mt-1 whitespace-nowrap font-display text-[2.5rem] font-semibold leading-none tracking-[-0.035em] tabular-nums sm:text-[3.1rem]", moneyText(netCents))}>{formatCents(netCents)}</p>
         </div>
         <div className="text-right">
           <p className="text-sm font-medium text-[var(--muted-foreground)]">Hours worked</p>
-          <p className="mt-1 whitespace-nowrap font-display text-2xl font-semibold tabular-nums">{formatMinutes(summary.minutes)}</p>
+          <p className="mt-1 whitespace-nowrap font-display text-2xl font-semibold tabular-nums">{formatMinutes(worked?.minutes ?? summary.minutes)}</p>
         </div>
       </div>
       {preset === "week" && <WeeklyComparison current={totals.week} comparison={comparison} />}
       <dl className="mt-5 grid grid-cols-1 gap-3 border-y py-3 text-sm @min-[22rem]:grid-cols-3 @min-[22rem]:gap-0 @min-[22rem]:divide-x">
-        <ReceiptItem label="Gross" value={formatCents(summary.earnings.grossCents)} />
-        <ReceiptItem label="Tax" value={withheld(summary.earnings.taxCents)} />
-        <ReceiptItem label="Deductions" value={withheld(summary.earnings.deductionCents)} />
+        <ReceiptItem label="Gross" value={formatCents(worked?.grossCents ?? summary.earnings.grossCents)} />
+        {worked ? <ReceiptItem label="Tax and deductions" value={withheld(worked.grossCents - worked.netCents)} /> : <>
+          <ReceiptItem label="Tax" value={withheld(summary.earnings.taxCents)} />
+          <ReceiptItem label="Deductions" value={withheld(summary.earnings.deductionCents)} />
+        </>}
       </dl>
-      <JobSplit jobs={summary.jobs} total={summary.earnings.netCents} />
+      {!worked && <JobSplit jobs={summary.jobs} total={netCents} />}
     </CardContent>
   </Card>;
 }

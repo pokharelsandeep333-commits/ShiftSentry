@@ -766,6 +766,7 @@ export type Database = {
           time_format: string;
           hours_format: string;
           dashboard_cards: string[];
+          dashboard_options: Json;
         };
         Insert: {
           deletion_pending_at?: string | null;
@@ -783,6 +784,7 @@ export type Database = {
           time_format?: string;
           hours_format?: string;
           dashboard_cards?: string[];
+          dashboard_options?: Json;
         };
         Update: {
           deletion_pending_at?: string | null;
@@ -800,6 +802,7 @@ export type Database = {
           time_format?: string;
           hours_format?: string;
           dashboard_cards?: string[];
+          dashboard_options?: Json;
         };
         Relationships: [];
       };

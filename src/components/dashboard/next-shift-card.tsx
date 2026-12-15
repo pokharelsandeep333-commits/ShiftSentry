@@ -64,11 +64,11 @@ function Feature({ shift, live, now, timeZone }: { shift: ShiftSummary; live: bo
  * few after it, reaching past this week so a Saturday night still shows the
  * Monday ahead.
  */
-export function NextShiftCard({ current, upcoming, timeZone, snapshotAt }: { current: ShiftSummary | null; upcoming: ShiftSummary[]; timeZone: string; snapshotAt: string }) {
+export function NextShiftCard({ current, upcoming, timeZone, snapshotAt, count = 4 }: { current: ShiftSummary | null; upcoming: ShiftSummary[]; timeZone: string; snapshotAt: string; count?: number }) {
   const { time, dayLabel, length } = useShiftLabels();
   const now = new Date(snapshotAt);
   const featured = current ?? upcoming[0] ?? null;
-  const later = current ? upcoming.slice(0, 3) : upcoming.slice(1, 4);
+  const later = current ? upcoming.slice(0, count - 1) : upcoming.slice(1, count);
 
   return <section aria-labelledby="next-shift-title" className="@container flex min-w-0 flex-col">
     <div className="mb-4 flex items-center justify-between gap-3">

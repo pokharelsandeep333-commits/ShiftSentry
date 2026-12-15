@@ -19,7 +19,7 @@ import styles from "@/components/dashboard/dashboard.module.css";
 
 /** Matches the cap card, the week panel and up-next rail, the earnings row and recent shifts. */
 export function DashboardSkeleton() {
-  const { cards } = useDisplay();
+  const { cards, dashboardOptions } = useDisplay();
   const chart = <div className="premium-card min-w-0 border p-5 sm:p-6"><Skeleton className="h-5 w-32" /><Skeleton className="mt-6 h-12 w-48 max-w-full" /><Skeleton className="mt-6 h-48 w-full" /></div>;
   const content = {
     cap: <div className="premium-card min-w-0 rounded-3xl border p-6">
@@ -41,7 +41,7 @@ export function DashboardSkeleton() {
   };
   return <div className={styles.root}>
     <div className="mb-5"><Skeleton className="h-8 w-72 max-w-full" /><Skeleton className="mt-2 h-4 w-44" /></div>
-    <DashboardGrid rows={dashboardRows(cards, true, true, false)} content={content} />
+    <DashboardGrid rows={dashboardRows(cards, true, true, false, dashboardOptions.widths)} content={content} widths={dashboardOptions.widths} />
   </div>;
 }
 

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CARDS, DEFAULT_FORMATS, cardsFor, dashboardRows, displayFor, formatsFor, hideCard, moveCard, placeCard, stepCard, type CardId } from "./display-preferences";
 import { parseDurationToMinutes } from "../components/shifts/time-parsing";
+import { dashboardOptionsFor, dashboardOptionsSchema, missingDashboardOptionsColumn } from "./dashboard-options";
+import { dashboardPreviewData } from "./dashboard-preview";
 
 test("defaults preserve the original dashboard and formats", () => {
   assert.deepEqual(formatsFor({ time_format: "other", date_format: "x" }), DEFAULT_FORMATS);
@@ -68,4 +70,38 @@ test("the layout editor places, hides and steps cards without losing or doubling
     assert.ok(placed.includes(id));
     assert.deepEqual(cardsFor(placed), placed);
   }
+});
+
+test("manual widths override legacy pairs and retain reading order when a card is absent", () => {
+  const cards = cardsFor(["next", "clock", "earnings", "history", "cap"]);
+  const widths = { next: "pair", history: "full" } as const;
+  assert.deepEqual(dashboardRows(cards, true, true, false, widths), [["next", "clock"], ["earnings"], ["history"], ["cap"]]);
+  assert.deepEqual(dashboardRows(cards, true, false, false, widths), [["next", "earnings"], ["history"], ["cap"]]);
+  assert.deepEqual(dashboardRows(["recent"], true, true, true, { clock: "full" }), [["clock"], ["recent"]]);
+});
+
+test("dashboard preferences accept only known controls and restore legacy defaults", () => {
+  const options = { widths: { next: "pair" }, nextCount: 3, earningsDefault: "payPeriod" };
+  assert.deepEqual(dashboardOptionsFor(options), options);
+  assert.deepEqual(dashboardOptionsFor(undefined), {});
+  for (const value of [{ capDetail: "short" }, { widths: { unknown: "full" } }, { recentCount: 11 }, { historyJobs: ["other"] }]) {
+    assert.equal(dashboardOptionsSchema.safeParse(value).success, false);
+  }
+});
+
+test("only a missing dashboard options column triggers compatibility mode", () => {
+  assert.equal(missingDashboardOptionsColumn({ code: "42703", message: "column profiles.dashboard_options does not exist" }), true);
+  assert.equal(missingDashboardOptionsColumn({ code: "PGRST204", message: "Could not find the 'dashboard_options' column of 'profiles' in the schema cache" }), true);
+  assert.equal(missingDashboardOptionsColumn({ code: "42703", message: "column profiles.dashboard_cards does not exist" }), false);
+  assert.equal(missingDashboardOptionsColumn({ code: "42501", message: "access denied to dashboard_options" }), false);
+  assert.equal(missingDashboardOptionsColumn(null), false);
+});
+
+test("the preview provides full-length examples and a real current pay period", () => {
+  const job = { id: "b33966a1-f182-4e13-ad08-7bfd385770e4", name: "Library", color: "#123456" };
+  const preview = dashboardPreviewData([job]);
+  assert.equal(preview.upcomingShifts.length, 4);
+  assert.equal(preview.recentShifts.length, 10);
+  assert.equal(preview.monthlyJobAllocation.series[0].id, job.id);
+  assert.ok(preview.payPeriods[0].current.worked.netCents > 0);
 });

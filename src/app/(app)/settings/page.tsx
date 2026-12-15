@@ -12,6 +12,8 @@ import { SettingsSection } from "@/components/settings/settings-section";
 import { AccentChoice } from "@/components/settings/accent-choice";
 import { DateTimeSettings, DashboardSettings } from "@/components/settings/display-settings";
 import { formatsFor, cardsFor } from "@/lib/display-preferences";
+import { dashboardOptionsFor } from "@/lib/dashboard-options";
+import type { PreviewJob } from "@/lib/dashboard-preview";
 import { ThemeChoice } from "@/components/settings/theme-choice";
 import { requireUser } from "@/lib/auth";
 import type { BreakPeriod } from "@/lib/break-periods";
@@ -45,12 +47,25 @@ async function loadBreakPeriods(userId: string): Promise<BreakPeriod[] | null> {
   }
 }
 
+async function loadDashboardJobs(userId: string): Promise<PreviewJob[] | null> {
+  const supabase = await createServerSupabaseClient();
+  const jobs: PreviewJob[] = [];
+  const pageSize = 1_000;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase.from("jobs").select("id,name,color")
+      .eq("user_id", userId).is("archived_at", null).order("name").order("id").range(offset, offset + pageSize - 1);
+    if (error) return null;
+    jobs.push(...data);
+    if (data.length < pageSize) return jobs;
+  }
+}
+
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string | string[]; google?: string | string[] }> }) {
   const [profile, { saved, google }] = await Promise.all([requireUser(), searchParams]);
   const savedMessage = typeof saved === "string" ? SAVED_MESSAGES[saved] : undefined;
   const googleProblem = typeof google === "string" ? GOOGLE_PROBLEMS[google] : undefined;
   const googleOn = isGoogleCalendarEnabled();
-  const [periods, photoVersion] = await Promise.all([loadBreakPeriods(profile.id), getProfilePhotoVersion()]);
+  const [periods, photoVersion, dashboardJobs] = await Promise.all([loadBreakPeriods(profile.id), getProfilePhotoVersion(), loadDashboardJobs(profile.id)]);
   /* Return to the relevant pane after saving or coming back from Google. */
   const initial: SettingsSectionId | null = googleOn && (googleProblem || (typeof saved === "string" && saved.startsWith("google")))
     ? "google-calendar"
@@ -75,8 +90,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     "date-time": <SettingsSection plain id="date-time" title="Date and time" description="Choose how your schedule and work hours appear across devices. Your time zone stays the same.">
       <DateTimeSettings initial={formatsFor(profile)} />
     </SettingsSection>,
-    dashboard: <SettingsSection plain id="dashboard" title="Dashboard" description="Arrange Overview: drag a card to move it, tap it to hide it. A running shift clock always stays visible.">
-      <DashboardSettings initial={cardsFor(profile.dashboard_cards)} />
+    dashboard: <SettingsSection plain id="dashboard" title="Dashboard" description="Arrange Overview and choose what each card shows. A running shift clock always stays visible.">
+      <DashboardSettings initial={{ cards: cardsFor(profile.dashboard_cards), options: dashboardOptionsFor(profile.dashboard_options) }}
+        optionsAvailable={profile.dashboard_options !== undefined} jobs={dashboardJobs} />
     </SettingsSection>,
     appearance: <SettingsSection plain id="appearance" title="Appearance" description="How ShiftSentry looks on this device. The moon and sun in the header switch light and dark too.">
       <ThemeChoice />

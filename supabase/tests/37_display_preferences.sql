@@ -9,19 +9,23 @@ declare
   bob constant uuid := '22222222-2222-2222-2222-222222222222';
   prefs jsonb;
   bad text[];
+  bad_options jsonb;
 begin
   set local role authenticated;
   perform set_config('request.jwt.claim.sub', alice::text, true);
   prefs := public.get_session_context()->'profile';
   if prefs->>'time_format' is distinct from '12h' or prefs->'dashboard_cards' is distinct from
     '["cap","climb","next","payday","earnings","history","periods","recent","clock"]'::jsonb
-    then raise exception 'wrong defaults'; end if;
+    or prefs->'dashboard_options' is distinct from '{}'::jsonb then raise exception 'wrong defaults'; end if;
   update public.profiles set time_format='24h', date_format='dmy', hours_format='decimal',
-    dashboard_cards='{clock,history,cap}' where id=alice;
+    dashboard_cards='{clock,history,cap}',
+    dashboard_options='{"widths":{"clock":"pair","cap":"full"},"capDetail":"compact","nextCount":3,"recentCount":10,"earningsDefault":"payPeriod","historyJobs":["33333333-3333-4333-8333-333333333333"]}'
+    where id=alice;
   if not found then raise exception 'save failed'; end if;
   prefs := public.get_session_context()->'profile';
   if not prefs @> '{"time_format":"24h","date_format":"dmy","hours_format":"decimal"}'::jsonb
     or prefs->'dashboard_cards' is distinct from '["clock","history","cap"]'::jsonb
+    or prefs->'dashboard_options'->>'capDetail' is distinct from 'compact'
     then raise exception 'profile did not retain settings'; end if;
   if not (public.export_account_data()->'profile') @> prefs then raise exception 'incomplete export'; end if;
   update public.profiles set time_format='24h' where id=bob;
@@ -30,6 +34,16 @@ begin
     begin
       update public.profiles set dashboard_cards=bad where id=alice;
       raise exception 'invalid layout accepted';
+    exception when check_violation then null; end;
+  end loop;
+  for bad_options in select unnest(array[
+    'null', '[]', '{"unknown":true}', '{"nextCount":5}', '{"recentCount":"10"}',
+    '{"widths":{"recent":"wide"}}', '{"widths":{"unknown":"full"}}', '{"widths":{"recent":null}}',
+    '{"historyJobs":"all"}', '{"historyJobs":["not-a-job-id"]}', '{"historyJobs":[1]}'
+  ]::jsonb[]) loop
+    begin
+      update public.profiles set dashboard_options=bad_options where id=alice;
+      raise exception 'invalid dashboard options accepted: %', bad_options;
     exception when check_violation then null; end;
   end loop;
   begin
