@@ -1,10 +1,9 @@
 "use client";
 
+import { useDisplay } from "@/components/display-provider";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { OctagonAlert } from "lucide-react";
-import { formatInTimeZone } from "date-fns-tz";
-import { formatMinutes } from "@/lib/utils";
 
 export type WeekResult = { weekStart: string; globalAfter: number; jobAfter: number; globalLimit: number | null };
 type OccurrenceResult = {
@@ -21,10 +20,11 @@ export type LimitCheck = { jobName: string; jobLimit: number | null; occurrences
 // result for the previous times is never drawn against new ones.
 type CheckState = { key: string } & ({ status: "unavailable" } | ({ status: "ok" } & LimitCheck));
 
-function reason(occurrence: OccurrenceResult, check: LimitCheck, timeZone: string) {
+function reason(occurrence: OccurrenceResult, check: LimitCheck, timeZone: string, display: ReturnType<typeof useDisplay>) {
+  const { formatMinutes } = display;
   if (occurrence.overlap) {
     const { overlap } = occurrence;
-    return `overlaps your ${overlap.jobName} shift, ${formatInTimeZone(overlap.startsAt, timeZone, "EEE h:mm a")}–${formatInTimeZone(overlap.endsAt, timeZone, "h:mm a")}`;
+    return `overlaps your ${overlap.jobName} shift, ${display.stamp(overlap.startsAt, timeZone, "EEE h:mm a")}–${display.stamp(overlap.endsAt, timeZone, "h:mm a")}`;
   }
   const week = occurrence.weeks.find((candidate) => occurrence.over === "global" ? candidate.globalLimit !== null && candidate.globalAfter > candidate.globalLimit : check.jobLimit !== null && candidate.jobAfter > check.jobLimit);
   if (occurrence.over === "global" && week && week.globalLimit !== null) return `puts that week at ${formatMinutes(week.globalAfter)}, over your ${formatMinutes(week.globalLimit)} weekly limit`;
@@ -75,6 +75,7 @@ export function isNearLimit(check: LimitCheck, week: WeekResult) {
  * nothing here: the form's footer already shows the week with it.
  */
 export function LimitCheckNotice({ check, jobId, timeZone }: { check: LimitCheck | null; jobId: string; timeZone: string }) {
+  const display = useDisplay();
   if (!check) return null;
   const state = check;
   const [first, ...rest] = state.occurrences;
@@ -88,14 +89,14 @@ export function LimitCheckNotice({ check, jobId, timeZone }: { check: LimitCheck
       <summary className="min-h-11 cursor-pointer content-center font-semibold">
         {refused.length} {refused.length === 1 ? "shift" : "shifts"} would be skipped
       </summary>
-      <ul className="mt-1 grid gap-1">{refused.map((occurrence) => <li key={occurrence.startsAt}><b>{formatInTimeZone(occurrence.startsAt, timeZone, "MMM d")}</b> {reason(occurrence, state, timeZone)}</li>)}</ul>
+      <ul className="mt-1 grid gap-1">{refused.map((occurrence) => <li key={occurrence.startsAt}><b>{display.stamp(occurrence.startsAt, timeZone, "MMM d")}</b> {reason(occurrence, state, timeZone, display)}</li>)}</ul>
     </details>;
   }
 
   if (!first.fits) return <div role="status" className="shift-check shift-check-bad">
     <OctagonAlert aria-hidden="true" />
     <div className="min-w-0">
-      <p className="font-semibold">This shift {reason(first, state, timeZone)}.</p>
+      <p className="font-semibold">This shift {reason(first, state, timeZone, display)}.</p>
       <p className="mt-0.5 text-[var(--muted-foreground)]">{first.overlap ? "Change the times, or edit the other shift first." : <>Change the times, or raise the limit in <Link href={first.over === "job" ? `/jobs/${jobId}` : "/settings#week"} className="font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">{first.over === "job" ? state.jobName : "Settings"}</Link>.</>}</p>
     </div>
   </div>;

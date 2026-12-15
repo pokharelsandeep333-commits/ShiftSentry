@@ -23,6 +23,10 @@ export type SessionProfile = {
   role: "USER" | "ADMIN";
   time_zone: string;
   week_starts_on: number;
+  date_format?: string;
+  time_format?: string;
+  hours_format?: string;
+  dashboard_cards?: string[];
   global_weekly_limit_minutes: number | null;
   disabled_at: string | null;
   deletion_pending_at: string | null;
@@ -52,6 +56,10 @@ export function decodeSessionProfile(value: string | null | undefined, userId: s
   if (p.global_weekly_limit_minutes !== null && typeof p.global_weekly_limit_minutes !== "number") return null;
   return {
     id: p.id, email: p.email, display_name: p.display_name, role: p.role, time_zone: p.time_zone, week_starts_on: p.week_starts_on,
+    ...(typeof p.date_format === "string" && { date_format: p.date_format }),
+    ...(typeof p.time_format === "string" && { time_format: p.time_format }),
+    ...(typeof p.hours_format === "string" && { hours_format: p.hours_format }),
+    ...(Array.isArray(p.dashboard_cards) && p.dashboard_cards.every((id) => typeof id === "string") && { dashboard_cards: p.dashboard_cards }),
     global_weekly_limit_minutes: p.global_weekly_limit_minutes as number | null, disabled_at: p.disabled_at, deletion_pending_at: p.deletion_pending_at,
   };
 }

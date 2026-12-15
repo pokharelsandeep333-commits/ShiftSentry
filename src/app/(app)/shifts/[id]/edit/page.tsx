@@ -1,5 +1,6 @@
 export const metadata = { title: "Edit shift | ShiftSentry" };
 
+import { displayFor } from "@/lib/display-preferences";
 import { notFound } from "next/navigation";
 import { formatInTimeZone } from "date-fns-tz";
 import { ShiftEditorPage } from "@/components/shifts/shift-editor-page";
@@ -25,6 +26,7 @@ const single = (value: string | string[] | undefined) => (Array.isArray(value) ?
 
 export default async function EditShiftPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SearchParams> }) {
   const profile = await requireUser();
+  const { stamp } = displayFor(profile);
   const calendarCheck = isGoogleCalendarEnabled() && (await getConnectionSummary(profile.id)) !== null;
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const supabase = await createServerSupabaseClient();
@@ -49,7 +51,7 @@ export default async function EditShiftPage({ params, searchParams }: { params: 
       : "This shift follows its event in Google Calendar: change the time there and it updates here on the next sync. Or stop following Google and edit it here.";
     return <ShiftEditorPage title="Shift from Google Calendar"><div className="shift-google-editor grid content-start gap-5">
           <p className="text-sm leading-6 text-[var(--muted-foreground)]">{description}</p><h2 className="font-semibold">{job?.name ?? "Shift"}</h2>
-          <p className="text-sm text-[var(--muted-foreground)]">{formatInTimeZone(shift.starts_at, profile.time_zone, "EEEE, MMM d · h:mm a")} – {formatInTimeZone(shift.ends_at, profile.time_zone, "h:mm a")}</p>
+          <p className="text-sm text-[var(--muted-foreground)]">{stamp(shift.starts_at, profile.time_zone, "EEEE, MMM d · h:mm a")} – {stamp(shift.ends_at, profile.time_zone, "h:mm a")}</p>
           <form action={updateShiftNotes} className="grid gap-3">
             <input type="hidden" name="id" value={shift.id} />
             <label className="field-label"><span>Notes</span><textarea name="notes" defaultValue={shift.notes ?? ""} maxLength={500} className="field-textarea text-sm" placeholder="Optional notes" /></label>

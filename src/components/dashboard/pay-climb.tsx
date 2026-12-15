@@ -1,3 +1,4 @@
+import { useDisplay } from "@/components/display-provider";
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
@@ -5,7 +6,7 @@ import type { PayClimbStep, WorkDay } from "@/lib/dashboard-insights";
 import { formatCents } from "@/lib/earnings";
 import type { JobSummary } from "@/lib/types";
 import { buildJobLimitRows } from "@/lib/week-meter";
-import { cn, formatMinutes } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { TONE_TEXT } from "./week-card";
 import styles from "./dashboard.module.css";
 
@@ -54,6 +55,7 @@ type PayClimbProps = {
  * money, so the two never compete.
  */
 export function PayClimb({ steps, days, jobs, weekStartsAt, weekEndsAt, snapshotAt, timeZone, rangeLabel, remainingShiftCount }: PayClimbProps) {
+  const { stamp } = useDisplay();
   const weekStart = Date.parse(weekStartsAt);
   const weekEnd = Date.parse(weekEndsAt);
   const now = Date.parse(snapshotAt);
@@ -121,11 +123,11 @@ export function PayClimb({ steps, days, jobs, weekStartsAt, weekEndsAt, snapshot
     </ol>
 
     {steps.length > 0 && <ol className="sr-only" aria-label="Pay by shift this week">
-      {steps.map((step) => <li key={step.id}>{step.jobName}, {formatInTimeZone(step.startsAt, timeZone, "EEEE h:mm a")}: {step.plannedNetCents > 0 ? `${formatCents(step.earnedNetCents + step.plannedNetCents)} planned` : `${formatCents(step.earnedNetCents)} earned`}</li>)}
+      {steps.map((step) => <li key={step.id}>{step.jobName}, {stamp(step.startsAt, timeZone, "EEEE h:mm a")}: {step.plannedNetCents > 0 ? `${formatCents(step.earnedNetCents + step.plannedNetCents)} planned` : `${formatCents(step.earnedNetCents)} earned`}</li>)}
     </ol>}
 
     <div className={styles.climbFoot}>
-      {next ? <p className="min-w-0 text-sm text-[var(--muted-foreground)]">Next step: <Link href={`/shifts/${next.id}/edit`} className="font-semibold text-[var(--foreground)] transition-colors hover:text-[var(--primary)]">{formatInTimeZone(next.startsAt, timeZone, "EEE h:mm a")}</Link>, <span title={next.jobName}>{next.jobName}</span>, <span className={styles.climbMoney}>+{formatCents(next.plannedNetCents)}</span></p>
+      {next ? <p className="min-w-0 text-sm text-[var(--muted-foreground)]">Next step: <Link href={`/shifts/${next.id}/edit`} className="font-semibold text-[var(--foreground)] transition-colors hover:text-[var(--primary)]">{stamp(next.startsAt, timeZone, "EEE h:mm a")}</Link>, <span title={next.jobName}>{next.jobName}</span>, <span className={styles.climbMoney}>+{formatCents(next.plannedNetCents)}</span></p>
         : steps.length === 0 ? <Link href="/shifts/new" className="text-sm font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Add a shift</Link>
         : <p className="text-sm text-[var(--muted-foreground)]">That&apos;s the week. Nothing else planned.</p>}
       <JobLimits jobs={jobs} />
@@ -136,6 +138,7 @@ export function PayClimb({ steps, days, jobs, weekStartsAt, weekEndsAt, snapshot
 /** Jobs with a limit of their own, as one quiet line of chips. A job nearing
  *  or past its limit takes the warning tone; the rest stay neutral. */
 function JobLimits({ jobs }: { jobs: JobSummary[] }) {
+  const { formatMinutes } = useDisplay();
   const rows = buildJobLimitRows(jobs.map((job) => ({ ...job, limitMinutes: job.weeklyLimitMinutes }))).filter((row) => row.limitMinutes !== null);
   if (rows.length === 0) return null;
   const warned = rows.some((row) => row.tone !== "calm");

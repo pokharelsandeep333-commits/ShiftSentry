@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Palette, ShieldCheck, X, type LucideIcon } from "lucide-react";
+import { CalendarClock, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Clock3, LayoutDashboard, Palette, ShieldCheck, X, type LucideIcon } from "lucide-react";
 import type { SETTINGS_SECTIONS, SettingsSectionId } from "@/components/settings/sections";
 import { cn } from "@/lib/utils";
 import { SETTINGS_HEADER_CLASS, SETTINGS_NAV_CLASS, SETTINGS_NAV_LIST_CLASS, SETTINGS_NAV_ROW_HEIGHT, SETTINGS_PANE_CLASS, SETTINGS_WINDOW_CLASS } from "@/components/settings/window-frame";
@@ -11,6 +11,8 @@ const ICONS: Record<SettingsSectionId, LucideIcon> = {
   week: CalendarClock,
   "break-periods": CalendarRange,
   "google-calendar": CalendarDays,
+  "date-time": Clock3,
+  dashboard: LayoutDashboard,
   appearance: Palette,
   account: ShieldCheck,
 };

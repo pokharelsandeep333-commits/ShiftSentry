@@ -18,7 +18,7 @@ export default async function Home() {
   if (!isSupabaseConfigured()) return <DashboardView data={demoDashboardFor(new Date())} />;
   const profile = await requireUser();
   // The running timer feeds both the cap card (counted as it ticks) and the
-  // Clock in card at the bottom of the page.
+  // Clock in card.
   // Whether a job syncs is read beside the connection rather than after it:
   // a cheap head-only count, and one round trip fewer on every visit.
   const google = isGoogleCalendarEnabled();

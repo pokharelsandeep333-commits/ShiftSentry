@@ -1,5 +1,6 @@
 "use client";
 
+import { useDisplay } from "@/components/display-provider";
 import { useCallback, useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,7 @@ const FADE_ROWS = 3;
 /** Silence after the last scroll event, by which point the snap animation has finished. */
 const SETTLE_MS = 120;
 
+const HOURS_24 = Array.from({ length: 24 }, (_, index) => pad(index));
 const HOURS = Array.from({ length: 12 }, (_, index) => String(index + 1));
 const MINUTES = Array.from({ length: 60 }, (_, index) => String(index).padStart(2, "0"));
 const MERIDIEMS = ["AM", "PM"];
@@ -216,13 +218,14 @@ type TimeWheelProps = {
 };
 
 export function TimeWheel({ value, onChange, label }: TimeWheelProps) {
+  const { is24 } = useDisplay();
   const [hours, minutes] = value.split(":").map(Number);
-  const hour = String(hours % 12 || 12);
+  const hour = is24 ? pad(hours) : String(hours % 12 || 12);
   const minute = pad(minutes);
   const meridiem = hours < 12 ? "AM" : "PM";
 
   function emit(nextHour: string, nextMinute: string, nextMeridiem: string) {
-    const hour24 = (Number(nextHour) % 12) + (nextMeridiem === "PM" ? 12 : 0);
+    const hour24 = is24 ? Number(nextHour) : (Number(nextHour) % 12) + (nextMeridiem === "PM" ? 12 : 0);
     onChange(`${pad(hour24)}:${nextMinute}`);
   }
 
@@ -231,22 +234,22 @@ export function TimeWheel({ value, onChange, label }: TimeWheelProps) {
   // a header with arrows, column labels, then the wheel.
   return <div>
     <div className="flex gap-1.5 pb-3">
-      {QUICK_TIMES.map((chip) => <Button key={chip.value} type="button" size="sm" variant={value === chip.value ? "default" : "outline"} className="flex-1" onClick={() => onChange(chip.value)}>{chip.label}</Button>)}
+      {QUICK_TIMES.map((chip) => <Button key={chip.value} type="button" size="sm" variant={value === chip.value ? "default" : "outline"} className="flex-1" onClick={() => onChange(chip.value)}>{is24 ? chip.value : chip.label}</Button>)}
     </div>
     <div className="flex items-center justify-between gap-2 border-t pt-3">
       <Button type="button" variant="ghost" size="icon" aria-label="15 minutes earlier" className="size-11 sm:size-8" onClick={() => onChange(stepQuarter(value, -1))}><ChevronLeft className="size-4" /></Button>
-      <p aria-live="polite" className="text-sm font-semibold tabular-nums">{hour}:{minute} {meridiem}</p>
+      <p aria-live="polite" className="text-sm font-semibold tabular-nums">{hour}:{minute}{!is24 && " " + meridiem}</p>
       <Button type="button" variant="ghost" size="icon" aria-label="15 minutes later" className="size-11 sm:size-8" onClick={() => onChange(stepQuarter(value, 1))}><ChevronRight className="size-4" /></Button>
     </div>
-    <div aria-hidden="true" className="mt-2 grid grid-cols-3 gap-1 text-center text-xs font-medium text-[var(--muted-foreground)]"><span className="py-1">Hour</span><span className="py-1">Minute</span><span className="py-1">AM / PM</span></div>
+    <div aria-hidden="true" className={cn("mt-2 grid gap-1 text-center text-xs font-medium text-[var(--muted-foreground)]", is24 ? "grid-cols-2" : "grid-cols-3")}><span className="py-1">Hour</span><span className="py-1">Minute</span>{!is24 && <span className="py-1">AM / PM</span>}</div>
     {/* mt-2 on the labels matches the calendar's weekday row to the pixel; the
         4px the five 44px rows leave over sit under the wheel instead. */}
     <div role="group" aria-label={label} className="relative mb-1">
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 rounded-lg bg-[var(--primary-soft)]" style={{ top: ROWS_ABOVE * ROW_HEIGHT, height: ROW_HEIGHT }} />
-      <div className="relative grid grid-cols-[1fr_1fr_1fr] gap-1">
-        <Wheel items={HOURS} value={hour} onChange={(next) => emit(next, minute, meridiem)} label={`${label} hour`} loop />
+      <div className={cn("relative grid gap-1", is24 ? "grid-cols-2" : "grid-cols-3")}>
+        <Wheel items={is24 ? HOURS_24 : HOURS} value={hour} onChange={(next) => emit(next, minute, meridiem)} label={`${label} hour`} loop />
         <Wheel items={MINUTES} value={minute} onChange={(next) => emit(hour, next, meridiem)} label={`${label} minute`} loop />
-        <Wheel items={MERIDIEMS} value={meridiem} onChange={(next) => emit(hour, minute, next)} label={`${label} AM or PM`} />
+        {!is24 && <Wheel items={MERIDIEMS} value={meridiem} onChange={(next) => emit(hour, minute, next)} label={`${label} AM or PM`} />}
       </div>
     </div>
   </div>;

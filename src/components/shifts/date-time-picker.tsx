@@ -1,5 +1,6 @@
 "use client";
 
+import { useDisplay } from "@/components/display-provider";
 import { useMemo, useState } from "react";
 import { fromZonedTime, toZonedTime } from "date-fns-tz";
 import { DateField, formatDateLabel, shiftCalendarDays } from "@/components/ui/date-field";
@@ -57,6 +58,7 @@ function FieldLabel({ htmlFor, children }: { htmlFor: string; children: React.Re
 }
 
 export function ShiftScheduleFields({ startsAt, endsAt, timeZone, onChange, startError, endError }: ShiftScheduleFieldsProps) {
+  const { decimal, formatMinutes, dayLabel, date_format } = useDisplay();
   const [startEntryError, setStartEntryError] = useState("");
   const [endEntryError, setEndEntryError] = useState("");
   const [durationDraft, setDurationDraft] = useState<string | null>(null);
@@ -74,7 +76,7 @@ export function ShiftScheduleFields({ startsAt, endsAt, timeZone, onChange, star
     return minutes > 0 ? minutes : null;
   }, [endsAt, startsAt, timeZone]);
 
-  const durationDisplay = durationDraft ?? (durationMinutes === null ? "" : formatDurationMinutes(durationMinutes));
+  const durationDisplay = durationDraft ?? (durationMinutes === null ? "" : decimal ? formatMinutes(durationMinutes) : formatDurationMinutes(durationMinutes));
   const startProblem = startEntryError || startError;
   const endProblem = endEntryError || endError;
   const followsStart = !endDateTouched || !endsAt.date;
@@ -162,8 +164,8 @@ export function ShiftScheduleFields({ startsAt, endsAt, timeZone, onChange, star
       <div><FieldLabel htmlFor="endsAt-date">End date</FieldLabel><DateField id="endsAt-date" value={endsAt.date} onChange={applyEndDate} today={now.date} ariaLabel="End date" describedBy={endProblem ? "endsAt-help" : undefined} invalid={Boolean(endProblem)} compactLabel /></div>
       <div><FieldLabel htmlFor="endsAt-time">End time</FieldLabel><TimeField id="endsAt-time" value={endsAt.time} onChange={handleEndTime} fallback={startsAt.time || now.time} ariaLabel="End time" describedBy={endProblem ? "endsAt-help" : undefined} invalid={Boolean(endProblem)} /></div>
     </div>
-    {offsetLabel && <p className="shift-date-meta"><span className="font-semibold text-[var(--primary)]">{offsetLabel}</span> · {followsStart ? "Follows the start date" : formatDateLabel(endsAt.date)}</p>}
-    <details className="shift-duration-shortcut"><summary>Set duration instead</summary><label htmlFor="endsAt-duration" className="sr-only">Length</label><input id="endsAt-duration" value={durationDisplay} placeholder="8h 30m" autoComplete="off" inputMode="text" aria-invalid={Boolean(endProblem) || undefined} aria-describedby={endProblem ? "endsAt-help" : undefined} className="field-control text-sm" onChange={(event) => setDurationDraft(event.target.value)} onBlur={commitDuration} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commitDuration(); } }} /></details>
+    {offsetLabel && <p className="shift-date-meta"><span className="font-semibold text-[var(--primary)]">{offsetLabel}</span> · {followsStart ? "Follows the start date" : date_format !== "named" && endsAt.date ? dayLabel(endsAt.date) : formatDateLabel(endsAt.date)}</p>}
+    <details className="shift-duration-shortcut"><summary>Set duration instead</summary><label htmlFor="endsAt-duration" className="sr-only">Length</label><input id="endsAt-duration" value={durationDisplay} placeholder={decimal ? "8.5h" : "8h 30m"} autoComplete="off" inputMode="text" aria-invalid={Boolean(endProblem) || undefined} aria-describedby={endProblem ? "endsAt-help" : undefined} className="field-control text-sm" onChange={(event) => setDurationDraft(event.target.value)} onBlur={commitDuration} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commitDuration(); } }} /></details>
     {endProblem && <p id="endsAt-help" role="alert" className="mt-2 text-sm font-medium text-[var(--danger)]">{endProblem}</p>}
     </fieldset>
   </div>;

@@ -50,7 +50,7 @@ export type EditorJob = JobPayColumns & {
  * `googleCalendars` is null when Google is off or not connected, and an empty
  * list when connected but unreachable.
  */
-export function JobEditor({ job, googleOn, googleCalendars, today, savedMessage }: { job: EditorJob; googleOn: boolean; googleCalendars: { id: string; summary: string; primary: boolean }[] | null; today: string; savedMessage?: string }) {
+export function JobEditor({ archivedOn, job, googleOn, googleCalendars, today, savedMessage }: { archivedOn: string | null; job: EditorJob; googleOn: boolean; googleCalendars: { id: string; summary: string; primary: boolean }[] | null; today: string; savedMessage?: string }) {
   const shifts = job.shifts[0]?.count ?? 0;
   const deductionTotal = job.job_deductions.reduce((total, deduction) => total + deduction.rate_basis_points, 0);
 
@@ -74,7 +74,7 @@ export function JobEditor({ job, googleOn, googleCalendars, today, savedMessage 
     {savedMessage && <SavedToast message={savedMessage} />}
     {header}
     <Card className="grid max-w-3xl gap-4 p-5 sm:p-6">
-      <p className="text-sm leading-6 text-[var(--muted-foreground)]">This job was archived on {new Date(job.archived_at).toLocaleDateString()}. Its saved shifts still count toward your global weekly cap. Its earnings are excluded from the dashboard. Restore it to edit it or log shifts against it again.</p>
+      <p className="text-sm leading-6 text-[var(--muted-foreground)]">This job was archived on {archivedOn}. Its saved shifts still count toward your global weekly cap. Its earnings are excluded from the dashboard. Restore it to edit it or log shifts against it again.</p>
       <div className="flex flex-wrap items-center gap-3">
         <form action={unarchiveJob}><input type="hidden" name="id" value={job.id} /><Button>Restore job</Button></form>
         {shifts ? <p className="text-xs text-[var(--muted-foreground)]">It has {shifts} shift{shifts === 1 ? "" : "s"} logged, so it can&apos;t be deleted.</p>

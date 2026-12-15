@@ -1,5 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { AnnouncementSlot } from "@/components/announcement-slot";
+import { DisplayProvider } from "@/components/display-provider";
+import { cardsFor, formatsFor } from "@/lib/display-preferences";
 import { AppShell } from "@/components/app-shell";
 import { requireUser } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -30,8 +32,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // The avatar's photo version streams the same way (initials until it lands).
   // The admin announcement streams the same way, above the page body and
   // outside the page template, so it does not slide with page changes.
-  return <AppShell isAdmin={profile.role === "ADMIN"} userEmail={profile.email} userName={profile.display_name} userPhoto={getProfilePhotoVersion()} weekMeter={getWeekMeter(profile)}>
-    <Suspense fallback={null}><AnnouncementSlot /></Suspense>
-    {children}
-  </AppShell>;
+  return <DisplayProvider formats={formatsFor(profile)} cards={cardsFor(profile.dashboard_cards)}>
+    <AppShell isAdmin={profile.role === "ADMIN"} userEmail={profile.email} userName={profile.display_name} userPhoto={getProfilePhotoVersion()} weekMeter={getWeekMeter(profile)}>
+      <Suspense fallback={null}><AnnouncementSlot /></Suspense>
+      {children}
+    </AppShell>
+  </DisplayProvider>;
 }

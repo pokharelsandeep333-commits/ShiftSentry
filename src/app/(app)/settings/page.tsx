@@ -10,6 +10,8 @@ import { getProfilePhotoVersion } from "@/lib/profile-photo-server";
 import { SettingsDialog } from "@/components/settings/settings-dialog";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { AccentChoice } from "@/components/settings/accent-choice";
+import { DateTimeSettings, DashboardSettings } from "@/components/settings/display-settings";
+import { formatsFor, cardsFor } from "@/lib/display-preferences";
 import { ThemeChoice } from "@/components/settings/theme-choice";
 import { requireUser } from "@/lib/auth";
 import type { BreakPeriod } from "@/lib/break-periods";
@@ -70,6 +72,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       {periods ? <BreakPeriodsForm periods={periods} today={formatInTimeZone(new Date(), profile.time_zone, "yyyy-MM-dd")} bare /> : <p role="alert" className="text-sm text-[var(--danger)]">Couldn&apos;t load break periods. Refresh to try again.</p>}
     </SettingsSection>,
     "google-calendar": <Suspense fallback={<GoogleCalendarCardSkeleton plain />}><GoogleCalendarCard userId={profile.id} plain /></Suspense>,
+    "date-time": <SettingsSection plain id="date-time" title="Date and time" description="Choose how your schedule and work hours appear across devices. Your time zone stays the same.">
+      <DateTimeSettings initial={formatsFor(profile)} />
+    </SettingsSection>,
+    dashboard: <SettingsSection plain id="dashboard" title="Dashboard" description="Choose cards for Overview and move them up or down. A running clock always stays visible.">
+      <DashboardSettings initial={cardsFor(profile.dashboard_cards)} />
+    </SettingsSection>,
     appearance: <SettingsSection plain id="appearance" title="Appearance" description="How ShiftSentry looks on this device. The moon and sun in the header switch light and dark too.">
       <ThemeChoice />
       <AccentChoice />
