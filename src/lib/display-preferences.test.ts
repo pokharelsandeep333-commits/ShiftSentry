@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CARDS, DEFAULT_FORMATS, cardsFor, dashboardRows, displayFor, formatsFor, moveCard, type CardId } from "./display-preferences";
+import { CARDS, DEFAULT_FORMATS, cardsFor, dashboardRows, displayFor, formatsFor, hideCard, moveCard, placeCard, stepCard, type CardId } from "./display-preferences";
 import { parseDurationToMinutes } from "../components/shifts/time-parsing";
 
 test("defaults preserve the original dashboard and formats", () => {
@@ -44,5 +44,28 @@ test("rows keep every visible card exactly once and keep a running clock reachab
     const cards: CardId[] = CARDS.filter((_, i) => mask & (1 << i));
     assert.deepEqual(dashboardRows(cards, true, true, false).flat(), cards);
     assert.deepEqual(dashboardRows(cards.reverse(), true, true, false).flat(), cards);
+  }
+});
+
+test("the layout editor places, hides and steps cards without losing or doubling one", () => {
+  const cards: CardId[] = ["cap", "climb", "next", "recent"];
+  assert.deepEqual(placeCard(cards, "recent", 0), ["recent", "cap", "climb", "next"]);
+  assert.deepEqual(placeCard(cards, "cap", 3), ["climb", "next", "recent", "cap"]);
+  assert.deepEqual(placeCard(cards, "cap", 99), ["climb", "next", "recent", "cap"]);
+  assert.deepEqual(placeCard(cards, "next", -4), ["next", "cap", "climb", "recent"]);
+  // From the hidden tray: inserted, not swapped.
+  assert.deepEqual(placeCard(cards, "earnings", 2), ["cap", "climb", "earnings", "next", "recent"]);
+  assert.deepEqual(hideCard(cards, "climb"), ["cap", "next", "recent"]);
+  assert.deepEqual(hideCard(cards, "earnings"), cards);
+  assert.deepEqual(hideCard(["clock"], "clock"), ["clock"]);
+  assert.deepEqual(stepCard(cards, "next", -1), ["cap", "next", "climb", "recent"]);
+  assert.deepEqual(stepCard(cards, "cap", -1), cards);
+  assert.deepEqual(stepCard(cards, "recent", 1), cards);
+  assert.deepEqual(cards, ["cap", "climb", "next", "recent"]);
+  for (const id of CARDS) for (let index = -1; index <= CARDS.length + 1; index++) {
+    const placed = placeCard(cards, id, index);
+    assert.equal(new Set(placed).size, placed.length);
+    assert.ok(placed.includes(id));
+    assert.deepEqual(cardsFor(placed), placed);
   }
 });
