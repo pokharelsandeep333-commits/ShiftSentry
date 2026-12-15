@@ -27,6 +27,7 @@ export type SessionProfile = {
   time_format?: string;
   hours_format?: string;
   dashboard_cards?: string[];
+  dashboard_options?: unknown;
   global_weekly_limit_minutes: number | null;
   disabled_at: string | null;
   deletion_pending_at: string | null;
@@ -60,6 +61,7 @@ export function decodeSessionProfile(value: string | null | undefined, userId: s
     ...(typeof p.time_format === "string" && { time_format: p.time_format }),
     ...(typeof p.hours_format === "string" && { hours_format: p.hours_format }),
     ...(Array.isArray(p.dashboard_cards) && p.dashboard_cards.every((id) => typeof id === "string") && { dashboard_cards: p.dashboard_cards }),
+    ...(p.dashboard_options !== undefined && { dashboard_options: p.dashboard_options }),
     global_weekly_limit_minutes: p.global_weekly_limit_minutes as number | null, disabled_at: p.disabled_at, deletion_pending_at: p.deletion_pending_at,
   };
 }

@@ -1,25 +1,28 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { CardId } from "@/lib/display-preferences";
+import type { CardWidths } from "@/lib/dashboard-options";
 import { cn } from "@/lib/utils";
 import styles from "./dashboard.module.css";
 
 /** The loading view and Overview use the same reading order and column widths. */
-export function DashboardGrid({ rows, content }: { rows: CardId[][]; content: Record<CardId, ReactNode> }) {
-  return <div className="grid grid-cols-1 gap-5">
+export function DashboardGrid({ rows, content, widths, preview }: { rows: CardId[][]; content: Record<CardId, ReactNode>; widths?: CardWidths; preview?: "phone" | "desktop" }) {
+  function rail(ids: CardId[]) {
+    return <aside className={cn("premium-card", styles.rail)} aria-label="Upcoming work and pay">
+      {ids.map((id) => <Fragment key={id}>{content[id]}</Fragment>)}
+    </aside>;
+  }
+
+  return <div className={cn("grid grid-cols-1 gap-5", styles.cardGrid)} data-preview={preview}>
     {rows.map((row) => {
       const [first] = row;
-      if (row.length === 2 && first === "earnings") {
-        return <section key={first} className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-          <div className="min-w-0">{content.earnings}</div>
-          <div className="min-w-0">{content.history}</div>
+      if (row.length === 2 && (widths?.[first] === "pair" || first === "earnings")) {
+        return <section key={first} className={cn(styles.pairGrid, widths?.[first] !== "pair" && styles.earningsGrid)}>
+          {row.map((id) => <div key={id} className="min-w-0">{id === "next" || id === "payday" ? rail([id]) : content[id]}</div>)}
         </section>;
       }
       if (row.includes("next") || row.includes("payday")) {
-        const rail = <aside className={cn("premium-card", styles.rail)} aria-label="Upcoming work and pay">
-          {row.includes("next") && content.next}
-          {row.includes("payday") && content.payday}
-        </aside>;
-        return first === "climb" ? <section key={first} className={styles.topGrid}>{content.climb}{rail}</section> : <div key={first}>{rail}</div>;
+        const upcoming = rail(row.filter((id) => id !== "climb"));
+        return first === "climb" ? <section key={first} className={styles.topGrid}>{content.climb}{upcoming}</section> : <div key={first}>{upcoming}</div>;
       }
       return <div className="min-w-0" key={first}>{content[first]}</div>;
     })}

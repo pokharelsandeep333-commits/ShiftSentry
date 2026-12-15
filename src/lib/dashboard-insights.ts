@@ -93,10 +93,10 @@ export function buildDashboardInsights(shifts: DashboardShift[], now: Date, time
 }
 
 /** Completed shifts only; use the paged history so old but latest work still appears. */
-export function recentCompletedShifts(shifts: DashboardShift[], now: Date, timeZone: string): RecentCompletedShift[] {
+export function recentCompletedShifts(shifts: DashboardShift[], now: Date, timeZone: string, count = 5): RecentCompletedShift[] {
   return shifts.filter((shift) => shift.endsAt <= now && shift.endsAt > shift.startsAt)
     .sort((a, b) => b.endsAt.getTime() - a.endsAt.getTime() || a.id.localeCompare(b.id))
-    .slice(0, 5)
+    .slice(0, count)
     .map((shift) => {
       const total = workedWithin([shift], shift.startsAt, shift.endsAt, timeZone);
       return { id: shift.id, jobId: shift.jobId, jobName: shift.jobName, jobColor: shift.jobColor, startsAt: shift.startsAt.toISOString(), endsAt: shift.endsAt.toISOString(), minutes: total.minutes, netCents: total.earnings.netCents };
