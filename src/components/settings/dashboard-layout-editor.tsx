@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { CalendarClock, CalendarRange, ChartColumn, ChartLine, EyeOff, Gauge, History, Plus, Timer, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { CalendarClock, CalendarRange, ChartColumn, ChartLine, EyeOff, Gauge, GripVertical, History, Plus, Timer, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
 import { CARDS, dashboardRows, hideCard, placeCard, stepCard, type CardId } from "@/lib/display-preferences";
 import type { CardWidths } from "@/lib/dashboard-options";
 import { DashboardGrid } from "@/components/dashboard/dashboard-grid";
 import { cn } from "@/lib/utils";
 import styles from "./dashboard-layout-editor.module.css";
 
-export const CARD_NAMES: Record<CardId, string> = {
+const CARD_NAMES: Record<CardId, string> = {
   cap: "Global weekly cap", climb: "Weekly pay forecast", next: "Next shift", payday: "Payday",
   earnings: "Earnings", history: "Monthly history", periods: "Pay periods", recent: "Recent shifts", clock: "Shift clock",
 };
@@ -36,10 +36,6 @@ type Gesture = {
   startY: number;
   x: number;
   y: number;
-  offsetX: number;
-  offsetY: number;
-  width: number;
-  height: number;
   active: boolean;
   hold?: number;
   /** The card just swapped with, ignored until the pointer leaves it. */
@@ -47,7 +43,7 @@ type Gesture = {
   overTray: boolean;
   scroller: HTMLElement | null;
 };
-type Ghost = { id: CardId; x: number; y: number; width: number; height: number; overTray: boolean; refused: boolean };
+type Ghost = { id: CardId; overTray: boolean };
 
 function scrollParent(node: HTMLElement | null) {
   for (let el = node?.parentElement; el; el = el.parentElement) {
@@ -61,33 +57,14 @@ function inside(rect: DOMRect, x: number, y: number) {
   return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
 }
 
-/**
- * The Dashboard pane's layout editor: a small live copy of Overview, laid out
- * with `dashboardRows` so cards pair side by side exactly as they do there.
- *
- * - Drag a card to move it: a mouse drags after a few pixels of travel, a
- *   finger after resting on the card for `HOLD_MS` (a quick swipe still scrolls
- *   the pane). The dragging is hand-built on pointer events, like the shift
- *   editor's day track, so it adds no library.
- * - Tap (or click, or Enter) a card to open its settings. Hidden cards wait in the tray
- *   underneath; tap one to add it at the end, or drag it to where it goes.
- *   Dragging a card onto the tray hides it too. Overview always keeps one.
- * - Keyboard: Space picks a card up, the arrow keys (or Home and End) move it,
- *   Space drops it and Escape puts it back. Every step is announced.
- *
- * Nothing is saved mid-drag. The order shown while dragging is a draft, and
- * `onChange` fires once, on the drop, so one gesture is one auto-save. Moves
- * animate FLIP-style: each card's old box is measured before the change and it
- * glides from there to its new one.
- */
-export function DashboardLayoutEditor({ value, onChange, content, widths, view, selected, onSelect }: {
+/** A live Overview layout. Pointer and keyboard moves stay local until drop. */
+export function DashboardLayoutEditor({ value, onChange, content, toolbar, widths, view }: {
   value: CardId[];
   onChange: (cards: CardId[], notice: string) => void;
   content: Record<CardId, ReactNode>;
+  toolbar: RefObject<HTMLDivElement | null>;
   widths?: CardWidths;
   view: "phone" | "desktop";
-  selected: CardId | null;
-  onSelect: (id: CardId) => void;
 }) {
   const instructionsId = useId();
   const [draft, setDraft] = useState<CardId[] | null>(null);
@@ -99,16 +76,17 @@ export function DashboardLayoutEditor({ value, onChange, content, widths, view, 
   const rows = dashboardRows(shown, true, true, false, widths);
 
   const root = useRef<HTMLDivElement>(null);
+  const floating = useRef<HTMLDivElement>(null);
   const board = useRef<HTMLDivElement>(null);
   const tray = useRef<HTMLDivElement>(null);
   const tiles = useRef(new Map<CardId, HTMLElement>());
-  const chips = useRef(new Map<CardId, HTMLElement>());
+  const animations = useRef(new Map<CardId, Animation>());
   const before = useRef<Map<CardId, DOMRect> | null>(null);
   const gesture = useRef<Gesture | null>(null);
   const frame = useRef<number | undefined>(undefined);
   const suppressClick = useRef(false);
-  const focusNext = useRef<{ id: CardId; where: Source } | null>(null);
-  const latest = useRef({ value, draft, picked });
+  const focusNext = useRef<{ id: CardId; keyboard: boolean } | null>(null);
+  const latest = useRef({ value, draft });
   // Window listeners outlive the render that added them, so they call through
   // to this render's handlers instead of holding a stale one.
   const handlers = useRef<{ follow: (event: PointerEvent) => void; finish: (event: PointerEvent) => void; cancel: (event: PointerEvent) => void; activate: () => void; step: () => void } | null>(null);
@@ -121,11 +99,11 @@ export function DashboardLayoutEditor({ value, onChange, content, widths, view, 
     touchmove: (event: TouchEvent) => { if (gesture.current?.active && event.cancelable) event.preventDefault(); },
   }));
 
-  /** Records every card's box, so the next render can glide from it. */
-  function measure(override?: [CardId, DOMRect]) {
+  // Animate the inner surface only. The outer slots stay put for hit testing,
+  // even when the pointer crosses several cards during a single animation.
+  function measure() {
     const rects = new Map<CardId, DOMRect>();
-    tiles.current.forEach((el, id) => rects.set(id, (el.parentElement ?? el).getBoundingClientRect()));
-    if (override) rects.set(...override);
+    tiles.current.forEach((el, id) => rects.set(id, el.getBoundingClientRect()));
     before.current = rects;
   }
 
@@ -133,29 +111,39 @@ export function DashboardLayoutEditor({ value, onChange, content, widths, view, 
     const rects = before.current;
     before.current = null;
     if (rects) {
-      tiles.current.forEach((control, id) => {
-        const el = control.parentElement ?? control;
+      animations.current.forEach((animation) => animation.cancel());
+      animations.current.clear();
+      const moves: [CardId, HTMLElement, string][] = [];
+      tiles.current.forEach((el, id) => {
         const from = rects.get(id);
-        if (!from) {
-          el.animate([{ opacity: 0, transform: "scale(0.9)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: EASE_OUT });
-          return;
-        }
         const to = el.getBoundingClientRect();
-        if (!to.width || !to.height) return;
-        const dx = from.left - to.left, dy = from.top - to.top;
-        const sx = from.width / to.width, sy = from.height / to.height;
-        if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) return;
-        el.animate([
-          { transformOrigin: "top left", transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` },
-          { transformOrigin: "top left", transform: "none" },
-        ], { duration: 340, easing: EASE_OUT });
+        if (!to.width || !to.height || ghost?.id === id) return;
+        // DOMRect includes the preview's CSS zoom. Transforms use unzoomed units.
+        const zoom = to.width / el.offsetWidth;
+        const dx = from ? (from.left - to.left) / zoom : 0;
+        const dy = from ? (from.top - to.top) / zoom : 6;
+        if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+        if (el.parentElement) moves.push([id, el.parentElement, `translate(${dx}px, ${dy}px)`]);
       });
+      for (const [id, el, transform] of moves) {
+        animations.current.set(id, el.animate([{ transform }, { transform: "none" }], { duration: 230, easing: EASE_OUT }));
+      }
     }
     const target = focusNext.current;
     if (target) {
       focusNext.current = null;
-      const el = (target.where === "board" ? tiles : chips).current.get(target.id);
-      el?.focus({ preventScroll: false });
+      const control = tiles.current.get(target.id);
+      control?.focus({ preventScroll: true });
+      if (target.keyboard && control) {
+        // Only follow deliberate keyboard moves, and only as far as needed.
+        const pane = scrollParent(root.current);
+        const slot = control.closest("[data-slot]")?.getBoundingClientRect();
+        if (pane && slot) {
+          const bounds = pane.getBoundingClientRect();
+          const top = bounds.top + (toolbar.current?.offsetHeight ?? 0) + 12;
+          if (slot.top < top || slot.top > bounds.bottom - 60) pane.scrollTop += slot.top - top;
+        }
+      }
     }
   });
 
@@ -179,30 +167,34 @@ export function DashboardLayoutEditor({ value, onChange, content, widths, view, 
     announce("Overview keeps at least one card, so " + CARD_NAMES[id] + " stays.");
   }
 
-  function show(id: CardId, index = value.length) {
+  function hide(id: CardId, keyboard: boolean) {
+    if (value.length <= 1) { refuse(id); return; }
     measure();
-    const next = placeCard(value, id, index);
-    focusNext.current = { id, where: "board" };
-    onChange(next, CARD_NAMES[id] + " added at position " + (next.indexOf(id) + 1) + " of " + next.length + ".");
+    const next = hideCard(value, id);
+    const neighbor = next[Math.min(value.indexOf(id), next.length - 1)];
+    focusNext.current = { id: neighbor, keyboard };
+    setPicked(null);
+    commit(next, CARD_NAMES[id] + " hidden. Restore it from Hidden cards.");
+  }
+
+  function show(id: CardId, keyboard: boolean) {
+    measure();
+    const next = placeCard(value, id, value.length);
+    focusNext.current = { id, keyboard };
+    setPicked(null);
+    commit(next, CARD_NAMES[id] + " added at " + position(next, id) + ".");
   }
 
   // ---- Pointer dragging -------------------------------------------------
 
   function begin(event: ReactPointerEvent<HTMLElement>, id: CardId, source: Source) {
-    if (gesture.current || picked) return;
-    if (event.pointerType === "mouse" && event.button !== 0) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const touch = event.pointerType !== "mouse" && event.pointerType !== "pen";
-    // A card lifts at its own size. A tray chip lifts as a small card, held by
-    // its middle, so it already looks like what it becomes on Overview.
-    const width = source === "board" ? rect.width : Math.min(200, (board.current?.clientWidth ?? 200) * 0.6);
-    const height = source === "board" ? rect.height : 64;
+    if ((value.length === 1 && source === "board") || gesture.current || !event.isPrimary || event.button !== 0) return;
+    const grip = event.target instanceof Element && event.target.closest("[data-grip]");
+    const touch = event.pointerType === "touch" && !grip;
     const current: Gesture = {
       id, source, pointerId: event.pointerId, touch,
       startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY,
-      offsetX: source === "board" ? event.clientX - rect.left : width / 2,
-      offsetY: source === "board" ? event.clientY - rect.top : height / 2,
-      width, height, active: false, lock: null, overTray: false, scroller: null,
+      active: false, lock: null, overTray: false, scroller: null,
     };
     gesture.current = current;
     if (touch) current.hold = window.setTimeout(listeners.hold, HOLD_MS);
@@ -217,11 +209,13 @@ export function DashboardLayoutEditor({ value, onChange, content, widths, view, 
     const current = gesture.current;
     if (!current || current.active) return;
     current.active = true;
+    setPicked(null);
     current.scroller = scrollParent(root.current);
     window.clearTimeout(current.hold);
     if (current.touch) navigator.vibrate?.(8);
+    latest.current.draft = latest.current.value;
     setDraft(latest.current.value);
-    render(current);
+    setGhost({ id: current.id, overTray: false });
     schedule();
   }
 
@@ -259,10 +253,13 @@ export function DashboardLayoutEditor({ value, onChange, content, widths, view, 
     if (!pane) return;
     const rect = pane.getBoundingClientRect();
     const edge = 56;
-    const speed = current.y < rect.top + edge ? -(rect.top + edge - current.y) : current.y > rect.bottom - edge ? current.y - (rect.bottom - edge) : 0;
+    const top = rect.top + (toolbar.current?.offsetHeight ?? 0) + edge;
+    const bottom = rect.bottom - edge;
+    const speed = current.y < top ? current.y - top : current.y > bottom ? current.y - bottom : 0;
     if (!speed) return;
-    pane.scrollTop += Math.max(-18, Math.min(18, speed / 3));
-    schedule();
+    const previous = pane.scrollTop;
+    pane.scrollTop += Math.max(-16, Math.min(16, speed / 3));
+    if (previous !== pane.scrollTop) schedule();
   }
 
   /** Works out where the dragged card would land and shows it there. */
@@ -271,14 +268,20 @@ export function DashboardLayoutEditor({ value, onChange, content, widths, view, 
     const order = latest.current.draft ?? latest.current.value;
     const trayRect = tray.current?.getBoundingClientRect();
     const boardRect = board.current?.getBoundingClientRect();
-    current.overTray = source === "board" && !!trayRect && inside(trayRect, x, y);
-    if (current.lock && !inside(tiles.current.get(current.lock)?.getBoundingClientRect() ?? new DOMRect(), x, y)) current.lock = null;
+    const overTray = source === "board" && !!trayRect && inside(trayRect, x, y);
+    if (current.overTray !== overTray) {
+      current.overTray = overTray;
+      setGhost({ id, overTray });
+    }
+    const slot = (card: CardId) => tiles.current.get(card)?.closest("[data-slot]")?.getBoundingClientRect();
+    if (current.lock && !inside(slot(current.lock) ?? new DOMRect(), x, y)) current.lock = null;
 
     let next = order;
     if (boardRect && inside(boardRect, x, y)) {
       let target: CardId | null = null;
-      tiles.current.forEach((el, tile) => {
-        if (tile !== id && tile !== current.lock && inside(el.getBoundingClientRect(), x, y)) target = tile;
+      tiles.current.forEach((_, tile) => {
+        const rect = slot(tile);
+        if (tile !== id && tile !== current.lock && rect && inside(rect, x, y)) target = tile;
       });
       if (target) {
         next = placeCard(order, id, order.indexOf(target));
@@ -298,39 +301,38 @@ export function DashboardLayoutEditor({ value, onChange, content, widths, view, 
     }
   }
 
+  // The pointer moves every frame. Only a new drop slot needs a React render.
   function render(current: Gesture) {
     const rect = root.current?.getBoundingClientRect();
-    if (!rect) return;
-    setGhost({
-      id: current.id, width: current.width, height: current.height, overTray: current.overTray,
-      refused: current.overTray && latest.current.value.length <= 1,
-      x: current.x - rect.left - current.offsetX, y: current.y - rect.top - current.offsetY,
-    });
+    const label = floating.current;
+    if (!rect || !label) return;
+    const x = Math.max(0, Math.min(rect.width - label.offsetWidth, current.x - rect.left - label.offsetWidth / 2));
+    label.style.transform = `translate3d(${x}px, ${current.y - rect.top - 48}px, 0)`;
   }
+
+  useLayoutEffect(() => {
+    if (gesture.current?.active) render(gesture.current);
+  }, [ghost]);
 
   function finish(event: PointerEvent) {
     const current = gesture.current;
     if (!current || event.pointerId !== current.pointerId) return;
     if (!current.active) { stop(); return; }
+    current.x = event.clientX;
+    current.y = event.clientY;
     track(current);
     // The click that follows a drag is not a tap. If the card moved to a new
     // parent mid-drag no click comes at all, so the flag clears itself.
     suppressClick.current = true;
     window.setTimeout(() => { suppressClick.current = false; }, 0);
-    // Let the card glide from where the finger let go into its slot.
-    const ghostEl = root.current?.querySelector<HTMLElement>("[data-ghost]");
-    const landing = ghostEl?.getBoundingClientRect();
     const { value: saved, draft: order } = latest.current;
     const name = CARD_NAMES[current.id];
     stop();
     if (current.source === "board" && current.overTray) {
-      if (saved.length <= 1) { setDraft(null); refuse(current.id); return; }
-      measure();
-      onChange(hideCard(saved, current.id), name + " hidden. It is in the hidden cards tray.");
-      setDraft(null);
+      hide(current.id, false);
       return;
     }
-    measure(landing ? [current.id, landing] : undefined);
+    measure();
     const next = order ?? saved;
     if (current.source === "tray" && !next.includes(current.id)) { setDraft(null); return; }
     const moved = next.join() !== saved.join();
@@ -344,145 +346,155 @@ export function DashboardLayoutEditor({ value, onChange, content, widths, view, 
     if (wasActive) { measure(); setDraft(null); }
   }
 
-  function stop() {
-    const current = gesture.current;
-    if (current) window.clearTimeout(current.hold);
+  const detach = useCallback(() => {
+    window.removeEventListener("pointermove", listeners.move);
+    window.removeEventListener("pointerup", listeners.up);
+    window.removeEventListener("pointercancel", listeners.cancel);
+    document.removeEventListener("touchmove", listeners.touchmove);
+    window.clearTimeout(gesture.current?.hold);
     gesture.current = null;
     if (frame.current !== undefined) cancelAnimationFrame(frame.current);
     frame.current = undefined;
-    window.removeEventListener("pointermove", listeners.move);
-    window.removeEventListener("pointerup", listeners.up);
-    window.removeEventListener("pointercancel", listeners.cancel);
-    document.removeEventListener("touchmove", listeners.touchmove);
+  }, [listeners]);
+
+  function stop() {
+    detach();
     setGhost(null);
   }
 
-  // A drag still in progress when the pane unmounts leaves no listener behind.
-  useEffect(() => () => {
-    window.removeEventListener("pointermove", listeners.move);
-    window.removeEventListener("pointerup", listeners.up);
-    window.removeEventListener("pointercancel", listeners.cancel);
-    document.removeEventListener("touchmove", listeners.touchmove);
-  }, [listeners]);
+  useEffect(() => detach, [detach]);
 
-  // ---- Keyboard ---------------------------------------------------------
+  // ---- Tap and keyboard -------------------------------------------------
 
   function position(order: CardId[], id: CardId) {
     return "position " + (order.indexOf(id) + 1) + " of " + order.length;
   }
 
-  function keyDown(event: KeyboardEvent<HTMLButtonElement>, id: CardId) {
-    const name = CARD_NAMES[id];
-    if (event.key === " ") {
-      event.preventDefault();
-      if (picked === id) {
-        const next = draft ?? value;
-        setPicked(null);
-        commit(next, name + " dropped at " + position(next, id) + ".");
-      } else {
-        setPicked(id);
-        setDraft(value);
-        announce(name + " picked up, " + position(value, id) + ". Use the arrow keys to move it, Space to drop it, Escape to cancel.");
-      }
+  function pickOrPlace(id: CardId, keyboard: boolean) {
+    if (suppressClick.current || value.length === 1) return;
+    if (!picked) {
+      setPicked(id);
+      setDraft(value);
+      announce(CARD_NAMES[id] + " picked up. Choose another card or use the arrow keys. Escape cancels.");
       return;
     }
-    if (picked === id) {
-      const order = draft ?? value;
-      const moves: Record<string, () => CardId[]> = {
-        ArrowUp: () => stepCard(order, id, -1), ArrowLeft: () => stepCard(order, id, -1),
-        ArrowDown: () => stepCard(order, id, 1), ArrowRight: () => stepCard(order, id, 1),
-        Home: () => placeCard(order, id, 0), End: () => placeCard(order, id, order.length),
-      };
-      if (moves[event.key]) {
-        event.preventDefault();
-        const next = moves[event.key]();
-        if (next === order || next.join() === order.join()) { announce(name + " is already at " + position(order, id) + "."); return; }
-        measure();
-        focusNext.current = { id, where: "board" };
-        setDraft(next);
-        announce(name + ", " + position(next, id) + ".");
-        return;
-      }
-      if (event.key === "Escape") {
-        // Kept from the Settings dialog, which would close on Escape.
-        event.preventDefault();
-        event.stopPropagation();
-        measure();
-        focusNext.current = { id, where: "board" };
-        setPicked(null);
-        setDraft(null);
-        announce("Move cancelled. " + name + " is back at " + position(value, id) + ".");
-        return;
-      }
-      if (event.key === "Enter" || event.key === "Tab") event.preventDefault();
-      return;
-    }
-    if (event.key === "Delete" || event.key === "Backspace") {
-      event.preventDefault();
-      if (value.length <= 1) { refuse(id); return; }
-      measure();
-      focusNext.current = { id, where: "tray" };
-      onChange(hideCard(value, id), name + " hidden.");
-    }
+    const order = draft ?? value;
+    const next = placeCard(order, picked, order.indexOf(id));
+    measure();
+    focusNext.current = { id: picked, keyboard };
+    setPicked(null);
+    commit(next, CARD_NAMES[picked] + " dropped at " + position(next, picked) + ".");
   }
 
-  // Focus leaving a picked-up card (a click elsewhere, Tab is held above)
-  // drops it where it is. A move remounts the card, so the check waits a tick
-  // for the focus to come back to it.
-  function blur(id: CardId) {
-    window.setTimeout(() => {
-      const { picked: still, draft: order, value: saved } = latest.current;
-      if (still !== id || document.activeElement === tiles.current.get(id)) return;
-      setPicked(null);
-      commit(order ?? saved, CARD_NAMES[id] + " dropped at " + position(order ?? saved, id) + ".");
-    }, 0);
+  const cancelMove = useEffectEvent((restoreFocus = false) => {
+    if (restoreFocus && picked && draft?.join() !== value.join()) focusNext.current = { id: picked, keyboard: true };
+    if (gesture.current) stop();
+    if (draft) measure();
+    setPicked(null);
+    setDraft(null);
+    announce("Move cancelled.");
+  });
+
+  function keyDown(event: ReactKeyboardEvent<HTMLButtonElement>, id: CardId) {
+    if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      hide(id, true);
+      return;
+    }
+    if (picked !== id) return;
+    const order = draft ?? value;
+    let next: CardId[];
+    switch (event.key) {
+      case "ArrowUp": case "ArrowLeft": next = stepCard(order, id, -1); break;
+      case "ArrowDown": case "ArrowRight": next = stepCard(order, id, 1); break;
+      case "Home": next = placeCard(order, id, 0); break;
+      case "End": next = placeCard(order, id, order.length); break;
+      case "Tab": setPicked(null); commit(order, CARD_NAMES[id] + " dropped at " + position(order, id) + "."); return;
+      default: return;
+    }
+    event.preventDefault();
+    if (next.join() !== order.join()) {
+      measure();
+      focusNext.current = { id, keyboard: true };
+      setDraft(next);
+    }
+    announce(CARD_NAMES[id] + ", " + position(next, id) + ".");
   }
 
   useLayoutEffect(() => {
-    latest.current = { value, draft, picked };
+    latest.current = { value, draft };
     handlers.current = { follow, finish, cancel, activate, step };
   });
 
-  // ---- Rendering --------------------------------------------------------
+  useEffect(() => {
+    if (!picked && !ghost) return;
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      cancelMove(true);
+    }
+    function outside(event: PointerEvent) {
+      if (picked && event.target instanceof Node && !board.current?.contains(event.target)) cancelMove();
+    }
+    window.addEventListener("keydown", escape);
+    window.addEventListener("pointerdown", outside);
+    function lostFocus() { cancelMove(); }
+    window.addEventListener("blur", lostFocus);
+    return () => {
+      window.removeEventListener("keydown", escape);
+      window.removeEventListener("pointerdown", outside);
+      window.removeEventListener("blur", lostFocus);
+    };
+  }, [picked, ghost]);
 
   const dragging = ghost?.id ?? null;
+  const GhostIcon = ghost && ICONS[ghost.id];
 
   function tile(id: CardId) {
     const name = CARD_NAMES[id];
-    const isPicked = picked === id;
-    return <div key={id} className={styles.previewCard} data-placeholder={dragging === id || undefined}>
-      <div className={styles.previewContent} inert aria-hidden="true">{content[id]}</div>
-      <button
-        ref={(el) => { if (el) tiles.current.set(id, el); else tiles.current.delete(id); }}
-        type="button"
-        data-card={id}
-        data-picked={isPicked || undefined}
-        className={styles.cardControl}
-        aria-label={name + " options, " + position(shown, id) + (isPicked ? ", picked up" : "")}
-        aria-expanded={selected === id}
-        aria-describedby={instructionsId}
-        onPointerDown={(event) => begin(event, id, "board")}
-        onContextMenu={(event) => { if (gesture.current) event.preventDefault(); }}
-        onClick={() => {
-          if (suppressClick.current) { suppressClick.current = false; return; }
-          if (!picked) onSelect(id);
-        }}
-        onKeyDown={(event) => keyDown(event, id)}
-        onKeyUp={(event) => { if (event.key === " ") event.preventDefault(); }}
-        onBlur={() => blur(id)}
-      />
+    const destination = picked && picked !== id;
+    const moved = picked === id && draft?.join() !== value.join();
+    const action = destination ? "Move " + CARD_NAMES[picked] + " to " + name
+      : picked === id ? (moved ? "Drop " : "Cancel moving ") + name : "Move " + name;
+    return <div key={id} data-slot className={styles.slot}>
+      <div className={styles.previewCard} data-placeholder={dragging === id || undefined} data-picked={picked === id || undefined}>
+        <div className={styles.previewContent} inert aria-hidden="true">{content[id]}</div>
+        <button
+          ref={(el) => { if (el) tiles.current.set(id, el); else tiles.current.delete(id); }}
+          type="button"
+          data-card={id}
+          className={styles.cardControl}
+          aria-label={action + ", " + position(shown, id)}
+          aria-disabled={shown.length === 1}
+          aria-pressed={picked === id}
+          aria-describedby={instructionsId}
+          onPointerDown={(event) => begin(event, id, "board")}
+          onContextMenu={(event) => { if (gesture.current) event.preventDefault(); }}
+          onClick={(event) => pickOrPlace(id, event.detail === 0)}
+          onKeyDown={(event) => keyDown(event, id)}
+        >
+          <span data-grip className={styles.grip} title={action}>
+            <GripVertical aria-hidden="true" />
+          </span>
+          {picked && <span className={styles.destination}>{destination ? "Move here" : moved ? "Drop here" : "Cancel"}</span>}
+        </button>
+        <button type="button" className={styles.hide} disabled={shown.length <= 1}
+          aria-label={"Hide " + name} title={shown.length <= 1 ? "Keep at least one card" : "Hide " + name}
+          onClick={(event) => { if (!suppressClick.current) hide(id, event.detail === 0); }}>
+          <EyeOff aria-hidden="true" />
+        </button>
+      </div>
     </div>;
   }
 
   return <div ref={root} className={styles.root} data-dragging={dragging ? "true" : undefined}>
     <p id={instructionsId} className="sr-only">
-      Press Enter for card options or Delete to hide. Press Space to pick a card up, the arrow keys to move it, and Space again to drop it. Escape cancels a move.
+      Press Space or Enter to pick up and drop a card. Use arrow keys, Home or End to move it. Escape cancels. Delete hides a card.
     </p>
     <div className={styles.frame}>
-      <div className={styles.frameHead} aria-hidden="true">
-        <span className={styles.frameTitle}>Overview preview</span>
-        <span className={styles.hintFine}>Drag to move · Click for options</span>
-        <span className={styles.hintCoarse}>Hold to move · Tap for options</span>
+      <div className={styles.frameHead}>
+        <GripVertical aria-hidden="true" className="size-4 shrink-0" />
+        <span>{value.length === 1 ? "Keep at least one card on Overview." : "Drag a card or tap it, then tap its new spot."}</span>
       </div>
       <div className={styles.viewport} data-view={view} role="group" aria-label={view === "phone" ? "Phone overview preview" : "Desktop overview preview"}>
         <div ref={board} className={styles.previewPage}>
@@ -492,7 +504,7 @@ export function DashboardLayoutEditor({ value, onChange, content, widths, view, 
       </div>
     </div>
 
-    <div ref={tray} className={styles.tray} data-over={ghost?.overTray || undefined} data-refused={ghost?.refused || undefined}>
+    <div ref={tray} className={styles.tray} data-over={ghost?.overTray || undefined}>
       <div className={styles.trayHead}>
         <EyeOff aria-hidden="true" className="size-4" />
         <h3 className="text-sm font-semibold">Hidden cards</h3>
@@ -505,7 +517,6 @@ export function DashboardLayoutEditor({ value, onChange, content, widths, view, 
             const Icon = ICONS[id];
             return <li key={id} className={styles.chipItem}>
               <button
-                ref={(el) => { if (el) chips.current.set(id, el); else chips.current.delete(id); }}
                 type="button"
                 className={styles.chip}
                 data-card={id}
@@ -513,9 +524,9 @@ export function DashboardLayoutEditor({ value, onChange, content, widths, view, 
                 aria-label={"Show " + CARD_NAMES[id] + " on Overview"}
                 onPointerDown={(event) => begin(event, id, "tray")}
                 onContextMenu={(event) => { if (gesture.current) event.preventDefault(); }}
-                onClick={() => {
+                onClick={(event) => {
                   if (suppressClick.current) { suppressClick.current = false; return; }
-                  show(id);
+                  show(id, event.detail === 0);
                 }}
               >
                 <Icon aria-hidden="true" className="size-4 shrink-0" />
@@ -526,47 +537,13 @@ export function DashboardLayoutEditor({ value, onChange, content, widths, view, 
           })}
         </ul>
         : null}
-      <div className={styles.dropHint} aria-hidden="true">{ghost?.refused ? "Overview keeps at least one card" : "Drop to hide"}</div>
+      <div className={styles.dropHint} aria-hidden="true">Drop to hide</div>
     </div>
 
-    {ghost && <div
-      data-ghost
-      aria-hidden="true"
-      className={cn(styles.tile, styles.ghost)}
-      data-card={ghost.id}
-      data-over-tray={ghost.overTray || undefined}
-      style={{ "--x": ghost.x + "px", "--y": ghost.y + "px", width: ghost.width, height: ghost.height } as CSSProperties}
-    >
-      <TileBody id={ghost.id} icon={ICONS[ghost.id]} name={CARD_NAMES[ghost.id]} />
+    {ghost && GhostIcon && <div ref={floating} data-ghost aria-hidden="true" className={styles.ghost}>
+      <GhostIcon className="size-4 shrink-0" />
+      <span className="truncate">{CARD_NAMES[ghost.id]}</span>
     </div>}
-
     <span role="status" className="sr-only">{liveNotice}</span>
   </div>;
-}
-
-function TileBody({ id, icon: Icon, name, badge }: { id: CardId; icon: LucideIcon; name: string; badge?: string }) {
-  return <>
-    <span className={styles.tileHead}>
-      <span className={styles.tileIcon}><Icon aria-hidden="true" /></span>
-      <span className={styles.tileName}>{name}</span>
-      {badge ? <span className={styles.badge}>{badge}</span> : <EyeOff aria-hidden="true" className={styles.hideHint} />}
-    </span>
-    <Sketch id={id} />
-  </>;
-}
-
-/** A few strokes that read as each card's content at a glance. */
-function Sketch({ id }: { id: CardId }) {
-  const sketches: Record<CardId, ReactNode> = {
-    cap: <span className={styles.capSketch}><b style={{ width: "72%" }} /><i /><i /></span>,
-    climb: <span className={styles.barsSketch}>{[38, 62, 48, 80, 56, 30, 18].map((h, i) => <b key={i} style={{ height: h + "%" }} data-today={i === 3 || undefined} />)}</span>,
-    next: <span className={styles.rowSketch}><b /><span><i /><i /></span></span>,
-    payday: <span className={styles.moneySketch}><b /><i /></span>,
-    earnings: <svg className={styles.lineSketch} viewBox="0 0 100 36" preserveAspectRatio="none"><path d="M0 30 C12 26 18 28 28 20 S46 18 56 14 S76 16 86 8 L100 4 L100 36 L0 36 Z" /><path d="M0 30 C12 26 18 28 28 20 S46 18 56 14 S76 16 86 8 L100 4" fill="none" /></svg>,
-    history: <span className={styles.barsSketch} data-even>{[46, 58, 40, 72, 64, 86].map((h, i) => <b key={i} style={{ height: h + "%" }} />)}</span>,
-    periods: <span className={styles.periodSketch}><b /><b /><b data-now /></span>,
-    recent: <span className={styles.listSketch}>{[0, 1, 2].map((i) => <span key={i}><b /><i /><em /></span>)}</span>,
-    clock: <span className={styles.clockSketch}><b /><span><i /><i /></span></span>,
-  };
-  return <span className={styles.sketch} aria-hidden="true">{sketches[id]}</span>;
 }
