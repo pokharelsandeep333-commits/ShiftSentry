@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarClock, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Clock3, LayoutDashboard, Palette, ShieldCheck, X, type LucideIcon } from "lucide-react";
 import type { SETTINGS_SECTIONS, SettingsSectionId } from "@/components/settings/sections";
@@ -16,6 +16,12 @@ const ICONS: Record<SettingsSectionId, LucideIcon> = {
   appearance: Palette,
   account: ShieldCheck,
 };
+
+const SettingsPaneActive = createContext(true);
+
+export function useSettingsPaneActive() {
+  return useContext(SettingsPaneActive);
+}
 
 /** Where the app shell records the last page that was not Settings, for Close. */
 export const LAST_PAGE_KEY = "shiftsentry:last-page";
@@ -204,8 +210,10 @@ export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; init
             })}
           </ul>
         </nav>
-        <div ref={contentRef} className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-6 pb-8 sm:px-8 lg:py-7", !section && "max-lg:hidden")}>
-          {panes.map((pane) => <div key={pane.id} hidden={pane.id !== active} className={SETTINGS_PANE_CLASS}>{pane.content}</div>)}
+        <div ref={contentRef} className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-6 pb-8 sm:px-8 lg:py-7", active === "dashboard" && "px-3.5 sm:px-5 lg:py-5", !section && "max-lg:hidden")}>
+          {panes.map((pane) => <div key={pane.id} hidden={pane.id !== active} className={SETTINGS_PANE_CLASS}>
+            <SettingsPaneActive.Provider value={pane.id === active}>{pane.content}</SettingsPaneActive.Provider>
+          </div>)}
         </div>
       </div>
     </div>

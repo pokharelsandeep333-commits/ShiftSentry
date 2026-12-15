@@ -3,21 +3,18 @@
    Colours come from the app tokens only, so the accent setting and dark mode
    reach every part of it. */
 
-.root { position: relative; display: grid; gap: 14px; }
+.root { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 
 /* ---- The Overview copy ------------------------------------------------ */
 
 .frame {
+  container: overview-preview / inline-size;
   border: 1px solid var(--border);
-  border-radius: 20px;
-  padding: 12px;
-  background:
-    radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--primary) 7%, transparent), transparent 60%),
-    var(--surface-subtle);
+  border-radius: 16px;
+  background: var(--surface-subtle);
 }
-.frameHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 4px 10px; }
-.frameTitle { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: 0.875rem; font-weight: 600; }
-.frameTitle::before { content: ""; width: 8px; height: 8px; border-radius: 999px; background: var(--primary); box-shadow: 0 0 0 4px var(--primary-soft); }
+.frameHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.frameTitle { font-family: var(--font-display); font-size: 0.875rem; font-weight: 600; }
 .hintFine, .hintCoarse { font-size: 0.75rem; font-weight: 500; color: var(--muted-foreground); }
 .hintCoarse { display: none; }
 @media (hover: none) and (pointer: coarse) {
@@ -25,12 +22,39 @@
   .hintCoarse { display: inline; }
 }
 
-/* The same rows Overview builds with dashboardRows(): the forecast beside the
-   Up next rail, earnings beside history, everything else full width. */
-.board { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.top { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 10px; }
-.rail { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); gap: 10px; }
-.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 10px; }
+.viewport {
+  min-width: 0;
+  margin-inline: auto;
+}
+.viewport[data-view="desktop"] { width: 100%; }
+.viewport[data-view="phone"] { width: min(100%, 25rem); }
+.previewPage { min-width: 0; padding: 12px; }
+.viewport[data-view="desktop"] .previewPage { zoom: 0.78; }
+.viewport[data-view="phone"] .previewPage { zoom: 0.94; }
+@container overview-preview (max-width: 36rem) {
+  .viewport[data-view="desktop"] .previewPage { zoom: 0.65; }
+}
+@container overview-preview (max-width: 26rem) {
+  .viewport[data-view="desktop"] .previewPage { zoom: 0.52; }
+}
+.previewCard { position: relative; min-width: 0; height: 100%; }
+.previewCard[data-placeholder] { outline: 2px dashed var(--primary); border-radius: 14px; }
+.previewCard[data-placeholder] .previewContent { opacity: 0.18; }
+.previewContent { height: 100%; min-width: 0; }
+.cardControl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border-radius: 14px;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.cardControl:hover, .cardControl[aria-expanded="true"], .cardControl[data-picked] {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+.cardControl:focus-visible { outline: 3px solid var(--primary); outline-offset: -3px; }
 
 /* ---- A card ----------------------------------------------------------- */
 
@@ -65,7 +89,6 @@
 .tile[data-card="climb"] { min-height: 138px; }
 .tile[data-card="earnings"], .tile[data-card="history"] { min-height: 104px; }
 .tile[data-card="recent"] { min-height: 100px; }
-.railTile { min-height: 64px; }
 
 @media (hover: hover) {
   .tile:hover {
@@ -189,8 +212,8 @@
 .tray {
   position: relative;
   border: 1.5px dashed var(--border);
-  border-radius: 18px;
-  padding: 12px 12px 14px;
+  border-radius: 12px;
+  padding: 10px 12px;
   transition: border-color 200ms ease-out, background-color 200ms ease-out, scale 360ms var(--spring);
 }
 .trayHead { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); }
@@ -219,7 +242,7 @@
 .chip:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .chip[data-placeholder] { opacity: 0.4; border-style: dashed; }
 @media (min-width: 40rem) { .chip { min-height: 36px; } }
-.trayEmpty { margin-top: 8px; max-width: 52ch; font-size: 0.8125rem; line-height: 1.5; color: var(--muted-foreground); }
+.trayEmpty { font-size: 0.75rem; line-height: 1.5; color: var(--muted-foreground); }
 
 /* While a card is dragged, the tray offers itself as the way to hide it. */
 .dropHint {
@@ -236,7 +259,5 @@
 .tray[data-refused] .dropHint { color: var(--danger-ink); }
 
 @media (max-width: 30rem) {
-  .frame { padding: 10px; border-radius: 18px; }
-  .board, .top, .rail, .pair { gap: 8px; }
   .tile { padding: 9px 9px 10px; gap: 8px; }
 }

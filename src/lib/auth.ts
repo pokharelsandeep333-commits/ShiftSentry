@@ -7,8 +7,10 @@ import { hasCurrentLegalAcceptance } from "./legal-server";
 import { headers } from "next/headers";
 import { isAllowlisted, parseAdminAllowlist } from "./admin-allowlist";
 import { forgetSession, readCachedSession } from "./session-cache";
+import { missingDashboardOptionsColumn } from "./dashboard-options";
 
-const PROFILE_COLUMNS = "id,email,display_name,role,time_zone,week_starts_on,date_format,time_format,hours_format,dashboard_cards,global_weekly_limit_minutes,disabled_at,deletion_pending_at";
+const LEGACY_PROFILE_COLUMNS = "id,email,display_name,role,time_zone,week_starts_on,date_format,time_format,hours_format,dashboard_cards,global_weekly_limit_minutes,disabled_at,deletion_pending_at";
+const PROFILE_COLUMNS = `${LEGACY_PROFILE_COLUMNS},dashboard_options` as const;
 
 function allowlisted(email: string) {
   return isAllowlisted(email, parseAdminAllowlist(process.env.ADMIN_EMAIL_ALLOWLIST));
@@ -31,6 +33,16 @@ export const getSignedInProfile = cache(async (): Promise<Profile | null> => {
   const { data: claimsResult } = await supabase.auth.getClaims();
   const user = claimsResult?.claims ? { id: claimsResult.claims.sub, email: claimsResult.claims.email } : null;
   if (!user?.email) return null;
+  const userId = user.id;
+
+  async function loadProfile() {
+    const result = await supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", userId).maybeSingle();
+    // Local development can run newer code against the previous database schema.
+    if (missingDashboardOptionsColumn(result.error)) {
+      return supabase.from("profiles").select(LEGACY_PROFILE_COLUMNS).eq("id", userId).maybeSingle();
+    }
+    return result;
+  }
 
   // The proxy already read this profile in get_session_context, for this
   // verified user, on workspace paths (session-context.ts). Otherwise read it.
@@ -39,7 +51,7 @@ export const getSignedInProfile = cache(async (): Promise<Profile | null> => {
   // A Server Action can invalidate the profile before the layout renders again
   // on the very same request. Its forwarded header still predates the save.
   if (!profile || !readCachedSession(user.id)) {
-    const { data: initialProfile, error: profileError } = await supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", user.id).maybeSingle();
+    const { data: initialProfile, error: profileError } = await loadProfile();
     if (profileError) throw new Error("We could not load your account. Please try again.");
     profile = initialProfile as Profile | null;
   }
@@ -51,8 +63,8 @@ export const getSignedInProfile = cache(async (): Promise<Profile | null> => {
     if (!liveUser) return null;
     const { error } = await supabase.from("profiles").insert({ id: liveUser.id, email: liveUser.email! });
     if (error) throw error;
-    const result = await supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", user.id).single();
-    if (result.error) throw result.error;
+    const result = await loadProfile();
+    if (result.error || !result.data) throw new Error("We could not load your account. Please try again.");
     profile = result.data;
   }
 
@@ -64,7 +76,10 @@ export const getSignedInProfile = cache(async (): Promise<Profile | null> => {
   if (role !== profile.role) {
     const admin = createAdminSupabaseClient();
     forgetSession(user.id);
-    const { data, error } = await admin.from("profiles").update({ role }).eq("id", user.id).select(PROFILE_COLUMNS).single();
+    const updateProfile = admin.from("profiles").update({ role }).eq("id", user.id);
+    const { data, error } = profile.dashboard_options === undefined
+      ? await updateProfile.select(LEGACY_PROFILE_COLUMNS).single()
+      : await updateProfile.select(PROFILE_COLUMNS).single();
     if (error) throw error;
     profile = data;
   }
