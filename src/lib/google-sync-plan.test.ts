@@ -4,7 +4,7 @@ import type { CalendarEvent } from "./calendar-clash";
 import { isIgnored, jobForEvent, planShiftSync, resolveMissing, seriesIdOf, withEventIgnored, withSeriesIgnored, type LinkedShift, type SyncJob } from "./google-sync-plan";
 
 const now = new Date("2026-09-28T12:00:00.000Z");
-const job = (extra: Partial<SyncJob> = {}): SyncJob => ({ id: "campus", name: "Campus desk", keyword: null, calendarId: null, wholeCalendar: false, sync: true, ignored: [], ...extra });
+const job = (extra: Partial<SyncJob> = {}): SyncJob => ({ id: "campus", name: "Campus desk", keyword: null, googleColor: null, calendarId: null, wholeCalendar: false, sync: true, ignored: [], ...extra });
 const event = (id: string, title: string, startsAt: string, endsAt: string, extra: Partial<CalendarEvent> = {}): CalendarEvent => ({ id, calendarId: "primary", title, startsAt, endsAt, allDay: false, free: false, declined: false, ...extra });
 const shift = (id: string, startsAt: string, endsAt: string, extra: Partial<LinkedShift> = {}): LinkedShift => ({ id, jobId: "campus", startsAt, endsAt, calendarId: null, eventId: null, adopted: false, ...extra });
 const plan = (input: Partial<Parameters<typeof planShiftSync>[0]>) => planShiftSync({ events: [], jobs: [job()], shifts: [], selectedCalendarIds: ["primary"], failedCalendarIds: [], now, ...input });

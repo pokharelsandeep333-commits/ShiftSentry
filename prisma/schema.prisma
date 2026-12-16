@@ -78,6 +78,7 @@ model Job {
   archivedAt               DateTime? @map("archived_at") @db.Timestamptz(6)
   googleKeyword            String?  @map("google_keyword")
   googleCalendarId         String?  @map("google_calendar_id")
+  googleColor              Int?     @map("google_color") @db.SmallInt
   googleSync               Boolean  @default(false) @map("google_sync")
   googleSyncIgnored        String[] @default([]) @map("google_sync_ignored")
   googleWholeCalendar      Boolean  @default(false) @map("google_whole_calendar")

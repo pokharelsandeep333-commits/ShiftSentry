@@ -6,12 +6,18 @@ import { fromZonedTime } from "date-fns-tz";
  * ends as a class starts does not clash. All-day, "free" and declined events
  * never clash -- a birthday should not flag every shift that day.
  */
-/** `seriesId` is Google's `recurringEventId`: set on every occurrence of a repeating event, absent otherwise. */
-export type CalendarEvent = { id: string; calendarId: string; title: string; startsAt: string; endsAt: string; allDay: boolean; free: boolean; declined: boolean; seriesId?: string | null };
+/**
+ * `seriesId` is Google's `recurringEventId`: set on every occurrence of a
+ * repeating event, absent otherwise. `colorId` is the event colour chosen on
+ * the event itself (1-11, Google's fixed palette); an event left in its
+ * calendar's colour has none.
+ */
+export type CalendarEvent = { id: string; calendarId: string; title: string; startsAt: string; endsAt: string; allDay: boolean; free: boolean; declined: boolean; seriesId?: string | null; colorId?: number | null };
 
 export type GoogleEventResource = {
   id?: string;
   recurringEventId?: string;
+  colorId?: string;
   status?: string;
   summary?: string;
   transparency?: string;
@@ -29,6 +35,13 @@ function instant(value: { date?: string; dateTime?: string } | undefined, timeZo
   return null;
 }
 
+/** Google's event colour ids are the strings "1" to "11"; anything else is no colour. */
+export function googleColorId(value: string | undefined) {
+  if (!value || !/^\d{1,2}$/.test(value)) return null;
+  const id = Number(value);
+  return id >= 1 && id <= 11 ? id : null;
+}
+
 export function normalizeGoogleEvent(event: GoogleEventResource, calendarId: string, timeZone: string): CalendarEvent | null {
   if (!event.id || event.status === "cancelled") return null;
   const startsAt = instant(event.start, timeZone);
@@ -44,6 +57,7 @@ export function normalizeGoogleEvent(event: GoogleEventResource, calendarId: str
     free: event.transparency === "transparent",
     declined: event.attendees?.some((attendee) => attendee.self && attendee.responseStatus === "declined") ?? false,
     seriesId: event.recurringEventId ?? null,
+    colorId: googleColorId(event.colorId),
   };
 }
 

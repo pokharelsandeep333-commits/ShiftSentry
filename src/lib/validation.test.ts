@@ -23,11 +23,30 @@ test("rejects shifts whose end is not after the start", () => {
 
 test("job Google settings: keyword trimmed and optional, calendar optional, sync is a checkbox", () => {
   const parsed = jobGoogleSettingsSchema.parse({ jobId: "5b7e0d52-6a4e-4b8e-9d1a-2f3c4d5e6f70", keyword: "  Campus  ", calendarId: "", sync: "on" });
-  assert.deepEqual(parsed, { jobId: "5b7e0d52-6a4e-4b8e-9d1a-2f3c4d5e6f70", keyword: "Campus", calendarId: null, wholeCalendar: false, sync: true });
+  assert.deepEqual(parsed, { jobId: "5b7e0d52-6a4e-4b8e-9d1a-2f3c4d5e6f70", keyword: "Campus", googleColor: null, calendarId: null, wholeCalendar: false, sync: true });
   const blank = jobGoogleSettingsSchema.parse({ jobId: "5b7e0d52-6a4e-4b8e-9d1a-2f3c4d5e6f70", keyword: "   ", calendarId: "work@group.calendar.google.com", sync: null });
   assert.deepEqual([blank.keyword, blank.calendarId, blank.sync], [null, "work@group.calendar.google.com", false]);
-  assert.equal(jobGoogleSettingsSchema.safeParse({ jobId: "5b7e0d52-6a4e-4b8e-9d1a-2f3c4d5e6f70", keyword: "k".repeat(81), calendarId: "", sync: null }).success, false);
+  assert.equal(jobGoogleSettingsSchema.safeParse({ jobId: "5b7e0d52-6a4e-4b8e-9d1a-2f3c4d5e6f70", keyword: "k".repeat(201), calendarId: "", sync: null }).success, false);
   assert.equal(jobGoogleSettingsSchema.safeParse({ jobId: "not-a-uuid", keyword: "", calendarId: "", sync: null }).success, false);
+});
+
+test("job Google settings: keywords are a tidy comma-separated list of 2 characters or more each", () => {
+  const id = "5b7e0d52-6a4e-4b8e-9d1a-2f3c4d5e6f70";
+  const keyword = (value: string) => jobGoogleSettingsSchema.safeParse({ jobId: id, keyword: value, calendarId: "", sync: null });
+  assert.equal(keyword(" [Teams] ,ITS,, Help desk , ").data?.keyword, "[Teams], ITS, Help desk");
+  assert.equal(keyword(" , ,").data?.keyword, null, "only commas means the job name");
+  assert.deepEqual(keyword("ITS, X").error?.issues.map((issue) => [issue.path[0], issue.message]), [["keyword", "Each keyword needs at least 2 characters."]]);
+  assert.equal(keyword(Array.from({ length: 11 }, (_, i) => `k${i}`).join(",")).success, false, "at most 10 keywords");
+  assert.equal(keyword(Array.from({ length: 10 }, (_, i) => `k${i}`).join(",")).success, true);
+});
+
+test("job Google settings: the event colour is one of Google's eleven ids, or none", () => {
+  const id = "5b7e0d52-6a4e-4b8e-9d1a-2f3c4d5e6f70";
+  const color = (value: unknown) => jobGoogleSettingsSchema.safeParse({ jobId: id, keyword: "", googleColor: value, calendarId: "", sync: null });
+  assert.equal(color("10").data?.googleColor, 10);
+  assert.equal(color("").data?.googleColor, null);
+  assert.equal(color(null).data?.googleColor, null);
+  for (const bad of ["0", "12", "1.5", "basil"]) assert.deepEqual(color(bad).error?.issues.map((issue) => issue.path[0]), ["googleColor"], bad);
 });
 
 test("job Google settings: taking a whole calendar needs one named calendar, never the primary", () => {
