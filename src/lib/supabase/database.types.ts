@@ -646,6 +646,7 @@ export type Database = {
           color: string;
           created_at: string;
           google_calendar_id: string | null;
+          google_color: number | null;
           google_keyword: string | null;
           google_sync: boolean;
           google_sync_ignored: string[];
@@ -668,6 +669,7 @@ export type Database = {
           color?: string;
           created_at?: string;
           google_calendar_id?: string | null;
+          google_color?: number | null;
           google_keyword?: string | null;
           google_sync?: boolean;
           google_sync_ignored?: string[];
@@ -690,6 +692,7 @@ export type Database = {
           color?: string;
           created_at?: string;
           google_calendar_id?: string | null;
+          google_color?: number | null;
           google_keyword?: string | null;
           google_sync?: boolean;
           google_sync_ignored?: string[];

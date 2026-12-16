@@ -2,6 +2,7 @@ import { z } from "zod";
 import { WEEK_NOTE_MAX } from "./week-notes";
 import { GAME_SETTINGS_BOUNDS, IMPOSTER_HINTS, WORD_DIFFICULTIES, normalizeGameCode } from "@/lib/game";
 import { PAY_FREQUENCIES, isCalendarDate } from "@/lib/pay-period";
+import { GOOGLE_KEYWORD_LIMIT, GOOGLE_KEYWORD_MAX_LENGTH } from "@/lib/shift-match";
 
 export const resourceIdSchema = z.string().uuid("Invalid resource identifier.");
 
@@ -132,16 +133,37 @@ export const gameGuessSchema = z.string().trim()
 
 /**
  * A job's Google Calendar settings. An empty keyword means "use the job name";
- * an empty calendar means "any selected calendar"; the sync checkbox is absent
+ * an empty colour means "colour is not used"; an empty calendar means "any
+ * selected calendar"; the sync checkbox is absent
  * from the form data when unticked.
  */
 const optionalTrimmed = (max: number) => z.preprocess((value) => (typeof value === "string" && value.trim() ? value.trim() : null), z.string().max(max).nullable());
 /** Shown when the primary calendar is chosen for "every event is a shift": it holds classes and the rest of a life too. */
 export const WHOLE_PRIMARY_CALENDAR_MESSAGE = "Your primary calendar has more than shifts in it. Choose a calendar used only for this job, or use a title keyword.";
 
+/**
+ * Title keywords, comma-separated. Blank pieces are dropped and the rest saved
+ * as "a, b, c", so what the form shows back is tidy; none at all means "use
+ * the job name". Each must be 2 characters or more, the shortest that matching
+ * (`titleHasKeyword`) accepts.
+ */
+const googleKeywords = z.preprocess(
+  (value) => {
+    const words = typeof value === "string" ? value.split(",").map((word) => word.trim()).filter((word) => word.length > 0) : [];
+    return words.length ? words : null;
+  },
+  z.array(z.string()).nullable()
+    .refine((words) => words === null || words.every((word) => word.length >= 2), "Each keyword needs at least 2 characters.")
+    .refine((words) => words === null || words.length <= GOOGLE_KEYWORD_LIMIT, `Use ${GOOGLE_KEYWORD_LIMIT} keywords or fewer.`)
+    .transform((words) => (words === null ? null : words.join(", ")))
+    .refine((value) => value === null || value.length <= GOOGLE_KEYWORD_MAX_LENGTH, `Keep the keywords under ${GOOGLE_KEYWORD_MAX_LENGTH} characters in all.`),
+);
+
 export const jobGoogleSettingsSchema = z.object({
   jobId: z.string().uuid(),
-  keyword: optionalTrimmed(80).refine((value) => value === null || value.length >= 2, "Use a keyword of at least 2 characters."),
+  keyword: googleKeywords,
+  // Google's event colour ids, 1 to 11 (google-event-colors.ts); blank is None.
+  googleColor: z.preprocess((value) => (typeof value === "string" && value.trim() ? Number(value) : null), z.number({ message: "Choose one of Google's event colours." }).int("Choose one of Google's event colours.").min(1, "Choose one of Google's event colours.").max(11, "Choose one of Google's event colours.").nullable()),
   calendarId: optionalTrimmed(255),
   wholeCalendar: z.preprocess((value) => value === "on", z.boolean()),
   sync: z.preprocess((value) => value === "on", z.boolean()),
