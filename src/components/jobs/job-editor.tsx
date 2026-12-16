@@ -32,6 +32,7 @@ export type EditorJob = JobPayColumns & {
   hourly_rate_cents: number;
   tax_rate_basis_points: number;
   google_keyword: string | null;
+  google_color: number | null;
   google_calendar_id: string | null;
   google_whole_calendar: boolean;
   google_sync: boolean;
@@ -113,7 +114,7 @@ export function JobEditor({ archivedOn, job, googleOn, googleCalendars, today, s
       </SettingsSection>
 
       {googleOn && <SettingsSection id="google-calendar" title="Google Calendar" description="Which of your calendar events are this job's shifts, and whether they become shifts on their own.">
-        {googleCalendars ? <JobGoogleForm jobId={job.id} jobName={job.name} keyword={job.google_keyword} calendarId={job.google_calendar_id} wholeCalendar={job.google_whole_calendar} sync={job.google_sync} calendars={googleCalendars} />
+        {googleCalendars ? <JobGoogleForm jobId={job.id} jobName={job.name} keyword={job.google_keyword} googleColor={job.google_color} calendarId={job.google_calendar_id} wholeCalendar={job.google_whole_calendar} sync={job.google_sync} calendars={googleCalendars} />
           : <p className="text-sm leading-6 text-[var(--muted-foreground)]">Connect Google Calendar in <Link href="/settings#google-calendar" className={linkClass}>Settings</Link> first. Then you can have this job&apos;s events added as shifts automatically.</p>}
       </SettingsSection>}
 

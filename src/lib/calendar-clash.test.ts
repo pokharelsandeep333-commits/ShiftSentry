@@ -36,7 +36,7 @@ test("returns clashes in start order", () => {
 
 test("normalises a timed event with an offset to UTC instants", () => {
   const event = normalizeGoogleEvent({ id: "x", summary: "Chem lab", start: { dateTime: "2026-09-28T14:00:00-05:00" }, end: { dateTime: "2026-09-28T15:30:00-05:00" } }, "primary", tz);
-  assert.deepEqual(event, { id: "x", calendarId: "primary", title: "Chem lab", startsAt: "2026-09-28T19:00:00.000Z", endsAt: "2026-09-28T20:30:00.000Z", allDay: false, free: false, declined: false, seriesId: null });
+  assert.deepEqual(event, { id: "x", calendarId: "primary", title: "Chem lab", startsAt: "2026-09-28T19:00:00.000Z", endsAt: "2026-09-28T20:30:00.000Z", allDay: false, free: false, declined: false, seriesId: null, colorId: null });
 });
 
 test("keeps the series id of a repeating event's occurrence", () => {
@@ -74,4 +74,10 @@ test("merging fails when every calendar failed, and passes an auth failure strai
   assert.throws(() => mergeCalendarResults([{ status: "rejected", reason: new Error("down") }]), /down/);
   assert.throws(() => mergeCalendarResults([{ status: "fulfilled", value: [] }, { status: "rejected", reason: new AuthFailure("expired") }], (reason) => reason instanceof AuthFailure), AuthFailure);
   assert.deepEqual(mergeCalendarResults([]), []);
+});
+
+test("an event's Google colour id is kept only when it is one of Google's eleven", () => {
+  const base = { id: "c", summary: "Work", start: { dateTime: "2026-09-28T19:00:00Z" }, end: { dateTime: "2026-09-28T23:00:00Z" } };
+  assert.equal(normalizeGoogleEvent({ ...base, colorId: "10" }, "primary", "America/Chicago")?.colorId, 10);
+  for (const colorId of [undefined, "", "0", "12", "abc", "1.5"]) assert.equal(normalizeGoogleEvent({ ...base, colorId }, "primary", "America/Chicago")?.colorId, null, String(colorId));
 });

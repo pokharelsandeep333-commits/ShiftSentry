@@ -21,8 +21,8 @@ import { isSameShift, jobForEvent as claimingJob } from "./shift-match";
  *
  * Refusals by the database (caps, overlaps) happen when the plan is applied.
  */
-/** `wholeCalendar`: every timed event of `calendarId` is this job's, whatever its title (shift-match.ts). */
-export type SyncJob = { id: string; name: string; keyword: string | null; calendarId: string | null; wholeCalendar: boolean; sync: boolean; ignored: string[] };
+/** `googleColor`: events with that Google colour are this job's; `wholeCalendar`: every timed event of `calendarId` is (shift-match.ts). */
+export type SyncJob = { id: string; name: string; keyword: string | null; googleColor: number | null; calendarId: string | null; wholeCalendar: boolean; sync: boolean; ignored: string[] };
 /** `adopted`: a hand-typed shift that sync linked to an event. It is never deleted by sync, only unlinked. */
 export type LinkedShift = { id: string; jobId: string; startsAt: string; endsAt: string; calendarId: string | null; eventId: string | null; adopted: boolean };
 export type SyncIssue = { jobName: string; startsAt: string; endsAt: string; reason: string };
@@ -86,7 +86,7 @@ const sameInstant = (a: string, b: string) => Date.parse(a) === Date.parse(b);
 
 /**
  * The job an event belongs to (`jobForEvent` in shift-match.ts, the rule the
- * Calendar page's "Add as shift" uses too): its keyword in the title, or a job
+ * Calendar page's "Add as shift" uses too): a keyword in the title, its colour, or a job
  * that claims its whole calendar; a job naming no calendar looks only at the
  * selected ones.
  */
