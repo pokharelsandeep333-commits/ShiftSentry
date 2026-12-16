@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { CalendarEvent } from "./calendar-clash";
-import { isSameShift, matchEventsToShifts, suggestJob } from "./shift-match";
+import { isSameShift, keywordsOf, matchEventsToShifts, suggestJob } from "./shift-match";
 
 const event = (id: string, title: string, startsAt: string, endsAt: string, extra: Partial<CalendarEvent> = {}): CalendarEvent => ({ id, calendarId: "primary", title, startsAt, endsAt, allDay: false, free: false, declined: false, ...extra });
 const shift = { id: "s1", jobName: "Campus desk", startsAt: "2026-09-28T19:00:00.000Z", endsAt: "2026-09-28T23:00:00.000Z" }; // 2–6 PM Chicago
@@ -58,4 +58,48 @@ test("a job restricted to one calendar suggests only that calendar's events, lik
   const jobs = [{ id: "desk", name: "Campus desk", calendarId: "work" }];
   assert.equal(suggestJob(event("v", "Campus desk", shift.startsAt, shift.endsAt), jobs), null);
   assert.equal(suggestJob(event("w", "Campus desk", shift.startsAt, shift.endsAt, { calendarId: "work" }), jobs)?.id, "desk");
+});
+
+test("a job's keywords are a comma-separated list, and any one of them claims an event", () => {
+  const its = { id: "its", name: "ITS Help Desk Support Technician", keyword: "[Teams], ITS, Help desk" };
+  assert.deepEqual(keywordsOf(its), ["[Teams]", "ITS", "Help desk"]);
+  assert.equal(suggestJob(event("a", "[Teams] ITS Help Desk", shift.startsAt, shift.endsAt), [its])?.id, "its");
+  assert.equal(suggestJob(event("b", "ITS Help Desk", shift.startsAt, shift.endsAt), [its])?.id, "its", "no tag needed");
+  assert.equal(suggestJob(event("c", "help  desk cover", shift.startsAt, shift.endsAt), [its])?.id, "its");
+  assert.equal(suggestJob(event("d", "Visits office", shift.startsAt, shift.endsAt), [its]), null, "whole words only: ITS is not in Visits");
+  assert.equal(isSameShift(event("e", "Help desk", "2026-09-28T20:00:00.000Z", "2026-09-29T01:00:00.000Z"), { ...shift, keyword: its.keyword }), true);
+});
+
+test("blank pieces of a keyword list are dropped, and the job name is never split", () => {
+  assert.deepEqual(keywordsOf({ name: "Sodexo, Inc.", keyword: null }), ["Sodexo, Inc."]);
+  assert.deepEqual(keywordsOf({ name: "Desk", keyword: "  " }), ["Desk"]);
+  assert.deepEqual(keywordsOf({ name: "Desk", keyword: " Work ,, Shift , " }), ["Work", "Shift"]);
+});
+
+test("between two jobs, the one whose matching keyword is longest wins", () => {
+  const desk = { id: "desk", name: "Desk", keyword: "Desk, Front desk" };
+  const its = { id: "its", name: "ITS", keyword: "ITS, Help desk" };
+  assert.equal(suggestJob(event("f", "Help desk", shift.startsAt, shift.endsAt), [desk, its])?.id, "its", "'Help desk' beats 'Desk'");
+  assert.equal(suggestJob(event("g", "Front desk", shift.startsAt, shift.endsAt), [its, desk])?.id, "desk");
+});
+
+test("a job with a Google colour claims events given that colour, whatever the title", () => {
+  const its = { id: "its", name: "ITS Help Desk", googleColor: 10 };
+  const basil = (id: string, title: string, extra: Partial<CalendarEvent> = {}) => event(id, title, shift.startsAt, shift.endsAt, { colorId: 10, ...extra });
+  assert.equal(suggestJob(basil("a", "Work"), [its])?.id, "its");
+  assert.equal(suggestJob(basil("b", "Work", { colorId: 11 }), [its]), null, "another colour");
+  assert.equal(suggestJob(basil("c", "Work", { colorId: null }), [its]), null, "an event left in its calendar's colour");
+  assert.equal(suggestJob(basil("d", "Work", { allDay: true }), [its]), null, "all-day events never");
+  assert.equal(suggestJob(basil("e", "Work", { calendarId: "school" }), [{ ...its, calendarId: "primary" }]), null, "only on the job's calendar");
+  assert.equal(isSameShift(event("f", "Work", "2026-09-28T20:00:00.000Z", "2026-09-29T01:00:00.000Z", { colorId: 10 }), { ...shift, googleColor: 10 }), true);
+  assert.equal(isSameShift(event("g", "Work", "2026-09-28T20:00:00.000Z", "2026-09-29T01:00:00.000Z", { colorId: 11 }), { ...shift, googleColor: 10 }), false);
+});
+
+test("a keyword claim beats a colour claim, which beats a whole-calendar claim", () => {
+  const sodexo = { id: "sodexo", name: "Sodexo", keyword: "[Sodexo]" };
+  const its = { id: "its", name: "ITS", googleColor: 10 };
+  const sling = { id: "sling", name: "Sling", calendarId: "sling", wholeCalendar: true };
+  assert.equal(suggestJob(event("h", "[Sodexo] Grill", shift.startsAt, shift.endsAt, { colorId: 10 }), [its, sodexo])?.id, "sodexo");
+  assert.equal(suggestJob(event("i", "Basketball", shift.startsAt, shift.endsAt, { calendarId: "sling", colorId: 10 }), [sling, its])?.id, "its");
+  assert.equal(suggestJob(event("j", "Basketball", shift.startsAt, shift.endsAt, { calendarId: "sling" }), [sling, its])?.id, "sling");
 });

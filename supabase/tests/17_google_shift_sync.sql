@@ -59,10 +59,10 @@ begin
   update public.jobs set google_keyword = 'Campus', google_calendar_id = 'work', google_sync = true where id = job;
   refused := false;
   begin
-    update public.jobs set google_keyword = repeat('k', 81) where id = job;
+    update public.jobs set google_keyword = repeat('k', 201) where id = job;
   exception when check_violation then refused := true;
   end;
-  if not refused then raise exception 'an 81-character Google keyword was accepted'; end if;
+  if not refused then raise exception 'a 201-character Google keyword list was accepted (20261216120000 widened it from 80)'; end if;
   refused := false;
   begin
     update public.jobs set google_keyword = '   ' where id = job;
