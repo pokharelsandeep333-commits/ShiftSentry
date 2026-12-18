@@ -15,7 +15,7 @@ const cellOf = (element: HTMLElement) => ({ col: Number(element.dataset.col), ro
  * Tab out and back returns to it. Shift blocks and other links inside keep
  * their own place in the tab order.
  */
-export function SlotKeys({ children, className, style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
+export function SlotKeys({ children, className, style, onSlotFocus }: { children: ReactNode; className?: string; style?: CSSProperties; onSlotFocus?: (slot: HTMLElement) => void }) {
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (!KEYS.has(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
     const from = (event.target as HTMLElement).closest<HTMLElement>("[data-slot]");
@@ -29,6 +29,10 @@ export function SlotKeys({ children, className, style }: { children: ReactNode; 
 
   function onFocus(event: FocusEvent<HTMLDivElement>) {
     const slot = (event.target as HTMLElement).closest<HTMLElement>("[data-slot]");
+    if (slot && onSlotFocus) {
+      onSlotFocus(slot);
+      return;
+    }
     if (!slot || slot.tabIndex === 0) return;
     for (const other of event.currentTarget.querySelectorAll<HTMLElement>("[data-slot][tabindex='0']")) other.tabIndex = -1;
     slot.tabIndex = 0;
