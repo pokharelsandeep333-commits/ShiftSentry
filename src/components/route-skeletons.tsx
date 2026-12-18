@@ -54,12 +54,12 @@ export function CalendarSkeleton() {
   return <div className="flex flex-col gap-4 lg:-mb-8 lg:-mt-4 lg:h-[calc(100dvh-6rem)] lg:min-h-[34rem] xl:grid xl:grid-cols-[13.5rem_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)] xl:gap-5">
     <div className="flex min-h-0 min-w-0 flex-col gap-3 lg:gap-2 xl:col-start-2 xl:row-start-1">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2.5">
-        <Skeleton className="mr-1 h-8 w-32 rounded-xl lg:h-7" />
-        <Skeleton className="h-10 w-20 rounded-full lg:h-9" />
-        <Skeleton className="size-11 rounded-full lg:size-9" />
-        <Skeleton className="size-11 rounded-full lg:size-9" />
-        <Skeleton className="ml-1 h-6 w-40" />
-        <Skeleton className="ml-auto h-11 w-36 rounded-full lg:h-10" />
+        <Skeleton className="mr-1 h-8 w-28 rounded-xl lg:h-7" />
+        <Skeleton className="hidden h-9 w-20 rounded-full lg:block" />
+        <Skeleton className="hidden size-9 rounded-full lg:block" />
+        <Skeleton className="hidden size-9 rounded-full lg:block" />
+        <Skeleton className="ml-1 hidden h-6 w-40 lg:block" />
+        <Skeleton className="ml-auto h-[3.25rem] w-36 rounded-full lg:h-10" />
       </div>
       <div className="hidden min-h-0 flex-1 overflow-hidden rounded-2xl border bg-[var(--card)] lg:flex lg:flex-col">
         <div className="grid grid-cols-[3rem_repeat(7,minmax(0,1fr))] border-b">
@@ -72,8 +72,13 @@ export function CalendarSkeleton() {
         </div>
       </div>
       <div className="space-y-4 lg:hidden">
-        <Skeleton className="h-12 w-full rounded-2xl" />
-        {[0, 1, 2].map((day) => <div key={day}><Skeleton className="h-4 w-36" /><Skeleton className="mt-2 h-16 w-full rounded-2xl" /></div>)}
+        <div className="rounded-2xl border bg-[var(--card)] max-[359px]:-mx-3">
+          <div className="flex h-[3.25rem] items-center justify-between gap-3 px-3"><Skeleton className="size-7 rounded-full" /><Skeleton className="h-5 w-28" /><Skeleton className="size-7 rounded-full" /></div>
+          <div className="grid grid-cols-7 px-2 pt-2 pb-3">{[0, 1, 2, 3, 4, 5, 6].map((day) => <div key={day} className="grid justify-items-center gap-2"><Skeleton className="h-3 w-6" /><Skeleton className="size-7 rounded-full" /></div>)}</div>
+          <div className="flex h-12 items-center justify-between border-t px-4"><Skeleton className="h-4 w-12" /><Skeleton className="h-4 w-28" /></div>
+        </div>
+        <div className="flex h-11 items-center justify-between"><Skeleton className="h-5 w-36" /><Skeleton className="h-11 w-24 rounded-full" /></div>
+        <Skeleton className="h-24 w-full rounded-2xl" />
       </div>
     </div>
     <div className="hidden min-h-0 flex-col gap-5 xl:col-start-1 xl:row-start-1 xl:flex">

@@ -19,6 +19,9 @@ type DateFieldProps = {
   invalid?: boolean;
   align?: "left" | "right";
   compactLabel?: boolean;
+  /** Use a calendar range as the trigger text when jumping to a date. */
+  rangeLabel?: string;
+  weekStartsOn?: number;
   /** Submits the value (YYYY-MM-DD) with the surrounding form under this name. */
   name?: string;
   /** With `name`: the browser refuses to submit while no day is picked. */
@@ -74,9 +77,9 @@ function moveMonth(month: Date, amount: number) {
   return new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + amount, 1));
 }
 
-function calendarDays(month: Date) {
+function calendarDays(month: Date, weekStartsOn: number) {
   const firstVisibleDay = startOfMonth(month);
-  firstVisibleDay.setUTCDate(firstVisibleDay.getUTCDate() - firstVisibleDay.getUTCDay());
+  firstVisibleDay.setUTCDate(firstVisibleDay.getUTCDate() - ((firstVisibleDay.getUTCDay() - weekStartsOn + 7) % 7));
   return Array.from({ length: 42 }, (_, index) => {
     const day = new Date(firstVisibleDay);
     day.setUTCDate(firstVisibleDay.getUTCDate() + index);
@@ -92,7 +95,7 @@ function sameDayInMonth(month: Date, amount: number, day: number) {
   return dateValue(target);
 }
 
-export function DateField({ id, value, onChange, today, ariaLabel, describedBy, invalid, align = "left", compactLabel = false, name, required, min, max, autoFocus }: DateFieldProps) {
+export function DateField({ id, value, onChange, today, ariaLabel, describedBy, invalid, align = "left", compactLabel = false, rangeLabel, weekStartsOn = 0, name, required, min, max, autoFocus }: DateFieldProps) {
   const { dayLabel, date_format } = useDisplay();
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -100,7 +103,8 @@ export function DateField({ id, value, onChange, today, ariaLabel, describedBy, 
   const [open, setOpen] = useState(false);
   const [focusedDate, setFocusedDate] = useState(() => value || today);
   const month = useMemo(() => startOfMonth(parseDate(focusedDate) ?? parseDate(today) ?? new Date()), [focusedDate, today]);
-  const days = useMemo(() => calendarDays(month), [month]);
+  const days = useMemo(() => calendarDays(month, weekStartsOn), [month, weekStartsOn]);
+  const weekdays = [...WEEKDAYS.slice(weekStartsOn), ...WEEKDAYS.slice(0, weekStartsOn)];
   const focusedDayOfMonth = parseDate(focusedDate)?.getUTCDate() ?? 1;
 
   const dismiss = useCallback((restoreFocus: boolean) => {
@@ -136,7 +140,7 @@ export function DateField({ id, value, onChange, today, ariaLabel, describedBy, 
     onChange(date);
     setFocusedDate(date);
     setOpen(false);
-    requestAnimationFrame(() => triggerRef.current?.focus());
+    requestAnimationFrame(() => triggerRef.current?.focus({ preventScroll: true }));
   }
 
   function handleGridKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
@@ -179,12 +183,14 @@ export function DateField({ id, value, onChange, today, ariaLabel, describedBy, 
       aria-expanded={open}
       aria-haspopup="dialog"
       aria-describedby={describedBy}
-      className={cn("field-control flex items-center justify-between gap-2 text-left text-sm font-medium", !label && "text-[var(--muted-foreground)]", invalid && "border-[var(--danger)]")}
+      className={rangeLabel
+        ? "flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl px-1 py-1.5 text-center font-display text-base font-semibold leading-tight hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+        : cn("field-control flex items-center justify-between gap-2 text-left text-sm font-medium", !label && "text-[var(--muted-foreground)]", invalid && "border-[var(--danger)]")}
       onClick={() => (open ? dismiss(false) : openCalendar())}
     >
-      {compactLabel && <CalendarDays className="size-3.5 shrink-0 text-[var(--muted-foreground)]" aria-hidden="true" />}
-      <span className={cn("truncate", compactLabel && "flex-1", !label && "font-normal text-[var(--muted-foreground)]")}>{label || "Select a date"}</span>
-      {compactLabel ? <ChevronDown className="size-3.5 shrink-0 text-[var(--primary)]" aria-hidden="true" /> : <CalendarDays className="size-4 shrink-0 text-[var(--muted-foreground)]" aria-hidden="true" />}
+      {compactLabel && !rangeLabel && <CalendarDays className="size-3.5 shrink-0 text-[var(--muted-foreground)]" aria-hidden="true" />}
+      <span className={rangeLabel ? "min-w-0 text-balance" : cn("truncate", compactLabel && "flex-1", !label && "font-normal text-[var(--muted-foreground)]")}>{rangeLabel ?? (label || "Select a date")}</span>
+      {compactLabel || rangeLabel ? <ChevronDown className="size-3.5 shrink-0 text-[var(--primary)]" aria-hidden="true" /> : <CalendarDays className="size-4 shrink-0 text-[var(--muted-foreground)]" aria-hidden="true" />}
     </button>
     {open && <div
       ref={attachPanel}
@@ -203,7 +209,7 @@ export function DateField({ id, value, onChange, today, ariaLabel, describedBy, 
         <p className="text-sm font-semibold">{monthFormatter.format(month)}</p>
         <Button type="button" variant="ghost" size="icon" aria-label="Next month" className="size-11 sm:size-8" onClick={() => setFocusedDate(sameDayInMonth(month, 1, focusedDayOfMonth))}><ChevronRight className="size-4" /></Button>
       </div>
-      <div className="mt-2 grid grid-cols-7 gap-1 text-center text-xs font-medium text-[var(--muted-foreground)]" aria-hidden="true">{WEEKDAYS.map((day) => <span key={day} className="py-1">{day}</span>)}</div>
+      <div className="mt-2 grid grid-cols-7 gap-1 text-center text-xs font-medium text-[var(--muted-foreground)]" aria-hidden="true">{weekdays.map((day) => <span key={day} className="py-1">{day}</span>)}</div>
       <div ref={gridRef} role="grid" aria-label={monthFormatter.format(month)} className="grid grid-cols-7 gap-1" onKeyDown={handleGridKeyDown}>
         {days.map((day) => {
           const dayValue = dateValue(day);
