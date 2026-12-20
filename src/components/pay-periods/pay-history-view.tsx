@@ -2,6 +2,7 @@ import type { Display } from "@/lib/display-preferences";
 import Link from "next/link";
 import { ArrowUpRight, FileSpreadsheet } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { PayPeriodsTabs } from "@/components/pay-periods/pay-periods-tabs";
 import { formatCents } from "@/lib/earnings";
 import { type PayPeriodHistoryEntry } from "@/lib/pay-period";
 import { PAY_HISTORY_STEP, type PayHistory } from "@/lib/pay-history";
@@ -55,14 +56,16 @@ export function PayHistoryView({ display, history, count, today }: { display: Di
   const { jobs, job, periods, hasOlder } = history;
   if (!job) return <>
     <PageHeader title="Pay periods" />
+    <PayPeriodsTabs current="periods" />
     <div className="premium-card flex flex-col items-start gap-3 rounded-2xl border p-6">
-      <p className="font-medium">No pay schedule yet.</p>
+      <p className="font-medium">No pay schedule yet. The Report tab still totals every job by month.</p>
       <Link href="/jobs" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--primary)] sm:min-h-8">Add one to a job<ArrowUpRight aria-hidden="true" className="size-4" /></Link>
     </div>
   </>;
 
   return <>
     <PageHeader title="Pay periods" description={`${job.scheduleLabel}. Estimated net, after tax and deductions. Open a period for its timesheet.`} actions={<Link href={timesheetHref("/pay-periods/timesheet", { job: job.id, start: today, scope: "job" })} className={buttonVariants({ variant: "outline" })}><FileSpreadsheet aria-hidden="true" className="size-4" />Timesheet</Link>} />
+    <PayPeriodsTabs current="periods" />
     {jobs.length > 1 && <nav aria-label="Job" className="mb-5 flex flex-wrap gap-2">
       {jobs.map((entry) => {
         const active = entry.id === job.id;
