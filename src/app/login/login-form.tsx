@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { LoaderCircle } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { NEXT_COOKIE, safeInternalRedirect } from "@/lib/request-origin";
 import { GoogleMark, GitHubMark } from "@/components/ui/brand-icons";
 import { Button } from "@/components/ui/button";
@@ -51,7 +51,6 @@ async function loadSupabase() {
  * covers both. Google and GitHub go through OAuth and need none.
  */
 export function LoginForm({ mode, onModeChange, captchaSiteKey }: { mode: SignInMode; onModeChange: (mode: SignInMode) => void; captchaSiteKey?: string }) {
-  const router = useRouter();
   const search = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -99,10 +98,21 @@ export function LoginForm({ mode, onModeChange, captchaSiteKey }: { mode: SignIn
         setMessage("Check your email and open the link to confirm your account.");
         onModeChange("signin");
       }
-      else router.replace(acceptancePath(next));
+      else {
+        // A full page load, never router.replace. While signed out, the
+        // "Back to home" links on this page prefetched `/`, and the proxy
+        // answered with the landing (rewritten to /welcome). The client router
+        // keeps that answer for up to 5 minutes (`staleTimes.static`), so a
+        // client navigation after sign-in replayed the landing instead of the
+        // overview. A document load sends the new session cookie and starts
+        // with an empty router cache. Sign-out does the same for the same
+        // reason (`sign-out-button.tsx`).
+        window.location.replace(acceptancePath(next));
+        return; // Keep the button busy while the next page loads.
+      }
+      setBusy(false);
     } catch (error) {
       setMessage(error instanceof CaptchaError ? CAPTCHA_FAILED : error instanceof Error ? error.message : "Unable to sign in.");
-    } finally {
       setBusy(false);
     }
   }
