@@ -76,6 +76,7 @@
 | 🕒 | **Date and time** | Choose named dates, MM/DD/YYYY, DD/MM/YYYY or ISO dates, a 12- or 24-hour clock, and hours with minutes or decimal hours. These display choices sync across devices and leave calculations and CSV values unchanged. |
 | 🎛️ | **Dashboard** | Preview and arrange nine Overview cards in Settings. Change desktop widths and card details, filter monthly history by job, and undo the latest edit. A running shift clock stays accessible. |
 | 📋 | **Timesheets** | One pay period day by day, with per-job totals, a weekly-cap check and a CSV download |
+| 📊 | **Earnings report** | The Report tab on **Pay periods**: hours and estimated take-home by month for every active job, with year totals, a CSV download and a print layout |
 | 🔒 | **Account rights** | Versioned Terms with a 16+ confirmation, a JSON export of everything stored, and confirmed permanent deletion from `/account` |
 | 🛠️ | **Admin area** | Users, audit log, health, integrations, announcements and game moderation. It never shows job names, shift times or note contents |
 | 📱 | **Installable** | Responsive layout with a floating glass tab bar on phones, light and dark modes, eight colour themes, keyboard-accessible controls, and an installable app with an offline page |

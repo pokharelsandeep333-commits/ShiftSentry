@@ -96,10 +96,11 @@ function HeaderSkeleton({ action = false }: { action?: boolean }) {
   </div>;
 }
 
-/** Header with the Timesheet button, job pills, then one card of period rows. */
+/** Header with the Timesheet button, the Periods and Report switch, job pills, then one card of period rows. */
 export function PayPeriodsSkeleton() {
   return <div>
     <HeaderSkeleton action />
+    <Skeleton className="mb-5 h-11 w-40 rounded-full sm:h-9" />
     <div className="mb-5 flex flex-wrap gap-2"><Skeleton className="h-9 w-28 rounded-full" /><Skeleton className="h-9 w-24 rounded-full" /></div>
     <div className="premium-card overflow-hidden rounded-2xl border bg-[var(--card)]">
       <div className="border-b px-5 py-3 sm:px-6"><Skeleton className="h-4 w-12" /></div>
