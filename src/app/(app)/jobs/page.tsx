@@ -16,7 +16,10 @@ import { SavedToast } from "@/components/saved-toast";
 import { requireUser } from "@/lib/auth";
 import { formatCents } from "@/lib/earnings";
 import { isGoogleCalendarEnabled } from "@/lib/google/config";
-import { JOB_PAY_COLUMNS } from "@/lib/pay-period";
+import { JOB_PAY_COLUMNS, payScheduleFromColumns, type JobPayColumns } from "@/lib/pay-period";
+import { jobCardStatsWindow, summarizeJobCards, type JobCardStats, type JobCardStatsJob } from "@/lib/job-card-stats";
+import type { WorkedShift } from "@/lib/period-totals";
+import type { DeductionSnapshot } from "@/lib/earnings";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +31,58 @@ export const dynamic = "force-dynamic";
  */
 function shiftCount(job: { shifts: { count: number }[] }) {
   return job.shifts[0]?.count ?? 0;
+}
+
+/** PostgREST caps a response at 1,000 rows, so the window is paged rather than trusted to arrive whole. */
+const PAGE_SIZE = 1_000;
+
+type StatsShiftRow = { id: string; job_id: string; starts_at: string; ends_at: string; hourly_rate_cents: number; tax_rate_basis_points: number; deductions_snapshot: DeductionSnapshot[] };
+
+/**
+ * The live figures on each card: one read of the active jobs' shifts across
+ * `jobCardStatsWindow` (this pay period, this week, the sparkline's weeks),
+ * through the RLS client, paged. Archived jobs are not on the list, so they
+ * are left out by id. A failed read gives no figures: the cards still show
+ * what each job is set to, and the page never fails because of them.
+ */
+async function loadJobCardStats(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, profile: { id: string; time_zone: string; week_starts_on: number }, jobs: (JobPayColumns & { id: string; name: string; color: string; weekly_limit_minutes: number | null })[]): Promise<Map<string, JobCardStats> | null> {
+  if (!jobs.length) return new Map();
+  const now = new Date();
+  const statsJobs: JobCardStatsJob[] = jobs.map((job) => ({ id: job.id, name: job.name, color: job.color, weeklyLimitMinutes: job.weekly_limit_minutes, schedule: payScheduleFromColumns(job) }));
+  const window = jobCardStatsWindow(statsJobs, now, profile.time_zone, profile.week_starts_on);
+  const byId = new Map(statsJobs.map((job) => [job.id, job]));
+  const shifts: WorkedShift[] = [];
+
+  for (let page = 0; ; page += 1) {
+    const { data, error } = await supabase
+      .from("shifts")
+      .select("id,job_id,starts_at,ends_at,hourly_rate_cents,tax_rate_basis_points,deductions_snapshot")
+      .eq("user_id", profile.id)
+      .in("job_id", statsJobs.map((job) => job.id))
+      .lt("starts_at", window.end.toISOString())
+      .gt("ends_at", window.start.toISOString())
+      .order("starts_at")
+      .order("id")
+      .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
+    if (error) return null;
+    const rows = (data ?? []) as unknown as StatsShiftRow[];
+    for (const row of rows) {
+      const job = byId.get(row.job_id);
+      if (!job) continue;
+      shifts.push({
+        jobId: job.id,
+        jobName: job.name,
+        jobColor: job.color,
+        startsAt: new Date(row.starts_at),
+        endsAt: new Date(row.ends_at),
+        hourlyRateCents: row.hourly_rate_cents,
+        taxRateBasisPoints: row.tax_rate_basis_points,
+        deductions: Array.isArray(row.deductions_snapshot) ? row.deductions_snapshot : [],
+      });
+    }
+    if (rows.length < PAGE_SIZE) break;
+  }
+  return summarizeJobCards({ jobs: statsJobs, shifts, now, timeZone: profile.time_zone, weekStartsOn: profile.week_starts_on });
 }
 
 const addJobLink = <Link href="/jobs/new" className={buttonVariants()}><Plus className="size-4" />Add job</Link>;
@@ -45,6 +100,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const jobs = (allJobs ?? []).filter((job) => !job.archived_at);
   const display = displayFor(profile);
   const archivedJobs = (allJobs ?? []).filter((job) => job.archived_at);
+  const stats = jobsError ? null : await loadJobCardStats(supabase, profile, jobs);
   const savedMessage = jobSavedMessage(saved);
   const googleOn = isGoogleCalendarEnabled();
 
@@ -56,7 +112,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     {header}
 
     {jobs.length ? <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {jobs.map((job) => <li key={job.id}><JobCard display={display} job={job} googleOn={googleOn} /></li>)}
+      {jobs.map((job) => <li key={job.id}><JobCard display={display} job={job} googleOn={googleOn} stats={stats?.get(job.id)} /></li>)}
     </ul> : <Card className="grid justify-items-center gap-4 px-6 py-12 text-center">
       <span className="grid size-12 place-items-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]"><BriefcaseBusiness className="size-6" aria-hidden="true" /></span>
       <div>
