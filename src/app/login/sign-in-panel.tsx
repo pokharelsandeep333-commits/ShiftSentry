@@ -25,7 +25,7 @@ const COPY: Record<SignInMode, { title: string; lead: string }> = {
  * globals.css (`.mode-swap`) play on a switch and not on page load, and
  * `data-mode` gives them their direction.
  */
-export function SignInPanel() {
+export function SignInPanel({ captchaSiteKey }: { captchaSiteKey?: string }) {
   const search = useSearchParams();
   const mode: SignInMode = search.get("mode") === "signup" ? "signup" : "signin";
   const [switched, setSwitched] = useState(false);
@@ -45,7 +45,7 @@ export function SignInPanel() {
       <p className="mt-1.5 text-[15px] leading-6 text-[var(--muted-foreground)]">{COPY[mode].lead}</p>
     </div>
     <div className="mt-7">
-      <LoginForm mode={mode} onModeChange={changeMode} />
+      <LoginForm mode={mode} onModeChange={changeMode} captchaSiteKey={captchaSiteKey} />
     </div>
   </div>;
 }

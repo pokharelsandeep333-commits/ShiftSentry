@@ -5,6 +5,7 @@ import { Brand } from "@/components/brand";
 import { HeroChips } from "@/components/welcome/hero-chips";
 import { SignInPanel } from "./sign-in-panel";
 import { publicMetadata } from "@/lib/public-metadata";
+import { turnstileSiteKey } from "@/lib/turnstile";
 
 /**
  * Sign in: one box in the middle of the landing page's lavender ground, on the
@@ -58,7 +59,7 @@ export default function LoginPage() {
         </div>
 
         <div className="sign-in-box welcome-tint relative w-full max-w-[27rem] rounded-[1.75rem] p-6 sm:p-8">
-          <Suspense><SignInPanel /></Suspense>
+          <Suspense><SignInPanel captchaSiteKey={turnstileSiteKey()} /></Suspense>
         </div>
       </main>
 

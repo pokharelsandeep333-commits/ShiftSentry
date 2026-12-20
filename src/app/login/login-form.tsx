@@ -3,15 +3,23 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { LoaderCircle } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { NEXT_COOKIE, safeInternalRedirect } from "@/lib/request-origin";
 import { GoogleMark, GitHubMark } from "@/components/ui/brand-icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { acceptancePath } from "@/lib/legal-paths";
+import { CAPTCHA_FAILED, isCaptchaRefusal } from "@/lib/turnstile";
+import { CaptchaError, useCaptcha } from "@/components/password/use-captcha";
 
 export type SignInMode = "signin" | "signup";
+
+/** What `?error=` on /login means. Anything unknown gets the generic line. */
+const LOGIN_ERRORS: Record<string, string> = {
+  confirm: "That confirmation link has expired or was already used. If you confirmed already, sign in below. If not, create the account again and we'll send a new link.",
+};
+const GENERIC_ERROR = "We could not complete that sign-in. Please try again.";
 
 /**
  * The Supabase browser client, imported on demand. The landing prefetches
@@ -37,13 +45,18 @@ async function loadSupabase() {
  * heading above the form can follow it; the words that change are keyed on it
  * so they slide in (`.mode-swap`), and the password rules open and close
  * (`.mode-reveal`) instead of jumping the card's height. Both in globals.css.
+ *
+ * Password sign-in and sign-up carry a Cloudflare Turnstile token when a site
+ * key is configured (`useCaptcha`), because Supabase's CAPTCHA protection
+ * covers both. Google and GitHub go through OAuth and need none.
  */
-export function LoginForm({ mode, onModeChange }: { mode: SignInMode; onModeChange: (mode: SignInMode) => void }) {
-  const router = useRouter();
+export function LoginForm({ mode, onModeChange, captchaSiteKey }: { mode: SignInMode; onModeChange: (mode: SignInMode) => void; captchaSiteKey?: string }) {
   const search = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [message, setMessage] = useState(search.get("error") ? "We could not complete that sign-in. Please try again." : "");
+  const errorCode = search.get("error");
+  const [message, setMessage] = useState(errorCode ? LOGIN_ERRORS[errorCode] ?? GENERIC_ERROR : "");
+  const captcha = useCaptcha(captchaSiteKey, mode);
   const [busy, setBusy] = useState(false);
   // Where to go once signed in. Same-origin paths only -- the helper refuses
   // anything else, so a crafted link cannot bounce a fresh session off-site.
@@ -70,25 +83,36 @@ export function LoginForm({ mode, onModeChange }: { mode: SignInMode; onModeChan
 
     try {
       rememberNext();
-      const supabase = await loadSupabase();
+      const [supabase, captchaToken] = await Promise.all([loadSupabase(), captcha.token()]);
       const result = mode === "signin"
-        ? await supabase.auth.signInWithPassword({ email, password })
-        : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${location.origin}/auth/callback` } });
+        ? await supabase.auth.signInWithPassword({ email, password, options: { captchaToken } })
+        : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${location.origin}/auth/callback`, captchaToken } });
 
-      if (result.error) setMessage(result.error.message);
+      if (result.error) setMessage(isCaptchaRefusal(result.error) ? CAPTCHA_FAILED : result.error.message);
       else if (mode === "signup" && !result.data.session) {
         // The account exists but needs its email confirmed, so the next thing
         // this person does here is sign in: the box turns to Sign in with the
         // email kept and the reminder showing (the toggle's own clearing of
         // the message does not run on this path).
         setPassword("");
-        setMessage("Check your email to confirm your account, then sign in.");
+        setMessage("Check your email and open the link to confirm your account.");
         onModeChange("signin");
       }
-      else router.replace(acceptancePath(next));
+      else {
+        // A full page load, never router.replace. While signed out, the
+        // "Back to home" links on this page prefetched `/`, and the proxy
+        // answered with the landing (rewritten to /welcome). The client router
+        // keeps that answer for up to 5 minutes (`staleTimes.static`), so a
+        // client navigation after sign-in replayed the landing instead of the
+        // overview. A document load sends the new session cookie and starts
+        // with an empty router cache. Sign-out does the same for the same
+        // reason (`sign-out-button.tsx`).
+        window.location.replace(acceptancePath(next));
+        return; // Keep the button busy while the next page loads.
+      }
+      setBusy(false);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to sign in.");
-    } finally {
+      setMessage(error instanceof CaptchaError ? CAPTCHA_FAILED : error instanceof Error ? error.message : "Unable to sign in.");
       setBusy(false);
     }
   }
@@ -121,6 +145,7 @@ export function LoginForm({ mode, onModeChange }: { mode: SignInMode; onModeChan
         <div><p id="password-requirements" className="pt-2 text-xs leading-5 text-[var(--muted-foreground)]">At least 8 characters, including an uppercase letter, a lowercase letter and a number.</p></div>
       </div>
     </div>
+    {captcha.slot}
     {message && <p role="status" aria-live="polite" className="rounded-2xl border border-[color-mix(in_srgb,var(--primary)_20%,var(--border))] bg-[var(--primary-soft)] p-3 text-sm leading-6 text-[var(--foreground)]">{message}</p>}
     {mode === "signup" && <p className="text-xs leading-5 text-[var(--muted-foreground)]">For ages 16+. After signing in, review and accept the Terms before entering your workspace.</p>}
     <Button className="w-full" disabled={busy}>{busy && <LoaderCircle className="size-4 animate-spin" />}<span key={mode} className="mode-swap inline-block">{mode === "signin" ? "Sign in" : "Create account"}</span></Button>

@@ -78,6 +78,8 @@
 | 📋 | **Timesheets** | One pay period day by day, with per-job totals, a weekly-cap check and a CSV download |
 | 📊 | **Earnings report** | The Report tab on **Pay periods**: hours and estimated take-home by month for every active job, with year totals, a CSV download and a print layout |
 | 🔑 | **Password reset** | **Forgot password?** on the sign-in box emails a reset link that opens a page to choose a new password; **Settings → Password** changes it after checking the current one. Passwords go from the browser straight to Supabase Auth, and other devices are signed out afterwards |
+| 📨 | **Email links that survive scanners** | Reset and sign-up emails open `/auth/confirm`, which spends the one-time token only when the reader presses its button, so mail scanners that open links first can't use it up. The links work on any device |
+| 🤖 | **Bot check** | With a Cloudflare Turnstile site key set, password sign-in, sign-up, forgot password and change password carry a Turnstile token that Supabase Auth checks. Mostly invisible; Google and GitHub sign-in are untouched |
 | 🔒 | **Account rights** | Versioned Terms with a 16+ confirmation, a JSON export of everything stored, and confirmed permanent deletion from `/account` |
 | 🛠️ | **Admin area** | Users, audit log, health, integrations, announcements and game moderation. It never shows job names, shift times or note contents |
 | 📱 | **Installable** | Responsive layout with a floating glass tab bar on phones, light and dark modes, eight colour themes, keyboard-accessible controls, and an installable app with an offline page |
@@ -201,7 +203,8 @@ flowchart LR
 
 | Control | Where |
 |---|---|
-| 🧾 Nonce-based CSP with `'strict-dynamic'`, **no `'unsafe-inline'` for scripts**, no external script, style, image or font hosts | `src/lib/content-security-policy.ts`, `src/proxy.ts` |
+| 🧾 Nonce-based CSP with `'strict-dynamic'`, **no `'unsafe-inline'` for scripts**, no external style, image or font hosts. The one external host is Cloudflare Turnstile (`challenges.cloudflare.com`, script and frame), allowed only while `TURNSTILE_SITE_KEY` is set | `src/lib/content-security-policy.ts`, `src/proxy.ts` |
+| 📨 Emailed reset and sign-up links never spend their one-time token on a GET: `/auth/confirm` waits for a button press, so mail scanners can't use them up | `src/app/auth/confirm/`, `src/lib/email-link.ts` |
 | 🔗 `connect-src` names this project's own Supabase origin, not `*.supabase.co`, so a stolen token can't be posted to another project | same |
 | 🔐 Google tokens encrypted with AES-256-GCM. Event titles are never stored | `src/lib/google/token-crypto.ts` |
 | 🚦 Per-user rate limits on account export and deletion, terms acceptance, the Google routes, the limit and day-shift checks, and the CSV exports. Account export is also capped in the database, and every Google read goes through a per-user and app-wide budget | `src/lib/rate-limit.ts`, `src/lib/google/read-budget.ts` |
@@ -251,8 +254,13 @@ npm run dev                     # http://localhost:3000
    npx supabase link --project-ref <your-project-ref>
    npx supabase db push
    ```
-3. In Supabase Auth, set the Site URL to `http://localhost:3000`, allow the redirects `http://localhost:3000/auth/callback` and `http://localhost:3000/auth/reset`, and enable Email, Google and GitHub. For password reset links that open on any device, set the Reset password email template's link to `{{ .SiteURL }}/auth/reset?token_hash={{ .TokenHash }}&type=recovery` (the default template also works, but only in the browser that asked for the email).
-4. *Optional, Google Calendar:* create a separate Google OAuth client with the redirect `http://localhost:3000/integrations/google/callback`, fill in the `GOOGLE_*` values (`.env.example` has the command for the encryption key), and set `GOOGLE_CALENDAR_ENABLED=true`.
+3. In Supabase Auth, set the Site URL to `http://localhost:3000`, allow the redirects `http://localhost:3000/auth/callback` and `http://localhost:3000/auth/reset`, and enable Email, Google and GitHub. Point two email templates at the confirm page, so the links work on any device and mail scanners can't spend them:
+   - **Reset password:** `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery`
+   - **Confirm signup:** `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`
+
+   The default `{{ .ConfirmationURL }}` links still work, but only in the browser that asked for the email, and a scanner that opens them first uses them up. With custom SMTP, turn off the provider's click tracking, which rewrites these links.
+4. *Optional, bot check:* create a Cloudflare Turnstile widget for your hostname, set `TURNSTILE_SITE_KEY` in `.env.local` (or Cloudflare's test key `1x00000000000000000000AA`), restart, then turn on CAPTCHA in Supabase Auth (Attack Protection) with the widget's secret key. Key first, switch second: with CAPTCHA on and no key, password sign-in, sign-up and reset fail.
+5. *Optional, Google Calendar:* create a separate Google OAuth client with the redirect `http://localhost:3000/integrations/google/callback`, fill in the `GOOGLE_*` values (`.env.example` has the command for the encryption key), and set `GOOGLE_CALENDAR_ENABLED=true`.
 
 **Run what CI runs**
 
