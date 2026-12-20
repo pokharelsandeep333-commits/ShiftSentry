@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { LoaderCircle } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { NEXT_COOKIE, safeInternalRedirect } from "@/lib/request-origin";
@@ -110,7 +111,10 @@ export function LoginForm({ mode, onModeChange }: { mode: SignInMode; onModeChan
   return <form onSubmit={submit} className="space-y-4" aria-busy={busy}>
     <div><label className="mb-2 block text-sm font-semibold" htmlFor="email">Email</label><Input id="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></div>
     <div>
-      <label className="mb-2 block text-sm font-semibold" htmlFor="password">Password</label>
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <label className="block text-sm font-semibold" htmlFor="password">Password</label>
+        {mode === "signin" && <Link href="/forgot-password" className="-my-3 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] transition-opacity hover:opacity-75 sm:my-0 sm:min-h-0">Forgot password?</Link>}
+      </div>
       <Input id="password" type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} minLength={8} pattern={mode === "signup" ? "(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,}" : undefined} title={mode === "signup" ? "At least 8 characters, including an uppercase letter, a lowercase letter and a number." : undefined} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === "signin" ? "Your password" : "At least 8 characters"} aria-describedby={mode === "signup" ? "password-requirements" : undefined} />
       {/* Always rendered so it can open and close; out of reach while closed. */}
       <div className={cn("mode-reveal", mode === "signup" && "is-open")} inert={mode !== "signup"} aria-hidden={mode !== "signup"}>
