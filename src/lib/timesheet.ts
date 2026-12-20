@@ -355,7 +355,8 @@ export function centsDecimal(cents: number) {
   return `${sign}${Math.floor(absolute / 100)}.${String(absolute % 100).padStart(2, "0")}`;
 }
 
-function hoursDecimal(minutes: number) {
+/** Hours as a plain two-place decimal for a spreadsheet. */
+export function hoursDecimal(minutes: number) {
   return (Math.round((minutes / 60) * 100) / 100).toFixed(2);
 }
 
