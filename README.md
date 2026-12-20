@@ -203,7 +203,8 @@ flowchart LR
 
 | Control | Where |
 |---|---|
-| 🧾 Nonce-based CSP with `'strict-dynamic'`, **no `'unsafe-inline'` for scripts**, no external script, style, image or font hosts | `src/lib/content-security-policy.ts`, `src/proxy.ts` |
+| 🧾 Nonce-based CSP with `'strict-dynamic'`, **no `'unsafe-inline'` for scripts**, no external style, image or font hosts. The one external host is Cloudflare Turnstile (`challenges.cloudflare.com`, script and frame), allowed only while `TURNSTILE_SITE_KEY` is set | `src/lib/content-security-policy.ts`, `src/proxy.ts` |
+| 📨 Emailed reset and sign-up links never spend their one-time token on a GET: `/auth/confirm` waits for a button press, so mail scanners can't use them up | `src/app/auth/confirm/`, `src/lib/email-link.ts` |
 | 🔗 `connect-src` names this project's own Supabase origin, not `*.supabase.co`, so a stolen token can't be posted to another project | same |
 | 🔐 Google tokens encrypted with AES-256-GCM. Event titles are never stored | `src/lib/google/token-crypto.ts` |
 | 🚦 Per-user rate limits on account export and deletion, terms acceptance, the Google routes, the limit and day-shift checks, and the CSV exports. Account export is also capped in the database, and every Google read goes through a per-user and app-wide budget | `src/lib/rate-limit.ts`, `src/lib/google/read-budget.ts` |
