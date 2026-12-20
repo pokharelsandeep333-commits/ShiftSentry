@@ -1,3 +1,5 @@
+import { TURNSTILE_ORIGIN } from "./turnstile";
+
 /**
  * The one Content-Security-Policy, built per request by `src/proxy.ts` and once,
  * without a nonce, by `next.config.ts` for the paths the proxy does not match.
@@ -23,9 +25,18 @@
  * Styles keep `'unsafe-inline'`: `style={{ ... }}` attributes are everywhere and
  * a nonce cannot cover an attribute. Adding a nonce to `style-src` would also
  * switch `'unsafe-inline'` off there, so it is deliberately left out.
+ *
+ * Cloudflare Turnstile (`src/lib/turnstile.ts`) is the one outside host, and
+ * only while a site key is configured (`turnstile: true`). Its challenge is an
+ * iframe from `challenges.cloudflare.com`, so `frame-src` names that origin;
+ * nothing else may be framed but this site. Its script is inserted by the
+ * sign-in form's own nonced code, which `'strict-dynamic'` already trusts; the
+ * host is listed in `script-src` as well for browsers that predate
+ * `'strict-dynamic'` (newer ones ignore host sources next to it). With no site
+ * key the policy is exactly as before.
  */
-export function contentSecurityPolicy({ nonce, supabaseUrl, development }: { nonce?: string; supabaseUrl?: string; development: boolean }): string {
-  const scriptSources = ["'self'", ...(nonce ? [`'nonce-${nonce}'`, "'strict-dynamic'"] : []), ...(development ? ["'unsafe-eval'"] : [])];
+export function contentSecurityPolicy({ nonce, supabaseUrl, development, turnstile = false }: { nonce?: string; supabaseUrl?: string; development: boolean; turnstile?: boolean }): string {
+  const scriptSources = ["'self'", ...(nonce ? [`'nonce-${nonce}'`, "'strict-dynamic'"] : []), ...(turnstile ? [TURNSTILE_ORIGIN] : []), ...(development ? ["'unsafe-eval'"] : [])];
 
   return [
     "default-src 'self'",
@@ -35,6 +46,7 @@ export function contentSecurityPolicy({ nonce, supabaseUrl, development }: { non
     "form-action 'self'",
     `script-src ${scriptSources.join(" ")}`,
     "worker-src 'self'",
+    ...(turnstile ? [`frame-src 'self' ${TURNSTILE_ORIGIN}`] : []),
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",

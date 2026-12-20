@@ -49,3 +49,19 @@ test("nonces are fresh and base64", () => {
   assert.equal(nonces.size, 50);
   for (const nonce of nonces) assert.match(nonce, /^[A-Za-z0-9+/]+=*$/);
 });
+
+test("with no Turnstile key the policy frames nothing from outside and names no extra host", () => {
+  const policy = contentSecurityPolicy({ nonce: "n", supabaseUrl: SUPABASE_URL, development: false });
+  assert.equal(directive(policy, "frame-src"), undefined);
+  assert.doesNotMatch(policy, /cloudflare/);
+});
+
+test("with a Turnstile key it allows Cloudflare's challenge frame and script host, nothing wider", () => {
+  const policy = contentSecurityPolicy({ nonce: "abc123", supabaseUrl: SUPABASE_URL, development: false, turnstile: true });
+  assert.equal(directive(policy, "frame-src"), "frame-src 'self' https://challenges.cloudflare.com");
+  assert.equal(directive(policy, "script-src"), "script-src 'self' 'nonce-abc123' 'strict-dynamic' https://challenges.cloudflare.com");
+  assert.equal(directive(policy, "connect-src"), "connect-src 'self' https://abcdefghijklmnop.supabase.co wss://abcdefghijklmnop.supabase.co");
+  assert.doesNotMatch(policy, /\*/);
+  assert.doesNotMatch(directive(policy, "script-src") ?? "", /'unsafe-inline'/);
+  assert.ok(policy.includes("frame-ancestors 'none'"));
+});

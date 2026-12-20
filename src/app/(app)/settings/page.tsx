@@ -17,6 +17,7 @@ import type { PreviewJob } from "@/lib/dashboard-preview";
 import { ThemeChoice } from "@/components/settings/theme-choice";
 import { PasswordSettings } from "@/components/settings/password-settings";
 import { hasPasswordSignIn } from "@/lib/password";
+import { turnstileSiteKey } from "@/lib/turnstile";
 import { requireUser } from "@/lib/auth";
 import type { BreakPeriod } from "@/lib/break-periods";
 import { isGoogleCalendarEnabled } from "@/lib/google/config";
@@ -107,7 +108,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <AccentChoice />
     </SettingsSection>,
     password: <SettingsSection plain id="password" title="Password" description={hasPassword ? "Change the password you sign in with. Other devices signed in to your account are signed out afterwards." : "How you sign in to ShiftSentry."}>
-      <PasswordSettings email={profile.email} hasPassword={hasPassword} />
+      <PasswordSettings email={profile.email} hasPassword={hasPassword} captchaSiteKey={turnstileSiteKey()} />
     </SettingsSection>,
     account: <SettingsSection plain id="account" title="Account and privacy" description="These tools open on their own page and work even when the workspace is locked.">
       <AccountLinks />
