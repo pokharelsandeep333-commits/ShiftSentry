@@ -15,6 +15,8 @@ import { formatsFor, cardsFor } from "@/lib/display-preferences";
 import { dashboardOptionsFor } from "@/lib/dashboard-options";
 import type { PreviewJob } from "@/lib/dashboard-preview";
 import { ThemeChoice } from "@/components/settings/theme-choice";
+import { PasswordSettings } from "@/components/settings/password-settings";
+import { hasPasswordSignIn } from "@/lib/password";
 import { requireUser } from "@/lib/auth";
 import type { BreakPeriod } from "@/lib/break-periods";
 import { isGoogleCalendarEnabled } from "@/lib/google/config";
@@ -47,6 +49,12 @@ async function loadBreakPeriods(userId: string): Promise<BreakPeriod[] | null> {
   }
 }
 
+/** Read from the verified JWT (local check, no Auth round trip); app_metadata is server-set. */
+async function signsInWithPassword() {
+  const { data, error } = await (await createServerSupabaseClient()).auth.getClaims();
+  return !error && hasPasswordSignIn(data?.claims);
+}
+
 async function loadDashboardJobs(userId: string): Promise<PreviewJob[] | null> {
   const supabase = await createServerSupabaseClient();
   const jobs: PreviewJob[] = [];
@@ -65,7 +73,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const savedMessage = typeof saved === "string" ? SAVED_MESSAGES[saved] : undefined;
   const googleProblem = typeof google === "string" ? GOOGLE_PROBLEMS[google] : undefined;
   const googleOn = isGoogleCalendarEnabled();
-  const [periods, photoVersion, dashboardJobs] = await Promise.all([loadBreakPeriods(profile.id), getProfilePhotoVersion(), loadDashboardJobs(profile.id)]);
+  const [periods, photoVersion, dashboardJobs, hasPassword] = await Promise.all([loadBreakPeriods(profile.id), getProfilePhotoVersion(), loadDashboardJobs(profile.id), signsInWithPassword()]);
   /* Return to the relevant pane after saving or coming back from Google. */
   const initial: SettingsSectionId | null = googleOn && (googleProblem || (typeof saved === "string" && saved.startsWith("google")))
     ? "google-calendar"
@@ -97,6 +105,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     appearance: <SettingsSection plain id="appearance" title="Appearance" description="How ShiftSentry looks on this device. The moon and sun in the header switch light and dark too.">
       <ThemeChoice />
       <AccentChoice />
+    </SettingsSection>,
+    password: <SettingsSection plain id="password" title="Password" description={hasPassword ? "Change the password you sign in with. Other devices signed in to your account are signed out afterwards." : "How you sign in to ShiftSentry."}>
+      <PasswordSettings email={profile.email} hasPassword={hasPassword} />
     </SettingsSection>,
     account: <SettingsSection plain id="account" title="Account and privacy" description="These tools open on their own page and work even when the workspace is locked.">
       <AccountLinks />
