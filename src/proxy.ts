@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import type { Database } from "@/lib/supabase/database.types";
 import { contentSecurityPolicy, createNonce } from "@/lib/content-security-policy";
+import { turnstileSiteKey } from "@/lib/turnstile";
 import { safeInternalRedirect } from "@/lib/request-origin";
 import { acceptancePath } from "@/lib/legal";
 import { cacheSession, readCachedSession } from "@/lib/session-cache";
@@ -12,7 +13,7 @@ export async function proxy(request: NextRequest) {
   // the response so the browser enforces it. `set`, not `append`: a client that
   // sends its own `x-nonce` must not get to choose the value.
   const nonce = createNonce();
-  const csp = contentSecurityPolicy({ nonce, supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, development: process.env.NODE_ENV === "development" });
+  const csp = contentSecurityPolicy({ nonce, supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL, development: process.env.NODE_ENV === "development", turnstile: Boolean(turnstileSiteKey()) });
   request.headers.set("x-nonce", nonce);
   request.headers.set("Content-Security-Policy", csp);
   // Overwrite any caller-supplied value; guards use this only for a safe return path.

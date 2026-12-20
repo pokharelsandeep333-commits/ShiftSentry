@@ -35,7 +35,7 @@ export default async function ResetPasswordPage() {
 
   return <AuthCard icon={KeyRound} title="This reset link has ended" description={state === "signed-in"
     ? "Choosing a new password here only works right after opening a reset link. While you're signed in, you can change it in Settings."
-    : "Reset links work once, for a short time. Ask for a new one and open it on this device."}>
+    : "Reset links work once, for a short time. Ask for a new one."}>
     <div className="grid gap-3">
       {state === "signed-in"
         ? <Link href="/settings#password" className={buttonVariants()}>Change it in Settings</Link>
