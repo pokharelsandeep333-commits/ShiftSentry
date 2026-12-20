@@ -77,6 +77,7 @@
 | 🎛️ | **Dashboard** | Preview and arrange nine Overview cards in Settings. Change desktop widths and card details, filter monthly history by job, and undo the latest edit. A running shift clock stays accessible. |
 | 📋 | **Timesheets** | One pay period day by day, with per-job totals, a weekly-cap check and a CSV download |
 | 📊 | **Earnings report** | The Report tab on **Pay periods**: hours and estimated take-home by month for every active job, with year totals, a CSV download and a print layout |
+| 🔑 | **Password reset** | **Forgot password?** on the sign-in box emails a reset link that opens a page to choose a new password; **Settings → Password** changes it after checking the current one. Passwords go from the browser straight to Supabase Auth, and other devices are signed out afterwards |
 | 🔒 | **Account rights** | Versioned Terms with a 16+ confirmation, a JSON export of everything stored, and confirmed permanent deletion from `/account` |
 | 🛠️ | **Admin area** | Users, audit log, health, integrations, announcements and game moderation. It never shows job names, shift times or note contents |
 | 📱 | **Installable** | Responsive layout with a floating glass tab bar on phones, light and dark modes, eight colour themes, keyboard-accessible controls, and an installable app with an offline page |
@@ -250,7 +251,7 @@ npm run dev                     # http://localhost:3000
    npx supabase link --project-ref <your-project-ref>
    npx supabase db push
    ```
-3. In Supabase Auth, set the Site URL to `http://localhost:3000`, allow the redirect `http://localhost:3000/auth/callback`, and enable Email, Google and GitHub.
+3. In Supabase Auth, set the Site URL to `http://localhost:3000`, allow the redirects `http://localhost:3000/auth/callback` and `http://localhost:3000/auth/reset`, and enable Email, Google and GitHub. For password reset links that open on any device, set the Reset password email template's link to `{{ .SiteURL }}/auth/reset?token_hash={{ .TokenHash }}&type=recovery` (the default template also works, but only in the browser that asked for the email).
 4. *Optional, Google Calendar:* create a separate Google OAuth client with the redirect `http://localhost:3000/integrations/google/callback`, fill in the `GOOGLE_*` values (`.env.example` has the command for the encryption key), and set `GOOGLE_CALENDAR_ENABLED=true`.
 
 **Run what CI runs**
