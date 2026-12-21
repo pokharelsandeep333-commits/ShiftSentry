@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { ACCENT_BOOTSTRAP, ACCENT_CSS, ACCENT_STORAGE_KEY, ACCENTS, captureName, DEFAULT_ACCENT, reviveAccent, SMALL_CAPTURE_SUFFIX, type Accent } from "./accent";
+import { ACCENT_BOOTSTRAP, ACCENT_CSS, ACCENT_STORAGE_KEY, ACCENTS, BRAND_COLOR, captureName, DEFAULT_ACCENT, reviveAccent, SMALL_CAPTURE_SUFFIX, type Accent } from "./accent";
 
 const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 const DEFAULT_SURFACES = { light: { background: "#f7f8fa", card: "#ffffff" }, dark: { background: "#101318", card: "#171b22" } };
@@ -89,10 +89,19 @@ test("Wasp's warning is red-orange, apart from its yellow", () => {
 });
 
 test("the default's values are globals.css's own tokens", () => {
-  const violet = themes.find((accent) => accent.id === DEFAULT_ACCENT)!;
-  assert.match(css, new RegExp(`:root \\{[^}]*--primary: ${violet.light};`));
-  assert.match(css, new RegExp(`\\.dark \\{[^}]*--primary: ${violet.dark};`));
-  assert.match(css, new RegExp(`:root \\{[^}]*--primary-bright: ${violet.bright};`));
+  const theme = themes.find((accent) => accent.id === DEFAULT_ACCENT)!;
+  assert.match(css, new RegExp(`:root \\{[^}]*--primary: ${theme.light};`));
+  assert.match(css, new RegExp(`\\.dark \\{[^}]*--primary: ${theme.dark};`));
+  assert.match(css, new RegExp(`:root \\{[^}]*--primary-bright: ${theme.bright};`));
+});
+
+test("blue is the default: first in the list, the brand colour, and its render filter needs no attribute", () => {
+  const blue: Accent = ACCENTS[0];
+  assert.equal(DEFAULT_ACCENT, "blue");
+  assert.equal(blue.id, DEFAULT_ACCENT);
+  assert.equal(BRAND_COLOR, blue.light);
+  assert.ok(ACCENT_CSS.includes(`:root:not([data-accent]) .hero-art-float img{filter:${blue.renderFilter};}`));
+  assert.ok(!ACCENT_CSS.includes('[data-accent="violet"] .hero-art-float'));
 });
 
 test("only globals.css's theme tokens set --primary, so the chosen theme reaches every page", () => {
@@ -136,11 +145,12 @@ function runBootstrap(stored: string | null) {
 }
 
 test("the pre-paint bootstrap applies only known, non-default themes", () => {
-  assert.equal(runBootstrap(JSON.stringify("blue")), "blue");
+  assert.equal(runBootstrap(JSON.stringify("violet")), "violet");
+  assert.equal(runBootstrap(JSON.stringify("teal")), "teal");
   assert.equal(runBootstrap(JSON.stringify("cream")), "cream");
   assert.equal(runBootstrap(JSON.stringify(DEFAULT_ACCENT)), undefined);
   assert.equal(runBootstrap(null), undefined);
-  assert.equal(runBootstrap("blue"), undefined);
+  assert.equal(runBootstrap("violet"), undefined);
   assert.equal(runBootstrap(JSON.stringify("red")), undefined);
   assert.equal(runBootstrap('"x" onload="alert(1)"'), undefined);
 });

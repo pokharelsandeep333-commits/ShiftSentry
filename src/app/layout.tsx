@@ -63,7 +63,7 @@ export const viewport: Viewport = {
  * encoding are `createLocalPreference`'s, owned by `SidebarToggle`.
  *
  * And it restores the chosen accent colour (`data-accent` on <html>, see
- * `src/lib/accent.ts`), so a picked accent never flashes violet first.
+ * `src/lib/accent.ts`), so a picked accent never flashes blue first.
  *
  * The string is a compile-time constant: the only interpolation is
  * `ACCENT_BOOTSTRAP`, itself built from the constant accent list. This is not

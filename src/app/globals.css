@@ -42,7 +42,7 @@
   --muted: #f2f4f7;
   --muted-foreground: #667085;
   --border: #e4e7ec;
-  --primary: #6d5ce7;
+  --primary: #2563eb;
   --primary-foreground: #ffffff;
   --success: #12b76a;
   --success-ink: #067647;
@@ -56,7 +56,7 @@
   --primary-glow: color-mix(in srgb, var(--primary) 24%, transparent);
   /* A light fill of the accent that carries dark ink, the same in both themes
      (`src/lib/accent.ts`, `bright`). */
-  --primary-bright: #9486ff;
+  --primary-bright: #6b9bff;
   --shadow-color: 229 231 235;
   /* Secondary text pulled toward the ink, for tinted surfaces where plain
      --muted-foreground drops under 4.5:1. Declared here only: it resolves
@@ -95,7 +95,7 @@
   --muted: #202630;
   --muted-foreground: #98a2b3;
   --border: #303846;
-  --primary: #9486ff;
+  --primary: #6b9bff;
   --primary-foreground: #11121a;
   --success: #32d583;
   --success-ink: #63e6a5;
@@ -114,7 +114,7 @@
  * The other colour themes (Settings > Appearance) are not written here: their
  * `<html data-accent>` rules are generated from the list in `src/lib/accent.ts`
  * (`ACCENT_CSS`) and rendered once by `src/app/layout.tsx`. The tokens above
- * are the default, Violet.
+ * are the default, Blue.
  */
 
 /* The colour-theme picker's swatches: each theme's two colours, split on the
@@ -195,9 +195,9 @@ body {
 }
 
 /*
- * The signed-in app's ground: one flat neutral, covering the body's violet
+ * The signed-in app's ground: one flat neutral, covering the body's accent
  * glows (which the sign-in and account pages keep). No grid and no glow: every
- * card is white, and violet is kept for what is selected (Sandeep, 2026-11-01).
+ * card is white, and the accent is kept for what is selected (Sandeep, 2026-11-01).
  */
 .app-canvas { background: var(--background); }
 
@@ -213,7 +213,7 @@ body {
 }
 
 /* App cards: white, one neutral hairline, no shadow (2026-11-01). Elevation
-   is declared once, by the border; violet is kept for what is selected. */
+   is declared once, by the border; the accent is kept for what is selected. */
 .premium-card {
   border-color: var(--border);
   box-shadow: none;
@@ -364,7 +364,7 @@ body {
 }
 
 /*
- * Landing page (/welcome). A pale, pearly lavender ground with the sections
+ * Landing page (/welcome). A pale, pearly, accent-tinted ground with the sections
  * stacked on frosted white glass panels, all built from the app's own tokens
  * so it still reads as the same product:
  *
@@ -372,7 +372,7 @@ body {
  *   in, under a few large, soft washes of --card (white) and --primary.
  * - Panels (`.welcome-panel`) and what sits in them (`.welcome-tile`,
  *   `.welcome-frame`, the `.welcome-ghost` pills) are translucent --card with a
- *   bright 1px edge and a very soft lavender-grey shadow. They deliberately
+ *   bright 1px edge and a very soft tinted-grey shadow. They deliberately
  *   have no backdrop-filter, for the reason `card.tsx` gives: behind them is
  *   only the smooth gradient ground, which a blur cannot change, and every
  *   blur is a compositing layer of its own.
@@ -384,7 +384,7 @@ body {
  *   (`.glass-chip`).
  *
  * Text is --foreground over --muted-foreground, and the accents are the primary
- * violet and the success green. No navy or near-black surfaces. Dark mode is
+ * accent and the success green. No navy or near-black surfaces. Dark mode is
  * the app's .dark tokens: the glass becomes translucent --card, its bright
  * edge a faint --foreground line, and the shadows go neutral.
  *
@@ -404,7 +404,7 @@ body {
  */
 
 .welcome-page {
-  /* Secondary text on the lavender ground reads at 4.5:1 or better only in the
+  /* Secondary text on the tinted ground reads at 4.5:1 or better only in the
      stronger grey the tinted cards already use (#667085 measured 3.7:1 on the
      sign-in page's wash and 4.4:1 on the landing's). */
   --muted-foreground: var(--muted-strong);
@@ -418,7 +418,7 @@ body {
   --w-glass: color-mix(in srgb, var(--card) 58%, transparent);
   --w-glass-tile: color-mix(in srgb, var(--card) 82%, transparent);
   --w-glass-edge: color-mix(in srgb, var(--card) 94%, transparent);
-  /* Lavender-grey: the violet pulled toward the ink. */
+  /* Tinted grey: the accent pulled toward the ink. */
   --w-shade: color-mix(in srgb, var(--primary) 35%, var(--foreground));
   --w-soft: 0 1px 2px color-mix(in srgb, var(--w-shade) 5%, transparent), 0 26px 60px -40px color-mix(in srgb, var(--w-shade) 32%, transparent);
   --w-soft-sm: 0 1px 2px color-mix(in srgb, var(--w-shade) 7%, transparent), 0 12px 28px -20px color-mix(in srgb, var(--w-shade) 28%, transparent);
@@ -549,8 +549,8 @@ body {
   transition-duration: 300ms;
   transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }
-/* The scrolled bar wears the dashboard's weekly-cap card: a violet wash from
-   the left that clears to --card by the middle, and a soft violet glow at the
+/* The scrolled bar wears the dashboard's weekly-cap card: an accent wash from
+   the left that clears to --card by the middle, and a soft accent glow at the
    right. Gradients cannot transition, so the wash sits on a pseudo-element
    that fades in, under the bar's contents. */
 .welcome-nav-bar::before {
@@ -615,7 +615,7 @@ body {
 .welcome-pill:hover .pill-disc svg { transform: translate(2px, -2px); }
 
 /* A solid 2px outline rather than a soft glow: the glow measured about 1.2:1
-   against the lavender ground, too faint to find while tabbing. An outline
+   against the tinted ground, too faint to find while tabbing. An outline
    also leaves the pills' own box-shadows alone. */
 .welcome-pill:focus-visible,
 .welcome-ghost:focus-visible {
@@ -625,12 +625,12 @@ body {
 
 /* The dashboard shot under the hero (`welcome-landing.tsx`). It sits on the
    page's own ground rather than in a panel, so it reads as the hero's product
-   shot. A wide violet halo behind it (a gradient, not a blurred element)
+   shot. A wide accent halo behind it (a gradient, not a blurred element)
    carries the hero's glow down to it, and on scroll the frame tips up from a
    slight backward lean to flat (`.showcase-tilt`, in the scroll-reveal
    block). */
 .welcome-showcase { perspective: 2400px; isolation: isolate; }
-/* The maker's links in the footer: a hairline circle that takes the violet
+/* The maker's links in the footer: a hairline circle that takes the accent
    on hover. */
 .footer-social { border-color: color-mix(in srgb, var(--primary) 16%, var(--border)); }
 .footer-social:hover {
@@ -650,7 +650,7 @@ body {
 }
 
 /* "How it works" (how-it-works.tsx): small illustrations of floating app
-   pieces over a soft violet halo, joined by dashed connectors whose dashes
+   pieces over a soft accent halo, joined by dashed connectors whose dashes
    march slowly toward the next step. The cards sit in the components layer so
    Tailwind's border utilities (dashed, danger) can still restyle one. */
 .hiw-art::before {
@@ -1028,7 +1028,7 @@ html:active-view-transition-type(to-login)::view-transition-group(sign-in-box) {
 
 /* The phone's tab bar: a floating glass capsule, iOS fashion. Neutral glass
    (a thin card-colour wash over a blurred, saturated page), a hairline edge, a
-   lit top inner edge and a soft drop; the lavender glass stays on the
+   lit top inner edge and a soft drop; the tinted glass stays on the
    landing and sign-in. The active tab's lens (.app-tab-slide) is one
    element that slides under the tapped tab the moment it is tapped, tinted
    with the accent. Scrolling down folds it to icons only and narrows it

@@ -6,7 +6,7 @@ import { cn, splitMinutes } from "@/lib/utils";
 import styles from "./dashboard.module.css";
 
 // Text tones mixed toward the ink, as in the header meter and the shift log:
-// the raw amber and coral fills are too pale as text on the violet wash.
+// the raw amber and coral fills are too pale as text on the accent wash.
 export const TONE_TEXT = {
   calm: "text-[var(--foreground)]",
   warning: "text-[var(--warning-ink)]",
