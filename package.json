@@ -45,7 +45,7 @@
     "zod": "4.6.7"
   },
   "overrides": {
-    "mysql2": "^3.24.3",
+    "mysql2": "^3.27.0",
     "@prisma/config": {
       "deepmerge-ts": "8.0.2",
       "effect": "3.22.5"
