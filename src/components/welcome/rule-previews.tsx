@@ -14,7 +14,7 @@ import { EXAMPLE_DAY, EXAMPLE_OVERNIGHT, EXAMPLE_RECEIPT, EXAMPLE_WEEK, spansOve
  *
  * The bento sits inside the section's frosted panel, so its cards are tiles
  * in three tones: white glass (`glass`, the panel's own inner tile), the
- * dashboard weekly-cap card's violet wash (`tint`), and the same wash in the
+ * dashboard weekly-cap card's accent wash (`tint`), and the same wash in the
  * success green (`mint`, for money). Server components throughout. The cards
  * themselves do not fade in; the only motion is a CSS scroll reveal on a few
  * pieces inside the examples (the café shift sliding in, the clash dropping,

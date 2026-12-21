@@ -10,7 +10,8 @@ import { createLocalPreference } from "./local-preference";
  *
  * This list is the only source: `ACCENT_CSS` turns it into the `<html
  * data-accent>` rules, rendered once in `src/app/layout.tsx`, so no stylesheet
- * repeats a value. Violet is the default and lives in globals.css's `:root` /
+ * repeats a value. Blue is the default (Sandeep, 2026-12-21; Violet before that,
+ * still a choice), comes first in the list, and lives in globals.css's `:root` /
  * `.dark` tokens, with no attribute. The rules apply on screen only; print
  * keeps its plain white page.
  *
@@ -23,7 +24,7 @@ import { createLocalPreference } from "./local-preference";
  * `bright` is `--primary-bright`, the same in both modes: a light fill that
  * carries the dark ink, for the landing's example-week "Campus desk" job. The
  * landing's dashboard captures exist once per theme and mode
- * (`dashboard-<size>[-<id>]-<mode>`) and the page shows the matching one.
+ * (`dashboard-<size>-<id>-<mode>`) and the page shows the matching one.
  * `swatch` is the two colours the picker shows.
  *
  * Green and amber are left out: they mean "saved / earned" and "warning".
@@ -32,7 +33,7 @@ import { createLocalPreference } from "./local-preference";
  * its own red-orange `warning` (`--warning` / `--warning-ink`, both modes);
  * the test pins its ink at 4.5:1 on the cards, ground and the badge wash.
  * Stored per device under `shiftsentry:accent` and applied before
- * first paint by the theme bootstrap, so a chosen theme never flashes violet.
+ * first paint by the theme bootstrap, so a chosen theme never flashes blue.
  * It applies on every page, landing and sign-in included (Sandeep's call,
  * 2026-11-22); the landing's 3D render is re-tinted by `renderFilter`.
  */
@@ -81,8 +82,8 @@ export type Accent = {
 };
 
 export const ACCENTS = [
-  { id: "violet", label: "Violet", light: "#6d5ce7", dark: "#9486ff", bright: "#9486ff", swatch: ["#6d5ce7", "#9486ff"] },
   { id: "blue", label: "Blue", light: "#2563eb", dark: "#6b9bff", bright: "#6b9bff", swatch: ["#2563eb", "#6b9bff"], renderFilter: "hue-rotate(-30deg)" },
+  { id: "violet", label: "Violet", light: "#6d5ce7", dark: "#9486ff", bright: "#9486ff", swatch: ["#6d5ce7", "#9486ff"] },
   { id: "teal", label: "Teal", light: "#0f766e", dark: "#2dd4bf", bright: "#2dd4bf", swatch: ["#0f766e", "#2dd4bf"], renderFilter: "hue-rotate(-78deg) saturate(0.9)" },
   { id: "pink", label: "Pink", light: "#be185d", dark: "#f472b6", bright: "#f472b6", swatch: ["#be185d", "#f472b6"], renderFilter: "hue-rotate(72deg)" },
   { id: "graphite", label: "Graphite", light: "#344054", dark: "#d0d5dd", bright: "#98a2b3", swatch: ["#344054", "#d0d5dd"], renderFilter: "saturate(0) brightness(1.03)" },
@@ -110,7 +111,13 @@ export const ACCENTS = [
 
 export type AccentId = (typeof ACCENTS)[number]["id"];
 
-export const DEFAULT_ACCENT: AccentId = "violet";
+export const DEFAULT_ACCENT: AccentId = "blue";
+/**
+ * The brand colour for what is drawn outside the page and so cannot read
+ * `--primary`: the favicon, app icons and share image. The default theme's
+ * light value.
+ */
+export const BRAND_COLOR: string = ACCENTS.find((accent) => accent.id === DEFAULT_ACCENT)!.light;
 export const ACCENT_STORAGE_KEY = "shiftsentry:accent";
 
 const ACCENT_IDS = new Set<string>(ACCENTS.map((accent) => accent.id));
@@ -141,11 +148,13 @@ function surfaceDeclarations(surfaces: ThemeSurfaces) {
  * selectors weigh the same, so the later one wins on `<html class="dark">`),
  * then its theme-independent `--primary-bright`. Then which landing capture
  * shows (`.welcome-shot`, one per theme and mode; the default's rules match
- * only when no theme is set). A compile-time constant built from this list.
+ * only when no theme is set). The default's own `renderFilter` applies when no
+ * theme is set, so the violet render is blue there too. A compile-time constant built from this list.
  */
+const DEFAULT_THEME: Accent = ACCENTS.find((accent) => accent.id === DEFAULT_ACCENT)!;
 const THEMED: readonly Accent[] = ACCENTS.filter((accent) => accent.id !== DEFAULT_ACCENT);
 
-export const ACCENT_CSS = `@media screen{${THEMED.map((accent) => [
+export const ACCENT_CSS = `@media screen{${DEFAULT_THEME.renderFilter ? `:root:not([data-accent]) .hero-art-float img{filter:${DEFAULT_THEME.renderFilter};}` : ""}${THEMED.map((accent) => [
   `:root[data-accent="${accent.id}"]{--primary:${accent.light};${accent.surfaces ? surfaceDeclarations(accent.surfaces.light) : ""}${accent.warning ? warningDeclarations(accent.warning.light) : ""}${accent.lightSoft ? `--primary-soft:${accent.lightSoft};` : ""}${accent.lightWash ? `--accent-wash:${accent.lightWash};--primary-glow:color-mix(in srgb,${accent.lightWash} 35%,transparent);--tint-strength:34%;` : ""}}`,
   `.dark[data-accent="${accent.id}"]{--primary:${accent.dark};${accent.surfaces ? surfaceDeclarations(accent.surfaces.dark) : ""}${accent.warning ? warningDeclarations(accent.warning.dark) : ""}${accent.lightSoft ? "--primary-soft:color-mix(in srgb,var(--primary) 16%,transparent);" : ""}${accent.lightWash ? "--accent-wash:var(--primary);--primary-glow:color-mix(in srgb,var(--primary) 28%,transparent);--tint-strength:initial;" : ""}}`,
   `[data-accent="${accent.id}"]{--primary-bright:${accent.bright};}`,
@@ -162,9 +171,9 @@ ${THEMED.map((accent) => `:root[data-accent="${accent.id}"]:not(.dark) .welcome-
 export const SMALL_CAPTURE_WIDTH = 720;
 export const SMALL_CAPTURE_SUFFIX = `-${SMALL_CAPTURE_WIDTH}`;
 
-/** The landing capture's file stem for a theme and mode: the default has no theme segment. */
+/** The landing capture's file stem for a theme and mode. Every theme is named, so changing the default renames no file. */
 export function captureName(size: "desktop" | "mobile", accent: AccentId, mode: "light" | "dark") {
-  return accent === DEFAULT_ACCENT ? `dashboard-${size}-${mode}` : `dashboard-${size}-${accent}-${mode}`;
+  return `dashboard-${size}-${accent}-${mode}`;
 }
 
 /**

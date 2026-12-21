@@ -24,7 +24,7 @@ export function BrandMark({ className, iconClassName, size = "default", tone = "
   return <span aria-hidden="true" className={cn(
     "grid shrink-0 place-items-center",
     markSizeClasses[size],
-    tone === "inverse" ? "border border-white/20 bg-white/15 text-white shadow-xl shadow-violet-950/15" : "bg-[var(--primary)] text-[var(--primary-foreground)] shadow-lg shadow-[var(--primary-glow)]",
+    tone === "inverse" ? "border border-white/20 bg-white/15 text-white shadow-xl shadow-[var(--primary-glow)]" : "bg-[var(--primary)] text-[var(--primary-foreground)] shadow-lg shadow-[var(--primary-glow)]",
     className,
   )}>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={cn(iconSizeClasses[size], iconClassName)}>

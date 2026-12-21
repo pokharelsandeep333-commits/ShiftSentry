@@ -16,7 +16,7 @@ export function ArticlePage({ title, lede, children, cta = true }: { title: stri
       <p className="mt-4 text-lg leading-8 text-[var(--muted-foreground)]">{lede}</p>
       {children}
       {cta && <p className="mt-12 rounded-2xl bg-[var(--primary-soft)] p-5 leading-7">
-        ShiftSentry is free. Add your jobs and your hour limit, and it does the counting. {/* A deeper violet: the brand violet reads 3.9:1 on this tint. */}<Link href="/login?mode=signup" className={`${legalLink} !text-[color-mix(in_srgb,var(--primary)_78%,var(--foreground))]`}>Get started</Link>
+        ShiftSentry is free. Add your jobs and your hour limit, and it does the counting. {/* A deeper accent: the plain one falls under 4.5:1 on this tint. */}<Link href="/login?mode=signup" className={`${legalLink} !text-[color-mix(in_srgb,var(--primary)_78%,var(--foreground))]`}>Get started</Link>
       </p>}
     </article>
   </PublicPage>;
