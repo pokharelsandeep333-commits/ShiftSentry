@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils";
  * change as the rule.
  *
  * Layout: a fixed nav that turns into a card once the page scrolls
- * (`WelcomeNav`), the hero straight on the page's lavender ground, then the
+ * (`WelcomeNav`), the hero straight on the page's tinted ground, then the
  * dashboard screenshots, also straight on the ground as the hero's product
  * shot (`.welcome-showcase`), then every other section on its own frosted
  * white panel, stacked with small gaps: the example week, how it works, the
@@ -107,7 +107,7 @@ export function WelcomeLanding() {
 
             <div data-sc-parallax="-0.7" className="relative mx-auto w-full max-w-[34rem] lg:col-span-6 lg:max-w-none">
               <div data-sc-tilt="5">
-                <HeroArt src="/welcome/hero-3d.webp" alt="An iridescent lavender glass ribbon loops around a violet bead beside a clear glass sphere, with two small clocks in lilac and mint and an amber bead.">
+                <HeroArt src="/welcome/hero-3d.webp" alt="An iridescent glass ribbon loops around a bead beside a clear glass sphere, with two small clocks and a smaller bead.">
                   <HeroChips />
                 </HeroArt>
               </div>

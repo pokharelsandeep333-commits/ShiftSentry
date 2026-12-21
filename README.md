@@ -38,21 +38,21 @@
 
 <div align="center">
 
-<img src="docs/screenshots/landing.png" alt="ShiftSentry landing page with the headline 'Every job, every shift, under your limit' and an icon after each line, beside lavender 3D glass art with clocks and example-week cards: 16h of 20h, a Saturday shift refused for going 1h over, and $136.40 earned after tax" width="92%" />
+<img src="docs/screenshots/landing.png" alt="ShiftSentry landing page with the headline 'Every job, every shift, under your limit' and an icon after each line, beside pale blue 3D glass art with clocks and example-week cards: 16h of 20h, a Saturday shift refused for going 1h over, and $136.40 earned after tax" width="92%" />
 
 <sub><b>Landing page.</b> Public, with an interactive example week.</sub>
 
 <br /><br />
 
-<img src="public/welcome/dashboard-desktop-light.webp" alt="ShiftSentry dashboard with sample data: 16 of 20 weekly hours at the 80% warning, this week's pay climbing a step with each shift to $136.40 earned, a dashed line up to $169.40 after the planned Friday shift, and the next shift" width="92%" />
+<img src="public/welcome/dashboard-desktop-blue-light.webp" alt="ShiftSentry dashboard with sample data: 16 of 20 weekly hours at the 80% warning, this week's pay climbing a step with each shift to $136.40 earned, a dashed line up to $169.40 after the planned Friday shift, and the next shift" width="92%" />
 
 <sub><b>Overview.</b> The weekly cap at its 80% warning, and this week's pay: solid for what is earned, dashed for what the planned shifts will add.</sub>
 
 <br /><br />
 
-<img src="public/welcome/dashboard-mobile-light.webp" alt="The same ShiftSentry dashboard on a phone, with the weekly cap, this week's pay and a floating glass tab bar at the bottom" width="30%" />
+<img src="public/welcome/dashboard-mobile-blue-light.webp" alt="The same ShiftSentry dashboard on a phone, with the weekly cap, this week's pay and a floating glass tab bar at the bottom" width="30%" />
 &nbsp;&nbsp;&nbsp;
-<img src="docs/screenshots/login.png" alt="ShiftSentry sign-in box with email, Google, and GitHub options, centred on the landing page's lavender background" width="60%" />
+<img src="docs/screenshots/login.png" alt="ShiftSentry sign-in box with email, Google, and GitHub options, centred on the landing page's pale blue background" width="60%" />
 
 <sub><b>Phone layout</b>, with a floating glass tab bar that folds to icons as you scroll, and <b>sign-in</b> (email, Google or GitHub).</sub>
 
@@ -82,7 +82,7 @@
 | 🤖 | **Bot check** | With a Cloudflare Turnstile site key set, password sign-in, sign-up, forgot password and change password carry a Turnstile token that Supabase Auth checks. Mostly invisible; Google and GitHub sign-in are untouched |
 | 🔒 | **Account rights** | Versioned Terms with a 16+ confirmation, a JSON export of everything stored, and confirmed permanent deletion from `/account` |
 | 🛠️ | **Admin area** | Users, audit log, health, integrations, announcements and game moderation. It never shows job names, shift times or note contents |
-| 📱 | **Installable** | Responsive layout with a floating glass tab bar on phones, light and dark modes, eight colour themes, keyboard-accessible controls, and an installable app with an offline page |
+| 📱 | **Installable** | Responsive layout with a floating glass tab bar on phones, light and dark modes, eight colour themes (blue by default), keyboard-accessible controls, and an installable app with an offline page |
 | 🎭 | **Imposter** | A small party word game for friends, with QR-code and link invites, built on Supabase Realtime |
 
 In **Settings → Break periods**, enter inclusive local dates and a cap across all jobs. A workweek uses the break cap when its first day falls in that range. For a Monday-start week and a break from Wednesday, December 16 through Monday, January 4, the week starting December 14 uses the default cap and the week starting January 4 uses the break cap. Individual job caps still apply. If editing or deleting a break would leave any weeks over their new cap, Settings lists the affected weeks and asks for confirmation. Existing shifts stay on the schedule.

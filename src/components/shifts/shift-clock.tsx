@@ -116,7 +116,7 @@ function IdleClock({ jobs, initialJobId, onJobChange }: { jobs: ClockJob[]; init
       {chosen
         ? <SubmitButton label="Start shift" pendingLabel="Starting…" size="lg" className="col-start-2 row-start-1 rounded-full sm:shrink-0" />
         // Without a job the button is plainly off (outlined, no fill) rather
-        // than a faded violet that reads as broken, and the hint says why.
+        // than a faded accent that reads as broken, and the hint says why.
         : <Button type="button" size="lg" disabled aria-describedby={hintId} className="col-start-2 row-start-1 rounded-full border border-dashed border-[color-mix(in_srgb,var(--muted-foreground)_45%,transparent)] bg-transparent text-[var(--muted-foreground)] shadow-none disabled:opacity-100 sm:shrink-0">Start shift</Button>}
     </form>
     {!chosen && <p id={hintId} className="mt-2 text-xs text-[var(--muted-foreground)] sm:text-right">Pick a job to start</p>}

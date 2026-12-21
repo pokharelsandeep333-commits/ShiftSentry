@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
  *
  * Native radios, so arrows move the choice and the group is one tab stop. Each
  * swatch shows the theme's two colours (`.accent-swatch`). The server
- * render shows Violet until hydration reads the stored choice, as the theme
+ * render shows Blue until hydration reads the stored choice, as the theme
  * choice does.
  */
 export function AccentChoice() {

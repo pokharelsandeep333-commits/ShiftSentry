@@ -35,7 +35,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
-import { ACCENTS, captureName, SMALL_CAPTURE_SUFFIX, SMALL_CAPTURE_WIDTH } from "../src/lib/accent.ts";
+import { ACCENTS, captureName, DEFAULT_ACCENT, SMALL_CAPTURE_SUFFIX, SMALL_CAPTURE_WIDTH } from "../src/lib/accent.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_DIR = join(ROOT, "public", "welcome");
@@ -145,7 +145,7 @@ async function capture(cdp, metrics, accent, mode) {
     await cdp.send("Runtime.evaluate", { expression: "document.fonts.ready.then(() => true)", awaitPromise: true });
     await sleep(SETTLE_MS);
     const { result } = await cdp.send("Runtime.evaluate", {
-      expression: `JSON.stringify({ accent: document.documentElement.dataset.accent ?? "violet", dark: document.documentElement.classList.contains("dark") })`,
+      expression: `JSON.stringify({ accent: document.documentElement.dataset.accent ?? ${JSON.stringify(DEFAULT_ACCENT)}, dark: document.documentElement.classList.contains("dark") })`,
       returnByValue: true,
     });
     const state = JSON.parse(result.value);

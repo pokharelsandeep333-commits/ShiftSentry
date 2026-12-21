@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/
 
 /**
  * The plain card that `/forgot-password` and `/reset-password` sit on, in the
- * same look as `/account-disabled`. Deliberately not the lavender glass, which
+ * same look as `/account-disabled`. Deliberately not the tinted glass, which
  * belongs to the landing and `/login` alone.
  */
 export function AuthCard({ icon: Icon, title, description, children }: { icon: LucideIcon; title: string; description: ReactNode; children: ReactNode }) {

@@ -5,7 +5,7 @@ import { preload } from "react-dom";
 import styles from "./hero-art.module.css";
 
 /**
- * The hero render and the chips that label it. The disc shows a lavender
+ * The hero render and the chips that label it. The disc shows an accent
  * gradient immediately. The render and chip entrances wait for the image,
  * which also triggers the placeholder fade.
  *
