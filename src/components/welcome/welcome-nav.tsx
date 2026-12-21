@@ -67,8 +67,8 @@ export function WelcomeNav({ base = "" }: { base?: "" | "/" }) {
         </nav>
         <div className="flex items-center gap-1.5 justify-self-end sm:gap-2">
           <ThemeSwitch />
-          {/* Plain --border vanishes on the lavender ground while the bar is transparent, so the outline
-              takes a little violet. */}
+          {/* Plain --border vanishes on the tinted ground while the bar is transparent, so the outline
+              takes a little accent. */}
           <SignInLink href="/login" prefetch className={`${navButton} border border-[color-mix(in_srgb,var(--primary)_22%,var(--border))] bg-transparent hover:bg-[var(--primary-soft)]`}>Sign in</SignInLink>
           <SignInLink href="/login?mode=signup" prefetch className={`${navButton} bg-[var(--primary)] text-[var(--primary-foreground)] hover:bg-[color-mix(in_srgb,var(--primary)_88%,var(--foreground))]`}>Get started</SignInLink>
         </div>

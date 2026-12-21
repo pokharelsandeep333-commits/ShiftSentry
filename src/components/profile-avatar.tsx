@@ -6,7 +6,7 @@ import { photoSrc } from "@/lib/profile-photo-src";
 import { cn } from "@/lib/utils";
 
 /**
- * The viewer's photo, or their initials on the lavender circle when there is
+ * The viewer's photo, or their initials on the tinted circle when there is
  * none (or it fails to load). Purely visual: the control around it carries the
  * accessible name. `src` overrides the stored photo, for a preview mid-upload.
  */

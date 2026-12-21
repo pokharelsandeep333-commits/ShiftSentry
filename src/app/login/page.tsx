@@ -8,7 +8,7 @@ import { publicMetadata } from "@/lib/public-metadata";
 import { turnstileSiteKey } from "@/lib/turnstile";
 
 /**
- * Sign in: one box in the middle of the landing page's lavender ground, on the
+ * Sign in: one box in the middle of the landing page's tinted ground, on the
  * landing's glass disc, with its example-week chips floating around it on
  * large screens. No second sales pitch -- the front page already makes it --
  * and a way back home at the top.

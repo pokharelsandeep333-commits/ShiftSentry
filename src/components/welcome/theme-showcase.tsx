@@ -82,7 +82,7 @@ function PhoneShot({ accent, alt }: { accent: AccentId; alt: string }) {
 export function ThemeShowcase({ alt, phoneAlt }: { alt: string; phoneAlt: string }) {
   const trackRef = useRef<HTMLDivElement>(null);
   // Until the visitor moves the strip, the current slide is their saved theme
-  // (Violet on the server render, as everywhere else).
+  // (Blue on the server render, as everywhere else).
   const saved = useSyncExternalStore(accentPreference.subscribe, accentPreference.read, accentPreference.serverSnapshot);
   const savedIndex = Math.max(0, ACCENTS.findIndex((accent) => accent.id === saved));
   const [moved, setMoved] = useState<number | null>(null);
