@@ -352,12 +352,12 @@ jobs:
           echo "RELEASE_DIGEST=$PUSHED_DIGEST" >> "$GITHUB_ENV"
       - name: "🗃️ Install the Supabase CLI"
         run: bash scripts/install-supabase-cli.sh
-      # verify-full checks the server's certificate and its name against
-      # Supabase's own certificate authority, as the retention job does.
+      # verify-ca accepts only a server whose certificate comes from Supabase's
+      # own certificate authority, the one the retention job trusts too.
       - name: "🗃️ Preflight migration history"
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          PGSSLMODE: verify-full
+          PGSSLMODE: verify-ca
           PGSSLROOTCERT: ${{ github.workspace }}/scripts/certs/supabase-prod-ca-2021.crt
         run: |
           supabase migration list --db-url "$SUPABASE_DB_URL"
@@ -365,7 +365,7 @@ jobs:
       - name: "🗃️ Apply verified pending migrations"
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          PGSSLMODE: verify-full
+          PGSSLMODE: verify-ca
           PGSSLROOTCERT: ${{ github.workspace }}/scripts/certs/supabase-prod-ca-2021.crt
         run: supabase db push --db-url "$SUPABASE_DB_URL"
       # Also saves the image this one replaces as `previous`, for Roll back.

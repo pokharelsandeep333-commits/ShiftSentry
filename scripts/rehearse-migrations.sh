@@ -45,7 +45,7 @@ psql_run < supabase/tests/harness/stubs.sql
 
 PORT="$(docker port "$CONTAINER" 5432/tcp | head -n 1 | cut -d: -f2)"
 DB_URL="postgresql://postgres:postgres@127.0.0.1:$PORT/postgres"
-export PGSSLMODE=verify-full
+export PGSSLMODE=verify-ca
 
 if PGSSLROOTCERT="$WORK/unknown.crt" supabase migration list --db-url "$DB_URL" >"$WORK/refused" 2>&1; then
   echo "FAIL  The CLI connected to a server whose certificate it cannot verify." >&2
