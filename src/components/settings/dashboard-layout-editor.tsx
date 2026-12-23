@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { CalendarClock, CalendarRange, ChartColumn, ChartLine, EyeOff, Gauge, GripVertical, History, Plus, Timer, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
 import { CARDS, dashboardRows, hideCard, placeCard, stepCard, type CardId } from "@/lib/display-preferences";
-import type { CardWidths } from "@/lib/dashboard-options";
+import type { CardWidths, DashboardDesign } from "@/lib/dashboard-options";
+import { DashboardGrid as ClassicGrid } from "@/components/dashboard/classic/dashboard-grid";
 import { DashboardGrid } from "@/components/dashboard/dashboard-grid";
 import { cn } from "@/lib/utils";
 import styles from "./dashboard-layout-editor.module.css";
@@ -58,11 +59,12 @@ function inside(rect: DOMRect, x: number, y: number) {
 }
 
 /** A live Overview layout. Pointer and keyboard moves stay local until drop. */
-export function DashboardLayoutEditor({ value, onChange, content, toolbar, widths, view }: {
+export function DashboardLayoutEditor({ value, onChange, content, toolbar, design, widths, view }: {
   value: CardId[];
   onChange: (cards: CardId[], notice: string) => void;
   content: Record<CardId, ReactNode>;
   toolbar: RefObject<HTMLDivElement | null>;
+  design: DashboardDesign;
   widths?: CardWidths;
   view: "phone" | "desktop";
 }) {
@@ -73,7 +75,8 @@ export function DashboardLayoutEditor({ value, onChange, content, toolbar, width
   const [liveNotice, setLiveNotice] = useState("");
   const shown = draft ?? value;
   const hidden = CARDS.filter((id) => !shown.includes(id));
-  const rows = dashboardRows(shown, true, true, false, widths);
+  const rows = dashboardRows(shown, true, true, false, widths, design);
+  const Grid = design === "classic" ? ClassicGrid : DashboardGrid;
 
   const root = useRef<HTMLDivElement>(null);
   const floating = useRef<HTMLDivElement>(null);
@@ -498,7 +501,7 @@ export function DashboardLayoutEditor({ value, onChange, content, toolbar, width
       </div>
       <div className={styles.viewport} data-view={view} role="group" aria-label={view === "phone" ? "Phone overview preview" : "Desktop overview preview"}>
         <div ref={board} className={styles.previewPage}>
-          <DashboardGrid rows={rows} widths={widths} preview={view}
+          <Grid rows={rows} widths={widths} preview={view}
             content={Object.fromEntries(CARDS.map((id) => [id, tile(id)])) as Record<CardId, ReactNode>} />
         </div>
       </div>

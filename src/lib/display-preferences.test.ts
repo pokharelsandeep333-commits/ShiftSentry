@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CARDS, DEFAULT_FORMATS, cardsFor, dashboardRows, displayFor, formatsFor, hideCard, moveCard, placeCard, stepCard, type CardId } from "./display-preferences";
 import { parseDurationToMinutes } from "../components/shifts/time-parsing";
-import { dashboardOptionsFor, dashboardOptionsSchema, missingDashboardOptionsColumn } from "./dashboard-options";
+import { dashboardOptionsFor, dashboardOptionsSchema, layoutWidths, missingDashboardOptionsColumn } from "./dashboard-options";
 import { dashboardPreviewData } from "./dashboard-preview";
 
 test("defaults preserve the original dashboard and formats", () => {
@@ -11,7 +11,25 @@ test("defaults preserve the original dashboard and formats", () => {
   assert.equal(display.dayLabel("2026-12-18"), "Dec 18, 2026");
   assert.equal(display.formatMinutes(270), "4h 30m");
   assert.equal(display.stamp("2026-12-18T18:00Z", "America/Chicago", "h:mm a"), "12:00 PM");
-  assert.deepEqual(dashboardRows(cardsFor(), true, true, false), [["cap"], ["climb", "next", "payday"], ["earnings", "history"], ["periods"], ["recent"], ["clock"]]);
+  assert.deepEqual(dashboardRows(cardsFor(), true, true, false), [["cap", "climb"], ["next", "payday"], ["earnings", "history"], ["periods"], ["recent"], ["clock"]]);
+});
+
+test("the classic design keeps its own rows and gives every card one place", () => {
+  assert.deepEqual(dashboardRows(cardsFor(), true, true, false, {}, "classic"),
+    [["cap"], ["climb", "next", "payday"], ["earnings", "history"], ["periods"], ["recent"], ["clock"]]);
+  assert.deepEqual(dashboardRows(cardsFor(), true, true, false, {}, "bold"), dashboardRows(cardsFor(), true, true, false));
+  assert.deepEqual(dashboardRows(["climb", "payday", "next"], true, true, false, {}, "classic"), [["climb", "payday"], ["next"]]);
+  for (let mask = 1; mask < 2 ** CARDS.length; mask++) {
+    const cards: CardId[] = CARDS.filter((_, i) => mask & (1 << i));
+    assert.deepEqual(dashboardRows(cards, true, true, false, {}, "classic").flat(), cards);
+  }
+});
+
+test("a compact cap card takes a full row only in the default design", () => {
+  assert.deepEqual(layoutWidths({ capDetail: "compact", widths: { next: "pair" } }), { next: "pair", cap: "full" });
+  assert.deepEqual(layoutWidths({ capDetail: "compact", widths: { cap: "pair" } }), { cap: "pair" });
+  assert.equal(layoutWidths({ capDetail: "standard" }), undefined);
+  assert.equal(layoutWidths({ capDetail: "compact", design: "classic" }), undefined);
 });
 
 test("numeric formats use local dates and 24-hour time without changing date keys", () => {
@@ -81,10 +99,11 @@ test("manual widths override legacy pairs and retain reading order when a card i
 });
 
 test("dashboard preferences accept only known controls and restore legacy defaults", () => {
-  const options = { widths: { next: "pair" }, nextCount: 3, earningsDefault: "payPeriod" };
+  const options = { design: "classic", widths: { next: "pair" }, nextCount: 3, earningsDefault: "payPeriod" };
   assert.deepEqual(dashboardOptionsFor(options), options);
+  assert.deepEqual(dashboardOptionsFor({ design: "bold" }), { design: "bold" });
   assert.deepEqual(dashboardOptionsFor(undefined), {});
-  for (const value of [{ capDetail: "short" }, { widths: { unknown: "full" } }, { recentCount: 11 }, { historyJobs: ["other"] }]) {
+  for (const value of [{ design: "new" }, { capDetail: "short" }, { widths: { unknown: "full" } }, { recentCount: 11 }, { historyJobs: ["other"] }]) {
     assert.equal(dashboardOptionsSchema.safeParse(value).success, false);
   }
 });
