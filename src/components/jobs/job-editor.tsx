@@ -15,6 +15,7 @@ import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { formatCents } from "@/lib/earnings";
 import { jobFormValues } from "@/lib/form-values";
 import type { JobPayColumns } from "@/lib/pay-period";
+import type { JobClaim } from "@/lib/shift-match";
 
 const linkClass = "font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]";
 
@@ -51,9 +52,9 @@ export type EditorJob = JobPayColumns & {
  *
  * The page (`/jobs/[id]`) loads the data; this only draws it.
  * `googleCalendars` is null when Google is off or not connected, and an empty
- * list when connected but unreachable.
+ * list when connected but unreachable. `otherJobs` are the other active jobs.
  */
-export function JobEditor({ archivedOn, job, googleOn, googleCalendars, today, savedMessage }: { archivedOn: string | null; job: EditorJob; googleOn: boolean; googleCalendars: { id: string; summary: string; primary: boolean }[] | null; today: string; savedMessage?: string }) {
+export function JobEditor({ archivedOn, job, googleOn, googleCalendars, otherJobs, today, savedMessage }: { archivedOn: string | null; job: EditorJob; googleOn: boolean; googleCalendars: { id: string; summary: string; primary: boolean }[] | null; otherJobs: JobClaim[]; today: string; savedMessage?: string }) {
   const shifts = job.shifts[0]?.count ?? 0;
   const deductionTotal = job.job_deductions.reduce((total, deduction) => total + deduction.rate_basis_points, 0);
 
@@ -116,7 +117,7 @@ export function JobEditor({ archivedOn, job, googleOn, googleCalendars, today, s
       </SettingsSection>
 
       {googleOn && <SettingsSection id="google-calendar" title="Google Calendar" description="Which of your calendar events are this job's shifts, and whether they become shifts on their own.">
-        {googleCalendars ? <JobGoogleForm jobId={job.id} jobName={job.name} keyword={job.google_keyword} googleColor={job.google_color} calendarId={job.google_calendar_id} wholeCalendar={job.google_whole_calendar} sync={job.google_sync} calendars={googleCalendars} />
+        {googleCalendars ? <JobGoogleForm jobId={job.id} jobName={job.name} keyword={job.google_keyword} googleColor={job.google_color} calendarId={job.google_calendar_id} wholeCalendar={job.google_whole_calendar} sync={job.google_sync} calendars={googleCalendars} otherJobs={otherJobs} />
           : <p className="text-sm leading-6 text-[var(--muted-foreground)]">Connect Google Calendar in <Link href="/settings#google-calendar" className={linkClass}>Settings</Link> first. Then you can have this job&apos;s events added as shifts automatically.</p>}
       </SettingsSection>}
 

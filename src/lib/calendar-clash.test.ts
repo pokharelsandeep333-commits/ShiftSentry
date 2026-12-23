@@ -81,3 +81,10 @@ test("an event's Google colour id is kept only when it is one of Google's eleven
   assert.equal(normalizeGoogleEvent({ ...base, colorId: "10" }, "primary", "America/Chicago")?.colorId, 10);
   for (const colorId of [undefined, "", "0", "12", "abc", "1.5"]) assert.equal(normalizeGoogleEvent({ ...base, colorId }, "primary", "America/Chicago")?.colorId, null, String(colorId));
 });
+
+test("marks an invite the viewer has not accepted, by their own answer on their own calendar", () => {
+  const read = (responseStatus: string | undefined, calendarId = "primary", self = true) => normalizeGoogleEvent({ id: "i", attendees: [{ responseStatus: "needsAction" }, { self, responseStatus }], start: { dateTime: "2026-09-28T14:00:00Z" }, end: { dateTime: "2026-09-28T15:00:00Z" } }, calendarId, tz)?.unaccepted;
+  assert.deepEqual([read("needsAction"), read("tentative"), read("accepted"), read("declined"), read(undefined)], [true, true, undefined, undefined, undefined]);
+  assert.equal(read("needsAction", "work"), undefined, "on a shared calendar that answer is the calendar's, not the viewer's");
+  assert.equal(read("needsAction", "primary", false), undefined, "someone else's answer");
+});

@@ -53,8 +53,9 @@ export async function loadCalendarBase(profile: { id: string }, range: CalendarR
 
 /**
  * The range's Google events through `withCalendarAccess`: fetched live, held
- * only in this response and the open page, never stored. Up to 250 per
- * calendar, because a month view can hold far more than the clash check's 50.
+ * only in this response and the open page, never stored. A month view can hold
+ * far more than the clash check's 50 per calendar, so it asks for up to 1,000 at
+ * once and reads on when Google says there are more.
  * The calendar list only supplies colours and the rail's legend, so losing it
  * must not lose the events. Declined events are dropped here, since nothing
  * draws them.
@@ -69,7 +70,7 @@ export async function loadCalendarGoogle(profile: { id: string; time_zone: strin
   try {
     if (!isGoogleCalendarEnabled()) return none("off");
     const access = await withCalendarAccess(profile.id, async (token, calendarIds) => {
-      const [events, calendars] = await Promise.all([listEvents(token, calendarIds, { timeMin: range.timeMin, timeMax: range.timeMax }, profile.time_zone, 250), listCalendars(token).catch(() => [])]);
+      const [events, calendars] = await Promise.all([listEvents(token, calendarIds, { timeMin: range.timeMin, timeMax: range.timeMax }, profile.time_zone, { pageSize: 1_000, morePages: 5 }), listCalendars(token).catch(() => [])]);
       const selected = new Set(calendarIds);
       const shown = calendars.filter((calendar) => selected.has(calendar.id) || (calendar.primary && selected.has("primary"))).map((calendar) => ({ id: calendar.id, name: calendar.summary, color: calendar.color }));
       return { events: events.filter((event) => !event.declined), colors: Object.fromEntries(calendarColorMap(calendars)), calendars: shown };

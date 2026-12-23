@@ -48,3 +48,11 @@ export function decryptToken(ciphertext: string, userId: string, key: Buffer): s
     throw new TokenDecryptError();
   }
 }
+
+type StoredTokens = { refresh_token_ciphertext: string; access_token_ciphertext: string | null; access_token_expires_at: string | null };
+
+/** The token a call to Google starts from: the access token while it has a minute left, otherwise the refresh token that gets a new one. */
+export function readStoredToken(row: StoredTokens, userId: string, key: Buffer, now = Date.now()): { kind: "access" | "refresh"; token: string } {
+  if (row.access_token_ciphertext && row.access_token_expires_at && Date.parse(row.access_token_expires_at) - now > 60_000) return { kind: "access", token: decryptToken(row.access_token_ciphertext, userId, key) };
+  return { kind: "refresh", token: decryptToken(row.refresh_token_ciphertext, userId, key) };
+}

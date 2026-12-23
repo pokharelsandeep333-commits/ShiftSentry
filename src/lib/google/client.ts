@@ -56,10 +56,10 @@ export async function revokeToken(token: string) {
   }
 }
 
-async function calendarGet<T>(accessToken: string, path: string, params: Record<string, string>, budget?: SyncBudget) {
+async function calendarGet<T>(accessToken: string, path: string, params: Record<string, string>, signal: AbortSignal = AbortSignal.timeout(TIMEOUT_MS)) {
   const url = new URL(`${CALENDAR_API}${path}`);
   url.search = new URLSearchParams(params).toString();
-  const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` }, signal: budget?.requestSignal() ?? AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
+  const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` }, signal, cache: "no-store" });
   // A refused access token is not a revoked grant: clock skew or an early
   // expiry does this too. The refresh that follows decides whether to reconnect.
   if (response.status === 401) throw new GoogleAuthError("expired");
@@ -75,19 +75,43 @@ export async function listCalendars(accessToken: string): Promise<GoogleCalendar
   return (body.items ?? []).map((item) => ({ id: item.id, summary: item.summaryOverride ?? item.summary ?? item.id, color: /^#[0-9a-f]{6}$/i.test(item.backgroundColor ?? "") ? item.backgroundColor! : "#9486ff", primary: item.primary === true }));
 }
 
-export async function listEvents(accessToken: string, calendarIds: string[], range: { timeMin: string; timeMax: string }, timeZone: string, maxResults = 50): Promise<CalendarEvent[]> {
-  const pages = await settleWithConcurrency(readableCalendarIds(calendarIds), GOOGLE_READ_LIMITS.concurrency, async (calendarId) => {
-    const body = await calendarGet<{ items?: GoogleEventResource[] }>(accessToken, `/calendars/${encodeURIComponent(calendarId)}/events`, {
-      timeMin: range.timeMin,
-      timeMax: range.timeMax,
-      singleEvents: "true",
-      orderBy: "startTime",
-      maxResults: String(maxResults),
-      fields: "items(id,recurringEventId,colorId,status,summary,transparency,start,end,attendees(self,responseStatus))",
-    });
-    return (body.items ?? []).map((item) => normalizeGoogleEvent(item, calendarId, timeZone)).filter((event): event is CalendarEvent => event !== null);
+const EVENT_FIELDS = "id,recurringEventId,colorId,status,summary,transparency,start,end,attendees(self,responseStatus)";
+type EventPage = { items?: GoogleEventResource[]; nextPageToken?: string };
+
+function readEventPage(accessToken: string, calendarId: string, range: { timeMin: string; timeMax: string }, pageSize: number, pageToken?: string, signal?: AbortSignal) {
+  return calendarGet<EventPage>(accessToken, `/calendars/${encodeURIComponent(calendarId)}/events`, {
+    timeMin: range.timeMin,
+    timeMax: range.timeMax,
+    singleEvents: "true",
+    orderBy: "startTime",
+    maxResults: String(pageSize),
+    fields: `items(${EVENT_FIELDS}),nextPageToken`,
+    ...(pageToken ? { pageToken } : {}),
+  }, signal);
+}
+
+const readableEvents = (page: EventPage, calendarId: string, timeZone: string) => (page.items ?? []).map((item) => normalizeGoogleEvent(item, calendarId, timeZone)).filter((event): event is CalendarEvent => event !== null);
+
+/**
+ * Events to show. One page per calendar answers nearly every call; `morePages`
+ * lets the whole call read that many further ones, so a full month does not
+ * lose its last days. A further page that fails keeps the ones before it.
+ */
+export async function listEvents(accessToken: string, calendarIds: string[], range: { timeMin: string; timeMax: string }, timeZone: string, { pageSize = 50, morePages = 0 } = {}): Promise<CalendarEvent[]> {
+  let left = morePages;
+  const calendars = await settleWithConcurrency(readableCalendarIds(calendarIds), GOOGLE_READ_LIMITS.concurrency, async (calendarId) => {
+    let page = await readEventPage(accessToken, calendarId, range, pageSize);
+    const events = readableEvents(page, calendarId, timeZone);
+    while (page.nextPageToken && left > 0) {
+      left -= 1;
+      const next = await readEventPage(accessToken, calendarId, range, pageSize, page.nextPageToken).catch(() => null);
+      if (!next) break;
+      page = next;
+      events.push(...readableEvents(page, calendarId, timeZone));
+    }
+    return events;
   });
-  return mergeCalendarResults(pages, (reason) => reason instanceof GoogleAuthError);
+  return mergeCalendarResults(calendars, (reason) => reason instanceof GoogleAuthError);
 }
 
 /** Calendar id → colour, with Google's "primary" alias pointing at the primary calendar's colour. */
@@ -99,64 +123,49 @@ export function calendarColorMap(calendars: GoogleCalendarListEntry[]) {
 }
 
 /**
- * Events for a sync run: every page (at most 10 of 250 per calendar), and which
- * calendars failed. The sync deletes shifts whose events are gone, so a
- * calendar that failed or was cut short must be reported rather than silently
- * returning fewer events. An auth failure still fails the whole call.
+ * What one sync run knows of Google. `failedCalendarIds` were not read to the
+ * end. Their events here are real, but one that is missing may just be unread;
+ * `readUntil` says up to which start time a calendar was read, if at all.
  */
-export async function listEventsForSync(accessToken: string, calendarIds: string[], range: { timeMin: string; timeMax: string }, timeZone: string, budget = new SyncBudget()): Promise<{ events: CalendarEvent[]; failedCalendarIds: string[] }> {
-  const ids = budget.calendarIds(calendarIds);
-  const readCalendar = async (calendarId: string) => {
-    const events: CalendarEvent[] = [];
-    let pageToken: string | undefined;
-    for (let page = 0; page < 10; page += 1) {
-      const body = await calendarGet<{ items?: GoogleEventResource[]; nextPageToken?: string }>(accessToken, `/calendars/${encodeURIComponent(calendarId)}/events`, {
-        timeMin: range.timeMin,
-        timeMax: range.timeMax,
-        singleEvents: "true",
-        orderBy: "startTime",
-        maxResults: "250",
-        fields: "items(id,recurringEventId,colorId,status,summary,transparency,start,end,attendees(self,responseStatus)),nextPageToken",
-        ...(pageToken ? { pageToken } : {}),
-      }, budget);
-      budget.recordEvents(body.items?.length ?? 0);
-      for (const item of body.items ?? []) {
-        const event = normalizeGoogleEvent(item, calendarId, timeZone);
-        if (event) events.push(event);
-      }
-      if (!body.nextPageToken) return events;
-      pageToken = body.nextPageToken;
+export type SyncSnapshot = { events: CalendarEvent[]; failedCalendarIds: string[]; readUntil: Record<string, string> };
+
+/**
+ * Events for a sync run, soonest first, the calendars taking turns page by page
+ * so a very full one cannot keep the others from being read. Every copy of an
+ * invite that sits on several calendars is kept: which one counts depends on
+ * the jobs. An auth failure, or no calendar answering at all, fails the call.
+ */
+export async function listEventsForSync(accessToken: string, calendarIds: string[], range: { timeMin: string; timeMax: string }, timeZone: string, budget = new SyncBudget()): Promise<SyncSnapshot> {
+  const calendars = [...new Set(calendarIds)].map((id) => ({ id, events: [] as CalendarEvent[], state: "open" as "open" | "read" | "failed", pageToken: undefined as string | undefined, answered: false }));
+  // Small enough that every calendar's first page fits in the event limit.
+  const pageSize = Math.max(100, Math.min(250, Math.floor(SYNC_LIMITS.events / Math.max(1, calendars.length))));
+  let failure: unknown = null;
+  for (;;) {
+    const open = calendars.filter((calendar) => calendar.state === "open");
+    if (open.length === 0 || !budget.canReadPage()) break;
+    const pages = await settleWithConcurrency(open, SYNC_LIMITS.concurrency, async (calendar) => {
+      const page = await readEventPage(accessToken, calendar.id, range, pageSize, calendar.pageToken, budget.pageSignal());
+      budget.recordEvents(page.items?.length ?? 0);
+      calendar.events.push(...readableEvents(page, calendar.id, timeZone));
+      calendar.answered = true;
+      calendar.pageToken = page.nextPageToken;
+      if (!page.nextPageToken) calendar.state = "read";
+    });
+    for (const [index, page] of pages.entries()) {
+      if (page.status === "fulfilled" || page.reason instanceof SyncBudgetExceeded) continue;
+      if (page.reason instanceof GoogleAuthError) throw page.reason;
+      open[index].state = "failed";
+      failure ??= page.reason;
     }
-    throw new Error("Calendar has more events than one sync reads");
+  }
+  if (calendars.length > 0 && !calendars.some((calendar) => calendar.answered)) throw failure ?? new SyncBudgetExceeded();
+
+  const unfinished = calendars.filter((calendar) => calendar.state !== "read");
+  return {
+    events: calendars.flatMap((calendar) => calendar.events),
+    failedCalendarIds: unfinished.map((calendar) => calendar.id),
+    readUntil: Object.fromEntries(unfinished.flatMap((calendar) => { const last = calendar.events.at(-1); return last ? [[calendar.id, last.startsAt]] : []; })),
   };
-  const results: PromiseSettledResult<CalendarEvent[]>[] = new Array(ids.length);
-  let next = 0;
-  await Promise.all(Array.from({ length: Math.min(SYNC_LIMITS.concurrency, ids.length) }, async () => {
-    while (next < ids.length) {
-      const index = next++;
-      try {
-        budget.check();
-        results[index] = { status: "fulfilled", value: await readCalendar(ids[index]) };
-      } catch (reason) {
-        results[index] = { status: "rejected", reason };
-      }
-    }
-  }));
-
-  // Exhaustion invalidates the whole snapshot. No partial result may be used
-  // to conclude an absent event was deleted or to apply a partial sync plan.
-  const exhausted = results.find((result): result is PromiseRejectedResult => result.status === "rejected" && result.reason instanceof SyncBudgetExceeded);
-  if (exhausted) throw exhausted.reason;
-  budget.check();
-
-  const auth = results.find((result): result is PromiseRejectedResult => result.status === "rejected" && result.reason instanceof GoogleAuthError);
-  if (auth) throw auth.reason;
-  const failedCalendarIds = ids.filter((_, index) => results[index].status === "rejected");
-  const seen = new Set<string>();
-  const events = results
-    .flatMap((result) => (result.status === "fulfilled" ? result.value : []))
-    .filter((event) => (seen.has(event.id) ? false : (seen.add(event.id), true)));
-  return { events, failedCalendarIds };
 }
 
 /**
@@ -166,7 +175,7 @@ export async function listEventsForSync(accessToken: string, calendarIds: string
  */
 export async function getEvent(accessToken: string, calendarId: string, eventId: string, timeZone: string, budget?: SyncBudget): Promise<CalendarEvent | "gone"> {
   const url = new URL(`${CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`);
-  url.search = new URLSearchParams({ fields: "id,recurringEventId,colorId,status,summary,transparency,start,end,attendees(self,responseStatus)" }).toString();
+  url.search = new URLSearchParams({ fields: EVENT_FIELDS }).toString();
   const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` }, signal: budget?.requestSignal() ?? AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
   if (response.status === 404 || response.status === 410) return "gone";
   if (response.status === 401) throw new GoogleAuthError("expired");

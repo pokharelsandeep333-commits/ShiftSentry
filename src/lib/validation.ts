@@ -164,7 +164,7 @@ export const WHOLE_PRIMARY_CALENDAR_MESSAGE = "Your primary calendar has more th
  * Title keywords, comma-separated. Blank pieces are dropped and the rest saved
  * as "a, b, c", so what the form shows back is tidy; none at all means "use
  * the job name". Each must be 2 characters or more, the shortest that matching
- * (`titleHasKeyword`) accepts.
+ * (`longestKeywordIn` in shift-match.ts) accepts.
  */
 const googleKeywords = z.preprocess(
   (value) => {

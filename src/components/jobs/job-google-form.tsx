@@ -10,7 +10,7 @@ import { PremiumSelect } from "@/components/ui/premium-select";
 import { AutoSaveStatus, PICK_DELAY_MS, autoSaveDelayFor, useAutoSave } from "@/components/ui/use-auto-save";
 import { textOn } from "@/components/calendar/item-style";
 import { GOOGLE_EVENT_COLORS } from "@/lib/google-event-colors";
-import { GOOGLE_KEYWORD_MAX_LENGTH } from "@/lib/shift-match";
+import { GOOGLE_KEYWORD_MAX_LENGTH, sharedKeyword, type JobClaim } from "@/lib/shift-match";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -22,6 +22,8 @@ type Props = {
   wholeCalendar: boolean;
   sync: boolean;
   calendars: { id: string; summary: string; primary: boolean }[];
+  /** The other active jobs, to say when one looks for the same events. */
+  otherJobs: JobClaim[];
 };
 
 /**
@@ -29,7 +31,7 @@ type Props = {
  * own. Saves on change, with no button (`useAutoSave`); the keywords wait for a
  * typing pause, since each save checks the calendar with Google.
  */
-export function JobGoogleForm({ jobId, jobName, keyword, googleColor, calendarId, wholeCalendar, sync, calendars }: Props) {
+export function JobGoogleForm({ jobId, jobName, keyword, googleColor, calendarId, wholeCalendar, sync, calendars, otherJobs }: Props) {
   const formRef = useRef<HTMLFormElement>(null);
   // Saved with sync on: pull this job's events in now rather than on the next
   // page visit, which could fall inside the five-minute throttle. Read when
@@ -45,9 +47,12 @@ export function JobGoogleForm({ jobId, jobName, keyword, googleColor, calendarId
   const prefix = `google-${jobId}`;
   // "Every event" needs one calendar, and never the primary one (it holds classes too).
   const [chosenCalendar, setChosenCalendar] = useState(calendarId ?? "");
+  // Two jobs may share a keyword, so this only says what happens; it stops nothing from saving.
+  const [typedKeyword, setTypedKeyword] = useState(keyword ?? "");
+  const shared = sharedKeyword({ name: jobName, keyword: typedKeyword, calendarId: chosenCalendar || null }, otherJobs);
   const canTakeWholeCalendar = chosenCalendar !== "" && chosenCalendar !== "primary";
   useEffect(() => {
-    if (state.savedAt && !state.message && syncOnSave.current) runSync(true).catch(() => {});
+    if (state.savedAt && !state.message && syncOnSave.current) void runSync(true);
   }, [state]);
   const options = [{ value: "", label: "Any selected calendar" }, ...calendars.map((calendar) => ({ value: calendar.primary ? "primary" : calendar.id, label: calendar.primary ? `${calendar.summary} (primary)` : calendar.summary }))];
   // Google may be unreachable: keep the saved choice selectable rather than silently dropping it.
@@ -57,7 +62,8 @@ export function JobGoogleForm({ jobId, jobName, keyword, googleColor, calendarId
     <input type="hidden" name="jobId" value={jobId} />
     <div className="divide-y">
       <SettingRow label="Title keywords" labelFor={`${prefix}-keyword`} hint="Events with any of these as whole words in the title. Separate them with commas, like [Teams], ITS, Help desk. Blank uses the job name." hintId={`${prefix}-keyword-hint`} error={errors.keyword} errorId={`${prefix}-keyword-error`}>
-        <input id={`${prefix}-keyword`} name="keyword" defaultValue={keyword ?? ""} maxLength={GOOGLE_KEYWORD_MAX_LENGTH} placeholder={jobName} className="field-control" {...fieldA11y(`${prefix}-keyword-error`, errors.keyword, `${prefix}-keyword-hint`)} />
+        <input id={`${prefix}-keyword`} name="keyword" defaultValue={keyword ?? ""} maxLength={GOOGLE_KEYWORD_MAX_LENGTH} placeholder={jobName} onChange={(event) => setTypedKeyword(event.target.value)} className="field-control" {...fieldA11y(`${prefix}-keyword-error`, errors.keyword, `${prefix}-keyword-hint`)} />
+        <div role="status">{shared && <p className="mt-1.5 break-words text-xs font-medium leading-5 text-[var(--warning-ink)]">Your job {shared.jobName} looks for “{shared.keyword}” too. An event goes to one job only, so give each its own keyword or calendar.</p>}</div>
       </SettingRow>
       <GoogleColorField prefix={prefix} defaultValue={googleColor} error={errors.googleColor} />
       <SettingRow label="Calendar" labelId={`${prefix}-calendar`} hint="Where to look for them." error={errors.calendarId} errorId={`${prefix}-calendar-error`}>
@@ -66,7 +72,7 @@ export function JobGoogleForm({ jobId, jobName, keyword, googleColor, calendarId
       <SettingRow label="Every event in this calendar is a shift" labelFor={`${prefix}-whole`} hint={canTakeWholeCalendar ? "For a calendar that holds only this job's shifts, like a work app's feed. Titles don't need a keyword." : "Choose one calendar above, used only for this job's shifts, like a work app's feed."} hintId={`${prefix}-whole-hint`} error={errors.wholeCalendar} errorId={`${prefix}-whole-error`} wide>
         <input id={`${prefix}-whole`} type="checkbox" name="wholeCalendar" defaultChecked={wholeCalendar} disabled={!canTakeWholeCalendar} className="size-5 accent-[var(--primary)] disabled:opacity-40" {...fieldA11y(`${prefix}-whole-error`, errors.wholeCalendar, `${prefix}-whole-hint`)} />
       </SettingRow>
-      <SettingRow label="Add shifts automatically" labelFor={`${prefix}-sync`} hint="Matching events become shifts and follow changes in Google. Worked shifts and ones you typed never change." hintId={`${prefix}-sync-hint`} wide>
+      <SettingRow label="Add shifts automatically" labelFor={`${prefix}-sync`} hint="Matching events become shifts and follow changes in Google. An invite counts once you accept it. Worked shifts and ones you typed never change." hintId={`${prefix}-sync-hint`} wide>
         <input id={`${prefix}-sync`} type="checkbox" name="sync" defaultChecked={sync} aria-describedby={`${prefix}-sync-hint`} className="size-5 accent-[var(--primary)]" />
       </SettingRow>
     </div>

@@ -24,15 +24,17 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   // Google settings show for any connected account, even when Google is
   // unreachable -- turning sync off must never depend on Google answering.
   const googleOn = isGoogleCalendarEnabled();
-  const [jobRead, googleConnection, googleAccess] = await Promise.all([
+  const [jobRead, googleConnection, googleAccess, { data: otherJobs }] = await Promise.all([
     supabase.from("jobs").select(`id,name,color,archived_at,weekly_limit_minutes,hourly_rate_cents,tax_rate_basis_points,google_keyword,google_color,google_calendar_id,google_whole_calendar,google_sync,${JOB_PAY_COLUMNS},job_deductions(id,name,rate_basis_points),shifts(count)`).eq("id", id).eq("user_id", profile.id).maybeSingle(),
     googleOn ? getConnectionSummary(profile.id) : Promise.resolve(null),
     googleOn ? withCalendarAccess(profile.id, (token) => listCalendars(token)) : Promise.resolve(null),
+    // What the other jobs look for, so the keywords can say when two jobs want the same events.
+    googleOn ? supabase.from("jobs").select("name,keyword:google_keyword,calendarId:google_calendar_id").eq("user_id", profile.id).neq("id", id).is("archived_at", null).order("name") : Promise.resolve({ data: [] }),
   ]);
   const job = must(jobRead, "the job");
   if (!job) notFound();
 
   const googleCalendars = googleConnection ? (googleAccess?.status === "ok" ? googleAccess.value : []) : null;
   const today = formatInTimeZone(new Date(), profile.time_zone, "yyyy-MM-dd");
-  return <JobEditor archivedOn={job.archived_at ? displayFor(profile).stamp(job.archived_at, profile.time_zone, "MMM d, yyyy") : null} job={job} googleOn={googleOn} googleCalendars={googleCalendars} today={today} savedMessage={jobSavedMessage(saved)} />;
+  return <JobEditor archivedOn={job.archived_at ? displayFor(profile).stamp(job.archived_at, profile.time_zone, "MMM d, yyyy") : null} job={job} googleOn={googleOn} googleCalendars={googleCalendars} otherJobs={otherJobs ?? []} today={today} savedMessage={jobSavedMessage(saved)} />;
 }

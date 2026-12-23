@@ -2,7 +2,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { readGoogleCalendarConfig, type GoogleCalendarConfig } from "./config";
 import { GoogleAuthError, refreshAccessToken, revokeToken, type exchangeCode } from "./client";
 import { replaceConnection } from "./save-connection";
-import { TokenDecryptError, decryptToken, encryptToken } from "./token-crypto";
+import { TokenDecryptError, decryptToken, encryptToken, readStoredToken } from "./token-crypto";
 import { UNLINKED_SHIFT } from "./unlink";
 import { createGoogleReadBudget, readableCalendarIds } from "./read-budget";
 
@@ -37,8 +37,10 @@ async function revokeStoredToken(config: GoogleCalendarConfig, userId: string, c
  * by a reconnect that brings another account.
  */
 async function unlinkSyncedShifts(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, userId: string) {
-  const { error: shiftError } = await supabase.from("shifts").update(UNLINKED_SHIFT).eq("user_id", userId).not("google_event_id", "is", null);
+  // Jobs first. A sync run under way looks at them again before it ends and lets
+  // go of what it linked; whatever it linked before that is unlinked here.
   const { error: jobError } = await supabase.from("jobs").update({ google_sync: false, google_sync_ignored: [], google_calendar_id: null, google_whole_calendar: false }).eq("user_id", userId);
+  const { error: shiftError } = await supabase.from("shifts").update(UNLINKED_SHIFT).eq("user_id", userId).not("google_event_id", "is", null);
   if (shiftError || jobError) throw new Error("Could not unlink synced shifts.");
 }
 
@@ -87,16 +89,15 @@ export async function withCalendarAccess<T>(userId: string, run: (accessToken: s
   const { data: row } = await supabase.from("google_calendar_connections").select(COLUMNS).eq("user_id", userId).maybeSingle();
   if (!row) return { status: "not_connected" };
   if (row.status === "needs_reconnect") return { status: "needs_reconnect" };
-  // Every trip to Google passes the shared read budget (read-budget.ts).
-  if (!admitGoogleRead(userId)) return { status: "unavailable" };
 
   try {
-    let accessToken: string;
-    const fresh = row.access_token_ciphertext && row.access_token_expires_at && Date.parse(row.access_token_expires_at) - Date.now() > 60_000;
-    if (fresh) {
-      accessToken = decryptToken(row.access_token_ciphertext!, userId, config.encryptionKey);
-    } else {
-      const refreshed = await refreshAccessToken(config, decryptToken(row.refresh_token_ciphertext, userId, config.encryptionKey));
+    const stored = readStoredToken(row, userId, config.encryptionKey);
+    // Every trip to Google passes the shared read budget (read-budget.ts). A
+    // token that does not decrypt makes no trip, so it is not counted.
+    if (!admitGoogleRead(userId)) return { status: "unavailable" };
+    let accessToken = stored.token;
+    if (stored.kind === "refresh") {
+      const refreshed = await refreshAccessToken(config, stored.token);
       accessToken = refreshed.accessToken;
       await supabase.from("google_calendar_connections").update({
         access_token_ciphertext: encryptToken(refreshed.accessToken, userId, config.encryptionKey),
