@@ -107,7 +107,12 @@
 .payday { display: flex; flex-direction: column; }
 .railBody > * + * { border-top: 1px solid var(--line); }
 .nextBody { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 16px; }
-.feature { display: flex; min-width: 0; flex-direction: column; justify-content: center; border-radius: 10px; outline: none; }
+/* The next shift sits in its own panel, washed in its job's colour. Quiet text
+   takes the stronger grey so it stays readable on any wash. */
+.feature { display: flex; min-width: 0; flex-direction: column; justify-content: center; padding: 16px 18px; border: 1px solid color-mix(in srgb, var(--job) 26%, var(--border)); border-radius: 14px; background: linear-gradient(140deg, color-mix(in srgb, var(--job) 14%, var(--card)), color-mix(in srgb, var(--job) 3%, var(--card)) 85%); outline: none; transition: border-color 160ms var(--ease-out); }
+.feature:hover { border-color: color-mix(in srgb, var(--job) 50%, var(--border)); }
+.featureHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; font-size: 0.8125rem; line-height: 1.5; }
+.featureQuiet { color: var(--muted-strong); font-variant-numeric: tabular-nums; }
 .feature:focus-visible, .laterRow:focus-visible, .recentRow:focus-visible, .periodRow:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .featureTime { margin-top: 8px; font-family: var(--font-display); font-size: 1.625rem; font-weight: 500; line-height: 1.1; letter-spacing: -0.03em; transition: color 160ms var(--ease-out); }
 .feature:hover .featureTime { color: var(--primary); }
@@ -123,7 +128,7 @@
 @container rail (min-width: 46rem) {
   .railBody:has(> :nth-child(2)) { grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr); }
   .railBody > * + * { border-top: 0; border-left: 1px solid var(--line); }
-  .nextBody { grid-template-columns: minmax(0, 0.78fr) minmax(0, 1fr); gap: 32px; }
+  .nextBody { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr); gap: 28px; }
   .nextBody:not(:has(> :nth-child(2))) { grid-template-columns: minmax(0, 1fr); }
   .later { margin-block: -8px; }
 }
