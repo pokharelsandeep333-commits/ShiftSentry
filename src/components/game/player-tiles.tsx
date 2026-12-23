@@ -36,7 +36,7 @@ export function PlayerTiles({ roomId, players, viewerIsHost }: { roomId: string;
       </div>
       <span className="sr-only">{player.present ? "Connected" : "Away"}</span>
       {player.isHost
-        ? <span className="flex shrink-0 items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--primary)]"><Crown className="size-3.5" aria-hidden="true" />Host</span>
+        ? <span className="flex shrink-0 items-center gap-1 rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--primary-ink)]"><Crown className="size-3.5" aria-hidden="true" />Host</span>
         : viewerIsHost && <KickPlayerButton roomId={roomId} userId={player.userId} displayName={player.displayName} />}
     </li>)}
     {Array.from({ length: missing }, (_, index) => <li key={`open-${index}`} className="flex min-w-0 items-center gap-3 rounded-2xl border border-dashed py-2 pl-2.5 pr-3 text-sm text-[var(--muted-foreground)]">

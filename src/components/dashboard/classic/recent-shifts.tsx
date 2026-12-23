@@ -1,6 +1,7 @@
 import { useDisplay } from "@/components/display-provider";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
+import { IntentLink } from "@/components/ui/intent-link";
 import type { RecentCompletedShift } from "@/lib/dashboard-insights";
 import { formatCents } from "@/lib/earnings";
 import { withReturn } from "@/lib/return-path";
@@ -18,15 +19,15 @@ export function RecentShifts({ shifts, timeZone }: { shifts: RecentCompletedShif
       {shifts.map((shift) => {
         const overnight = stamp(shift.startsAt, timeZone, "yyyy-MM-dd") !== stamp(shift.endsAt, timeZone, "yyyy-MM-dd");
         return <li key={shift.id}>
-          <Link href={withReturn(`/shifts/${shift.id}/edit`, "/")} className={styles.recentShift} aria-label={`Open ${shift.jobName}, completed ${stamp(shift.endsAt, timeZone, "MMMM d")}, ${formatMinutes(shift.minutes)}, ${formatCents(shift.netCents)} net`}>
+          <IntentLink href={withReturn(`/shifts/${shift.id}/edit`, "/")} className={styles.recentShift}>
             <time dateTime={shift.endsAt} className={styles.recentDate}><span>{stamp(shift.endsAt, timeZone, "MMM")}</span><span>{stamp(shift.endsAt, timeZone, "d")}</span></time>
             <span className="min-w-0">
               <span className="flex min-w-0 items-center gap-2"><span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: shift.jobColor }} /><span className="truncate text-sm font-medium" title={shift.jobName}>{shift.jobName}</span></span>
               <span className="mt-0.5 block text-xs tabular-nums text-[var(--muted-foreground)]">{stamp(shift.endsAt, timeZone, "EEE")} · {stamp(shift.startsAt, timeZone, overnight ? "MMM d, h:mm a" : "h:mm a")} – {stamp(shift.endsAt, timeZone, overnight ? "MMM d, h:mm a" : "h:mm a")}</span>
             </span>
             <span className={styles.recentHours}>{formatMinutes(shift.minutes)}</span>
-            <span className="whitespace-nowrap text-right text-sm font-semibold tabular-nums">{formatCents(shift.netCents)}<span className="sr-only"> net</span></span>
-          </Link>
+            <span className="whitespace-nowrap text-right text-sm font-semibold tabular-nums">{formatCents(shift.netCents)}<span className="sr-only"> take-home</span></span>
+          </IntentLink>
         </li>;
       })}
     </ul> : <p className="py-3 text-sm text-[var(--muted-foreground)]">Completed shifts land here.</p>}

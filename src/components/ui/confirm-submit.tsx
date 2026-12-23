@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { Button, PendingLabel, type ButtonProps } from "@/components/ui/button";
 
@@ -27,6 +27,10 @@ type ConfirmSubmitProps = {
   /** Variant for the trigger. The affirmative button is always danger. */
   variant?: ButtonProps["variant"];
   size?: ButtonProps["size"];
+  /** For the trigger where it sits among other controls, such as a menu's items. */
+  className?: string;
+  /** Drawn before the trigger's label. */
+  icon?: ReactNode;
 };
 
 /**
@@ -51,7 +55,7 @@ type ConfirmSubmitProps = {
  *
  * Still no dialog dependency -- this is the platform element, not a library.
  */
-export function ConfirmSubmit({ label, confirmLabel, confirmActionLabel, detail, alternative, variant = "ghost", size = "sm" }: ConfirmSubmitProps) {
+export function ConfirmSubmit({ label, confirmLabel, confirmActionLabel, detail, alternative, variant = "ghost", size = "sm", className, icon }: ConfirmSubmitProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const { pending, data } = useFormStatus();
@@ -91,8 +95,8 @@ export function ConfirmSubmit({ label, confirmLabel, confirmActionLabel, detail,
     <>
       {/* The label never changes and the button is never swapped out, so the
           row this sits in keeps exactly the same shape from first tap to last. */}
-      <Button type="button" variant={variant} size={size} disabled={pending} onClick={() => setOpen(true)}>
-        {label}
+      <Button type="button" variant={variant} size={size} className={className} disabled={pending} onClick={() => setOpen(true)}>
+        {icon}{label}
       </Button>
 
       <dialog

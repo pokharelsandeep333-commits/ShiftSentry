@@ -36,7 +36,7 @@ export function AdminNav() {
             className={cn(
               "press flex min-h-10 items-center gap-2 whitespace-nowrap rounded-xl border px-3.5 text-sm font-semibold outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]",
               active
-                ? "border-[color-mix(in_srgb,var(--primary)_30%,var(--border))] bg-[var(--primary-soft)] text-[var(--primary)]"
+                ? "border-[color-mix(in_srgb,var(--primary)_30%,var(--border))] bg-[var(--primary-soft)] text-[var(--primary-ink)]"
                 : "bg-[var(--card)]/60 text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]",
             )}
           >

@@ -58,6 +58,9 @@
      (`src/lib/accent.ts`, `bright`). */
   --primary-bright: #6b9bff;
   --shadow-color: 229 231 235;
+  /* The accent as text on its own soft wash (--primary-soft), where plain
+     --primary drops to about 4:1: selected filters, tabs, tiles, initials. */
+  --primary-ink: color-mix(in srgb, var(--primary) 88%, var(--foreground));
   /* Secondary text pulled toward the ink, for tinted surfaces where plain
      --muted-foreground drops under 4.5:1. Declared here only: it resolves
      against whichever --muted-foreground this element has, light or .dark. */
@@ -1317,6 +1320,8 @@ select {
   .premium-card { box-shadow: none !important; }
 
   .timesheet { font-size: 10pt; letter-spacing: normal; --success-ink: var(--foreground); }
+  /* The report and the timesheet print a heading of their own. */
+  body:has(.timesheet-print-header) .page-title { display: none; }
   .timesheet-print-header { display: block; break-inside: avoid; }
   .timesheet-print-title { display: flex; justify-content: space-between; gap: 12pt; align-items: start; }
   .timesheet-print-title h1 { font-size: 24pt; font-weight: 650; line-height: 1.1; }

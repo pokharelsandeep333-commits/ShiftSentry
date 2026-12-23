@@ -49,7 +49,7 @@ export function PhaseTracker({ round }: { round: RoundView }) {
           <span className={cn(
             "grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold transition-colors",
             done ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
-              : active ? "bg-[var(--primary-soft)] text-[var(--primary)] ring-2 ring-[var(--primary)]"
+              : active ? "bg-[var(--primary-soft)] text-[var(--primary-ink)] ring-2 ring-[var(--primary)]"
                 : "bg-[var(--muted)] text-[var(--muted-foreground)]",
           )}>
             {done ? <Check className="size-3.5" strokeWidth={3} aria-hidden="true" /> : index + 1}

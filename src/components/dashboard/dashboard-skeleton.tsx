@@ -2,7 +2,7 @@
 
 import { useDisplay } from "@/components/display-provider";
 import { Skeleton } from "@/components/ui/skeleton";
-import { layoutWidths } from "@/lib/dashboard-options";
+import { layoutWidths } from "@/lib/dashboard-design";
 import { dashboardRows } from "@/lib/display-preferences";
 import { cn } from "@/lib/utils";
 import { DashboardGrid } from "./dashboard-grid";

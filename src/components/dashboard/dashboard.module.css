@@ -204,7 +204,7 @@
 .bold { --on-ink-accent: color-mix(in oklab, var(--primary) 40%, white); }
 .bold .cardGrid:not([data-preview]) .heroGrid, .bold [data-ink] {
   --card: #0e1524; --foreground: #f4f6fb; --muted-foreground: #9aa6bd; --muted-strong: #b6c0d3; --border: #263149;
-  --surface-subtle: #1a2336; --primary: var(--on-ink-accent); --success-ink: #5fe0a2; --warning-ink: #ffc36f; --danger-ink: #ffa19a;
+  --surface-subtle: #1a2336; --primary: var(--on-ink-accent); --primary-ink: var(--on-ink-accent); --success-ink: #5fe0a2; --warning-ink: #ffc36f; --danger-ink: #ffa19a;
   --line: var(--border); --line-soft: color-mix(in srgb, var(--border) 70%, transparent); --track: color-mix(in srgb, var(--foreground) 12%, transparent);
   background: var(--card); color: var(--foreground);
 }

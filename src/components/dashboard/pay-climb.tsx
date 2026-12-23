@@ -1,6 +1,7 @@
 import { useDisplay } from "@/components/display-provider";
 import Link from "next/link";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
+import { IntentLink } from "@/components/ui/intent-link";
 import type { PayClimbStep, WorkDay } from "@/lib/dashboard-insights";
 import { formatCents } from "@/lib/earnings";
 import { withReturn } from "@/lib/return-path";
@@ -132,7 +133,7 @@ export function PayClimb({ steps, days, jobs, weekStartsAt, weekEndsAt, snapshot
     </ol>}
 
     <div className={styles.foot}>
-      {next ? <p className="min-w-0">Next step: <Link href={withReturn(`/shifts/${next.id}/edit`, "/")}>{stamp(next.startsAt, timeZone, "EEE h:mm a")}</Link>, {next.jobName}, +{formatCents(next.plannedNetCents)}</p>
+      {next ? <p className="min-w-0 [overflow-wrap:anywhere]">Next step: <IntentLink href={withReturn(`/shifts/${next.id}/edit`, "/")}>{stamp(next.startsAt, timeZone, "EEE h:mm a")}</IntentLink>, {next.jobName}, +{formatCents(next.plannedNetCents)}</p>
         : steps.length === 0 ? <Link href={withReturn("/shifts/new", "/")}>Add a shift</Link>
         : <p>That&apos;s the week. Nothing else planned.</p>}
       {remainingShiftCount > 0 && <p className="whitespace-nowrap tabular-nums">{remainingShiftCount} shift{remainingShiftCount === 1 ? "" : "s"} to go</p>}

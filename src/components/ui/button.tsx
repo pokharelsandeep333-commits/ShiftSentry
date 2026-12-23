@@ -19,7 +19,7 @@ export const buttonVariants = cva(
         default: "bg-[var(--primary)] text-[var(--primary-foreground)] shadow-lg shadow-[var(--primary-glow)] hover:-translate-y-0.5 hover:brightness-105 hover:shadow-xl hover:shadow-[var(--primary-glow)]",
         secondary: "bg-[var(--surface-subtle)] text-[var(--foreground)] shadow-sm hover:-translate-y-0.5 hover:bg-[var(--muted)]",
         outline: "border bg-[var(--card)]/45 shadow-sm hover:-translate-y-0.5 hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--border))] hover:bg-[var(--primary-soft)]",
-        ghost: "hover:bg-[var(--primary-soft)] hover:text-[var(--primary)]",
+        ghost: "hover:bg-[var(--primary-soft)] hover:text-[var(--primary-ink)]",
         danger: "bg-[var(--danger)] text-white shadow-lg shadow-[color-mix(in_srgb,var(--danger)_22%,transparent)] hover:-translate-y-0.5 hover:brightness-105",
       },
       // `sm` and `icon` grow to 44px below the sm breakpoint and shrink back

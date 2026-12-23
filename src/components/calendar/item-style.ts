@@ -16,11 +16,16 @@ export function itemClass(item: CalendarItem) {
   );
 }
 
+/** The luminance from which the ink (#121826, 0.0092) reads at 4.5:1. */
+const INK_FLOOR = 0.217;
+
 /**
  * White on a dark job colour, ink on a light one (mint, yellow): a fixed white
  * label fails contrast on half the palette. Job colours are a checked
- * `#rrggbb` (jobs.color), so the parse cannot meet anything else; the cutoff is
- * where ink and white have equal WCAG contrast against the colour.
+ * `#rrggbb` (jobs.color), so the parse cannot meet anything else. In the narrow
+ * band of middling colours where neither ink nor white reaches 4.5:1 (the
+ * violet of the default palette), black does; it meets white at that ratio
+ * where the last cutoff is, so every colour has a readable label.
  */
 export function textOn(hex: string) {
   const channel = (offset: number) => {
@@ -28,7 +33,8 @@ export function textOn(hex: string) {
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
   };
   const luminance = 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
-  return luminance > 0.179 ? "#121826" : "#ffffff";
+  if (luminance <= 0.179) return "#ffffff";
+  return luminance > INK_FLOOR ? "#121826" : "#000000";
 }
 
 export function itemStyle(item: CalendarItem): CSSProperties {

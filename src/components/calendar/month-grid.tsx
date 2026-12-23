@@ -14,7 +14,8 @@ import { cn } from "@/lib/utils";
 const weekdayLabel = (day: string) => formatInTimeZone(`${day}T12:00:00.000Z`, "UTC", "EEE");
 
 // An event's border comes out of its padding, so events and shifts are one height (FitList) and their text lines up.
-const rowClass = { shift: "py-0.5", event: "px-[5px] py-px" };
+// 24px in all, the smallest a pointer target may be.
+const rowClass = { shift: "py-[4.5px]", event: "px-[5px] py-[3.5px]" };
 // The amber ring goes inside the item here: outside, the cell cuts it off and it covers the items above and below.
 // The thin card-coloured line keeps it readable on an amber job.
 const clashClass = { shift: "ring-0 ring-offset-0 shadow-[inset_0_0_0_2px_var(--warning),inset_0_0_0_3px_var(--card)]", event: "ring-inset ring-offset-0" };
@@ -52,7 +53,7 @@ export function MonthGrid({ days, today, month, items, timeZone }: { days: strin
           <CalendarLink view="week" date={day} aria-label={`${dayLabel(day, "EEEE, MMMM d")}${isToday ? ", today" : ""}, open week`} className={cn("mx-auto grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums transition-colors", isToday ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : inMonth ? "hover:bg-[var(--surface-subtle)]" : "text-[var(--muted-foreground)] hover:bg-[var(--card)]")}>{Number(day.slice(8))}</CalendarLink>
           <FitList more={{ view: "week", date: day }}>
             {dayItems.map((item) => {
-              const text = <span className="block truncate">{item.importJob ? "+ " : ""}{!item.allDay && <span className="font-normal opacity-90">{shortTime(item.startsAt, timeZone, is24)} </span>}{item.title}</span>;
+              const text = <span className="block truncate">{item.importJob ? "+ " : ""}{!item.allDay && <span className="font-normal">{shortTime(item.startsAt, timeZone, is24)} </span>}{item.title}</span>;
               const className = cn(itemClass(item), rowClass[item.kind], item.overlap && clashClass[item.kind]);
               return item.href || item.importHref
                 ? <ItemLink key={item.key} item={item} from={from} title={item.importJob ? `Add as a ${item.importJob} shift` : item.title} className={cn(className, "transition-[filter] hover:brightness-[1.04]")} style={itemStyle(item)}>{text}</ItemLink>

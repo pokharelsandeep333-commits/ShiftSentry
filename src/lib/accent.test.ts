@@ -47,6 +47,20 @@ test("every theme reads at 4.5:1 or better where it is used", () => {
   }
 });
 
+test("the ink for text on the soft wash (selected buttons, tabs, initials) reads in every theme", () => {
+  assert.match(css, /--primary-ink: color-mix\(in srgb, var\(--primary\) 88%, var\(--foreground\)\);/);
+  assert.match(css, /--primary-soft: color-mix\(in srgb, var\(--primary\) 13%, transparent\);/);
+  assert.match(css, /--primary-soft: color-mix\(in srgb, var\(--primary\) 16%, transparent\);/);
+  for (const accent of themes) {
+    for (const mode of ["light", "dark"] as const) {
+      const surfaces = accent.surfaces?.[mode] ?? { ...DEFAULT_SURFACES[mode], foreground: mode === "light" ? "#121826" : "#f5f7fa" };
+      const ink = mix(accent[mode], surfaces.foreground, 0.88);
+      const [fill, share] = mode === "light" && accent.lightSoft ? [accent.lightSoft.match(/#[0-9a-f]{6}/)![0], Number(accent.lightSoft.match(/(\d+)%/)![1]) / 100] as const : [accent[mode], mode === "light" ? 0.13 : 0.16] as const;
+      for (const ground of [surfaces.background, surfaces.card]) atLeast(ink, mix(fill, ground, share), `${accent.id} ${mode} ink on its soft wash`);
+    }
+  }
+});
+
 test("a full theme's text and muted text read on its ground, cards and muted surface", () => {
   for (const accent of themes) {
     if (!accent.surfaces) continue;

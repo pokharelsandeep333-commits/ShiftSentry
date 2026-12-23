@@ -26,7 +26,7 @@ export function AccentChoice() {
   }
 
   return <div role="radiogroup" aria-labelledby="accent-choice-label" className="mt-6 grid gap-3 border-t pt-6">
-    <p id="accent-choice-label" className="text-sm font-semibold">Colour theme <span className="font-normal text-[var(--muted-foreground)]">· saved on this device</span></p>
+    <p id="accent-choice-label" className="text-sm font-semibold">Color theme <span className="font-normal text-[var(--muted-foreground)]">· saved on this device</span></p>
     <div className="flex flex-wrap gap-2.5">
       {ACCENTS.map((option) => {
         const selected = accent === option.id;

@@ -29,7 +29,7 @@ function ComposeFields() {
     </label>
 
     <div role="radiogroup" aria-label="Tone" className="flex flex-wrap gap-2">
-      {(["info", "warning"] as const).map((value) => <label key={value} className={cn("press flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-sm font-semibold has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-[var(--primary-soft)]", tone === value ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]" : "text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)]")}>
+      {(["info", "warning"] as const).map((value) => <label key={value} className={cn("press flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-sm font-semibold has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-[var(--primary-soft)]", tone === value ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)]")}>
         <input type="radio" name="tone" value={value} checked={tone === value} onChange={() => setTone(value)} className="sr-only" />
         {value === "info" ? <Info className="size-4" aria-hidden="true" /> : <TriangleAlert className="size-4" aria-hidden="true" />}
         {value === "info" ? "Information" : "Warning"}

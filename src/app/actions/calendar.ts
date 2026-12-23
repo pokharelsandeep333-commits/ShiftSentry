@@ -92,7 +92,7 @@ export async function saveJobGoogleSettings(_previous: SavedFormState, formData:
     // Two jobs claiming one colour would split its events by job name. Archived jobs don't sync, so they don't count.
     const { data: rival, error: rivalError } = await supabase.from("jobs").select("name").eq("user_id", profile.id).eq("google_color", googleColor).is("archived_at", null).neq("id", jobId).limit(1).maybeSingle();
     if (rivalError) return failed("calendar.job", rivalError, "Couldn't save the Google Calendar settings. Try again.");
-    if (rival) return { message: "", savedAt: null, fieldErrors: { googleColor: `${rival.name} already uses ${googleEventColorName(googleColor)}. Choose another colour, or change it there first.` } };
+    if (rival) return { message: "", savedAt: null, fieldErrors: { googleColor: `${rival.name} already uses ${googleEventColorName(googleColor)}. Choose another color, or change it there first.` } };
   }
   const turningOff = job.google_sync && !sync;
   if (turningOff) {

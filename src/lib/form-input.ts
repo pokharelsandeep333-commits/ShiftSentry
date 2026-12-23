@@ -120,7 +120,7 @@ export function readJobChanges(formData: FormData): FormChanges<JobInput> {
   const fields = jobSchema.shape;
   const changes = readChanges<JobInput>(formData, {
     name: { input: "name", read: (value) => parsed(fields.name.safeParse(value), "Check the job name.") },
-    color: { input: "color", read: (value) => parsed(fields.color.safeParse(value), "Check the colour.") },
+    color: { input: "color", read: (value) => parsed(fields.color.safeParse(value), "Check the color.") },
     weeklyLimitMinutes: { input: "weeklyLimitHours", read: readLimitField },
     hourlyRateCents: { input: "hourlyRate", read: (value) => {
       const cents = parseMoneyToCents(String(value ?? ""));

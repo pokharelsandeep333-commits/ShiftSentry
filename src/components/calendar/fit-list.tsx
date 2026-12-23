@@ -45,6 +45,6 @@ export function FitList({ children, more }: { children: ReactNode; more: Calenda
 
   return <div ref={box} className="mt-0.5 min-h-0 flex-1 space-y-0.5 overflow-hidden">
     {items.slice(0, fit).map((item, index) => <div key={index} data-fit-item>{item}</div>)}
-    {fit < total && <CalendarLink {...more} className="block truncate rounded-md px-1.5 text-[11px] font-semibold leading-4 text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]">+{total - fit} more</CalendarLink>}
+    {fit < total && <CalendarLink {...more} className="block truncate rounded-md px-1.5 text-[11px] font-semibold leading-5 text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]">+{total - fit} more</CalendarLink>}
   </div>;
 }

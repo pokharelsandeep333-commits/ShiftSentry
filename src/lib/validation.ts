@@ -20,7 +20,7 @@ function breakDate(message: string) {
 export const breakPeriodSchema = z.object({
   startDate: breakDate("Enter a valid start date."),
   endDate: breakDate("Enter a valid end date."),
-  weeklyLimitMinutes: z.number({ error: "Enter a weekly break limit." }).int().min(1, "The cap must be at least one minute.").max(MAX_WEEKLY_HOURS * 60, `The cap can't be more than ${MAX_WEEKLY_HOURS} hours, a whole week.`),
+  weeklyLimitMinutes: z.number({ error: "Enter a weekly break limit." }).int().min(1, "The limit must be at least one minute.").max(MAX_WEEKLY_HOURS * 60, `The limit can't be more than ${MAX_WEEKLY_HOURS} hours, a whole week.`),
   label: z.string().trim().max(100, "Use 100 characters or fewer for the label."),
 }).refine(({ startDate, endDate }) => startDate <= endDate, {
   message: "End date must be on or after the start date.",
@@ -188,7 +188,7 @@ export const jobGoogleSettingsSchema = z.object({
   jobId: z.string().uuid(),
   keyword: googleKeywords,
   // Google's event colour ids, 1 to 11 (google-event-colors.ts); blank is None.
-  googleColor: z.preprocess((value) => (typeof value === "string" && value.trim() ? Number(value) : null), z.number({ message: "Choose one of Google's event colours." }).int("Choose one of Google's event colours.").min(1, "Choose one of Google's event colours.").max(11, "Choose one of Google's event colours.").nullable()),
+  googleColor: z.preprocess((value) => (typeof value === "string" && value.trim() ? Number(value) : null), z.number({ message: "Choose one of Google's event colors." }).int("Choose one of Google's event colors.").min(1, "Choose one of Google's event colors.").max(11, "Choose one of Google's event colors.").nullable()),
   calendarId: optionalTrimmed(255),
   wholeCalendar: z.preprocess((value) => value === "on", z.boolean()),
   sync: z.preprocess((value) => value === "on", z.boolean()),

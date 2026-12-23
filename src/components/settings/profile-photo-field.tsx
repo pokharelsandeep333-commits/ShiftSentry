@@ -108,7 +108,7 @@ export function ProfilePhotoField({ version, initials }: { version: string | nul
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={pending}
-        aria-label={hasPhoto ? "Change profile photo" : "Add profile photo"}
+        aria-label={hasPhoto ? "Change profile photo" : `Add profile photo, ${initials}`}
         aria-describedby={`${hintId} ${statusId}`}
         className={cn("group relative size-11 shrink-0 rounded-full sm:size-10 outline-none transition-[filter] focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] disabled:cursor-wait", pending && "opacity-70")}
       >

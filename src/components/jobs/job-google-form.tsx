@@ -78,7 +78,7 @@ export function JobGoogleForm({ jobId, jobName, keyword, googleColor, calendarId
     </div>
     <FormError message={state.message} />
     <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-xs leading-5 text-[var(--muted-foreground)]">Changing the keywords, colour or calendar stops matching old events; their shifts are kept.</p>
+      <p className="text-xs leading-5 text-[var(--muted-foreground)]">Changing the keywords, color or calendar stops matching old events; their shifts are kept.</p>
       <AutoSaveStatus state={state} pending={pending} queued={queued} />
     </div>
   </form>;
@@ -96,7 +96,7 @@ function GoogleColorField({ prefix, defaultValue, error }: { prefix: string; def
   const errorId = `${prefix}-color-error`;
   const swatchClass = "group relative grid size-11 cursor-pointer place-items-center rounded-full sm:size-9 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-[var(--primary)]";
   const dotClass = "grid size-7 place-items-center rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.1)] transition-[transform,box-shadow] duration-150 group-hover:scale-110 group-has-[:checked]:scale-100 group-has-[:checked]:ring-2 group-has-[:checked]:ring-offset-2 group-has-[:checked]:ring-offset-[var(--card)] sm:size-6";
-  return <SettingRow label="Event colour" labelId={labelId} hint="Events you give this colour in Google Calendar are this job's, whatever the title. Only a colour set on the event counts." hintId={hintId} error={error} errorId={errorId} wide>
+  return <SettingRow label="Event color" labelId={labelId} hint="Events you give this color in Google Calendar are this job's, whatever the title. Only a color set on the event counts." hintId={hintId} error={error} errorId={errorId} wide>
     <div className="flex flex-wrap items-center gap-0.5 sm:justify-end" role="radiogroup" aria-labelledby={labelId} aria-describedby={error ? `${hintId} ${errorId}` : hintId}>
       <label title="None" className={swatchClass}>
         <input type="radio" name="googleColor" value="" defaultChecked={defaultValue === null} aria-label="None" className="sr-only" />

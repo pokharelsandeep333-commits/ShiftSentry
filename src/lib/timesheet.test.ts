@@ -191,10 +191,10 @@ test("break caps replace the overall cap for the covered week, including a week 
   const breakPeriods = [{ id: "break", start_date: "2026-10-12", end_date: "2026-10-12", weekly_limit_minutes: 600, label: null }];
   const sheet = sheetOf(shifts, { breakPeriods });
   assert.deepEqual(sheet.weeks.map(({ limitMinutes, breakCap, over }) => [limitMinutes, breakCap, over]), [[600, true, true], [1_200, false, true], [1_200, false, false]]);
-  assert.equal(sheet.verdict.headline, "Over the cap in 2 of 3 weeks");
+  assert.equal(sheet.verdict.headline, "Over the limit in 2 of 3 weeks");
   const csv = timesheetCsv(sheet, { title: "All jobs", scopeLabel: "All active jobs", timeZone: ZONE, generatedAt: AFTER });
-  assert.ok(csv.includes('"Weekly cap","Varies by week"'));
-  assert.ok(csv.includes('"2026-10-12","2026-10-18","12.00","12.00","10.00","over cap"'));
+  assert.ok(csv.includes('"Weekly limit","Varies by week"'));
+  assert.ok(csv.includes('"2026-10-12","2026-10-18","12.00","12.00","10.00","over limit"'));
 
   const mixed = sheetOf(shifts, { breakPeriods, limitMinutes: null });
   assert.equal(mixed.verdict.overWeeks, 1);
@@ -224,11 +224,11 @@ test("CSV: sections, money straight from cents, and job names cannot run as form
   for (const section of ['"Shifts"', '"Days"', '"Jobs"', '"Weeks"']) assert.ok(csv.includes(`\r\n${section}\r\n`), section);
   assert.ok(csv.includes(`"'=HYPERLINK(""x"")"`), "a leading = is defused");
   assert.ok(!/(^|,)"=/m.test(csv), "no cell starts with =");
-  assert.ok(csv.includes(`"Worked net pay","${centsDecimal(sheet.worked.earnings.netCents)}"`));
+  assert.ok(csv.includes(`"Worked take-home","${centsDecimal(sheet.worked.earnings.netCents)}"`));
   assert.ok(csv.includes('"2026-10-20","Tue"'), "the evening half");
   assert.ok(csv.includes('"22:00","24:00","continues next day"'));
   assert.ok(csv.includes('"2026-10-21","Wed"'), "the morning half");
-  assert.ok(csv.includes('"2026-10-19","2026-10-25","4.50","4.50","20.00","under cap"'));
+  assert.ok(csv.includes('"2026-10-19","2026-10-25","4.50","4.50","20.00","under limit"'));
 });
 
 test("address parameters: bad values fall back instead of failing, and the href round-trips", () => {

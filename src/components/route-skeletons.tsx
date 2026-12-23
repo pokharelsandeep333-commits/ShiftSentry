@@ -1,7 +1,7 @@
 import { useDisplay } from "@/components/display-provider";
 import { ClassicDashboardSkeleton } from "@/components/dashboard/classic/dashboard-skeleton";
 import { CurrentDashboardSkeleton } from "@/components/dashboard/dashboard-skeleton";
-import { designFor } from "@/lib/dashboard-options";
+import { designFor } from "@/lib/dashboard-design";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /**
@@ -78,7 +78,7 @@ export function PayPeriodsSkeleton() {
   return <div>
     <IntroSkeleton action />
     <Skeleton className="mb-5 h-11 w-40 rounded-full sm:h-9" />
-    <div className="mb-5 flex flex-wrap gap-2"><Skeleton className="h-9 w-28 rounded-full" /><Skeleton className="h-9 w-24 rounded-full" /></div>
+    <div className="mb-5 flex flex-wrap gap-2"><Skeleton className="h-11 w-28 rounded-full sm:h-9" /><Skeleton className="h-11 w-24 rounded-full sm:h-9" /></div>
     <div className="premium-card overflow-hidden rounded-2xl border bg-[var(--card)]">
       <div className="border-b px-5 py-3 sm:px-6"><Skeleton className="h-4 w-12" /></div>
       {[0, 1, 2, 3, 4, 5].map((row) => <div key={row} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 border-b px-5 py-4 last:border-b-0 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_5rem_7rem] sm:px-6">

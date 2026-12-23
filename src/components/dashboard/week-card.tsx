@@ -21,7 +21,7 @@ function CapState({ meter }: { meter: WeekMeter }) {
   if (meter.limitMinutes === null) return <Link href="/settings#week" className={styles.link}>Set a weekly limit</Link>;
   return <span className={cn(styles.state, meter.tone === "calm" ? "text-[var(--muted-foreground)]" : TONE_TEXT[meter.tone])}>
     {meter.tone !== "calm" && <AlertTriangle aria-hidden="true" className="size-3.5" />}
-    {meter.percent}% of cap
+    {meter.percent}% of limit
   </span>;
 }
 
@@ -38,8 +38,8 @@ export function WeekCard({ jobs, days, limits, snapshotAt, workedMinutes, limitM
   const tick = limitPosition(meter);
   const width = limitMinutes === null ? (meter.plannedMinutes > 0 ? 100 : 0) : Math.min(100, meter.percent);
 
-  if (detail === "compact") return <section data-ink aria-label="Global weekly cap" className={cn("premium-card", styles.compactCap)}>
-    <h2 className={styles.title}>Global weekly cap</h2>
+  if (detail === "compact") return <section data-ink aria-label="Weekly limit" className={cn("premium-card", styles.compactCap)}>
+    <h2 className={styles.title}>Weekly limit</h2>
     <p className={cn("text-sm font-semibold tabular-nums", TONE_TEXT[meter.tone])}>
       {limitMinutes === null ? `${formatMinutes(meter.plannedMinutes)} planned` : `${formatMinutes(Math.abs(limitMinutes - meter.plannedMinutes))} ${over ? "over limit" : "left this week"}`}
     </p>
@@ -48,18 +48,18 @@ export function WeekCard({ jobs, days, limits, snapshotAt, workedMinutes, limitM
 
   return <section data-ink aria-labelledby="week-card-title" className={cn("premium-card", styles.card)}>
     <div className={styles.head}>
-      <h2 id="week-card-title" className={styles.title} title={rangeLabel}>Global weekly cap</h2>
+      <h2 id="week-card-title" className={styles.title} title={rangeLabel}>Weekly limit</h2>
       <CapState meter={meter} />
     </div>
-    {activeBreakLabel && limitMinutes !== null && <p className={cn(styles.sub, "mt-1 break-words")}><Link href="/settings#break-periods" className="font-semibold text-[var(--primary)]">{activeBreakLabel}</Link> · {formatMinutes(limitMinutes)} cap this week</p>}
+    {activeBreakLabel && limitMinutes !== null && <p className={cn(styles.sub, "mt-1 break-words")}><Link href="/settings#break-periods" className="font-semibold text-[var(--primary)]">{activeBreakLabel}</Link> · {formatMinutes(limitMinutes)} limit this week</p>}
     <div className={styles.capTop}>
       <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
         <span className={styles.figure}>{decimal ? formatMinutes(meter.plannedMinutes) : <>{planned.hours}<span className={styles.figureMinor}>h</span>{planned.minutes > 0 && <> {planned.minutes}<span className={styles.figureMinor}>m</span></>}</>}</span>
-        <span className={styles.sub}>{limitMinutes === null ? "planned, no cap set" : `of ${formatMinutes(limitMinutes)}`}</span>
+        <span className={styles.sub}>{limitMinutes === null ? "planned, no limit set" : `of ${formatMinutes(limitMinutes)}`}</span>
       </p>
       {limitMinutes !== null && <p className={cn("text-sm font-semibold tabular-nums", over && TONE_TEXT.danger)}>{formatMinutes(Math.abs(limitMinutes - meter.plannedMinutes))} <span className="font-normal text-[var(--muted-foreground)]">{over ? "over limit" : "remaining"}</span></p>}
     </div>
-    <div className={styles.capBar} role="progressbar" aria-label="Global weekly cap" aria-valuemin={0} aria-valuemax={100} aria-valuenow={width} aria-valuetext={`${formatMinutes(meter.plannedMinutes)} planned${limitMinutes === null ? ", no cap set" : ` of ${formatMinutes(limitMinutes)}`}`}>
+    <div className={styles.capBar} role="progressbar" aria-label="Weekly limit" aria-valuemin={0} aria-valuemax={100} aria-valuenow={width} aria-valuetext={`${formatMinutes(meter.plannedMinutes)} planned${limitMinutes === null ? ", no limit set" : ` of ${formatMinutes(limitMinutes)}`}`}>
       {meter.segments.map((segment) => <span key={`${segment.jobId}-${segment.scheduled}`} title={`${segment.name}: ${formatMinutes(segment.minutes)} ${segment.scheduled ? "scheduled" : "logged"}`} className={segment.scheduled ? styles.planned : styles.worked} style={{ ...ink(segment.color), width: `${segment.widthPercent}%` }} />)}
       {tick !== null && tick < 100 && <span aria-hidden="true" className="absolute inset-y-0 w-0.5 bg-[var(--foreground)]" style={{ left: `${tick}%` }} />}
     </div>
@@ -107,7 +107,7 @@ export function JobLimits({ jobs }: { jobs: JobSummary[] }) {
   if (rows.length === 0) return null;
   const warned = rows.some((row) => row.tone !== "calm");
   return <div className={styles.limits}>
-    <ul aria-label="Job limits this week">
+    <ul aria-label="Weekly limits by job">
       {rows.map((row, index) => <li key={row.id} className={styles.limitRow}>
         {row.tone === "calm" ? <span aria-hidden="true" className={styles.dot} style={{ background: row.color }} /> : <AlertTriangle aria-hidden="true" className={cn("size-3.5 shrink-0", TONE_TEXT[row.tone])} />}
         <span className="min-w-0 [overflow-wrap:anywhere]">{row.name}</span>

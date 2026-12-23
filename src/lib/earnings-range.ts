@@ -61,6 +61,14 @@ export type EarningsRangePreset = typeof EARNINGS_RANGE_PRESETS[number]["key"];
 /** Presets that resolve to a span of whole months, as opposed to the week. */
 export type MonthRangePreset = Exclude<EarningsRangePreset, "week" | "custom">;
 
+/** The month itself, or the nearest end of the history when it lies outside it. */
+export function clampMonth(key: string, months: readonly { key: string }[]) {
+  const first = months[0]?.key;
+  const last = months[months.length - 1]?.key;
+  if (!first || !last) return key;
+  return key < first ? first : key > last ? last : key;
+}
+
 /**
  * The inclusive month span a preset covers, or null when there is no history.
  *

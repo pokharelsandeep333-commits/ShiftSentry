@@ -1,7 +1,7 @@
 /** The hours in a week, which no weekly limit can pass. */
 export const MAX_WEEKLY_HOURS = 168;
 
-export const WEEKLY_LIMIT_MESSAGE = `Enter a weekly limit between 1 and ${MAX_WEEKLY_HOURS} hours, or leave it blank for no cap.`;
+export const WEEKLY_LIMIT_MESSAGE = `Enter a weekly limit between 1 and ${MAX_WEEKLY_HOURS} hours, or leave it blank for no limit.`;
 
 /**
  * Hours typed into a weekly limit field, as minutes. Blank is no limit. Digits

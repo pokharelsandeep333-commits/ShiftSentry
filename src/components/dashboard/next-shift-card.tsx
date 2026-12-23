@@ -2,6 +2,7 @@ import { useDisplay } from "@/components/display-provider";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { ChevronRight, Plus } from "lucide-react";
+import { IntentLink } from "@/components/ui/intent-link";
 import type { ShiftSummary } from "@/lib/types";
 import { addDays } from "@/lib/pay-period";
 import { withReturn } from "@/lib/return-path";
@@ -48,7 +49,7 @@ function Feature({ shift, live, now, timeZone }: { shift: ShiftSummary; live: bo
   const elapsed = live ? Math.min(100, Math.max(0, ((now.getTime() - start) / (end - start)) * 100)) : 0;
   const left = Math.max(0, Math.round((end - now.getTime()) / MINUTE));
 
-  return <Link href={withReturn(`/shifts/${shift.id}/edit`, "/")} aria-label={`${shift.jobName}, ${dayLabel(shift.startsAt, now, timeZone)} ${time(shift.startsAt, timeZone)} to ${time(shift.endsAt, timeZone)}. Open shift`} className={styles.feature} style={{ "--job": shift.jobColor } as CSSProperties}>
+  return <IntentLink href={withReturn(`/shifts/${shift.id}/edit`, "/")} className={styles.feature} style={{ "--job": shift.jobColor } as CSSProperties}>
     <p className={styles.featureHead}>
       <span className="font-medium" suppressHydrationWarning>{dayLabel(shift.startsAt, now, timeZone)}</span>
       <span className={styles.featureQuiet} suppressHydrationWarning>{live ? `${formatMinutes(left)} to go` : startsIn(shift.startsAt, now)}</span>
@@ -60,7 +61,7 @@ function Feature({ shift, live, now, timeZone }: { shift: ShiftSummary; live: bo
       <span className={cn(styles.featureQuiet, "shrink-0")}>{length(shift)}</span>
     </p>
     {live && <span aria-hidden="true" className="mt-4 flex h-1 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--foreground)_8%,transparent)]"><span className="h-full rounded-full" style={{ width: `${elapsed}%`, background: shift.jobColor }} /></span>}
-  </Link>;
+  </IntentLink>;
 }
 
 /**
@@ -87,12 +88,12 @@ export function NextShiftCard({ current, upcoming, timeZone, snapshotAt, count =
         ? <Feature shift={featured} live={Boolean(current)} now={now} timeZone={timeZone} />
         : <Link href={withReturn("/shifts/new", "/")} className="press flex min-h-20 items-center justify-center gap-2 rounded-[10px] border border-dashed text-sm font-medium text-[var(--muted-foreground)] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)]"><Plus aria-hidden="true" className="size-4" />Plan a shift</Link>}
       {later.length > 0 && <ul className={styles.later}>
-        {later.map((shift) => <li key={shift.id}><Link href={withReturn(`/shifts/${shift.id}/edit`, "/")} className={styles.laterRow}>
+        {later.map((shift) => <li key={shift.id}><IntentLink href={withReturn(`/shifts/${shift.id}/edit`, "/")} className={styles.laterRow}>
           <span aria-hidden="true" className={styles.dot} style={{ background: shift.jobColor }} />
           <span className={cn(styles.laterName, "min-w-0 font-medium transition-colors [overflow-wrap:anywhere]")}>{shift.jobName}</span>
           <span className={styles.laterWhen} suppressHydrationWarning>{dayLabel(shift.startsAt, now, timeZone, true)}, {time(shift.startsAt, timeZone)}</span>
           <span className={styles.laterLen}>{length(shift)}</span>
-        </Link></li>)}
+        </IntentLink></li>)}
       </ul>}
     </div>
   </section>;

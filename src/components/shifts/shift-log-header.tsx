@@ -1,3 +1,4 @@
+import { IntentLink } from "@/components/ui/intent-link";
 import type { Display } from "@/lib/display-preferences";
 import Link from "next/link";
 import { Plus, TriangleAlert } from "lucide-react";
@@ -14,10 +15,10 @@ const SHOWS: { value: ShiftShow; label: string }[] = [
 ];
 
 function Chip({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
-  return <Link href={href} aria-current={active ? "true" : undefined} scroll={false} className={cn(
+  return <IntentLink href={href} aria-current={active ? "true" : undefined} scroll={false} className={cn(
     "press inline-flex min-h-11 sm:min-h-9 min-w-0 max-w-full items-center gap-2 whitespace-nowrap rounded-full border px-3 text-xs font-semibold outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]",
-    active ? "border-[color-mix(in_srgb,var(--primary)_35%,var(--border))] bg-[var(--primary-soft)] text-[var(--primary)]" : "bg-[var(--card)]/60 text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]",
-  )}>{children}</Link>;
+    active ? "border-[color-mix(in_srgb,var(--primary)_35%,var(--border))] bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "bg-[var(--card)]/60 text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]",
+  )}>{children}</IntentLink>;
 }
 
 /**
@@ -47,7 +48,7 @@ export function ShiftLogHeader({ weeks, filters, jobs, addHref }: { weeks: numbe
         divider only shows from sm, where the row rarely wraps. */}
     {jobs.length > 0 && <nav aria-label="Filter shifts" className="mb-4 flex flex-wrap items-center gap-2 sm:mb-5">
       <span className="shift-segment shrink-0">
-        {SHOWS.map((show) => <Link key={show.value} href={shiftLogHref(weeks, { ...filters, show: show.value })} aria-current={filters.show === show.value ? "true" : undefined} scroll={false}>{show.label}</Link>)}
+        {SHOWS.map((show) => <IntentLink key={show.value} href={shiftLogHref(weeks, { ...filters, show: show.value })} aria-current={filters.show === show.value ? "true" : undefined} scroll={false}>{show.label}</IntentLink>)}
       </span>
       {jobs.length > 1 && <>
         <span aria-hidden="true" className="mx-1 hidden h-5 w-px shrink-0 bg-[var(--border)] sm:block" />
@@ -58,7 +59,7 @@ export function ShiftLogHeader({ weeks, filters, jobs, addHref }: { weeks: numbe
         </Chip>)}
       </>}
       {isFiltered(filters) && <span className="ml-auto flex shrink-0 items-center gap-1">
-        <Link href={shiftLogHref(weeks, { show: "all", job: "" })} scroll={false} className="inline-flex min-h-11 items-center rounded-full px-3 text-xs font-semibold text-[var(--primary)] transition-colors sm:min-h-9 hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Clear filters</Link>
+        <IntentLink href={shiftLogHref(weeks, { show: "all", job: "" })} scroll={false} className="inline-flex min-h-11 items-center rounded-full px-3 text-xs font-semibold text-[var(--primary)] transition-colors sm:min-h-9 hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Clear filters</IntentLink>
       </span>}
     </nav>}
   </>;

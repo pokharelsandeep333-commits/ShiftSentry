@@ -1,23 +1,21 @@
 "use client";
 
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
-import dynamic from "next/dynamic";
 import { Check, Monitor, RotateCcw, Smartphone, Undo2 } from "lucide-react";
 import { updateDisplay } from "@/app/actions/work";
 import { Button } from "@/components/ui/button";
 import { AutoSaveProblem, AutoSaveStatus, useAutoSave } from "@/components/ui/use-auto-save";
 import { CARDS, DEFAULT_FORMATS, displayFor, type CardId, type DashboardDesign, type Formats } from "@/lib/display-preferences";
+import { LatePart } from "@/components/ui/late-part";
 import { DashboardLayoutEditor } from "@/components/settings/dashboard-layout-editor";
-import { designFor, layoutWidths, type DashboardOptions } from "@/lib/dashboard-options";
+import { designFor, layoutWidths } from "@/lib/dashboard-design";
+import type { DashboardOptions } from "@/lib/dashboard-options";
 import { dashboardPreviewData, type PreviewJob } from "@/lib/dashboard-preview";
 import { useSettingsPaneActive } from "./settings-dialog";
 import { splitValues, type FormValues } from "@/lib/auto-saver";
 import { cn } from "@/lib/utils";
 
-const DashboardView = dynamic(() => import("@/components/dashboard/dashboard-view").then((module) => module.DashboardView), {
-  ssr: false,
-  loading: () => <div aria-busy="true" className="min-h-44 rounded-xl border bg-[var(--surface-subtle)]" />,
-});
+const loadDashboard = () => import("@/components/dashboard/dashboard-view").then((module) => module.DashboardView);
 
 /** `withLatest` puts the named fields' values from `/settings/values` into the preference. */
 function usePreference<T>(initial: T, serialize: (value: T) => FormData, withLatest: (value: T, names: string[], values: FormValues) => T) {
@@ -65,7 +63,7 @@ export function DateTimeSettings({ initial }: { initial: Formats }) {
         <legend className="mb-2 text-sm font-semibold">{label}</legend>
         <div className="grid grid-cols-2 gap-2">
           {options.map(([id, text]) => <label key={id} className={cn("flex min-h-11 cursor-pointer items-center justify-between gap-1 rounded-xl border px-3 py-2 text-sm focus-within:ring-2 focus-within:ring-[var(--primary)]",
-            value[key] === id ? "border-[var(--primary)] bg-[var(--primary-soft)] font-semibold text-[var(--primary)]" : "hover:bg-[var(--surface-subtle)]")}>
+            value[key] === id ? "border-[var(--primary)] bg-[var(--primary-soft)] font-semibold text-[var(--primary-ink)]" : "hover:bg-[var(--surface-subtle)]")}>
             <input type="radio" name={key} value={id} className="sr-only" checked={value[key] === id} onChange={() => change({ ...value, [key]: id })} />
             {text}{value[key] === id && <Check aria-hidden="true" className="size-4 shrink-0" />}
           </label>)}
@@ -172,8 +170,8 @@ export function DashboardSettings({ initial, optionsAvailable, jobs }: { initial
             <input type="radio" name="dashboard-design" value={label} className="sr-only" checked={selected} onChange={() => chooseDesign(id, label)} />
             <DesignSketch design={id} />
             <span className="px-0.5">
-              <span className={cn("flex items-center justify-between gap-1 font-semibold", selected && "text-[var(--primary)]")}>{label}{selected && <Check aria-hidden="true" className="size-4 shrink-0" />}</span>
-              <span className="mt-0.5 block text-xs leading-5 text-[var(--muted-foreground)]">{detail}</span>
+              <span className={cn("flex items-center justify-between gap-1 font-semibold", selected && "text-[var(--primary-ink)]")}>{label}{selected && <Check aria-hidden="true" className="size-4 shrink-0" />}</span>
+              <span className={cn("mt-0.5 block text-xs leading-5", selected ? "text-[var(--muted-strong)]" : "text-[var(--muted-foreground)]")}>{detail}</span>
             </span>
           </label>;
         })}
@@ -208,11 +206,12 @@ export function DashboardSettings({ initial, optionsAvailable, jobs }: { initial
       </div>
       {!save.pending && !save.queued && <div className="mt-2"><AutoSaveProblem {...save} /></div>}
     </div>
-    {active && <DashboardView data={preview} clock={{ timer: null, initialJobId: "job-campus" }} preview={{
+    {active && <LatePart load={loadDashboard} failed="The preview didn't load."
+      waiting={<div aria-busy="true" className="min-h-44 rounded-xl border bg-[var(--surface-subtle)]" />}>{(DashboardView) => <DashboardView data={preview} clock={{ timer: null, initialJobId: "job-campus" }} preview={{
       cards: value.cards, options: value.options,
       render: (content) => <DashboardLayoutEditor value={value.cards} onChange={(cards, message) => commit({ ...value, cards }, message)}
         content={content} toolbar={toolbar} view={view} design={design} widths={layoutWidths(value.options)} />,
-    }} />}
+    }} />}</LatePart>}
     <span role="status" className="sr-only">{notice}</span>
   </div>;
 }

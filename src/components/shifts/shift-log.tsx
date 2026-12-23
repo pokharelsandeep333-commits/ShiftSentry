@@ -5,6 +5,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import { PageIntro } from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { IntentLink } from "@/components/ui/intent-link";
 import { requireUser } from "@/lib/auth";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { SavedToast } from "@/components/saved-toast";
@@ -177,7 +178,7 @@ export function ShiftLogView({ display, groups, currentWeek, timeZone, weeks, fi
     </Card>
       : filtered && !groups.length ? <Card className="px-6 py-10 text-center">
         <p className="text-sm text-[var(--muted-foreground)]">No shifts match these filters{olderCount ? " in the weeks loaded" : ""}.</p>
-        <Link href={shiftLogHref(weeks, { show: "all", job: "" })} className="mt-3 inline-block text-sm font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Clear filters</Link>
+        <IntentLink href={shiftLogHref(weeks, { show: "all", job: "" })} className="mt-3 inline-block text-sm font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Clear filters</IntentLink>
       </Card>
       : <div className="shift-weeks">
         {current && week(current)}
@@ -186,7 +187,7 @@ export function ShiftLogView({ display, groups, currentWeek, timeZone, weeks, fi
       </div>}
 
     {olderCount && weeks >= MAX_WEEKS ? <p className="older-end">This page goes back {MAX_WEEKS / 52} years. {olderCount === 1 ? "1 older shift is" : `${olderCount} older shifts are`} in <Link href="/account#export">your data download</Link>.</p>
-      : olderCount ? <div className="older-wrap"><Link href={shiftLogHref(clampWeeks(weeks + WEEKS_PER_PAGE), filters)} scroll={false} className="shift-text-button">Load older weeks <span>({olderCount} older)</span><ChevronDown size={16} aria-hidden="true" /></Link></div> : null}
+      : olderCount ? <div className="older-wrap"><IntentLink href={shiftLogHref(clampWeeks(weeks + WEEKS_PER_PAGE), filters)} scroll={false} className="shift-text-button">Load older weeks <span>({olderCount} older)</span><ChevronDown size={16} aria-hidden="true" /></IntentLink></div> : null}
   </div>;
 }
 
@@ -277,7 +278,7 @@ function ShiftListRow({ display, shift, timeZone, from, weeks, filters, upcoming
     <span className="entry-main">
       <span className="entry-job">
         <i aria-hidden="true" />
-        <Link href={editHref} className="shift-row-link" aria-label={`Open ${job?.name ?? "shift"}, ${date}, ${time}${upcoming ? ", upcoming" : ""}`}>{job?.name ?? "Archived job"}</Link>
+        <IntentLink href={editHref} className="shift-row-link" aria-label={`Open ${job?.name ?? "shift"}, ${date}, ${time}${upcoming ? ", upcoming" : ""}`}>{job?.name ?? "Archived job"}</IntentLink>
         {shift.google_event_id && <span className="shift-google-chip"><RefreshCw aria-hidden="true" size={11} />Google</span>}
       </span>
       <span className="entry-time">
@@ -288,7 +289,7 @@ function ShiftListRow({ display, shift, timeZone, from, weeks, filters, upcoming
       {shift.notes && <span className="entry-note"><NotebookPen aria-hidden="true" size={12} /><span className="line-clamp-1">{shift.notes}</span></span>}
     </span>
     <span className="entry-hours">{display.formatMinutes(minutes)}</span>
-    <span className="entry-net">{shift.net_cents === null ? "–" : formatCents(shift.net_cents)}<span className="sr-only"> net{upcoming ? ", estimated" : ""}</span></span>
+    <span className="entry-net">{shift.net_cents === null ? "–" : formatCents(shift.net_cents)}<span className="sr-only"> take-home{upcoming ? ", estimated" : ""}</span></span>
     <span className="entry-actions"><ShiftRowActions shiftId={shift.id} editHref={editHref} duplicateHref={job && !job.archived_at ? duplicateHref(shift, timeZone, from) : undefined} weeks={weeks} filters={filters} repeating={Boolean(shift.google_event_id && seriesIdOf({ id: shift.google_event_id }))} /></span>
   </li>;
 }

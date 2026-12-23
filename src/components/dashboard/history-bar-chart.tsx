@@ -5,8 +5,8 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 
 /**
  * The plot inside `HistoryChart`, and the only module on the overview that
- * imports Recharts. `dashboard-view.tsx` loads it through `next/dynamic` with
- * `ssr: false`, so Recharts and its decimal library (about 450 KB before
+ * imports Recharts. The dashboard fetches it through `LatePart` once its card is
+ * near the screen, so Recharts and its decimal library (about 450 KB before
  * compression, the largest chunk in the build) leave the dashboard's first
  * load and arrive after hydration. Server render lost nothing: an unmeasured
  * `ResponsiveContainer` draws no chart on the server either.

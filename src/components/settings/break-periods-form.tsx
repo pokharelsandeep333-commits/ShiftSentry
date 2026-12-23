@@ -19,17 +19,17 @@ function BreakImpact({ impact, pending }: { impact: BreakPeriodImpact; pending: 
   const heading = useRef<HTMLParagraphElement>(null);
   useEffect(() => { heading.current?.focus(); }, []);
   return <div className="grid gap-2 rounded-xl border border-[var(--warning)] p-3 text-sm">
-    <p ref={heading} tabIndex={-1} className="font-semibold">These weeks would be over the new cap</p>
+    <p ref={heading} tabIndex={-1} className="font-semibold">These weeks would be over the new limit</p>
     <ul className="grid gap-1">
       {impact.weeks.map((week) => <li key={week.week_start} className="flex flex-wrap justify-between gap-x-4">
         <span>Week of {formatDate(week.week_start)}</span>
-        <span className="tabular-nums">{formatMinutes(week.scheduled_minutes)} scheduled / {formatMinutes(week.cap_minutes)} cap</span>
+        <span className="tabular-nums">{formatMinutes(week.scheduled_minutes)} scheduled / {formatMinutes(week.cap_minutes)} limit</span>
       </li>)}
     </ul>
     <input type="hidden" name="confirmation" value={impact.confirmation} />
     <label className="flex min-h-11 cursor-pointer items-center gap-2 border-t pt-2">
       <input type="checkbox" name="acknowledgeImpact" required disabled={pending} className="size-5 shrink-0 accent-[var(--primary)]" />
-      <span>I understand that these weeks will be over the cap.</span>
+      <span>I understand that these weeks will be over the limit.</span>
     </label>
   </div>;
 }
@@ -76,7 +76,7 @@ function PeriodEditor({ period, today, onClose, onSaved }: {
       <div className="field-label"><label htmlFor={`${idPrefix}-end`}>End date</label>
         <DateField id={`${idPrefix}-end`} name="endDate" required min={fields.startDate || undefined} value={fields.endDate} onChange={(date) => change("endDate", date)} today={today} ariaLabel="End date" compactLabel align="right" />
       </div>
-      <label className="field-label"><span>Weekly cap (hours)</span>
+      <label className="field-label"><span>Weekly limit (hours)</span>
         <input className="field-control" name="weeklyLimitHours" type="number" min="0.01" max="168" step="any" required value={fields.weeklyLimitHours} onChange={(event) => change("weeklyLimitHours", event.target.value)} />
       </label>
       <label className="field-label"><span>Label (optional)</span>
@@ -101,7 +101,7 @@ function PeriodRemoval({ period, onClose, onDeleted }: { period: BreakPeriod; on
     return result;
   }, lostPeriod), emptySavedFormState);
   return <form action={action} className="grid gap-2">
-    <p className="text-sm">Delete this break period? Affected weeks will use your default weekly cap.</p>
+    <p className="text-sm">Delete this break period? Affected weeks will use your usual weekly limit.</p>
     {state.message && <p role="alert" className="text-sm text-[var(--danger)]">{state.message}</p>}
     {state.impact && <BreakImpact key={state.impact.confirmation} impact={state.impact} pending={pending} />}
     <div className="flex flex-wrap justify-end gap-2">
@@ -134,7 +134,7 @@ export function BreakPeriodsForm({ periods, today, bare = false }: { periods: Br
     setStatus(message);
   };
 
-  return <SettingsGroup id="break-periods" title="Break periods" description="When the first day of your workweek falls within these dates, the break cap applies for the whole week. Both dates count. Per-job limits still apply." className={bare ? "scroll-mt-6" : "mt-5 scroll-mt-6 !border-t !pt-5"} hideHeading={bare}>
+  return <SettingsGroup id="break-periods" title="Break periods" description="When the first day of your workweek falls within these dates, the break limit applies for the whole week. Both dates count. Limits on single jobs still apply." className={bare ? "scroll-mt-6" : "mt-5 scroll-mt-6 !border-t !pt-5"} hideHeading={bare}>
     {periods.length > 0 && <ul className="grid gap-3">
       {periods.map((period) => <li key={period.id} className="grid min-w-0 gap-3 rounded-xl border p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">

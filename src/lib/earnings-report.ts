@@ -135,7 +135,7 @@ export function earningsReportCsv(report: EarningsReport, meta: { timeZone: stri
     csvRow(["Jobs included", "All active jobs"]),
     csvRow(["Time zone", meta.timeZone]),
     csvRow(["Worked hours", hoursDecimal(report.total.minutes)]),
-    csvRow(["Net pay", centsDecimal(report.total.earnings.netCents)]),
+    csvRow(["Take-home", centsDecimal(report.total.earnings.netCents)]),
     csvRow(["Generated", formatInTimeZone(meta.generatedAt, meta.timeZone, "yyyy-MM-dd HH:mm")]),
     csvRow(["Estimates from each shift's saved pay rate, tax rate and deductions. Pay is counted for worked time only."]),
     "",

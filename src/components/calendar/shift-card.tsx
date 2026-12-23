@@ -124,7 +124,7 @@ function Details({ titleId, shift, alsoInGoogle, from, timeZone, serverNow, clos
     </div>
     <p className="mt-3 flex items-baseline justify-between gap-3 border-t pt-3 tabular-nums">
       <span className="text-sm text-[var(--muted-foreground)]">{formatMinutes(Math.round((Date.parse(shift.endsAt) - Date.parse(shift.startsAt)) / 60_000))}{planned && ", planned"}</span>
-      {typeof shift.netCents === "number" && <span className={cn("font-display text-lg font-semibold", planned ? "text-[var(--muted-foreground)]" : "text-[var(--success-ink)]")}><span className="sr-only">Estimated net pay </span>{formatCents(shift.netCents)}</span>}
+      {typeof shift.netCents === "number" && <span className={cn("font-display text-lg font-semibold", planned ? "text-[var(--muted-foreground)]" : "text-[var(--success-ink)]")}><span className="sr-only">Estimated take-home </span>{formatCents(shift.netCents)}</span>}
     </p>
     <div className="mt-3 grid grid-cols-2 gap-2">
       <Link href={withReturn(`/shifts/${shift.id}/edit`, from)} onClick={close} className={buttonVariants({ size: "sm", className: button })}><Pencil aria-hidden="true" className="size-4" />Edit</Link>

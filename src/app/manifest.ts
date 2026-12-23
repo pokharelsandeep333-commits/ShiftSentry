@@ -16,9 +16,16 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#101318",
-    theme_color: "#101318",
+    // The opening screen takes these before any page has loaded. Light, as a
+    // first visit is; the page then sets the bar to the theme in use.
+    background_color: "#f7f8fa",
+    theme_color: "#f7f8fa",
     categories: ["productivity", "business"],
+    // On a long press of the icon (Android) or a right click (Windows).
+    shortcuts: [
+      { name: "Clock in", url: "/#clock", icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }] },
+      { name: "Add shift", url: "/shifts/new", icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }] },
+    ],
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

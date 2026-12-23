@@ -103,6 +103,7 @@ export function WelcomeLanding() {
                 <Pill prefetch>Get started</Pill>
                 <a href="#week" className="welcome-ghost inline-flex h-12 items-center whitespace-nowrap rounded-full px-5 text-sm font-semibold transition-[background-color,border-color,transform] duration-300 ease-out hover:-translate-y-0.5">Try the example week</a>
               </div>
+              <p className="hero-fade mt-3.5 text-sm text-[var(--muted-foreground)]">Free to use. No payment details asked for.</p>
             </div>
 
             <div data-sc-parallax="-0.7" className="relative mx-auto w-full max-w-[34rem] lg:col-span-6 lg:max-w-none">
@@ -125,7 +126,7 @@ export function WelcomeLanding() {
                 <div className="showcase-tilt">
                   <div data-sc-tilt="2">
                     <ThemeShowcase
-                      alt="The ShiftSentry dashboard with sample data: 16 of 20 weekly hours planned with 4 hours left, one job close to its own cap, the next shift, and $136.40 earned after tax."
+                      alt="The ShiftSentry dashboard with sample data: 16 of 20 weekly hours planned with 4 hours left, one job close to its own limit, the next shift, and $136.40 earned after tax."
                       phoneAlt="The same dashboard on a phone."
                     />
                   </div>
@@ -138,7 +139,7 @@ export function WelcomeLanding() {
             <section id="week" data-sc-in="" data-sc-stagger="140" aria-labelledby="week-heading" className={cn(panel, "scroll-mt-24 grid items-start gap-6 p-5 sm:p-9 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12 lg:p-12")}>
               <div>
                 <h2 id="week-heading" className={sectionTitle}>See what fits before you say yes.</h2>
-                <p className="mt-4 max-w-sm text-[15px] leading-7 text-[var(--muted-foreground)]">Two jobs share a 20-hour cap in this example. Try adding a shift to see what fits.</p>
+                <p className="mt-4 max-w-sm text-[15px] leading-7 text-[var(--muted-foreground)]">Two jobs share a 20-hour limit in this example. Try adding a shift to see what fits.</p>
               </div>
               <WeekGauge />
             </section>

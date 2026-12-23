@@ -38,11 +38,11 @@ function WeekLine({ week }: { week: JobLimitRow }) {
       <span className="text-[var(--muted-foreground)]">This week</span>
       <span className="tabular-nums">
         <span className={cn("font-semibold", TONE_TEXT[week.tone])}>{formatMinutes(week.plannedMinutes)}</span>
-        <span className="text-[var(--muted-foreground)]">{capped ? ` / ${formatMinutes(week.limitMinutes!)} cap` : " planned"}</span>
+        <span className="text-[var(--muted-foreground)]">{capped ? ` / ${formatMinutes(week.limitMinutes!)} limit` : " planned"}</span>
       </span>
     </p>
     {capped && <Meter
-      label={`${week.percent}% of this job's weekly cap`}
+      label={`${week.percent}% of this job's weekly limit`}
       parts={[{ width: week.loggedWidth, fill: TONE_FILL[week.tone] }, { width: week.scheduledWidth, fill: TONE_FILL[week.tone], planned: true }]}
     />}
   </div>;

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CARDS, DEFAULT_FORMATS, DESIGNS, cardsFor, dashboardRows, displayFor, formatsFor, hideCard, moveCard, placeCard, stepCard, type CardId } from "./display-preferences";
 import { parseDurationToMinutes } from "../components/shifts/time-parsing";
-import { dashboardOptionsFor, designFor, dashboardOptionsSchema, layoutWidths, missingDashboardOptionsColumn } from "./dashboard-options";
+import { designFor, layoutWidths } from "./dashboard-design";
+import { dashboardOptionsFor, dashboardOptionsSchema, missingDashboardOptionsColumn } from "./dashboard-options";
 import { dashboardPreviewData } from "./dashboard-preview";
 
 test("defaults preserve the original dashboard and formats", () => {

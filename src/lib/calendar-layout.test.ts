@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { CalendarEvent } from "./calendar-clash";
 import { buildCalendarItems, itemsOnDay, itemsThatFit, layoutDay, type CalendarItem, type CalendarShiftInput } from "./calendar-layout";
+import { textOn } from "@/components/calendar/item-style";
 import { resolveCalendarRange } from "./calendar-range";
 import { calendarTotals } from "./calendar-totals";
 
@@ -92,22 +93,34 @@ test("a month cell shows every item until it has been measured, however it start
 });
 
 test("a month cell trims to whole items and keeps room for the +N more line", () => {
-  const room = { height: 107, item: 19 };
+  const room = { height: 132, item: 24 };
   assert.equal(itemsThatFit(1, room), 1);
-  assert.equal(itemsThatFit(5, room), 5); // 5 items and 4 gaps are 103
-  assert.equal(itemsThatFit(6, room), 4); // 4 items with their gaps, then "+2 more": 100
-  assert.equal(itemsThatFit(5, { height: 103, item: 19 }), 5);
-  assert.equal(itemsThatFit(5, { height: 102, item: 19 }), 4);
-  for (let height = 16; height < 200; height++) {
-    const fit = itemsThatFit(9, { height, item: 19 });
-    assert.ok(fit === 9 ? 9 * 21 - 2 <= height : fit * 21 + 16 <= height, `${fit} items in ${height}px`);
+  assert.equal(itemsThatFit(5, room), 5); // 5 items and 4 gaps are 128
+  assert.equal(itemsThatFit(6, room), 4); // 4 items with their gaps, then "+2 more": 124
+  assert.equal(itemsThatFit(5, { height: 128, item: 24 }), 5);
+  assert.equal(itemsThatFit(5, { height: 127, item: 24 }), 4);
+  for (let height = 20; height < 200; height++) {
+    const fit = itemsThatFit(9, { height, item: 24 });
+    assert.ok(fit === 9 ? 9 * 26 - 2 <= height : fit * 26 + 20 <= height, `${fit} items in ${height}px`);
   }
 });
 
+test("a label on a job colour reads at 4.5:1 on every colour", () => {
+  const luminance = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const steps = [0, 32, 64, 96, 128, 160, 192, 224, 255];
+  const hex = (...rgb: number[]) => `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+  for (const r of steps) for (const g of steps) for (const b of steps) {
+    const fill = hex(r, g, b);
+    const [hi, lo] = [luminance(fill), luminance(textOn(fill))].sort((x, y) => y - x);
+    assert.ok((hi + 0.05) / (lo + 0.05) >= 4.5, `${textOn(fill)} on ${fill}`);
+  }
+  assert.equal(textOn("#8b5cf6"), "#000000");
+});
+
 test("a month cell too short for one item says only how many there are", () => {
-  assert.equal(itemsThatFit(3, { height: 20, item: 19 }), 0);
-  assert.equal(itemsThatFit(3, { height: 8, item: 19 }), 0);
-  assert.equal(itemsThatFit(1, { height: 19, item: 19 }), 1);
+  assert.equal(itemsThatFit(3, { height: 40, item: 24 }), 0);
+  assert.equal(itemsThatFit(3, { height: 8, item: 24 }), 0);
+  assert.equal(itemsThatFit(1, { height: 24, item: 24 }), 1);
 });
 
 test("a day whose midnight the clocks skip starts at 1 AM, so the evening before stays on its own day", () => {

@@ -81,6 +81,7 @@ type SettingsPane = (typeof SETTINGS_SECTIONS)[number] & { content: ReactNode };
 export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; initial: SettingsSectionId | null }) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
@@ -137,6 +138,8 @@ export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; init
     if (dialog && !dialog.matches(":modal")) {
       dialog.close();
       dialog.showModal();
+      // It would start on Close, with a ring round it. The heading says where you are.
+      titleRef.current?.focus({ preventScroll: true });
     }
   }, []);
 
@@ -173,7 +176,7 @@ export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; init
     <div className="settings-backdrop absolute inset-0" onClick={close} aria-hidden="true" />
     <div className={SETTINGS_WINDOW_CLASS}>
       <header className={SETTINGS_HEADER_CLASS}>
-        <h1 id="settings-title" className={cn("font-display text-2xl font-semibold lg:text-lg", section && "max-lg:sr-only")}>Settings</h1>
+        <h1 ref={titleRef} id="settings-title" tabIndex={-1} className={cn("font-display outline-none text-2xl font-semibold lg:text-lg", section && "max-lg:sr-only")}>Settings</h1>
         {section && <button ref={backRef} type="button" onClick={showSections} aria-label="Back to Settings" className="press -ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-[var(--primary)] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-[var(--primary)] lg:hidden">
           <ChevronLeft className="size-5" aria-hidden="true" />
           Settings

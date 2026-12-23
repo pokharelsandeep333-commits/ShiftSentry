@@ -11,7 +11,7 @@
  */
 export const SETTINGS_SECTIONS = [
   { id: "week", label: "Profile and week", summary: "Name, time zone, and weekly limit", group: 0 },
-  { id: "break-periods", label: "Break periods", summary: "Dates and adjusted hour limits", group: 0 },
+  { id: "break-periods", label: "Break periods", summary: "Dates with their own weekly limit", group: 0 },
   { id: "google-calendar", label: "Google Calendar", summary: "Connection and calendar access", group: 1 },
   { id: "date-time", label: "Date and time", summary: "Date format, clock and hours", group: 1 },
   { id: "dashboard", label: "Dashboard", summary: "Visible cards and their order on Overview", group: 1 },

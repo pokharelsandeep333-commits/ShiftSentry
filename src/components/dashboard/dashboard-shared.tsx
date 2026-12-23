@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import Link from "next/link";
 import { formatInTimeZone } from "date-fns-tz";
 import { useDisplay } from "@/components/display-provider";
+import { buttonVariants } from "@/components/ui/button";
 import { niceAxisTicks } from "@/lib/chart-ticks";
 import { upcomingPaychecks } from "@/lib/dashboard-insights";
 import type { DashboardOptions } from "@/lib/dashboard-options";
 import type { CardId, Display } from "@/lib/display-preferences";
 import { formatCents } from "@/lib/earnings";
-import { EARNINGS_RANGE_PRESETS, monthKeyLabel, monthRangeForPreset, monthSpanLabel, selectMonths, type EarningsRangePreset } from "@/lib/earnings-range";
+import { clampMonth, EARNINGS_RANGE_PRESETS, monthKeyLabel, monthRangeForPreset, monthSpanLabel, selectMonths, type EarningsRangePreset } from "@/lib/earnings-range";
 import { greetingForDate } from "@/lib/greeting";
 import { createLocalPreference } from "@/lib/local-preference";
 import { daysBetween, type PayPeriodSummary } from "@/lib/pay-period";
@@ -88,11 +90,27 @@ export function PaycheckSplit({ earnedCents, toComeCents }: { earnedCents: numbe
 /**
  * A full load of /#clock (the header's timer chip, opened in a new tab) asks
  * for the card before the streamed page has it, so the browser's own anchor
- * jump finds nothing. Go there once it has rendered.
+ * jump finds nothing. Go there once it has rendered, and stay with it while the
+ * cards above settle: on a phone the month's breakdown joins the chart just
+ * after, which left the clock behind the bottom bar. The first touch, key or
+ * scroll of the reader's own ends that, and so do two seconds.
  */
 export function useClockAnchor(previewing: boolean) {
   useEffect(() => {
-    if (!previewing && window.location.hash === "#clock") document.getElementById("clock")?.scrollIntoView({ block: "start" });
+    if (previewing || window.location.hash !== "#clock") return;
+    const go = () => document.getElementById("clock")?.scrollIntoView({ block: "start", behavior: "instant" });
+    go();
+    const settling = new ResizeObserver(go);
+    settling.observe(document.body);
+    const own = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+    const stop = () => {
+      settling.disconnect();
+      window.clearTimeout(timer);
+      own.forEach((type) => window.removeEventListener(type, stop));
+    };
+    const timer = window.setTimeout(stop, 2_000);
+    own.forEach((type) => window.addEventListener(type, stop, { passive: true }));
+    return stop;
   }, [previewing]);
 }
 
@@ -194,25 +212,24 @@ export function useEarningsRange({ totals, periods, openingRange, preview, clock
   const [choice, setChoice] = useState<StoredEarningsRange | null>(null);
   const [periodJob, setPeriodJob] = useState<string>();
   const remember = openingRange === "remember" && !preview;
-  const { preset: requested, custom } = remember ? stored : choice ?? { preset: openingRange === "remember" ? "week" : openingRange, custom: null };
+  const { preset: requested, custom: chosen } = remember ? stored : choice ?? { preset: openingRange === "remember" ? "week" : openingRange, custom: null };
   const period = periods.find((entry) => entry.jobId === periodJob) ?? periods[0];
   const preset = requested === "payPeriod" ? (period ? requested : "week") : (!months.length ? "week" : requested);
   const worked = preset === "payPeriod" ? period?.current.worked : undefined;
+  // A remembered span outlives the data it described: archiving a job moves the
+  // first month worked. Months outside the history read as its nearest end, in
+  // the pickers and the figures alike.
+  const custom = useMemo(() => chosen && months.length ? { from: clampMonth(chosen.from, months), to: clampMonth(chosen.to, months) } : chosen, [chosen, months]);
   const changeRange = remember ? setRange : setChoice;
 
   const span = useMemo(() => {
     const selection = preset === "week" || preset === "payPeriod" ? null : preset === "custom" ? custom : monthRangeForPreset(preset, months);
-    const first = months[0]?.key;
-    const last = months[months.length - 1]?.key;
-    if (!selection || !first || !last) return null;
+    if (!selection || !months.length) return null;
     // Ordered here rather than policed at the picker, so choosing an end month
     // before the start one reads as the span between them instead of emptying
-    // the card with no way to tell why. Then clamped, because a remembered span
-    // outlives the data it described -- archiving a job moves the first month
-    // worked, and a stored range pointing outside the history would read zero.
+    // the card with no way to tell why.
     const [from, to] = selection.from <= selection.to ? [selection.from, selection.to] : [selection.to, selection.from];
-    const clamp = (key: string) => key < first ? first : key > last ? last : key;
-    return { from: clamp(from), to: clamp(to) };
+    return { from, to };
   }, [custom, months, preset]);
 
   const summary = useMemo(
@@ -368,9 +385,21 @@ export function weekRangeLabel({ timeZone, weekStartsOn }: DashboardData["viewer
 
 export const FIRST_RUN_STEPS = [
   { href: "/jobs/new", cta: "Create a job", title: "Add your first job", body: "Its pay rate, tax, and deductions are copied onto every shift you log against it, so a later raise never rewrites what you already earned." },
-  { href: "/settings#week", cta: "Set your cap", title: "Set your weekly limit", body: "Confirm your time zone and the day your week starts, then set the weekly hour cap you need to stay under. Everything is measured in that zone." },
+  { href: "/settings#week", cta: "Set your limit", title: "Set your weekly limit", body: "Confirm your time zone and the day your week starts, then set the most hours you want in a week. Everything is measured in that zone." },
   { href: withReturn("/shifts/new", "/"), cta: "Log a shift", title: "Log a shift", body: "Past and future both count. Scheduled shifts feed the projection, so you are warned before you go over rather than after." },
 ];
+
+/** For an account whose jobs are all archived: there is history, so the first steps would be wrong. */
+export function ArchivedJobsOnly() {
+  return <section aria-labelledby="archived-only-title" className="premium-card rounded-2xl border bg-[var(--card)] p-5 sm:p-6">
+    <h2 id="archived-only-title" className="font-display text-lg font-semibold tracking-tight">All your jobs are archived</h2>
+    <p className="mt-1.5 max-w-xl text-sm leading-6 text-[var(--muted-foreground)]">Your shifts are still saved. Restore a job to see its hours and pay here again, or add a new one.</p>
+    <div className="mt-4 flex flex-wrap gap-2">
+      <Link href="/jobs" className={buttonVariants()}>See archived jobs</Link>
+      <Link href="/jobs/new" className={buttonVariants({ variant: "outline" })}>Add a job</Link>
+    </div>
+  </section>;
+}
 
 /**
  * The line under the "Overview" heading, which the shell draws: a greeting by
@@ -385,7 +414,7 @@ export function DashboardHeading({ data }: { data: DashboardData }) {
   const greeting = greetingForDate(now, timeZone);
 
   return <div className="mb-5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-sm leading-6 text-[var(--muted-foreground)] sm:mb-6">
-    <p className="min-w-0" title={`Times shown in ${timeZone}`}><span className="font-medium text-[var(--foreground)]">{firstName ? `${greeting}, ${firstName}.` : `${greeting}.`}</span> {stamp(now, timeZone, "EEEE, MMMM d")}</p>
+    <p className="min-w-0 [overflow-wrap:anywhere]" title={`Times shown in ${timeZone}`}><span className="font-medium text-[var(--foreground)]">{firstName ? `${greeting}, ${firstName}.` : `${greeting}.`}</span> {stamp(now, timeZone, "EEEE, MMMM d")}</p>
     {data.isDemo && <span>Sample data</span>}
   </div>;
 }
