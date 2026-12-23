@@ -9,7 +9,9 @@ import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/
  * belongs to the landing and `/login` alone.
  */
 export function AuthCard({ icon: Icon, title, description, children }: { icon: LucideIcon; title: string; description: ReactNode; children: ReactNode }) {
-  return <main className="grid min-h-screen place-items-center bg-[radial-gradient(circle_at_top,color-mix(in_srgb,var(--primary)_14%,transparent),transparent_32rem),var(--background)] p-4">
+  // `grid-cols-1` keeps the card inside a phone: without it the column grows
+  // to fit a long email address in the description.
+  return <main className="grid min-h-screen grid-cols-1 place-items-center bg-[radial-gradient(circle_at_top,color-mix(in_srgb,var(--primary)_14%,transparent),transparent_32rem),var(--background)] p-4">
     <Card className="w-full max-w-md">
       <CardHeader>
         <Brand className="mb-5" />

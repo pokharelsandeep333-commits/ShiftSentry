@@ -113,7 +113,7 @@ export function ConfirmSubmit({ label, triggerLabel, confirmLabel, confirmAction
       >
         <div className="grid gap-4 p-5">
           <div className="grid gap-1.5">
-            <p id={questionId} className="text-base font-semibold leading-6">{confirmLabel}</p>
+            <p id={questionId} className="text-base font-semibold leading-6 wrap-anywhere">{confirmLabel}</p>
             {detail && <p className="text-sm leading-6 text-[var(--muted-foreground)]">{detail}</p>}
           </div>
           {alternative ? <div className="grid gap-2">

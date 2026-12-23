@@ -30,7 +30,7 @@ export function DeleteAccount({ userId, email, finishing }: { userId: string; em
     <form action={action} className="grid gap-3">
       <input type="hidden" name="userId" value={userId} />
       <label className="field-label">
-        <span>Type <span className="font-mono">{email}</span> to confirm</span>
+        <span>Type <span className="font-mono wrap-anywhere">{email}</span> to confirm</span>
         <input name="confirmEmail" value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" spellCheck={false} className="field-control" />
       </label>
       {state.message && <p role="alert" className="rounded-xl border border-[color-mix(in_srgb,var(--danger)_35%,var(--border))] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-3 py-2.5 text-sm font-medium text-[var(--danger)]">{state.message}</p>}

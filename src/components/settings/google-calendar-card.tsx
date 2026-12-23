@@ -45,9 +45,9 @@ export async function GoogleCalendarCard({ userId, plain = false, switched = fal
         <li>Optionally, let a job turn its calendar events into shifts for you.</li>
       </ul>
       <div><ConnectLink label="Connect Google Calendar" /></div>
-    </div> : <div className="grid gap-5">
+    </div> : <div className="grid grid-cols-1 gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--surface-subtle)] px-3.5 py-3">
-        <p className="min-w-0 break-words text-sm">Connected as <b>{summary.googleEmail}</b></p>
+        <p className="min-w-0 wrap-anywhere text-sm">Connected as <b>{summary.googleEmail}</b></p>
         <ActionForm action={disconnectGoogleCalendar}><ConfirmSubmit label="Disconnect" confirmLabel="Disconnect Google Calendar?" variant="outline" size="sm" /></ActionForm>
       </div>
       {switched && !needsReconnect && <div role="note" className="grid gap-1 rounded-xl border px-3.5 py-3 text-sm leading-6">

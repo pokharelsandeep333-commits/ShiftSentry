@@ -29,7 +29,7 @@ async function recoveryState(): Promise<{ state: "recovery" | "signed-in" | "non
  */
 export default async function ResetPasswordPage() {
   const { state, email } = await recoveryState();
-  if (state === "recovery") return <AuthCard icon={KeyRound} title="Choose a new password" description={<>This replaces the old password{email ? <> of <span className="break-words font-semibold text-[var(--foreground)]">{email}</span></> : null}. You&apos;ll stay signed in here.</>}>
+  if (state === "recovery") return <AuthCard icon={KeyRound} title="Choose a new password" description={<>This replaces the old password{email ? <> of <span className="wrap-anywhere font-semibold text-[var(--foreground)]">{email}</span></> : null}. You&apos;ll stay signed in here.</>}>
     <ResetPasswordForm />
   </AuthCard>;
 

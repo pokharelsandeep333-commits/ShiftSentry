@@ -252,7 +252,7 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => commit(index)}
         >
-          {option.label}
+          <span className="min-w-0 wrap-anywhere">{option.label}</span>
           {isSelected && <span className="absolute right-3 inline-flex items-center text-[var(--primary)]"><Check className="size-4" strokeWidth={2.5} /></span>}
         </div>;
       })}
