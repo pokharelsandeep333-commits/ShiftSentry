@@ -172,23 +172,26 @@ flowchart LR
     leaks --> codeql[🛡️ CodeQL]
     quality --> docker[🐳 Docker build verification]
     quality & sql & audit & docker & codeql -->|main only| release[🚀 Build, migrate and release]
-    release --> trivy[(Trivy scan<br/>before push)]
+    release --> start[(image started,<br/>sign-in page opened)]
+    start --> trivy[(Trivy scan<br/>before push)]
     trivy --> image[(sha-commit image<br/>SBOM + provenance)]
     image --> verify[(pushed layers = scanned layers?)]
     verify --> mig[(supabase db push)]
     mig --> stable[(promote digest to :stable)]
+    back([⏪ Roll back<br/>started by hand]) -.->|an earlier image| stable
 ```
 
 | Job | What it runs | Required on `main` |
 |---|---|---|
 | 🔐 **Secret scanning** | gitleaks on the new commits in a pull request or push | ✅ |
 | ✅ **Application quality** | Prisma generate and validate, every unit suite, the legal snapshot check, `tsc`, ESLint, a production build | ✅ |
-| 🗄️ **Database rule tests** | All migrations onto a fresh Postgres, then every SQL suite in `supabase/tests` | ✅ |
+| 🗄️ **Database rule tests** | All migrations onto a fresh Postgres, each in one transaction, then every SQL suite in `supabase/tests`. New migrations also run on a database that already has rows, and fail if they remove or change one without naming the table | ✅ |
 | 📦 **Production dependency audit** | `npm audit` on runtime dependencies. Any high or critical advisory fails, with no allowlist. A malformed report fails too | ✅ |
-| 🐳 **Docker build verification** | The production Dockerfile with placeholder values, plus the pinned Supabase CLI the release uses | ✅ |
+| 🐳 **Docker build verification** | Builds the production Dockerfile with placeholder values, starts the image and opens the sign-in page. Also applies every migration with the pinned Supabase CLI the release uses, to a throwaway Postgres over verified TLS | ✅ |
 | 🛡️ **CodeQL** | JavaScript and TypeScript analysis into GitHub code scanning | ✅ |
 | 📋 **Dependency review** | New dependencies in a pull request, failing on high severity | PRs only |
-| 🚀 **Build, migrate and release** | Build the image locally, scan it with Trivy (fixable critical/high, SARIF into code scanning). A fixable critical or high finding blocks the push, so nothing ships and no migration runs. Then push `sha-<commit>`, check its layers match the image Trivy scanned (a mismatch stops the release before any migration), dry-run then apply migrations, and promote that exact digest to `stable` | Runs after merge |
+| 🚀 **Build, migrate and release** | Stop unless this is the newest commit on `main`. Build the image locally, start it and open the sign-in page, then scan it with Trivy (fixable critical/high, SARIF into code scanning). A fixable critical or high finding blocks the push, so nothing ships and no migration runs. Then push `sha-<commit>`, check its layers match the image Trivy scanned (a mismatch stops the release before any migration), dry-run then apply migrations, and promote that exact digest to `stable` | Runs after merge |
+| ⏪ **Roll back** | A separate workflow, started by hand. Starts an earlier release's image again and points `stable` at it | Never runs by itself |
 
 **How the pipeline is locked down**
 
@@ -197,6 +200,8 @@ flowchart LR
 - 🧹 The runtime image has no npm, npx, corepack or yarn: production only runs `node server.js`, and the base image's npm was where its vulnerability findings came from.
 - 🔍 Trivy runs from its image pinned by digest, reading a `docker save` tarball with no Docker socket mounted. The Trivy GitHub Actions are not used.
 - 🧾 What reaches production is what was scanned: the pushed image's layer digests must equal the scanned image's, `stable` is promoted by digest rather than by re-reading a tag, and the `node:24-alpine` base is pinned by digest (Dependabot moves it).
+- 🗝️ The production database URL is given only to the two steps that use it. The Supabase CLI they run is one release file checked against its SHA-256, with no package manager, and it verifies the database's certificate.
+- ⏩ Only the newest commit on `main` can be released, so re-running an old release can't replace a newer one. Releases and rollbacks run one at a time.
 - 🧱 Migrations run **before** `stable` moves, so a new schema never waits on an old image for long.
 - 🩺 `/api/health` returns `{ status, commit }`, with the commit baked into the image. A release counts as live only when that commit matches the merge.
 - 🗓️ Scheduled jobs: CodeQL weekly, the dependency audit weekly, a weekly Trivy scan of the `stable` image production runs, and a daily purge of security audit rows older than 30 days. Dependabot proposes npm, Docker and Actions updates weekly.
@@ -228,10 +233,10 @@ flowchart LR
 ├── 🗄️ supabase/migrations/      Immutable, timestamped migrations: schema, RLS, triggers, RPCs
 ├── 🧪 supabase/tests/           SQL suites and the harness they run in
 ├── 🔷 prisma/                   Typed mirror of the schema for the admin client (the SQL is the source of truth)
-├── 🛠️ scripts/                  SQL test runner, audit gate, retention purge, legal snapshot, license notices, landing-art renderer, dashboard capture
+├── 🛠️ scripts/                  SQL test runner, release and rollback steps, audit gate, retention purge, legal snapshot, license notices, landing-art renderer, dashboard capture
 ├── 🎨 public/                   Service worker and the pre-rendered landing art
 ├── 📖 docs/                     Screenshots, privacy operations, a site checklist audit, and third-party license texts
-└── ⚙️ .github/                  CI/CD, CodeQL, dependency audit, image scan, data retention, Dependabot
+└── ⚙️ .github/                  CI/CD, rollback, CodeQL, dependency audit, image scan, data retention, Dependabot
 ```
 
 ## 🚀 Running it locally
@@ -282,14 +287,24 @@ npm run build
 
 `main` is protected by the six required checks above, with force-push and deletion turned off. The `production` environment has no approval gate, so **merging a green pull request deploys it**:
 
-1. The release job builds the image, scans it with Trivy, then pushes `sha-<commit>` with an SBOM and provenance.
+1. The release job builds the image, starts it and opens the sign-in page, scans it with Trivy, then pushes `sha-<commit>` with an SBOM and provenance. If a newer commit has reached `main` by the time the job starts, it stops, and the newer commit's run ships both.
 2. It checks the pushed image's layers against the scanned image's; if they differ, the release stops here and nothing is migrated or promoted.
 3. `supabase db push --dry-run`, then `supabase db push`.
-4. That exact image digest is promoted to `stable`.
+4. The image that was live is saved as `previous`, and the new image digest is promoted to `stable`.
 5. Watchtower on the server pulls it within about five minutes.
 6. An operator polls [`/api/health`](https://sentry.sandeeppokharel.com.np/api/health) until `commit` matches the merge. GitHub-hosted runners get HTTP 403 from the public edge, so a green release job proves promotion, not what is serving.
 
-Migrations are never edited after they are applied. A schema change is always a new timestamped file.
+Migrations are never edited after they are applied. A schema change is always a new timestamped file. One that has to change rows people already have says so in a comment line of its own, `-- changes existing rows: shifts, week_notes`, or the database tests refuse it.
+
+### ⏪ Rolling back
+
+If a release goes wrong, open **Actions → Roll back → Run workflow**:
+
+1. Leave the box empty for the version before the live one, or paste an older commit from `main` that was released.
+2. Press **Run workflow**. The older image is started once more, then `stable` points at it, and the server pulls it within about five minutes.
+3. Revert the bad change on `main` before merging anything else, because the next release ships everything on `main`.
+
+Rolling back does not undo database changes. The run's summary lists the migrations that stay.
 
 ---
 

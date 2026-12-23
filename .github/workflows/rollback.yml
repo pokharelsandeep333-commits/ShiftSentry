@@ -1,0 +1,56 @@
+# The way back when a release goes wrong: Actions, Roll back, Run workflow.
+#
+# Points `stable` at an image an earlier release already built, scanned and
+# pushed, after starting it once more. Watchtower on the server pulls it within
+# about five minutes. Nothing is built and the database is not touched, so a
+# migration the newer version brought stays in place. Migrations are written to
+# work with the version before them, so one step back is safe. Further back, read
+# the list of database changes in the run's summary first.
+#
+# The next release ships whatever is on main, so revert the bad change there too.
+
+name: "⏪ Roll back"
+run-name: "⏪ Roll back to ${{ inputs.commit || 'the previous version' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Commit to go back to. Leave empty for the version before the live one. Database changes are not undone."
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  roll-back:
+    name: "⏪ Point stable at an earlier image"
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Shared with the release, so the two never move `stable` at the same time.
+    concurrency:
+      group: shiftsentry-production
+      cancel-in-progress: false
+    env:
+      IMAGE_NAME: ${{ secrets.DOCKERHUB_USERNAME }}/shiftsentry
+    steps:
+      # The full history, to check that the commit is on main and to list the
+      # migrations that stay.
+      - name: "📥 Check out main"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: "🔧 Set up Docker Buildx"
+        uses: docker/setup-buildx-action@594f3bf4285d9ea8dc53c9a0c9c4092420091003 # v4
+      - name: "🔐 Log in to Docker Hub"
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: "⏪ Start the earlier image, then make it live"
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: bash scripts/stable-image.sh roll-back "$COMMIT"
