@@ -62,7 +62,8 @@ begin
   perform public.accept_legal_terms('2026-12-13.1',true,true);
   perform public.join_game_room(room_code);
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
-  insert into public.jobs(user_id,name) select owner_id,'Export job '||n from generate_series(1,1005) n;
+  insert into public.jobs(user_id,name) values(owner_id,'Export job');
+  insert into public.week_notes(user_id,week_start,body) select owner_id,date '2010-01-03'+7*n,'Note '||n from generate_series(1,1004) n;
   set local role postgres;
   perform set_config('request.jwt.claim.sub','',true);
   insert into public.jobs(user_id,name) values(other_id,'Other person private job');
@@ -84,9 +85,9 @@ begin
   set local role authenticated;
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
   exported := public.export_account_data();
-  if jsonb_array_length(exported->'jobs') <> 1005 then raise exception 'large export truncated'; end if;
+  if jsonb_array_length(exported->'weekNotes') <> 1005 then raise exception 'large export truncated'; end if;
   if exported::text like '%Other person private job%' or exported::text like '%MUST_NOT_EXPORT_TOKEN%' or exported::text like '%assigned_word%' then raise exception 'export contains other-user data or secrets'; end if;
-  if jsonb_array_length(exported->'shifts') <> 1 or jsonb_array_length(exported->'weekNotes') <> 1 then raise exception 'export omitted work records'; end if;
+  if jsonb_array_length(exported->'shifts') <> 1 or jsonb_array_length(exported->'jobs') <> 1 then raise exception 'export omitted work records'; end if;
   if jsonb_array_length(exported->'hostedRooms') <> 1 or exported->'gameFinalGuesses'->0->>'final_guess' <> 'my-final-guess' then raise exception 'export omitted own game contributions'; end if;
   set local role postgres;
   perform set_config('request.jwt.claim.sub','',true);
@@ -97,7 +98,7 @@ begin
   begin insert into public.jobs(user_id,name) values(owner_id,'Stale session'); exception when others then refused := true; end;
   if not refused then raise exception 'pending deletion admitted stale-session writes'; end if;
   exported := public.export_account_data();
-  if jsonb_array_length(exported->'jobs') <> 1005 then raise exception 'privacy export unavailable while locked'; end if;
+  if jsonb_array_length(exported->'weekNotes') <> 1005 then raise exception 'privacy export unavailable while locked'; end if;
   set local role postgres;
   perform set_config('request.jwt.claim.sub','',true);
   delete from auth.users where id=owner_id;

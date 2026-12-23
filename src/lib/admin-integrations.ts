@@ -12,6 +12,9 @@ export type GoogleHealth = {
   issues: { reason: string; count: number; latest: Date }[];
 };
 
+/** Every reason shift sync writes. The list is on the user's own row, so anything else is counted without its words. */
+const SYNC_REASONS = new Set(["over your weekly limit", "over this job's weekly limit", "overlaps another shift", "already logged", "already logged at the time you typed", "longer than 24 hours", "couldn't be saved", "couldn't be linked to its Google event"]);
+
 /**
  * Google Calendar's state across all accounts, as counts. Sync issues are
  * stored per account with the job name and shift times (the user's own record,
@@ -40,7 +43,7 @@ export async function getGoogleHealth(): Promise<GoogleHealth> {
     const list = Array.isArray(row.syncIssues) ? row.syncIssues : [];
     if (list.length) accountsWithIssues += 1;
     for (const issue of list) {
-      const reason = typeof issue === "object" && issue && "reason" in issue && typeof issue.reason === "string" ? issue.reason : "Unknown";
+      const reason = typeof issue === "object" && issue && "reason" in issue && typeof issue.reason === "string" && SYNC_REASONS.has(issue.reason) ? issue.reason : "Other";
       const entry = reasons.get(reason) ?? { count: 0, latest: row.updatedAt };
       entry.count += 1;
       if (row.updatedAt > entry.latest) entry.latest = row.updatedAt;

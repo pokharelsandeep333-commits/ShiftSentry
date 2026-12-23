@@ -1,6 +1,6 @@
 import { formatInTimeZone } from "date-fns-tz";
 import { JOB_PAY_COLUMNS, describePaySchedule, payPeriodsBack, payScheduleFromColumns, summarizePayHistory, type JobPayColumns, type PayPeriodHistoryEntry } from "@/lib/pay-period";
-import type { DeductionSnapshot } from "@/lib/earnings";
+import { readPaidShifts } from "@/lib/shifts-read";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { startOfLocalDay } from "@/lib/time";
 
@@ -22,17 +22,13 @@ export type PayHistory = {
   hasOlder: boolean;
 };
 
-type ShiftRow = { starts_at: string; ends_at: string; hourly_rate_cents: number; tax_rate_basis_points: number; deductions_snapshot: DeductionSnapshot[] };
 type JobRow = JobPayColumns & { id: string; name: string; color: string };
-
-const PAGE = 1_000;
 
 /**
  * One job's pay periods, newest first, through the RLS client. Only active
  * jobs with a schedule are offered, as on the dashboard. Shifts are read for
- * the span the requested periods cover and paged past PostgREST's 1,000-row
- * cap; a second head-only query asks whether anything older exists, so "Load
- * older" never appears when it would do nothing.
+ * the span the requested periods cover; a second, head-only query asks whether
+ * anything older exists, so "Load older" never appears when it would do nothing.
  */
 export async function getPayHistory(profile: { id: string; time_zone: string }, requestedJobId: string | undefined, count: number): Promise<PayHistory> {
   const supabase = await createServerSupabaseClient();
@@ -53,16 +49,7 @@ export async function getPayHistory(profile: { id: string; time_zone: string }, 
   const windowStart = startOfLocalDay(periods[periods.length - 1].start, profile.time_zone);
   const windowEnd = startOfLocalDay(periods[0].end, profile.time_zone);
 
-  const rows: ShiftRow[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase.from("shifts").select("starts_at,ends_at,hourly_rate_cents,tax_rate_basis_points,deductions_snapshot")
-      .eq("user_id", profile.id).eq("job_id", selected.row.id)
-      .lt("starts_at", windowEnd.toISOString()).gt("ends_at", windowStart.toISOString())
-      .order("starts_at").range(from, from + PAGE - 1);
-    if (error) throw error;
-    rows.push(...(data as ShiftRow[]));
-    if (!data || data.length < PAGE) break;
-  }
+  const shifts = await readPaidShifts(supabase, profile.id, { from: windowStart, to: windowEnd, jobId: selected.row.id });
   const { count: olderCount, error: olderError } = await supabase.from("shifts").select("id", { count: "exact", head: true })
     .eq("user_id", profile.id).eq("job_id", selected.row.id).lte("ends_at", windowStart.toISOString());
   if (olderError) throw olderError;
@@ -76,16 +63,7 @@ export async function getPayHistory(profile: { id: string; time_zone: string }, 
       schedule: selected.schedule,
       now,
       timeZone: profile.time_zone,
-      shifts: rows.map((row) => ({
-        jobId: job.id,
-        jobName: job.name,
-        jobColor: job.color,
-        startsAt: new Date(row.starts_at),
-        endsAt: new Date(row.ends_at),
-        hourlyRateCents: row.hourly_rate_cents,
-        taxRateBasisPoints: row.tax_rate_basis_points,
-        deductions: Array.isArray(row.deductions_snapshot) ? row.deductions_snapshot : [],
-      })),
+      shifts,
     }),
     hasOlder: (olderCount ?? 0) > 0 && count < PAY_HISTORY_MAX,
   };

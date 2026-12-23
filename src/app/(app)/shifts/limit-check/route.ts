@@ -88,7 +88,7 @@ export async function GET(request: Request) {
       over: result.over,
       badSpan: result.badSpan,
       overlap: result.overlap ? { jobName: jobNames.get(result.overlap.jobId) ?? "Another job", startsAt: result.overlap.startsAt.toISOString(), endsAt: result.overlap.endsAt.toISOString() } : null,
-      weeks: result.weeks.map((week) => ({ weekStart: week.weekStart.toISOString(), globalAfter: week.globalAfter, jobAfter: week.jobAfter, globalLimit: week.globalLimit })),
+      weeks: result.weeks.map((week) => ({ weekStart: week.weekStart.toISOString(), globalAfter: week.globalAfter, jobAfter: week.jobAfter, globalLimit: week.globalLimit, globalRoom: week.globalRoom, jobRoom: week.jobRoom })),
     })),
   });
 }

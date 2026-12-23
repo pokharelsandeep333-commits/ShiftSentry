@@ -66,7 +66,7 @@
 | | Feature | What it does |
 |---|---|---|
 | 💼 | **Multiple jobs** | Each job has its own color, pay rate, tax and deductions, weekly cap and payday schedule. Its card shows the pay period so far, this week against the cap, and eight weeks of hours. Archiving preserves its shifts. After you create your first job, **Plan your first shift** opens the editor with that job selected |
-| ⚠️ | **Weekly limits** | A default cap across all jobs, optional break-period caps, and per-job caps. Archived-job shifts still count toward the global cap. For a weekly repeat, the editor shows how many shifts fit, their estimated net and why any dates would be skipped |
+| ⚠️ | **Weekly limits** | A default cap across all jobs, optional break-period caps, and per-job caps. Archived-job shifts still count toward the global cap. For a weekly repeat, the editor shows how many shifts fit, their estimated net and why any dates would be skipped. A week that is already over can still be fixed: an edit is refused only when it adds time there |
 | ✍️ | **Shift editor** | Type the times or drag them on a day track, and repeat a shift weekly for up to 12 weeks. Limits and overlaps are checked as you fill it in, and a refused save keeps what you entered |
 | 💰 | **Earnings** | Gross, tax, deductions and net for this week, this month, the last 3 or 6 months, year to date, all time or a custom span. Open **Pay periods** from the sidebar or phone drawer to see estimated net and the scheduled payday, when set |
 | 🧾 | **Honest history** | A shift remembers the rate it was worked at, so a later raise never reprices past work |
@@ -87,7 +87,7 @@
 | 📱 | **Installable** | Responsive layout with a floating glass tab bar on phones, light and dark modes, eight color themes (blue by default), keyboard-accessible controls, and an installable app with an offline page |
 | 🎭 | **Imposter** | A small party word game for friends, with QR-code and link invites, built on Supabase Realtime |
 
-In **Settings → Break periods**, enter inclusive local dates and a cap across all jobs. A workweek uses the break cap when its first day falls in that range. For a Monday-start week and a break from Wednesday, December 16 through Monday, January 4, the week starting December 14 uses the default cap and the week starting January 4 uses the break cap. Individual job caps still apply. If editing or deleting a break would leave any weeks over their new cap, Settings lists the affected weeks and asks for confirmation. Existing shifts stay on the schedule.
+In **Settings → Break periods**, enter inclusive local dates and a cap across all jobs. A workweek uses the break cap when its first day falls in that range. For a Monday-start week and a break from Wednesday, December 16 through Monday, January 4, the week starting December 14 uses the default cap and the week starting January 4 uses the break cap. Individual job caps still apply. If adding, editing or deleting a break would leave any weeks over their new cap, Settings lists the affected weeks and asks for confirmation. Existing shifts stay on the schedule.
 
 ## 🗺️ Architecture
 
@@ -157,9 +157,12 @@ flowchart LR
 | Tax plus deductions can't exceed 100% | `checkCombinedRate` in `work.ts` | `enforce_job_compensation_rate` trigger on jobs and deductions |
 | No overlapping shifts | `src/lib/limit-check.ts` | `shifts_no_overlap` exclusion constraint |
 | Latest Terms accepted before any write | server guards | `require_current_legal_agreement` trigger |
+| At most 100 jobs, 20 deductions per job, 20,000 shifts, 5,000 week notes and 500 break periods per account | the database's own message is shown | `enforce_row_limit` triggers |
 | A disabled account stops writing at once | `src/lib/auth.ts` redirect | restrictive `is_account_enabled()` policies |
 
 The user-local week start is written out in more than one place, and the copies must match: `weekStartFor()` in `src/lib/time.ts`, the `enforce_shift_weekly_limits` trigger, and the `change_break_period` and `shift_week_count_before` functions. Unit tests pin the TypeScript copy, and SQL suites pin the trigger and `change_break_period`.
+
+Every page that adds up pay reads its shifts through `src/lib/shifts-read.ts`, in pages of 1,000, so a long history is never cut short. The Overview's older months come added up from Postgres (`shift_month_totals`), one figure per job and month. `src/lib/period-totals.test.ts` and SQL suite 42 run the same cases, so the two calculations have to agree to the cent.
 
 ## 🔄 CI/CD pipeline
 
@@ -216,6 +219,7 @@ flowchart LR
 | 📨 Emailed reset and sign-up links never spend their one-time token on a GET: `/auth/confirm` waits for a button press, so mail scanners can't use them up | `src/app/auth/confirm/`, `src/lib/email-link.ts` |
 | 🔐 Google tokens encrypted with AES-256-GCM. Event titles are never stored | `src/lib/google/token-crypto.ts` |
 | 🚦 Per-user rate limits on account export and deletion, terms acceptance, photo uploads, copying a week, the Google routes, the limit, day-shift and calendar reads, and the CSV exports. Account export is also capped in the database, and every Google read goes through a per-user and app-wide budget | `src/lib/rate-limit.ts`, `src/lib/google/read-budget.ts` |
+| 📏 A longest length on every text an account can store, a sane date range on shifts, and table rights cut to what the app uses: signed-out visitors have none on personal data | `supabase/migrations/`, `supabase/tests/41_database_limits.sql` |
 | ✅ Server Action input validated on the server, with Zod schemas for the forms | `src/lib/validation.ts`, `src/app/actions/` |
 | 🖼️ Profile photos checked by their bytes, limited in size and re-encoded before storage, so nothing of the original file is kept. Only the owner can read one | `src/lib/profile-photo.ts`, `src/app/(app)/profile-photo/` |
 | 🎲 Every game write goes through a security-definer RPC. The game's Server Actions never call `.insert()` or `.update()` | `src/app/actions/game.ts`, `supabase/migrations/` |

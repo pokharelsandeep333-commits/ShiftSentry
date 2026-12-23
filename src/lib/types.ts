@@ -104,7 +104,7 @@ export type DashboardData = {
   jobs: JobSummary[];
   /** A shift under way right now, if any. */
   currentShift: ShiftSummary | null;
-  /** The next few shifts that have not started, within the windowed query (about a month ahead). */
+  /** The next few shifts that have not started, however far ahead. */
   upcomingShifts: ShiftSummary[];
   totals: DashboardTotals;
   monthlyJobAllocation: MonthlyJobAllocation;

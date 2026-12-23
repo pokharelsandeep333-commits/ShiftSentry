@@ -71,6 +71,9 @@ export function foldNewlines(text: string) {
 /** Matches `shifts.notes`'s check. */
 export const SHIFT_NOTE_MAX = 500;
 
+/** Matches `shifts_date_range`. */
+const SHIFT_DATE_RANGE = [new Date("1900-01-01T00:00:00Z"), new Date("2200-01-01T00:00:00Z")];
+
 export const shiftSchema = z.object({
   jobId: z.string({ error: "Choose one of your jobs." }).uuid("Choose one of your jobs."),
   startsAt: z.coerce.date(),
@@ -82,6 +85,9 @@ export const shiftSchema = z.object({
 }).refine((shift) => shift.endsAt.getTime() - shift.startsAt.getTime() <= 24 * 60 * 60 * 1000, {
   message: "A shift cannot exceed 24 hours.",
   path: ["endsAt"],
+}).refine((shift) => shift.startsAt >= SHIFT_DATE_RANGE[0] && shift.endsAt < SHIFT_DATE_RANGE[1], {
+  message: "Enter a date between 1900 and 2199.",
+  path: ["startsAt"],
 });
 
 /**

@@ -1020,15 +1020,19 @@ export type Database = {
     Functions: {
       change_break_period: {
         Args: {
-          p_id: string;
+          /** Null adds a new period. */
+          p_id: string | null;
           p_start_date?: string;
           p_end_date?: string;
           p_weekly_limit_minutes?: number;
           p_label?: string;
           p_confirmation?: string;
+          /** The id a new period gets. Sending the same one again corrects that period. */
+          p_new_id?: string;
         };
         Returns: { confirmation: string | null; weeks: Json }[];
       };
+      shift_month_totals: { Args: { p_time_zone: string; p_now: string }; Returns: Json };
       has_current_legal_acceptance: { Args: Record<PropertyKey, never>; Returns: boolean };
       get_session_context: { Args: Record<PropertyKey, never>; Returns: Json };
       accept_legal_terms: { Args: { p_version: string; p_agreed: boolean; p_eligible: boolean }; Returns: undefined };

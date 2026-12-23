@@ -85,6 +85,36 @@ export function bucketWorkedShiftsByMonth(shifts: WorkedShift[], now: Date, time
     }
   }
 
+  return fillMonths(buckets, now, timeZone);
+}
+
+/** One job's share of one calendar month, as `shift_month_totals` returns it. */
+export type MonthJobRow = { month: string; jobId: string; jobName: string; jobColor: string; minutes: number } & EarningsSummary;
+
+/**
+ * The same months from the database's figures. The Overview reads these: the
+ * database slices and prices the shifts with the rules above
+ * (`20261223140000_shift_month_totals.sql`), so a long history no longer has to
+ * be downloaded to be added up. `bucketWorkedShiftsByMonth` stays as the
+ * reference, and one list of cases runs through both
+ * (`supabase/tests/42_shift_month_totals.sql`).
+ */
+export function monthTotalsFromRows(rows: readonly MonthJobRow[], now: Date, timeZone: string): MonthTotals[] {
+  const buckets = new Map<string, TotalsAccumulator>();
+  for (const row of rows) {
+    const bucket = buckets.get(row.month) ?? createTotals();
+    bucket.minutes += row.minutes;
+    bucket.earnings.grossCents += row.grossCents;
+    bucket.earnings.taxCents += row.taxCents;
+    bucket.earnings.deductionCents += row.deductionCents;
+    bucket.earnings.netCents += row.netCents;
+    bucket.jobs.set(row.jobId, { id: row.jobId, name: row.jobName, color: row.jobColor, netCents: row.netCents, minutes: row.minutes });
+    buckets.set(row.month, bucket);
+  }
+  return fillMonths(buckets, now, timeZone);
+}
+
+function fillMonths(buckets: ReadonlyMap<string, TotalsAccumulator>, now: Date, timeZone: string): MonthTotals[] {
   const earliest = Array.from(buckets.keys()).sort()[0];
   if (!earliest) return [];
 
