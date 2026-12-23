@@ -26,6 +26,12 @@ The new `data-retention.yml` workflow schedules cleanup daily at 06:17 UTC and p
 
 After deployment, run the retention workflow once and verify success/count. Read `min(created_at)` and the count of records older than thirty days using an authorized server connection without printing event details. Record the job run URL and date in private operations notes. The function is not executable by anonymous or authenticated users.
 
+## Game room retention
+
+Two database jobs (`pg_cron`) look after Imposter rooms. `shiftsentry-end-stale-game-rooms` ends a room that nobody has been in for two hours. `shiftsentry-delete-old-game-rooms` runs daily at 09:40 UTC and calls `delete_old_game_rooms()`, which deletes a room 30 days after its game ended, along with its seats, rounds, cards, clues and votes. A room that has not ended is never picked, and no other table is touched. A deleted room is also gone from the players' data downloads.
+
+`select jobname, schedule, active from cron.job` shows both jobs, and `cron.job_run_details` shows how each run went. A run that meets a locked row fails and the next day's run picks the rooms up. To stop the deletion, run `select cron.unschedule('shiftsentry-delete-old-game-rooms')`.
+
 ## Privacy requests
 
 1. Log the request privately: received date, requested right, jurisdiction if relevant, required deadline, and status. Acknowledge promptly; do not promise a single universal statutory deadline.
