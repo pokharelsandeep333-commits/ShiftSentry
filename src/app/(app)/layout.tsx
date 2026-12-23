@@ -33,7 +33,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // The avatar's photo version streams the same way (initials until it lands).
   // The admin announcement streams the same way, above the page body and
   // outside the page template, so it does not slide with page changes.
-  return <DisplayProvider formats={formatsFor(profile)} cards={cardsFor(profile.dashboard_cards)} dashboardOptions={dashboardOptionsFor(profile.dashboard_options)}>
+  return <DisplayProvider formats={formatsFor(profile)} weekStartsOn={profile.week_starts_on} cards={cardsFor(profile.dashboard_cards)} dashboardOptions={dashboardOptionsFor(profile.dashboard_options)}>
     <AppShell isAdmin={profile.role === "ADMIN"} userEmail={profile.email} userName={profile.display_name} userPhoto={getProfilePhotoVersion()} weekMeter={getWeekMeter(profile)}>
       <Suspense fallback={null}><AnnouncementSlot /></Suspense>
       {children}

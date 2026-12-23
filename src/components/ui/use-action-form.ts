@@ -12,14 +12,15 @@ import type { FieldErrors } from "@/lib/form-state";
  *
  * Returns the `onSubmit` handler. When the action returns field errors, focus
  * moves to the first invalid field, which reads its message through
- * `aria-describedby`.
+ * `aria-describedby`. A form whose action answers in another shape leaves
+ * `state` out.
  */
-export function useActionForm(dispatch: (formData: FormData) => void, state: { fieldErrors?: FieldErrors }) {
+export function useActionForm(dispatch: (formData: FormData) => void, state?: { fieldErrors?: FieldErrors }) {
   // The form last submitted, kept from the event rather than passed in as a ref.
   const submitted = useRef<HTMLFormElement | null>(null);
 
   useEffect(() => {
-    if (!state.fieldErrors || !Object.keys(state.fieldErrors).length) return;
+    if (!state?.fieldErrors || !Object.keys(state.fieldErrors).length) return;
     submitted.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
   }, [state]);
 

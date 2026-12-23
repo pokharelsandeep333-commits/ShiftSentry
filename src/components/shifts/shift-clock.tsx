@@ -5,10 +5,11 @@ import { useActionState, useEffect, useId, useRef, useState, useSyncExternalStor
 import Link from "next/link";
 import { TimerReset } from "lucide-react";
 import { discardShiftTimer, startShiftTimer, stopShiftTimer } from "@/app/actions/work";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button, PendingLabel, buttonVariants } from "@/components/ui/button";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useToast } from "@/components/ui/toast-provider";
+import { useActionForm } from "@/components/ui/use-action-form";
 import { emptyTimerState, type TimerActionState } from "@/lib/form-state";
 import { createLocalPreference } from "@/lib/local-preference";
 import { LONG_TIMER_MS, MAX_SHIFT_MS, formatElapsed, limitCheckQuery, startedLabel, timerEditorHref, timerOutlook, type LimitCheckReply, type RunningTimer, type TimerOutlook } from "@/lib/shift-timer";
@@ -62,7 +63,8 @@ export function ShiftClock({ timer, jobs, timeZone, weekStartsOn, snapshotAt, in
     if (stopState.loggedAt && stopState.loggedAt !== toasted.current) { toasted.current = stopState.loggedAt; toast(stopState.logged); }
   }, [stopState.loggedAt, stopState.logged, toast]);
 
-  if (timer) return <RunningClock key={timer.startedAt} timer={timer} timeZone={timeZone} weekStartsOn={weekStartsOn} snapshotAt={snapshotAt} stopState={stopState} stopAction={stopAction} />;
+  // A refusal is about the timer it refused; one started since begins clean.
+  if (timer) return <RunningClock key={timer.startedAt} timer={timer} timeZone={timeZone} weekStartsOn={weekStartsOn} snapshotAt={snapshotAt} stopState={stopState.about === timer.startedAt ? stopState : emptyTimerState} stopAction={stopAction} />;
   if (!jobs.length) return null;
   return <RememberingIdleClock jobs={jobs} initialJobId={initialJobId} onJobChange={onJobChange} />;
 }
@@ -77,7 +79,8 @@ function RememberingIdleClock({ jobs, initialJobId, onJobChange }: { jobs: Clock
 function IdleClock({ jobs, initialJobId, onJobChange }: { jobs: ClockJob[]; initialJobId: string | null; onJobChange?: (jobId: string) => void }) {
   const headingId = useId();
   const hintId = useId();
-  const [state, action] = useActionState(startShiftTimer, emptyTimerState);
+  const [state, action, pending] = useActionState(startShiftTimer, emptyTimerState);
+  const onSubmit = useActionForm(action);
   // Null until the person taps a job, so the suggested or remembered one
   // (which may arrive after hydration) applies until then.
   const [picked, setPicked] = useState<string | null>(null);
@@ -93,7 +96,7 @@ function IdleClock({ jobs, initialJobId, onJobChange }: { jobs: ClockJob[]; init
         and a long name breaks onto a second line instead of being cut off.
         From sm it is one row: heading, chips, Start. The wrapper is
         `contents` below sm so its children sit in the form's grid. */}
-    <form action={action} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 sm:flex sm:flex-row sm:justify-between sm:gap-5">
+    <form action={action} onSubmit={onSubmit} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 sm:flex sm:flex-row sm:justify-between sm:gap-5">
       <div className="contents sm:flex sm:min-w-0 sm:items-center sm:gap-4">
         <h2 id={headingId} className="col-start-1 row-start-1 font-display text-lg font-semibold sm:shrink-0">Clock in</h2>
         {jobs.length === 1
@@ -114,7 +117,7 @@ function IdleClock({ jobs, initialJobId, onJobChange }: { jobs: ClockJob[]; init
             </fieldset>}
       </div>
       {chosen
-        ? <SubmitButton label="Start shift" pendingLabel="Starting…" size="lg" className="col-start-2 row-start-1 rounded-full sm:shrink-0" />
+        ? <Button type="submit" size="lg" disabled={pending} className="col-start-2 row-start-1 rounded-full sm:shrink-0"><PendingLabel pending={pending} label="Start shift" pendingLabel="Starting…" /></Button>
         // Without a job the button is plainly off (outlined, no fill) rather
         // than a faded accent that reads as broken, and the hint says why.
         : <Button type="button" size="lg" disabled aria-describedby={hintId} className="col-start-2 row-start-1 rounded-full border border-dashed border-[color-mix(in_srgb,var(--muted-foreground)_45%,transparent)] bg-transparent text-[var(--muted-foreground)] shadow-none disabled:opacity-100 sm:shrink-0">Start shift</Button>}

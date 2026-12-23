@@ -21,6 +21,17 @@ test("rejects shifts whose end is not after the start", () => {
   if (!result.success) assert.equal(result.error.issues[0]?.message, "End time must be after start time.");
 });
 
+test("a shift note is as long as the box says, line breaks included", () => {
+  const save = (notes: unknown) => shiftSchema.safeParse({ jobId: "00000000-0000-0000-0000-000000000000", startsAt: new Date("2026-08-25T14:00:00Z"), endsAt: new Date("2026-08-25T15:00:00Z"), notes });
+  // 500 characters in the textarea, posted with each of its 9 line breaks as two.
+  const note = `${"x".repeat(49)}\n`.repeat(9) + "x".repeat(50);
+  assert.equal(note.length, 500);
+  assert.equal(save(note.replaceAll("\n", "\r\n")).data?.notes, note);
+  assert.equal(save("  covered for Priya\r\n").data?.notes, "covered for Priya");
+  assert.deepEqual([save("").data?.notes, save(undefined).success, save(undefined).data?.notes], ["", true, undefined]);
+  assert.deepEqual(save("x".repeat(501)).error?.issues.map((issue) => issue.message), ["Keep the note to 500 characters or fewer."]);
+});
+
 test("job Google settings: keyword trimmed and optional, calendar optional, sync is a checkbox", () => {
   const parsed = jobGoogleSettingsSchema.parse({ jobId: "5b7e0d52-6a4e-4b8e-9d1a-2f3c4d5e6f70", keyword: "  Campus  ", calendarId: "", sync: "on" });
   assert.deepEqual(parsed, { jobId: "5b7e0d52-6a4e-4b8e-9d1a-2f3c4d5e6f70", keyword: "Campus", googleColor: null, calendarId: null, wholeCalendar: false, sync: true });

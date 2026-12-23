@@ -13,7 +13,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { UNLINKED_SHIFT } from "@/lib/google/unlink";
 import { seriesIdOf, withEventIgnored, withSeriesIgnored } from "@/lib/google-sync-plan";
 import { calculateEarnings, totalDeductionRate, type DeductionSnapshot, type PaySnapshot } from "@/lib/earnings";
-import { breakPeriodConfirmationSchema, breakPeriodImpactWeeksSchema, breakPeriodSchema, resourceIdSchema, shiftSchema, timerStartedAtSchema, weekNoteSchema } from "@/lib/validation";
+import { SHIFT_NOTE_MAX, breakPeriodConfirmationSchema, breakPeriodImpactWeeksSchema, breakPeriodSchema, foldNewlines, resourceIdSchema, shiftSchema, timerStartedAtSchema, weekNoteSchema } from "@/lib/validation";
 import { isWeekStart } from "@/lib/week-notes";
 import { addWeeksToLocalDateTime, parseShiftDateTimeInput } from "@/lib/shift-date-time";
 import { clampWeeks, readShiftFilters, shiftLogHref } from "@/lib/shift-log";
@@ -347,13 +347,21 @@ export async function startShiftTimer(_previous: TimerActionState, formData: For
  * overlaps the first and `shifts_no_overlap` refuses it.
  */
 export async function stopShiftTimer(_previous: TimerActionState, formData: FormData): Promise<TimerActionState> {
+  const shown = timerStartedAtSchema.safeParse(formData.get("startedAt"));
+  const about = shown.success ? shown.data : null;
+  return { ...await stopTimer(about), about };
+}
+
+/** `shown` is the start of the timer Stop was pressed on, as the card showed it. */
+async function stopTimer(shown: string | null): Promise<TimerActionState> {
   const profile = await requireUser();
   const supabase = await createServerSupabaseClient();
   const { data: timer, error: timerReadError } = await supabase.from("shift_timers").select("job_id,started_at,shift_id,jobs(name)").eq("user_id", profile.id).maybeSingle();
   if (timerReadError) return timerError("We couldn't stop the timer. Please try again.");
-  if (!timer) { revalidateTimer(); return timerError("This shift was already stopped."); }
-  const shown = timerStartedAtSchema.safeParse(formData.get("startedAt"));
-  if (shown.success && Date.parse(shown.data) !== Date.parse(timer.started_at)) { revalidateTimer(); return timerError("This timer changed on another device. Check it and try again."); }
+  // Not refusals: the card this was pressed on is about to go, so it is said in a toast.
+  const gone = (message: string): TimerActionState => { revalidateTimer(); return { ...emptyTimerState, logged: message, loggedAt: Date.now() }; };
+  if (!timer) return gone("This shift was already stopped.");
+  if (shown && Date.parse(shown) !== Date.parse(timer.started_at)) return gone("This timer changed on another device. Check it and try again.");
 
   // The adopted shift, if it still exists (deleting it sets shift_id to null).
   const { data: adopted } = timer.shift_id
@@ -598,7 +606,7 @@ export async function updateSettings(_previousState: SavedFormState, formData: F
 export async function updateShiftNotes(formData: FormData) {
   const profile = await requireUser();
   const id = resourceId(formData);
-  const notes = String(formData.get("notes") ?? "").trim().slice(0, 500) || null;
+  const notes = foldNewlines(String(formData.get("notes") ?? "")).trim().slice(0, SHIFT_NOTE_MAX) || null;
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.from("shifts").update({ notes }).eq("id", id).eq("user_id", profile.id);
   if (error) fail("Unable to save the notes. Please try again.");

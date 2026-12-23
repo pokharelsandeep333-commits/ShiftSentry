@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addLocalDays, clockLabel, dayBlocks, drawSelection, minuteOf, moveEnd, moveSelection, moveStart, overlapsBlock, placeSelection, scheduleOf, selectionOf, timeOf, trackPercent, weekDates, weekStartDate } from "./day-track";
+import { addLocalDays, clockLabel, dayBlocks, drawSelection, minuteOf, moveEnd, moveSelection, moveStart, overlapsBlock, placeSelection, pressIntent, scheduleOf, selectionOf, timeOf, trackPercent, weekDates, weekStartDate } from "./day-track";
 
 test("dates move by whole days and weeks start on the viewer's day", () => {
   assert.equal(addLocalDays("2026-12-31", 1), "2027-01-01");
@@ -79,4 +79,16 @@ test("dayBlocks places the day's shifts and clips the ones crossing midnight", (
   assert.equal(overlapsBlock({ start: 630, end: 700 }, blocks), false);
   assert.equal(overlapsBlock({ start: 600, end: 700 }, blocks), true);
   assert.equal(overlapsBlock({ start: 1380, end: 1500 }, blocks), true);
+});
+
+test("a finger moving up or down on the track scrolls the page, sideways it drags", () => {
+  assert.equal(pressIntent(2, -5, false), "tap", "a finger never lands perfectly still");
+  assert.equal(pressIntent(3, -40, false), "scroll");
+  assert.equal(pressIntent(-12, 90, false), "scroll");
+  assert.equal(pressIntent(30, 6, false), "drag");
+  assert.equal(pressIntent(-9, 4, false), "drag");
+  // A mouse is precise: small sideways moves drag, and drifting off the track is no tap.
+  assert.equal(pressIntent(1, 1, true), "tap");
+  assert.equal(pressIntent(4, 30, true), "drag");
+  assert.equal(pressIntent(0, 30, true), "scroll");
 });
