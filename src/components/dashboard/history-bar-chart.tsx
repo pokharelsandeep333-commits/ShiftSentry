@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 /**
  * The plot inside `HistoryChart`, and the only module on the overview that
@@ -17,7 +17,7 @@ import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Toolt
 
 export type HistoryBarSeries = { key: string; name: string; color: string };
 
-const BAR_CAP_RADIUS = 4;
+const BAR_CAP_RADIUS = 6;
 
 // Recharts applies `radius` to every segment of a stack, which turns the middle
 // pieces into pills. Cap only the topmost segment that actually has value this
@@ -52,7 +52,7 @@ function StackedBarShape({ seriesKey, seriesKeys = [], pinnedMonthKey = null, pa
   return <path fill={fill} opacity={opacity} d={`M${x},${y + height} L${x},${y + radius} Q${x},${y} ${x + radius},${y} L${x + width - radius},${y} Q${x + width},${y} ${x + width},${y + radius} L${x + width},${y + height} Z`} />;
 }
 
-export default function HistoryBarChart({ data, series, ticks, isEarnings, coarsePointer, pinnedMonthKey, onPinIndex, average, renderTooltip }: {
+export default function HistoryBarChart({ data, series, ticks, isEarnings, coarsePointer, pinnedMonthKey, onPinIndex, renderTooltip }: {
   data: Record<string, string | number>[];
   series: HistoryBarSeries[];
   ticks: number[];
@@ -60,8 +60,6 @@ export default function HistoryBarChart({ data, series, ticks, isEarnings, coars
   coarsePointer: boolean;
   pinnedMonthKey: string | null;
   onPinIndex: (index: unknown) => void;
-  /** The monthly average, drawn as a reference line behind the bars. */
-  average: number;
   /** The floating breakdown for the hovered month; mouse only. */
   renderTooltip: (monthKey: string | null) => ReactNode;
 }) {
@@ -79,10 +77,9 @@ export default function HistoryBarChart({ data, series, ticks, isEarnings, coars
         wrapperStyle={{ outline: "none" }}
         content={({ active, payload }) => renderTooltip(active ? (payload?.[0]?.payload as { monthKey?: string } | undefined)?.monthKey ?? null : null)}
       />}
-      {average > 0 && <ReferenceLine y={average} stroke="var(--muted-foreground)" strokeWidth={1.25} strokeDasharray="6 4" />}
       {/* `isAnimationActive` explicitly: the default 'auto' reads the OS
           reduced-motion setting, and motion is meant to play regardless. */}
-      {series.map((entry) => <Bar key={entry.key} dataKey={entry.key} name={entry.name} stackId="allocation" fill={entry.color} maxBarSize={28} isAnimationActive animationDuration={500} shape={<StackedBarShape seriesKey={entry.key} seriesKeys={seriesKeys} pinnedMonthKey={coarsePointer ? pinnedMonthKey : null} />} />)}
+      {series.map((entry) => <Bar key={entry.key} dataKey={entry.key} name={entry.name} stackId="allocation" fill={entry.color} maxBarSize={44} isAnimationActive animationDuration={500} shape={<StackedBarShape seriesKey={entry.key} seriesKeys={seriesKeys} pinnedMonthKey={coarsePointer ? pinnedMonthKey : null} />} />)}
     </BarChart>
   </ResponsiveContainer>;
 }
