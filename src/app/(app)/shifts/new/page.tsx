@@ -8,6 +8,7 @@ import { ShiftForm, type LastTimes, type ShiftFormJob } from "@/components/shift
 import { requireUser } from "@/lib/auth";
 import { isGoogleCalendarEnabled } from "@/lib/google/config";
 import { getConnectionSummary } from "@/lib/google/connection";
+import { must } from "@/lib/must";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { validDate } from "@/lib/calendar-range";
 import { RETURN_PARAM, returnTarget } from "@/lib/return-path";
@@ -40,13 +41,14 @@ export default async function NewShiftPage({ searchParams }: { searchParams: Pro
   const profile = await requireUser();
   const calendarCheck = isGoogleCalendarEnabled() && (await getConnectionSummary(profile.id)) !== null;
   const supabase = await createServerSupabaseClient();
-  const [{ data: jobs }, { data: recent }, params] = await Promise.all([
+  const [jobsRead, { data: recent }, params] = await Promise.all([
     supabase.from("jobs").select("id,name,color,hourly_rate_cents,tax_rate_basis_points,job_deductions(name,rate_basis_points)").eq("user_id", profile.id).is("archived_at", null).order("name"),
     // The latest shifts already worked, newest first, for "Same as last time".
+    // Only a shortcut: if this read fails, the form opens without it.
     supabase.from("shifts").select("job_id,starts_at,ends_at").eq("user_id", profile.id).lte("starts_at", new Date().toISOString()).order("starts_at", { ascending: false }).limit(100),
     searchParams,
   ]);
-  const selectableJobs: ShiftFormJob[] = (jobs ?? []).map((job) => ({ id: job.id, name: job.name, color: job.color, hourlyRateCents: job.hourly_rate_cents, taxRateBasisPoints: job.tax_rate_basis_points, deductions: (job.job_deductions ?? []).map((deduction) => ({ name: deduction.name, rateBasisPoints: deduction.rate_basis_points })) }));
+  const selectableJobs: ShiftFormJob[] = must(jobsRead, "your jobs").map((job) => ({ id: job.id, name: job.name, color: job.color, hourlyRateCents: job.hourly_rate_cents, taxRateBasisPoints: job.tax_rate_basis_points, deductions: (job.job_deductions ?? []).map((deduction) => ({ name: deduction.name, rateBasisPoints: deduction.rate_basis_points })) }));
   const initialShift = prefillFromQuery(params, selectableJobs);
   const initialJobId = selectableJobs.find((job) => job.id === single(params.jobId))?.id;
   const initialDate = validDate(single(params.date)) ?? undefined;

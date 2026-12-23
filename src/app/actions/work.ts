@@ -158,6 +158,8 @@ function parseShiftInput(formData: FormData, timeZone: string): { data: ShiftInp
   return { error: shiftError(issue?.message ?? "Invalid shift.", issue?.path[0] === "startsAt" ? "startsAt" : issue?.path[0] === "endsAt" ? "endsAt" : null) };
 }
 
+const NOT_SAVED = "We couldn't save this shift. Please try again.";
+
 function shiftDatabaseError(error: { message: string; code?: string }): ShiftActionState {
   const normalized = error.message.toLowerCase();
   if (normalized.includes("global weekly limit")) return shiftError("This shift exceeds your global weekly limit.", "endsAt");
@@ -166,7 +168,7 @@ function shiftDatabaseError(error: { message: string; code?: string }): ShiftAct
   if (normalized.includes("shifts_no_duplicate_span") || normalized.includes("duplicate key")) return shiftError("You already logged this exact shift.", "startsAt");
   if (normalized.includes("shifts_no_overlap") || normalized.includes("exclusion constraint")) return shiftError("This overlaps a shift you have already logged.", "startsAt");
   logFailure("shift.save", error);
-  return shiftError("We couldn't save this shift. Please try again.");
+  return shiftError(NOT_SAVED);
 }
 
 async function jobSnapshot(userId: string, jobId: string) {
@@ -220,7 +222,8 @@ export async function createShift(_previousState: ShiftActionState, formData: Fo
   const input = parseShiftInput(formData, profile.time_zone);
   if ("error" in input) return input.error;
   const { supabase, job, error: jobError } = await jobSnapshot(profile.id, input.data.jobId);
-  if (jobError || !job || job.archived_at) return shiftError("Choose one of your active jobs.");
+  if (jobError) { logFailure("shift.save", jobError); return shiftError(NOT_SAVED); }
+  if (!job || job.archived_at) return shiftError("Choose one of your active jobs.");
 
   // Insert each week on its own so a single collision -- a duplicate span or a
   // weekly cap -- skips that week instead of failing the whole repeat.
@@ -237,7 +240,7 @@ export async function createShift(_previousState: ShiftActionState, formData: Fo
     else { created += 1; if (week === 0) firstCreated = true; }
   }
 
-  if (!created) return firstFailure ?? shiftError("We couldn't save this shift. Please try again.");
+  if (!created) return firstFailure ?? shiftError(NOT_SAVED);
   // Opened from a running timer (timerEditorHref): the shift just saved is that
   // timer's, so the clock stops. Matched on the exact start, so a link to a
   // timer that has since been stopped and restarted leaves the new one alone.
@@ -266,14 +269,16 @@ export async function updateShift(_previousState: ShiftActionState, formData: Fo
   if (!id.success) return shiftError("This shift could not be found.");
   const supabase = await createServerSupabaseClient();
   const { data: existing, error: existingError } = await supabase.from("shifts").select("id,job_id,starts_at,ends_at,notes,hourly_rate_cents,tax_rate_basis_points,deductions_snapshot,google_event_id,updated_at,jobs(name)").eq("id", id.data).eq("user_id", profile.id).maybeSingle();
-  if (existingError || !existing) return shiftError("This shift could not be found.");
+  if (existingError) { logFailure("shift.save", existingError); return shiftError(NOT_SAVED); }
+  if (!existing) return shiftError("This shift could not be found.");
   // A synced shift follows its Google event; only its notes are edited here.
   if (existing.google_event_id) return shiftError("This shift follows Google Calendar. Choose “Stop following Google” to edit it here.");
 
   const input = parseShiftInput(formData, profile.time_zone);
   if ("error" in input) return input.error;
   const { data: job, error: jobError } = await supabase.from("jobs").select("id,archived_at,hourly_rate_cents,tax_rate_basis_points,job_deductions(name,rate_basis_points)").eq("id", input.data.jobId).eq("user_id", profile.id).maybeSingle();
-  if (jobError || !job || (job.archived_at && job.id !== existing.job_id)) return shiftError("Choose one of your active jobs.");
+  if (jobError) { logFailure("shift.save", jobError); return shiftError(NOT_SAVED); }
+  if (!job || (job.archived_at && job.id !== existing.job_id)) return shiftError("Choose one of your active jobs.");
 
   // Another tab or device saved this shift after the form was opened. Saving now
   // would quietly undo that, so say what it became and let a second Save decide.
@@ -331,8 +336,8 @@ export async function startShiftTimer(_previous: TimerActionState, formData: For
     supabase.from("jobs").select("id,archived_at").eq("id", jobId.data).eq("user_id", profile.id).maybeSingle(),
     supabase.from("shifts").select("id,job_id,starts_at,ends_at,jobs(name)").eq("user_id", profile.id).lte("starts_at", soon.toISOString()).gt("ends_at", now.toISOString()).order("starts_at").limit(10),
   ]);
-  if (jobError || !job || job.archived_at) return timerError("Choose one of your active jobs.");
-  if (nearbyError) { logFailure("timer.start", nearbyError); return timerError("We couldn't start the timer. Please try again."); }
+  if (jobError || nearbyError) { logFailure("timer.start", jobError ?? nearbyError); return timerError("We couldn't start the timer. Please try again."); }
+  if (!job || job.archived_at) return timerError("Choose one of your active jobs.");
 
   const adoption = adoptableShift((nearby ?? []).map((row) => ({ ...row, jobId: row.job_id, startsAt: new Date(row.starts_at), endsAt: new Date(row.ends_at) })), job.id, now);
   if (adoption && !adoption.sameJob) {
@@ -386,9 +391,11 @@ async function stopTimer(shown: string | null): Promise<TimerActionState> {
   if (shown && Date.parse(shown) !== Date.parse(timer.started_at)) return gone("This timer changed on another device. Check it and try again.");
 
   // The adopted shift, if it still exists (deleting it sets shift_id to null).
-  const { data: adopted } = timer.shift_id
+  const { data: adopted, error: adoptedError } = timer.shift_id
     ? await supabase.from("shifts").select("id,job_id,starts_at,ends_at,notes,hourly_rate_cents,tax_rate_basis_points,deductions_snapshot,google_event_id,jobs(name)").eq("id", timer.shift_id).eq("user_id", profile.id).maybeSingle()
-    : { data: null };
+    : { data: null, error: null };
+  // Without this read, Stop would log a second shift over the one already there.
+  if (adoptedError) { logFailure("timer.stop", adoptedError); return timerError("We couldn't stop the timer. Please try again."); }
 
   const now = new Date();
   const shift = timerShift(new Date(timer.started_at), now);
@@ -420,7 +427,8 @@ async function stopTimer(shown: string | null): Promise<TimerActionState> {
     const parsed = shiftSchema.safeParse({ jobId: timer.job_id, startsAt: shift.startsAt, endsAt: shift.endsAt });
     if (!parsed.success) return timerError(parsed.error.issues[0]?.message ?? "Invalid shift.", editHref);
     const { job, error: jobError } = await jobSnapshot(profile.id, timer.job_id);
-    if (jobError || !job) return timerError("This job could not be found.");
+    if (jobError) { logFailure("timer.stop", jobError); return timerError("We couldn't stop the timer. Please try again."); }
+    if (!job) return timerError("This job could not be found.");
     if (job.archived_at) return timerError("This job was archived while the shift was running. Restore it under Jobs, or discard the timer.");
     const problem = await attempt(async () => {
       const { error } = await supabase.from("shifts").insert({ user_id: profile.id, ...shiftPayload(parsed.data, paySnapshotFromJob(job)) });
@@ -546,8 +554,9 @@ export async function addJobDeduction(_previousState: FormActionState, formData:
   let rateTooHigh = false;
   const problem = await attempt(async () => {
     const supabase = await createServerSupabaseClient();
-    const { data: job, error: jobError } = await supabase.from("jobs").select("tax_rate_basis_points,job_deductions(name,rate_basis_points)").eq("id", jobId).eq("user_id", profile.id).single();
-    if (jobError || !job) fail("Job not found.");
+    const { data: job, error: jobError } = await supabase.from("jobs").select("tax_rate_basis_points,job_deductions(name,rate_basis_points)").eq("id", jobId).eq("user_id", profile.id).maybeSingle();
+    if (jobError) failed("deduction.add", jobError, "Unable to add the deduction. Please try again.");
+    if (!job) fail("Job not found.");
     rateTooHigh = combinedRateTooHigh(job.tax_rate_basis_points, [...(job.job_deductions ?? []).map((item) => ({ name: item.name, rateBasisPoints: item.rate_basis_points })), { name: deduction.name, rateBasisPoints: deduction.rateBasisPoints }]);
     if (rateTooHigh) return;
     const { error } = await supabase.from("job_deductions").insert({ job_id: jobId, name: deduction.name, rate_basis_points: deduction.rateBasisPoints });
@@ -573,7 +582,8 @@ export async function deleteJobDeduction(formData: FormData) {
   const id = resourceId(formData);
   const supabase = await createServerSupabaseClient();
   const { data: owned, error: lookupError } = await supabase.from("job_deductions").select("id,job_id,jobs!inner(user_id)").eq("id", id).eq("jobs.user_id", profile.id).maybeSingle();
-  if (lookupError || !owned) fail("This deduction could not be found.");
+  if (lookupError) failed("deduction.delete", lookupError, "Unable to delete the deduction. Please try again.");
+  if (!owned) fail("This deduction could not be found.");
   const { error } = await supabase.from("job_deductions").delete().eq("id", owned.id);
   if (error) failed("deduction.delete", error, "Unable to delete the deduction. Please try again.");
   revalidatePath("/jobs"); revalidatePath(`/jobs/${owned.job_id}`); redirect(`/jobs/${owned.job_id}?saved=deduction-removed`);
@@ -583,10 +593,11 @@ export async function archiveJob(formData: FormData) { const profile = await req
 
 export async function deleteJob(formData: FormData) {
   const profile = await requireUser(); const id = resourceId(formData); const supabase = await createServerSupabaseClient();
-  const [{ data: job }, { count, error: countError }] = await Promise.all([
+  const [{ data: job, error: jobError }, { count, error: countError }] = await Promise.all([
     supabase.from("jobs").select("id,archived_at").eq("id", id).eq("user_id", profile.id).maybeSingle(),
     supabase.from("shifts").select("id", { count: "exact", head: true }).eq("job_id", id).eq("user_id", profile.id),
   ]);
+  if (jobError) failed("job.delete", jobError, "Unable to delete the job. Please try again.");
   if (!job) fail("This job could not be found.");
   if (!job.archived_at) fail("Archive the job before deleting it.");
   if (countError) failed("job.delete", countError, "Unable to delete the job. Please try again.");
@@ -702,7 +713,8 @@ export async function saveWeekNote(_previous: SavedFormState, formData: FormData
  * it again. True when there was nothing to remember or it was remembered.
  */
 async function forgetGoogleEvent(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, userId: string, shiftId: string) {
-  const { data: linked } = await supabase.from("shifts").select("job_id,google_calendar_id,google_event_id,jobs(google_sync_ignored)").eq("id", shiftId).eq("user_id", userId).maybeSingle();
+  const { data: linked, error: linkedError } = await supabase.from("shifts").select("job_id,google_calendar_id,google_event_id,jobs(google_sync_ignored)").eq("id", shiftId).eq("user_id", userId).maybeSingle();
+  if (linkedError) { logFailure("google-ignore.read", linkedError); return false; }
   if (!linked?.google_calendar_id || !linked.google_event_id) return true;
   const ignored = withEventIgnored(linked.jobs?.google_sync_ignored ?? [], linked.google_calendar_id, linked.google_event_id);
   const { error } = await supabase.from("jobs").update({ google_sync_ignored: ignored }).eq("id", linked.job_id).eq("user_id", userId);
@@ -719,7 +731,8 @@ async function forgetGoogleEvent(supabase: Awaited<ReturnType<typeof createServe
  * unlinked, never deleted. The shift itself is deleted by the caller.
  */
 async function stopGoogleSeries(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, userId: string, shiftId: string) {
-  const { data: linked } = await supabase.from("shifts").select("job_id,google_calendar_id,google_event_id,jobs(google_sync_ignored)").eq("id", shiftId).eq("user_id", userId).maybeSingle();
+  const { data: linked, error: linkedError } = await supabase.from("shifts").select("job_id,google_calendar_id,google_event_id,jobs(google_sync_ignored)").eq("id", shiftId).eq("user_id", userId).maybeSingle();
+  if (linkedError) { logFailure("google-ignore.read", linkedError); return false; }
   if (!linked?.google_calendar_id || !linked.google_event_id) return true;
   const seriesId = seriesIdOf({ id: linked.google_event_id });
   if (!seriesId) return forgetGoogleEvent(supabase, userId, shiftId);

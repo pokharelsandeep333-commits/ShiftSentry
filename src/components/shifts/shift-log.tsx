@@ -90,7 +90,7 @@ export async function ShiftLog({ searchParams }: { searchParams: Promise<SearchP
   if (filters.show === "upcoming") olderQuery = olderQuery.gt("starts_at", now.toISOString());
   if (filters.show === "worked") olderQuery = olderQuery.lte("starts_at", now.toISOString());
 
-  const [{ data: shifts, error: shiftsError }, { count: olderCount }, { data: noteRows, error: notesError }, { data: jobs }, issues] = await Promise.all([
+  const [{ data: shifts, error: shiftsError }, { count: olderCount, error: olderError }, { data: noteRows, error: notesError }, { data: jobs, error: jobsError }, issues] = await Promise.all([
     readAllPages(shiftPage),
     olderQuery,
     supabase.from("week_notes").select("id,week_start,body").eq("user_id", profile.id).gte("week_start", earliestNoteDate(firstWeek)),
@@ -98,7 +98,7 @@ export async function ShiftLog({ searchParams }: { searchParams: Promise<SearchP
     syncing ? getSyncIssues(profile.id) : Promise.resolve([] as SyncIssue[]),
   ]);
 
-  if (shiftsError) return <><PageIntro description="Everything you have worked or scheduled, week by week." /><LoadError what="shifts" /></>;
+  if (shiftsError || olderError || jobsError) return <><PageIntro description="Everything you have worked or scheduled, week by week." /><LoadError what="shifts" /></>;
 
   // Notes are an addition to the log, not part of it: if they cannot be read
   // the log still renders, without them.

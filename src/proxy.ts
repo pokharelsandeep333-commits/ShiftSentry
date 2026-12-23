@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { contentSecurityPolicy, createNonce } from "@/lib/content-security-policy";
 import { turnstileSiteKey } from "@/lib/turnstile";
@@ -7,7 +8,7 @@ import { safeInternalRedirect } from "@/lib/request-origin";
 import { limitedFetch } from "@/lib/limited-fetch";
 import { acceptancePath } from "@/lib/legal";
 import { cacheSession, readCachedSession } from "@/lib/session-cache";
-import { SESSION_HEADER, decodeSessionProfile, encodeSessionProfile, type SessionProfile } from "@/lib/session-context";
+import { SESSION_HEADER, SIGN_IN_UNREACHABLE_HEADER, decodeSessionProfile, encodeSessionProfile, type SessionProfile } from "@/lib/session-context";
 
 export async function proxy(request: NextRequest) {
   // Set on the request so Next.js can find the nonce while it renders, and on
@@ -22,6 +23,7 @@ export async function proxy(request: NextRequest) {
   // Set below only once this request's agreement check has passed, so a
   // client-sent value never survives (see SESSION_HEADER).
   request.headers.delete(SESSION_HEADER);
+  request.headers.delete(SIGN_IN_UNREACHABLE_HEADER);
 
   const response = await route(request);
   response.headers.set("Content-Security-Policy", csp);
@@ -38,7 +40,16 @@ async function route(request: NextRequest) {
   // through setAll above. The pages have verified this way since 3169d83, and
   // disabled, deleted and pending-deletion accounts are still refused by the
   // profile checks in requireUser() and by the database.
-  const { data: claimsResult } = await supabase.auth.getClaims();
+  const { data: claimsResult, error: claimsError } = await supabase.auth.getClaims();
+  // An expired session that couldn't be renewed because the sign-in service
+  // didn't answer: this may well be someone signed in, so no redirect below
+  // applies. The page asks who it is and shows its error page (auth.ts).
+  if (isAuthRetryableFetchError(claimsError)) {
+    request.headers.set(SIGN_IN_UNREACHABLE_HEADER, "1");
+    const forwarded = NextResponse.next({ request });
+    response.cookies.getAll().forEach((cookie) => forwarded.cookies.set(cookie));
+    return forwarded;
+  }
   const userId = typeof claimsResult?.claims?.sub === "string" ? claimsResult.claims.sub : null;
   const user = userId ? { id: userId } : null;
   let sessionProfile: SessionProfile | null = null;
@@ -107,8 +118,11 @@ async function route(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith("/admin")) {
     if (!user) { const url = request.nextUrl.clone(); url.pathname = "/login"; url.searchParams.set("next", request.nextUrl.pathname); return NextResponse.redirect(url); }
     // /admin is a workspace path, so the session context above already holds
-    // this profile; read it only if that call failed.
-    const profile = sessionProfile?.id === user.id ? sessionProfile : (await supabase.from("profiles").select("role,disabled_at").eq("id", user.id).maybeSingle()).data;
+    // this profile; read it only if that call failed. If this fails too, the
+    // page's own requireAdmin() decides, and shows the error page.
+    const read = sessionProfile?.id === user.id ? { data: sessionProfile, error: null } : await supabase.from("profiles").select("role,disabled_at").eq("id", user.id).maybeSingle();
+    if (read.error) return response;
+    const profile = read.data;
     if (profile?.disabled_at) { const url = request.nextUrl.clone(); url.pathname = "/account-disabled"; return NextResponse.redirect(url); }
     if (profile?.role !== "ADMIN") { const url = request.nextUrl.clone(); url.pathname = "/"; return NextResponse.redirect(url); }
   }

@@ -79,7 +79,8 @@ export async function saveJobGoogleSettings(_previous: SavedFormState, formData:
   if (wholeCalendar && calendarId === "primary") return { message: "", savedAt: null, fieldErrors: { wholeCalendar: WHOLE_PRIMARY_CALENDAR_MESSAGE } };
 
   const supabase = await createServerSupabaseClient();
-  const { data: job } = await supabase.from("jobs").select("id,google_sync").eq("id", jobId).eq("user_id", profile.id).maybeSingle();
+  const { data: job, error: jobError } = await supabase.from("jobs").select("id,google_sync").eq("id", jobId).eq("user_id", profile.id).maybeSingle();
+  if (jobError) return failed("calendar.job", jobError, "Couldn't save the Google Calendar settings. Try again.");
   if (!job) return { message: "This job could not be found.", savedAt: null };
   if (wholeCalendar) {
     // Two jobs taking every event of one calendar would split it by job name. Archived jobs don't sync, so they don't count.

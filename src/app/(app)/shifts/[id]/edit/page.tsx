@@ -10,11 +10,12 @@ import { getConnectionSummary } from "@/lib/google/connection";
 import { stopFollowingGoogle, updateShiftNotes } from "@/app/actions/work";
 import { ActionForm } from "@/components/ui/action-form";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { must } from "@/lib/must";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { RETURN_PARAM, returnTarget } from "@/lib/return-path";
 import { parseShiftDateTimeInput } from "@/lib/shift-date-time";
 import { exactInstant, localReading } from "@/lib/time";
-import { timerStartedAtSchema } from "@/lib/validation";
+import { resourceIdSchema, timerStartedAtSchema } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -31,23 +32,27 @@ export default async function EditShiftPage({ params, searchParams }: { params: 
   const { stamp } = displayFor(profile);
   const calendarCheck = isGoogleCalendarEnabled() && (await getConnectionSummary(profile.id)) !== null;
   const [{ id }, query] = await Promise.all([params, searchParams]);
+  // Not a uuid: no such shift, and no reason to send it to Postgres.
+  if (!resourceIdSchema.safeParse(id).success) notFound();
   const supabase = await createServerSupabaseClient();
-  const [{ data: shift }, { data: jobs }] = await Promise.all([
+  const [shiftRead, jobsRead] = await Promise.all([
     supabase.from("shifts").select("id,job_id,starts_at,ends_at,notes,hourly_rate_cents,tax_rate_basis_points,deductions_snapshot,google_event_id,updated_at").eq("id", id).eq("user_id", profile.id).maybeSingle(),
     supabase.from("jobs").select("id,name,color,hourly_rate_cents,tax_rate_basis_points,job_deductions(name,rate_basis_points),archived_at").eq("user_id", profile.id).order("name"),
   ]);
+  const shift = must(shiftRead, "the shift");
   if (!shift) notFound();
+  const jobs = must(jobsRead, "your jobs");
   const back = returnTarget(single(query[RETURN_PARAM]));
 
   // The pay the shift was worked at, so the form previews what will actually be
   // saved rather than the job's present rate.
   const paySnapshot = { hourlyRateCents: shift.hourly_rate_cents, taxRateBasisPoints: shift.tax_rate_basis_points, deductions: Array.isArray(shift.deductions_snapshot) ? shift.deductions_snapshot as { name: string; rateBasisPoints: number }[] : [] };
 
-  const selectableJobs = (jobs ?? []).filter((job) => !job.archived_at || job.id === shift.job_id).map((job) => ({ id: job.id, name: job.name, color: job.color, archived: Boolean(job.archived_at), hourlyRateCents: job.hourly_rate_cents, taxRateBasisPoints: job.tax_rate_basis_points, deductions: (job.job_deductions ?? []).map((deduction) => ({ name: deduction.name, rateBasisPoints: deduction.rate_basis_points })) }));
+  const selectableJobs = jobs.filter((job) => !job.archived_at || job.id === shift.job_id).map((job) => ({ id: job.id, name: job.name, color: job.color, archived: Boolean(job.archived_at), hourlyRateCents: job.hourly_rate_cents, taxRateBasisPoints: job.tax_rate_basis_points, deductions: (job.job_deductions ?? []).map((deduction) => ({ name: deduction.name, rateBasisPoints: deduction.rate_basis_points })) }));
 
   // A synced shift follows its Google event, so here it is read-only apart from its notes.
   if (shift.google_event_id) {
-    const job = (jobs ?? []).find((candidate) => candidate.id === shift.job_id);
+    const job = jobs.find((candidate) => candidate.id === shift.job_id);
     const started = hasStarted(shift.starts_at);
     const description = started
       ? "This shift has started, so changes in Google Calendar no longer move it. To correct it, stop following Google and edit it here."

@@ -1,3 +1,4 @@
+import { must } from "@/lib/must";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { LobbyPlayer } from "@/lib/game-lobby";
 import { isImposterHint, type ImposterHint } from "@/lib/game";
@@ -113,20 +114,20 @@ export async function fetchCurrentRound(
 ): Promise<RoundView | null> {
   const supabase = await createServerSupabaseClient();
 
-  const { data: round } = await supabase
+  const round = must(await supabase
     .from("game_rounds")
     .select(ROUND_COLUMNS)
     .eq("room_id", roomId)
     .order("round_no", { ascending: false })
     .limit(1)
-    .maybeSingle();
+    .maybeSingle(), "the round");
 
   if (!round) return null;
 
   const status = round.status as RoundPhase;
   const revealed = status === "REVEAL" || status === "ENDED";
 
-  const [seatRows, clueRows, secret, voters, reveal, votes, myVote] = await Promise.all([
+  const reads = await Promise.all([
     supabase.from("game_round_players").select("user_id,turn_order,eliminated_at").eq("round_id", round.id),
     supabase.from("game_clues").select("user_id,pass_no,clue,created_at").eq("round_id", round.id).order("pass_no").order("created_at"),
     // Through a function, not a table read: `game_round_secrets` carries no
@@ -134,20 +135,26 @@ export async function fetchCurrentRound(
     // in the network tab. The function withholds it at the source.
     supabase.rpc("game_my_round_secret", { p_round_id: round.id }),
     supabase.rpc("game_round_voters", { p_round_id: round.id }),
-    revealed ? supabase.rpc("game_round_reveal", { p_round_id: round.id }) : Promise.resolve({ data: null }),
-    revealed ? supabase.from("game_votes").select("voter_id,target_id").eq("round_id", round.id) : Promise.resolve({ data: null }),
+    revealed ? supabase.rpc("game_round_reveal", { p_round_id: round.id }) : Promise.resolve({ data: null, error: null }),
+    revealed ? supabase.from("game_votes").select("voter_id,target_id").eq("round_id", round.id) : Promise.resolve({ data: null, error: null }),
     // Readable at any point in the round: the policy scopes an unrevealed round
     // to your own ballot, which is exactly the one the screen needs to show back.
     supabase.from("game_votes").select("target_id").eq("round_id", round.id).eq("voter_id", viewerId).maybeSingle(),
   ]);
+  // One missing piece would show a round that never happened: an empty table, no
+  // word, or a vote still to cast.
+  const [seatRows, clueRows, secret, voters, reveal, votes, myVote] = [
+    must(reads[0], "the players"), must(reads[1], "the clues"), must(reads[2], "your card"), must(reads[3], "the votes"),
+    must(reads[4], "the reveal"), must(reads[5], "the votes"), must(reads[6], "your vote"),
+  ] as const;
 
   const names = new Map(roster.map((player) => [player.userId, player.displayName]));
-  const votedIds = new Set((voters.data ?? []) as string[]);
+  const votedIds = new Set((voters ?? []) as string[]);
 
   // Whose turn it is, computed here rather than fetched: the same rule as
   // `game_round_turn` in SQL, over rows already in hand. One fewer round trip on
   // a screen that reloads every couple of seconds.
-  const seats: RoundSeat[] = (seatRows.data ?? [])
+  const seats: RoundSeat[] = seatRows
     .map((seat) => ({
       userId: seat.user_id,
       displayName: names.get(seat.user_id) ?? "Left the game",
@@ -161,15 +168,15 @@ export async function fetchCurrentRound(
     .sort((left, right) => left.turnOrder - right.turnOrder);
 
   const cluesThisPass = new Set(
-    (clueRows.data ?? []).filter((clue) => clue.pass_no === round.current_pass).map((clue) => clue.user_id),
+    clueRows.filter((clue) => clue.pass_no === round.current_pass).map((clue) => clue.user_id),
   );
   const nextUp = status === "CLUES"
     ? seats.find((seat) => !seat.eliminated && !seat.hasLeft && !cluesThisPass.has(seat.userId))
     : undefined;
   if (nextUp) nextUp.isTurn = true;
 
-  const revealRow = reveal.data?.[0] ?? null;
-  const mine = secret.data?.[0] ?? null;
+  const revealRow = reveal?.[0] ?? null;
+  const mine = secret?.[0] ?? null;
 
   return {
     id: round.id,
@@ -187,7 +194,7 @@ export async function fetchCurrentRound(
     rolesHidden: round.hide_roles,
 
     seats,
-    clues: (clueRows.data ?? []).map((clue) => ({
+    clues: clueRows.map((clue) => ({
       userId: clue.user_id,
       displayName: names.get(clue.user_id) ?? "Left the game",
       passNo: clue.pass_no,
@@ -201,7 +208,7 @@ export async function fetchCurrentRound(
     turnUserId: nextUp?.userId ?? null,
     isYourTurn: nextUp?.userId === viewerId,
     youHaveVoted: votedIds.has(viewerId),
-    yourVoteTargetId: myVote.data?.target_id ?? null,
+    yourVoteTargetId: myVote?.target_id ?? null,
 
     caughtUserId: round.caught_user_id,
     finalGuess: round.final_guess,
@@ -216,7 +223,7 @@ export async function fetchCurrentRound(
           imposterIds: revealRow.imposter_ids,
         }
       : null,
-    votes: (votes.data ?? []).map((vote) => ({ voterId: vote.voter_id, targetId: vote.target_id })),
+    votes: (votes ?? []).map((vote) => ({ voterId: vote.voter_id, targetId: vote.target_id })),
   };
 }
 
@@ -239,7 +246,7 @@ export type ScoreboardRow = {
  */
 export async function fetchRoomScoreboard(roomId: string, roster: LobbyPlayer[]): Promise<ScoreboardRow[]> {
   const supabase = await createServerSupabaseClient();
-  const { data } = await supabase.rpc("game_room_scoreboard", { p_room_id: roomId });
+  const data = must(await supabase.rpc("game_room_scoreboard", { p_room_id: roomId }), "the scoreboard");
   if (!data?.length) return [];
 
   const names = new Map(roster.map((player) => [player.userId, player.displayName]));
