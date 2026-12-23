@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { formatInTimeZone } from "date-fns-tz";
 import { useDisplay } from "@/components/display-provider";
 import { niceAxisTicks } from "@/lib/chart-ticks";
+import { upcomingPaychecks } from "@/lib/dashboard-insights";
 import type { DashboardOptions } from "@/lib/dashboard-options";
 import type { CardId, Display } from "@/lib/display-preferences";
 import { formatCents } from "@/lib/earnings";
 import { EARNINGS_RANGE_PRESETS, monthKeyLabel, monthRangeForPreset, monthSpanLabel, selectMonths, type EarningsRangePreset } from "@/lib/earnings-range";
 import { greetingForDate } from "@/lib/greeting";
 import { createLocalPreference } from "@/lib/local-preference";
-import type { PayPeriodSummary } from "@/lib/pay-period";
+import { daysBetween, type PayPeriodSummary } from "@/lib/pay-period";
 import { combineMonthTotals } from "@/lib/period-totals";
 import { withReturn } from "@/lib/return-path";
 import type { LiveTimer, RunningTimer } from "@/lib/shift-timer";
@@ -35,6 +37,53 @@ export type DashboardViewProps = {
   clock?: { timer: RunningTimer | null; initialJobId: string | null };
   preview?: { cards: CardId[]; options: DashboardOptions; render: (content: Record<CardId, ReactNode>) => ReactNode };
 };
+
+/** A clock on its own, which earns nothing until Stop logs it. One on a logged shift counts as that shift. */
+export function isClockOnly(timer: LiveTimer | null) {
+  return timer !== null && timer.adopted === null;
+}
+
+/** The paychecks still to come, for the Payday card, and how each is dated and split. */
+export function usePaychecks(periods: PayPeriodSummary[], snapshotAt: string, timeZone: string) {
+  const { formatPayDay } = useDisplay();
+  const today = formatInTimeZone(snapshotAt, timeZone, "yyyy-MM-dd");
+  const [showAll, setShowAll] = useState(false);
+  const rows = upcomingPaychecks(periods).map((paycheck) => {
+    const days = daysBetween(today, paycheck.payday);
+    const earnedCents = paycheck.worked.netCents;
+    const toComeCents = paycheck.scheduled.netCents;
+    return {
+      key: `${paycheck.jobId}-${paycheck.start}`,
+      jobName: paycheck.jobName,
+      jobColor: paycheck.jobColor,
+      date: formatPayDay(paycheck.payday, true),
+      when: days <= 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`,
+      earnedCents, toComeCents, netCents: earnedCents + toComeCents,
+    };
+  });
+  const [next = null, ...later] = rows;
+  const hasDates = periods.some((period) => period.current.payday !== null);
+  // A row more is shown rather than a button that would only bring one back.
+  const folded = !showAll && later.length > PAYCHECKS_SHOWN + 1;
+  return {
+    next,
+    later: folded ? later.slice(0, PAYCHECKS_SHOWN) : later,
+    hiddenCount: folded ? later.length - PAYCHECKS_SHOWN : 0,
+    showAll: () => setShowAll(true),
+    hasDates,
+    emptyNote: hasDates ? "No pay due in an upcoming period." : "Add a payday to a job to see your next paycheck.",
+  };
+}
+
+/** Paychecks listed after the next one before the rest fold away. */
+const PAYCHECKS_SHOWN = 3;
+
+/** How much of a paycheck is already earned, in words beside its amount, so the green and the grey never carry it alone. */
+export function PaycheckSplit({ earnedCents, toComeCents }: { earnedCents: number; toComeCents: number }) {
+  if (toComeCents <= 0) return <span>earned</span>;
+  if (earnedCents <= 0) return <span>to come</span>;
+  return <span className="whitespace-nowrap font-medium text-[var(--success-ink)]">{formatCents(earnedCents)} earned</span>;
+}
 
 /**
  * A full load of /#clock (the header's timer chip, opened in a new tab) asks
@@ -138,7 +187,7 @@ function useStoredEarningsRange() {
 }
 
 /** What the Earnings card shows for its chosen range, and the picker's choices. */
-export function useEarningsRange({ totals, periods, openingRange, preview }: { totals: DashboardTotals; periods: PayPeriodSummary[]; openingRange: NonNullable<DashboardOptions["earningsDefault"]>; preview: boolean }) {
+export function useEarningsRange({ totals, periods, openingRange, preview, clockRunning }: { totals: DashboardTotals; periods: PayPeriodSummary[]; openingRange: NonNullable<DashboardOptions["earningsDefault"]>; preview: boolean; clockRunning: boolean }) {
   const { formatPayPeriod } = useDisplay();
   const months = totals.months;
   const { range: stored, hydrated, setRange } = useStoredEarningsRange();
@@ -191,7 +240,7 @@ export function useEarningsRange({ totals, periods, openingRange, preview }: { t
   if (periods.length) rangeOptions.splice(1, 0, { value: "payPeriod", label: "This pay period" });
 
   const description = worked ? `${period.jobName} · ${formatPayPeriod(period.current)}`
-    : preset === "week" ? "Worked so far, including a shift under way."
+    : preset === "week" ? (clockRunning ? "Worked so far. The running clock adds its pay when you stop it." : "Worked so far, including a shift under way.")
     : !span ? "Nothing has been logged yet."
     : span.from === span.to ? `Everything you worked in ${monthKeyLabel(span.from)}.`
     : `Everything you worked from ${monthKeyLabel(span.from)} to ${monthKeyLabel(span.to)}.`;

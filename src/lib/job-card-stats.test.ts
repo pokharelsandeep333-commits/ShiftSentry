@@ -52,6 +52,30 @@ test("the period on a card agrees with the dashboard's pay period to the cent", 
   assert.equal(card.period?.progressPercent, 93);
 });
 
+test("until its payday comes, an earlier period's paycheck is the next one on the card", () => {
+  // Weeks from Sunday, paid 13 days after their last day: Nov 29 to Dec 5 was paid yesterday, Dec 6 to 12 pays Dec 25.
+  const late = { ...STREAM, schedule: { kind: "every_n_weeks", intervalWeeks: 1, anchorDate: "2026-12-06", paydayOffsetDays: 13 } satisfies PaySchedule };
+  const shifts = [
+    shift(STREAM, "2026-12-01T09:00:00", "2026-12-01T13:00:00", 1000),
+    shift(STREAM, "2026-12-08T09:00:00", "2026-12-08T13:00:00", 1000),
+    shift(STREAM, "2026-12-15T09:00:00", "2026-12-15T11:00:00", 1000),
+  ];
+  const figures = (list: WorkedShift[]) => summarizeJobCards({ jobs: [late], shifts: list, now: NOW, timeZone: ZONE, weekStartsOn: 0 }).get(STREAM.id)!.period!;
+  const card = figures(shifts);
+  assert.deepEqual([card.start, card.netCents], ["2026-12-13", 1_800], "the card's own period is still this week");
+  assert.deepEqual([card.payday, card.daysToPayday, card.paydayNetCents], ["2026-12-25", 6, 3_600]);
+  // Nothing worked in that week pays nothing, so the current week's payday is the next.
+  const quiet = figures(shifts.filter((entry) => entry.startsAt > fromZonedTime("2026-12-13T00:00:00", ZONE)));
+  assert.deepEqual([quiet.payday, quiet.daysToPayday, quiet.paydayNetCents], ["2027-01-01", 13, null]);
+});
+
+test("the window reaches an earlier period still waiting for its payday", () => {
+  const monthly: PaySchedule = { kind: "monthly_day", monthDay: 1, paydayOffsetDays: 31 };
+  // On Nov 30 the October period is paid Dec 1, two weeks before the sparkline's first week.
+  const window = jobCardStatsWindow([{ schedule: monthly }], fromZonedTime("2026-11-30T12:00:00", ZONE), ZONE, 0);
+  assert.equal(window.start.toISOString(), fromZonedTime("2026-10-01T00:00:00", ZONE).toISOString());
+});
+
 test("a job with no pay schedule has no period, and its weeks still count", () => {
   const card = summarizeJobCards({ jobs: [DESK], shifts: [shift(DESK, "2026-12-15T09:00:00", "2026-12-15T11:00:00")], now: NOW, timeZone: ZONE, weekStartsOn: 0 }).get(DESK.id)!;
   assert.equal(card.period, null);

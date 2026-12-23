@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   PAY_PERIOD_LOOKAHEAD_DAYS, PAY_PERIOD_LOOKBACK_DAYS, addDays, describePaySchedule, formatPayPeriod, lastDayOf,
-  payFrequencyOf, payPeriodFor, payPeriodsBack, payScheduleFromColumns, paydayFor, previousPayPeriod, summarizePayHistory, summarizePayPeriods, type PaySchedule,
+  payFrequencyOf, payPeriodFor, payPeriodsBack, payScheduleFromColumns, paydayFor, previousPayPeriod, summarizePayHistory, summarizePayPeriods, unpaidPayPeriods, type PaySchedule,
 } from "./pay-period";
 import type { WorkedShift } from "./period-totals";
 
@@ -91,6 +91,27 @@ test("the dashboard query window covers the current and previous period of any s
   }
 });
 
+test("every unpaid period of any schedule and payday is found, and is inside the dashboard query window", () => {
+  const schedules: PaySchedule[] = [
+    ...[1, 2, 3, 4].map((intervalWeeks): PaySchedule => ({ kind: "every_n_weeks", intervalWeeks, anchorDate: "2026-03-05", paydayOffsetDays: null })),
+    ...[1, 15, 28, 29, 30, 31].map((monthDay): PaySchedule => ({ kind: "monthly_day", monthDay, paydayOffsetDays: null })),
+  ];
+  for (let offset = 0; offset < 430; offset += 1) {
+    const today = addDays("2026-01-01", offset);
+    for (const base of schedules) for (let paydayOffsetDays = 0; paydayOffsetDays <= 31; paydayOffsetDays += 1) {
+      const schedule: PaySchedule = { ...base, paydayOffsetDays };
+      const unpaid = unpaidPayPeriods(today, schedule);
+      const where = `${today} ${describePaySchedule(schedule)} paid ${paydayOffsetDays} days later`;
+      assert.deepEqual(unpaid[0], payPeriodFor(today, schedule), where);
+      const oldest = unpaid[unpaid.length - 1];
+      assert.ok(oldest.start >= addDays(today, -PAY_PERIOD_LOOKBACK_DAYS), where);
+      assert.ok(paydayFor(oldest, schedule)! >= today, where);
+      assert.ok(paydayFor(previousPayPeriod(oldest, schedule), schedule)! < today, where);
+    }
+    assert.deepEqual(unpaidPayPeriods(today, BIWEEKLY_THURSDAY), [], "no payday, nothing to wait for");
+  }
+});
+
 test("reads a schedule from the job's columns and ignores incomplete ones", () => {
   assert.deepEqual(payScheduleFromColumns({ pay_schedule: "every_n_weeks", pay_interval_weeks: 2, pay_anchor_date: "2026-10-15", pay_month_day: null, payday_offset_days: 6 }), { ...BIWEEKLY_THURSDAY, paydayOffsetDays: 6 });
   assert.deepEqual(payScheduleFromColumns({ pay_schedule: "monthly_day", pay_interval_weeks: null, pay_anchor_date: null, pay_month_day: 21, payday_offset_days: null }), MONTHLY_21ST);
@@ -159,6 +180,24 @@ test("summarises worked, scheduled and previous-period pay per job", () => {
   assert.deepEqual([its.current.start, its.current.end, its.current.payday], ["2026-09-21", "2026-10-21", null]);
   assert.equal(its.current.worked.minutes, 120);
   assert.equal(its.current.daysLeft, 1);
+});
+
+test("weekly pay handed out 13 days later has every paycheck still to come, soonest first", () => {
+  // Weeks from Sunday, paid on the second Friday after: Dec 6 to 12 on Dec 25, Dec 13 to 19 on Jan 1, this week on Jan 8.
+  const jobs = [{ id: "sodexo", name: "Sodexo", color: "#0ea5e9", schedule: { kind: "every_n_weeks", intervalWeeks: 1, anchorDate: "2026-12-06", paydayOffsetDays: 13 } satisfies PaySchedule }];
+  const worked = (day: string, hours: number) => shift({ startsAt: new Date(`${day}T15:00:00Z`), endsAt: new Date(Date.parse(`${day}T15:00:00Z`) + hours * 3_600_000), hourlyRateCents: 1_500, taxRateBasisPoints: 0 });
+  const [summary] = summarizePayPeriods({
+    jobs, timeZone: "America/Chicago", now: new Date("2026-12-23T18:00:00Z"),
+    shifts: [worked("2026-12-01", 2), worked("2026-12-08", 4), worked("2026-12-15", 8), worked("2026-12-21", 3), worked("2026-12-24", 5)],
+  });
+  assert.deepEqual(summary.paychecks.map(({ start, payday, worked, scheduled }) => [start, payday, worked.netCents, scheduled.netCents]), [
+    ["2026-12-06", "2026-12-25", 6_000, 0],
+    ["2026-12-13", "2027-01-01", 12_000, 0],
+    ["2026-12-20", "2027-01-08", 4_500, 7_500],
+  ]);
+  // The current and previous periods are the same figures the cards show.
+  assert.deepEqual(summary.paychecks[1].worked, summary.previous.worked);
+  assert.deepEqual([summary.paychecks[2].worked, summary.paychecks[2].scheduled], [summary.current.worked, summary.current.scheduled]);
 });
 
 test("periods follow the viewer's zone, not UTC", () => {

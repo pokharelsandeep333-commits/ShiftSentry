@@ -14,12 +14,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { NextShiftCard } from "@/components/dashboard/classic/next-shift-card";
 import { WeekCard } from "@/components/dashboard/classic/week-card";
 import { useLiveWeekJobs } from "@/components/use-live-week";
+import { withLiveMinutes } from "@/lib/shift-timer";
 import { ShiftClock } from "@/components/shifts/shift-clock";
 import { PayClimb } from "@/components/dashboard/classic/pay-climb";
 import { PaydaySummary } from "@/components/dashboard/classic/payday-summary";
 import { RecentShifts } from "@/components/dashboard/classic/recent-shifts";
 import { moneyText } from "@/components/dashboard/classic/money-tone";
-import { DashboardHeading, FIRST_RUN_STEPS, breakdownFor, payPeriodsPreference, useClockAnchor, useEarningsRange, useHistory, usePayPeriodsOpen, weekRangeLabel, withheld, type DashboardRange, type DashboardViewProps, type HistoryMetric, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
+import { DashboardHeading, FIRST_RUN_STEPS, breakdownFor, isClockOnly, payPeriodsPreference, useClockAnchor, useEarningsRange, useHistory, usePayPeriodsOpen, weekRangeLabel, withheld, type DashboardRange, type DashboardViewProps, type HistoryMetric, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
 import { PremiumSelect } from "@/components/ui/premium-select";
 import { Reveal } from "@/components/ui/reveal";
 import { formatCents } from "@/lib/earnings";
@@ -64,6 +65,7 @@ export function ClassicDashboardView({ data, timer = null, clock, preview }: Das
     upcomingCount={new Set(upcomingShifts.map((shift) => shift.id)).size}
     detail={options.capDetail}
   />;
+  const jobs = withLiveMinutes(data.jobs, live.jobs);
   const clockCard = clock && <div id="clock" className="scroll-mt-24">
     <ShiftClock timer={clock.timer} jobs={data.jobs} initialJobId={clock.initialJobId} timeZone={data.viewer.timeZone} weekStartsOn={data.viewer.weekStartsOn} snapshotAt={data.snapshotAt} />
   </div>;
@@ -85,11 +87,11 @@ export function ClassicDashboardView({ data, timer = null, clock, preview }: Das
   const rows = dashboardRows(cards, data.payPeriods.length > 0, !!clock && (!!timer || data.jobs.length > 0), !!timer, options.widths, "classic");
   const content = {
     cap: capCard,
-    climb: <Reveal className={styles.workPanel}><PayClimb steps={data.payClimb} days={data.weekDays} jobs={data.jobs} weekStartsAt={data.weekStartsAt} weekEndsAt={data.weekEndsAt} snapshotAt={data.snapshotAt} timeZone={data.viewer.timeZone} rangeLabel={rangeLabel} remainingShiftCount={data.weekForecast.remainingShiftCount} /></Reveal>,
+    climb: <Reveal className={styles.workPanel}><PayClimb steps={data.payClimb} days={data.weekDays} jobs={jobs} weekStartsAt={data.weekStartsAt} weekEndsAt={data.weekEndsAt} snapshotAt={data.snapshotAt} timeZone={data.viewer.timeZone} rangeLabel={rangeLabel} remainingShiftCount={data.weekForecast.remainingShiftCount} /></Reveal>,
     next: <div className={styles.upNext}><NextShiftCard current={data.currentShift} upcoming={data.upcomingShifts} timeZone={data.viewer.timeZone} snapshotAt={data.snapshotAt} count={options.nextCount} /></div>,
     payday: <PaydaySummary periods={data.payPeriods} snapshotAt={data.snapshotAt} timeZone={data.viewer.timeZone}
       onShowDetails={cards.includes("periods") ? () => payPeriodsPreference.write("open") : undefined} />,
-    earnings: <EarningsCard key={options.earningsDefault} totals={data.totals} periods={data.payPeriods} openingRange={options.earningsDefault} preview={previewing} comparison={{ ...data.weekComparison, throughLabel: display.stamp(data.snapshotAt, data.viewer.timeZone, "EEEE, h:mm a") }} />,
+    earnings: <EarningsCard key={options.earningsDefault} totals={data.totals} periods={data.payPeriods} openingRange={options.earningsDefault} preview={previewing} clockRunning={isClockOnly(timer)} comparison={{ ...data.weekComparison, throughLabel: display.stamp(data.snapshotAt, data.viewer.timeZone, "EEEE, h:mm a") }} />,
     history: <HistoryChart allocation={data.monthlyJobAllocation} />,
     periods: <PayPeriodsCard periods={data.payPeriods} today={formatInTimeZone(data.snapshotAt, data.viewer.timeZone, "yyyy-MM-dd")} />,
     recent: <RecentShifts shifts={data.recentShifts.slice(0, options.recentCount ?? 5)} timeZone={data.viewer.timeZone} />,
@@ -103,10 +105,10 @@ export function ClassicDashboardView({ data, timer = null, clock, preview }: Das
   </div>;
 }
 
-function EarningsCard({ totals, comparison, periods, openingRange = "remember", preview }: { totals: DashboardTotals; comparison: DashboardData["weekComparison"]; periods: PayPeriodSummary[]; openingRange?: DashboardOptions["earningsDefault"]; preview: boolean }) {
+function EarningsCard({ totals, comparison, periods, openingRange = "remember", preview, clockRunning }: { totals: DashboardTotals; comparison: DashboardData["weekComparison"]; periods: PayPeriodSummary[]; openingRange?: DashboardOptions["earningsDefault"]; preview: boolean; clockRunning: boolean }) {
   const { formatMinutes } = useDisplay();
   const pickerId = useId();
-  const { monthOptions, period, preset, worked, custom, summary, description, rangeOptions, pickerKey, netCents, choosePreset, changeRange, setPeriodJob } = useEarningsRange({ totals, periods, openingRange, preview });
+  const { monthOptions, period, preset, worked, custom, summary, description, rangeOptions, pickerKey, netCents, choosePreset, changeRange, setPeriodJob } = useEarningsRange({ totals, periods, openingRange, preview, clockRunning });
 
   return <Card className="@container min-w-0 h-full">
     <CardHeader>

@@ -25,10 +25,10 @@ function CapState({ meter }: { meter: WeekMeter }) {
   </span>;
 }
 
-type WeekCardProps = { jobs: CapJob[]; days: WorkDay[]; limits: JobSummary[]; snapshotAt: string; workedMinutes: number; limitMinutes: number | null; activeBreakLabel: string | null; rangeLabel: string; upcomingCount: number; detail?: "compact" | "standard" | "detailed" };
+type WeekCardProps = { jobs: CapJob[]; days: WorkDay[]; limits: JobSummary[]; snapshotAt: string; workedMinutes: number; limitMinutes: number | null; activeBreakLabel: string | null; rangeLabel: string; shiftsAhead: number; detail?: "compact" | "standard" | "detailed" };
 
 /** The week's hours: planned against the cap, then where they fall, day by day. */
-export function WeekCard({ jobs, days, limits, snapshotAt, workedMinutes, limitMinutes, activeBreakLabel, rangeLabel, upcomingCount, detail = "standard" }: WeekCardProps) {
+export function WeekCard({ jobs, days, limits, snapshotAt, workedMinutes, limitMinutes, activeBreakLabel, rangeLabel, shiftsAhead, detail = "standard" }: WeekCardProps) {
   const { formatMinutes, decimal } = useDisplay();
   const meter = buildWeekMeter(jobs, limitMinutes);
   const archivedMinutes = jobs.reduce((sum, job) => job.archived ? sum + job.usedMinutes + job.scheduledMinutes : sum, 0);
@@ -65,7 +65,7 @@ export function WeekCard({ jobs, days, limits, snapshotAt, workedMinutes, limitM
     </div>
     <p className={styles.key}>
       <span><i className={styles.worked} />{formatMinutes(workedMinutes)} logged</span>
-      <span><i className={styles.planned} />{formatMinutes(scheduledMinutes)} scheduled{upcomingCount > 0 && <> in {upcomingCount} upcoming shift{upcomingCount === 1 ? "" : "s"}</>}</span>
+      <span><i className={styles.planned} />{formatMinutes(scheduledMinutes)} scheduled{scheduledMinutes > 0 && shiftsAhead > 0 && <> in {shiftsAhead} shift{shiftsAhead === 1 ? "" : "s"}</>}</span>
     </p>
     {archivedMinutes > 0 && <p className={cn(styles.key)}>Includes {formatMinutes(archivedMinutes)} from archived jobs.</p>}
     <DayColumns days={days} snapshotAt={snapshotAt} />

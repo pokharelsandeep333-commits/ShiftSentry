@@ -10,7 +10,7 @@ const TICK_MS = 15_000;
  * (`liveWeekJobs`), for the header meter and the dashboard's cap card. The
  * first render uses `countedAt`, the server's own moment, so hydration matches;
  * the clock moves on from the first tick. With no timer nothing ticks and the
- * server's totals pass straight through.
+ * server's totals pass straight through. `now` is the moment they are counted to.
  */
 export function useLiveWeekJobs<J extends { id: string; usedMinutes: number; scheduledMinutes: number }>(jobs: J[], timer: LiveTimer | null, countedAt: string, timeZone: string, weekStartsOn: number) {
   const [now, setNow] = useState(() => new Date(countedAt));
@@ -22,5 +22,10 @@ export function useLiveWeekJobs<J extends { id: string; usedMinutes: number; sch
     const interval = window.setInterval(tick, TICK_MS);
     return () => { window.clearTimeout(first); window.clearInterval(interval); };
   }, [running]);
-  return useMemo(() => liveWeekJobs(jobs, timer, new Date(countedAt), timer ? now : new Date(countedAt), timeZone, weekStartsOn), [jobs, timer, countedAt, now, timeZone, weekStartsOn]);
+  return useMemo(() => {
+    const counted = new Date(countedAt);
+    // Fresh figures can arrive between two ticks; the clock never runs behind them.
+    const until = timer && now > counted ? now : counted;
+    return { ...liveWeekJobs(jobs, timer, counted, until, timeZone, weekStartsOn), now: until };
+  }, [jobs, timer, countedAt, now, timeZone, weekStartsOn]);
 }

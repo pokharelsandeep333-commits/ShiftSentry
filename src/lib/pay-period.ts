@@ -135,11 +135,28 @@ export function paydayFor(period: PayPeriod, schedule: PaySchedule) {
 }
 
 /**
+ * The periods whose payday is today or later, the current one first. A job that
+ * pays more than one period late has several waiting at once: weekly pay handed
+ * out 13 days on always has two or three. None without a payday.
+ */
+export function unpaidPayPeriods(today: string, schedule: PaySchedule): PayPeriod[] {
+  const periods: PayPeriod[] = [];
+  let period = payPeriodFor(today, schedule);
+  for (let payday = paydayFor(period, schedule); payday !== null && payday >= today; payday = paydayFor(period, schedule)) {
+    periods.push(period);
+    period = previousPayPeriod(period, schedule);
+  }
+  return periods;
+}
+
+/**
  * How far either side of today the dashboard's shift query must reach for the
- * current and previous periods of any valid schedule. A monthly period is at
- * most 31 days and a weekly one at most 28, so the current period ends within
- * 31 days of today and the previous one starts within 62 days before it; one
- * spare day each way. `pay-period.test.ts` sweeps every schedule against these.
+ * current and previous periods of any valid schedule, and for every earlier one
+ * still waiting to be paid. A monthly period is at most 31 days and a weekly one
+ * at most 28, so the current period ends within 31 days of today and the
+ * previous one starts within 62 days before it; one spare day each way. A payday
+ * is at most 31 days after its period, so an unpaid period starts no earlier.
+ * `pay-period.test.ts` sweeps every schedule and payday against these.
  */
 export const PAY_PERIOD_LOOKBACK_DAYS = 63;
 export const PAY_PERIOD_LOOKAHEAD_DAYS = 32;
@@ -188,6 +205,9 @@ export function formatPayPeriod(period: PayPeriod, withYear = false) {
 
 export type PayPeriodAmount = { minutes: number; grossCents: number; netCents: number };
 
+/** What one period should pay, and when: worked so far, plus what is still planned in it. */
+export type Paycheck = PayPeriod & { payday: string; worked: PayPeriodAmount; scheduled: PayPeriodAmount };
+
 export type PayPeriodSummary = {
   jobId: string;
   jobName: string;
@@ -201,6 +221,8 @@ export type PayPeriodSummary = {
     scheduled: PayPeriodAmount;
   };
   previous: PayPeriod & { payday: string | null; worked: PayPeriodAmount };
+  /** Every paycheck still to come, soonest first, the current period's last; empty with no payday set. */
+  paychecks: Paycheck[];
 };
 
 function amountOf(totals: TotalsAccumulator): PayPeriodAmount {
@@ -212,7 +234,8 @@ function within(day: string, period: PayPeriod) {
 }
 
 /**
- * The current and previous pay period of every job that has a schedule.
+ * The current and previous pay period of every job that has a schedule, and
+ * each period still waiting for its payday.
  *
  * Shifts are split at local midnights and money is added per slice through
  * `addWorkedMinutes`, exactly as every other total is built (period-totals.ts),
@@ -233,36 +256,47 @@ export function summarizePayPeriods({ jobs, shifts, now, timeZone }: {
     if (!job.schedule) return [];
     const current = payPeriodFor(today, job.schedule);
     const previous = previousPayPeriod(current, job.schedule);
-    return [[job.id, { job, schedule: job.schedule, current, previous, worked: createTotals(), scheduled: createTotals(), previousWorked: createTotals() }] as const];
+    // The two the cards always show, then any older one still unpaid.
+    const older = unpaidPayPeriods(today, job.schedule).filter((period) => period.start < previous.start);
+    const totals = [current, previous, ...older].map((period) => ({ period, worked: createTotals(), scheduled: createTotals() }));
+    return [[job.id, { job, schedule: job.schedule, totals }] as const];
   }));
 
   for (const shift of shifts) {
     const entry = tracked.get(shift.jobId);
     if (!entry) continue;
     const jobRef = { id: shift.jobId, name: shift.jobName, color: shift.jobColor };
+    const totalsFor = (day: string) => entry.totals.find(({ period }) => within(day, period));
     if (shift.startsAt < now) {
       const workedEnd = shift.endsAt < now ? shift.endsAt : now;
       for (const slice of allocateShiftMinutes(shift.startsAt, workedEnd, timeZone)) {
-        if (within(slice.date, entry.current)) addWorkedMinutes(entry.worked, slice.minutes, jobRef, shift);
-        else if (within(slice.date, entry.previous)) addWorkedMinutes(entry.previousWorked, slice.minutes, jobRef, shift);
+        const totals = totalsFor(slice.date);
+        if (totals) addWorkedMinutes(totals.worked, slice.minutes, jobRef, shift);
       }
     }
     if (shift.endsAt > now) {
       const scheduledStart = shift.startsAt > now ? shift.startsAt : now;
       for (const slice of allocateShiftMinutes(scheduledStart, shift.endsAt, timeZone)) {
-        if (within(slice.date, entry.current)) addWorkedMinutes(entry.scheduled, slice.minutes, jobRef, shift);
+        const totals = totalsFor(slice.date);
+        if (totals) addWorkedMinutes(totals.scheduled, slice.minutes, jobRef, shift);
       }
     }
   }
 
-  return Array.from(tracked.values()).map(({ job, schedule, current, previous, worked, scheduled, previousWorked }) => ({
-    jobId: job.id,
-    jobName: job.name,
-    jobColor: job.color,
-    scheduleLabel: describePaySchedule(schedule),
-    current: { ...current, daysLeft: daysBetween(today, current.end), payday: paydayFor(current, schedule), worked: amountOf(worked), scheduled: amountOf(scheduled) },
-    previous: { ...previous, payday: paydayFor(previous, schedule), worked: amountOf(previousWorked) },
-  }));
+  return Array.from(tracked.values()).map(({ job, schedule, totals }) => {
+    const amounts = totals.map(({ period, worked, scheduled }) => ({ ...period, payday: paydayFor(period, schedule), worked: amountOf(worked), scheduled: amountOf(scheduled) }));
+    const [current, previous] = amounts;
+    return {
+      jobId: job.id,
+      jobName: job.name,
+      jobColor: job.color,
+      scheduleLabel: describePaySchedule(schedule),
+      current: { ...current, daysLeft: daysBetween(today, current.end) },
+      previous: { start: previous.start, end: previous.end, payday: previous.payday, worked: previous.worked },
+      paychecks: amounts.filter((period): period is Paycheck => period.payday !== null && period.payday >= today)
+        .sort((left, right) => left.payday.localeCompare(right.payday)),
+    };
+  });
 }
 
 /** The newest `count` periods of a schedule, the one holding `today` first. */

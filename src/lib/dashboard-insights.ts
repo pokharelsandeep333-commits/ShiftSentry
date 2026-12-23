@@ -1,5 +1,5 @@
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
-import { addDays, type PayPeriodSummary } from "@/lib/pay-period";
+import { addDays, type Paycheck, type PayPeriodSummary } from "@/lib/pay-period";
 import { addWorkedMinutes, createTotals, finalizeTotals, type WorkedShift } from "@/lib/period-totals";
 import { allocateShiftMinutes, weekStartFor, weekEndFor } from "@/lib/time";
 import type { PeriodJobTotal, ShiftSummary } from "@/lib/types";
@@ -110,15 +110,16 @@ export function jobEarningsBreakdown(jobs: PeriodJobTotal[]) {
     .map((job) => ({ ...job, netPerHourCents: job.minutes > 0 ? Math.round(job.netCents * 60 / job.minutes) : null, sharePercent: netTotal > 0 ? Math.round(job.netCents / netTotal * 100) : null }));
 }
 
-/** A prior period can be the next payment when payroll pays in arrears. */
-export function nextPaydayFor(periods: PayPeriodSummary[], today: string) {
-  const candidates = periods.flatMap((job) => [
-    { payday: job.previous.payday, netCents: job.previous.worked.netCents, minutes: job.previous.worked.minutes, jobId: job.jobId, jobName: job.jobName, jobColor: job.jobColor },
-    { payday: job.current.payday, netCents: job.current.worked.netCents + job.current.scheduled.netCents, minutes: job.current.worked.minutes + job.current.scheduled.minutes, jobId: job.jobId, jobName: job.jobName, jobColor: job.jobColor },
-  ]).filter((entry): entry is typeof entry & { payday: string } => entry.payday !== null && entry.payday >= today && entry.minutes > 0);
-  candidates.sort((a, b) => a.payday.localeCompare(b.payday) || a.jobName.localeCompare(b.jobName));
-  const date = candidates[0]?.payday;
-  if (!date) return null;
-  const jobs = candidates.filter((entry) => entry.payday === date);
-  return { date, jobs, netCents: jobs.reduce((total, job) => total + job.netCents, 0) };
+export type UpcomingPaycheck = Paycheck & { jobId: string; jobName: string; jobColor: string };
+
+/**
+ * Every paycheck still to come across the jobs, soonest first. One entry per
+ * job and period, never added together: two jobs that pay on the same day still
+ * pay twice. A period with nothing worked or planned pays nothing, so it is left out.
+ */
+export function upcomingPaychecks(periods: Pick<PayPeriodSummary, "jobId" | "jobName" | "jobColor" | "paychecks">[]): UpcomingPaycheck[] {
+  return periods.flatMap(({ jobId, jobName, jobColor, paychecks }) => paychecks
+    .filter((paycheck) => paycheck.worked.minutes + paycheck.scheduled.minutes > 0)
+    .map((paycheck) => ({ ...paycheck, jobId, jobName, jobColor })))
+    .sort((a, b) => a.payday.localeCompare(b.payday) || a.jobName.localeCompare(b.jobName) || a.start.localeCompare(b.start));
 }

@@ -1,6 +1,7 @@
 import { formatInTimeZone } from "date-fns-tz";
+import type { WorkDay } from "@/lib/dashboard-insights";
 import { allocateWeekMinutes } from "@/lib/week-meter";
-import { exactInstant, localReading, weekEndFor, weekStartFor } from "@/lib/time";
+import { allocateShiftMinutes, exactInstant, localReading, weekEndFor, weekStartFor } from "@/lib/time";
 
 /**
  * Clock in / clock out. A running timer is a `shift_timers` row
@@ -131,6 +132,20 @@ export function suggestedClockJob(shifts: AdoptionCandidate[], now: Date): strin
 
 export type LiveTimer = { jobId: string; startedAt: string; adopted: AdoptedShift | null };
 
+/**
+ * What a timer comes to at `now`: the whole minutes a Stop would log, and what
+ * is left of the shift it adopted. The rest starts at the minute the run ends,
+ * so the two tile with no minute lost.
+ */
+function timerSpans(timer: LiveTimer, now: Date): { ran: TimerShift | null; rest: { startsAt: Date; endsAt: Date } | null } {
+  const span = timerShift(new Date(timer.startedAt), now);
+  const ran = span.status === "too-short" ? null : span;
+  if (!timer.adopted) return { ran, rest: null };
+  const planned = { startsAt: new Date(timer.adopted.startsAt), endsAt: new Date(timer.adopted.endsAt) };
+  const startsAt = planned.startsAt > span.endsAt ? planned.startsAt : span.endsAt;
+  return { ran, rest: planned.endsAt > startsAt ? { startsAt, endsAt: planned.endsAt } : null };
+}
+
 type MeterJob = { id: string; usedMinutes: number; scheduledMinutes: number };
 
 /**
@@ -160,9 +175,7 @@ export function liveWeekJobs<J extends MeterJob>(jobs: J[], timer: LiveTimer | n
     return end > start ? Math.round((end - start) / MINUTE_MS) : 0;
   };
   const one = [{ id: timer.jobId }];
-  // Whole minutes, as Stop would log them; the adopted shift's remaining plan
-  // starts at the same minute, so the two pieces tile with no minute lost.
-  const span = timerShift(new Date(timer.startedAt), now);
+  const { ran, rest } = timerSpans(timer, now);
   let used = 0;
   let scheduled = 0;
   let workedDelta = 0;
@@ -173,21 +186,61 @@ export function liveWeekJobs<J extends MeterJob>(jobs: J[], timer: LiveTimer | n
     used -= counted.usedMinutes;
     scheduled -= counted.scheduledMinutes;
     if (shift.startsAt < countedAt) workedDelta -= inWeek(shift.startsAt, shift.endsAt < countedAt ? shift.endsAt : countedAt);
-    const rest = shift.startsAt > span.endsAt ? shift.startsAt : span.endsAt;
-    if (shift.endsAt > rest) scheduled += inWeek(rest, shift.endsAt);
+    if (rest) scheduled += inWeek(rest.startsAt, rest.endsAt);
   }
 
-  if (span.status !== "too-short") {
-    const [ran] = allocateWeekMinutes(one, [{ jobId: timer.jobId, startsAt: span.startsAt, endsAt: span.endsAt }], countedAt, timeZone, weekStartsOn);
-    // Started by `countedAt` (it is running), so all of it counts as logged.
-    used += ran.usedMinutes + ran.scheduledMinutes;
-    workedDelta += inWeek(span.startsAt, span.endsAt);
+  if (ran) {
+    // It is running, so all of it counts as logged.
+    used += inWeek(ran.startsAt, ran.endsAt);
+    workedDelta += inWeek(ran.startsAt, ran.endsAt);
   }
 
   return {
     jobs: jobs.map((job) => job.id === timer.jobId ? { ...job, usedMinutes: Math.max(0, job.usedMinutes + used), scheduledMinutes: Math.max(0, job.scheduledMinutes + scheduled) } : job),
     workedDelta,
   };
+}
+
+/**
+ * The week's days with a running timer drawn in as it ticks: the minutes
+ * `liveWeekJobs` counts, split at local midnights. `days` were totalled at
+ * `countedAt`. An adopted shift's own bar gives way to the clock's, which is
+ * what has run plus what is left of the plan. `job` names and colours the bar.
+ */
+export function liveWeekDays(days: WorkDay[], timer: LiveTimer | null, job: { name: string; color: string } | undefined, countedAt: Date, now: Date, timeZone: string): WorkDay[] {
+  if (!timer || !job) return days;
+  const byDay = (startsAt: Date, endsAt: Date) => new Map(allocateShiftMinutes(startsAt, endsAt, timeZone).map((slice) => [slice.date, slice.minutes]));
+  const { ran, rest } = timerSpans(timer, now);
+  const worked = ran ? byDay(ran.startsAt, ran.endsAt) : new Map<string, number>();
+  const scheduled = rest ? byDay(rest.startsAt, rest.endsAt) : new Map<string, number>();
+  const { adopted } = timer;
+  // How much of the adopted shift `days` holds as worked: up to `countedAt`.
+  const countedEnd = adopted && new Date(adopted.endsAt) < countedAt ? new Date(adopted.endsAt) : countedAt;
+  const counted = adopted ? byDay(new Date(adopted.startsAt), countedEnd) : new Map<string, number>();
+
+  return days.map((day) => {
+    const ranMinutes = worked.get(day.date) ?? 0;
+    const restMinutes = scheduled.get(day.date) ?? 0;
+    const planned = adopted ? day.shifts.find((shift) => shift.id === adopted.shiftId) : undefined;
+    if (!planned && ranMinutes + restMinutes === 0) return day;
+    const plannedWorked = planned ? Math.min(planned.minutes, counted.get(day.date) ?? 0) : 0;
+    const bar = { id: adopted?.shiftId ?? "timer", jobId: timer.jobId, jobName: job.name, jobColor: job.color, startsAt: timer.startedAt, endsAt: (rest ?? ran)?.endsAt.toISOString() ?? timer.startedAt, minutes: ranMinutes + restMinutes };
+    return {
+      ...day,
+      workedMinutes: day.workedMinutes - plannedWorked + ranMinutes,
+      scheduledMinutes: day.scheduledMinutes - ((planned?.minutes ?? 0) - plannedWorked) + restMinutes,
+      shifts: [...day.shifts.filter((shift) => shift !== planned), ...(bar.minutes > 0 ? [bar] : [])].sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
+    };
+  });
+}
+
+/** Each job with the live minutes counted against the week's cap, for the rows that measure a job against its own limit. */
+export function withLiveMinutes<J extends MeterJob>(jobs: J[], live: MeterJob[]): J[] {
+  const minutes = new Map(live.map((job) => [job.id, job]));
+  return jobs.map((job) => {
+    const counted = minutes.get(job.id);
+    return counted ? { ...job, usedMinutes: counted.usedMinutes, scheduledMinutes: counted.scheduledMinutes } : job;
+  });
 }
 
 /**

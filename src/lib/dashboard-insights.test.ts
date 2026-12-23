@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fromZonedTime } from "date-fns-tz";
-import { buildDashboardInsights, jobEarningsBreakdown, nextPaydayFor, recentCompletedShifts, type DashboardShift } from "./dashboard-insights";
+import { buildDashboardInsights, jobEarningsBreakdown, upcomingPaychecks, recentCompletedShifts, type DashboardShift } from "./dashboard-insights";
 import type { PayPeriodSummary } from "./pay-period";
 
 const zone = "America/Chicago";
@@ -57,22 +57,34 @@ test("comparison rounds each local day through the shared earnings accumulator",
   assert.equal(data.weekComparison.previous.earnings.netCents, 34);
 });
 
+const PAYROLL_TODAY = "2026-10-21";
+
 function payroll(id: string, previousDate: string | null, currentDate: string | null): PayPeriodSummary {
-  return { jobId: id, jobName: id, jobColor: "#9486ff", scheduleLabel: "Monthly", current: { start: "2026-10-01", end: "2026-11-01", daysLeft: 11, payday: currentDate, worked: { minutes: 60, grossCents: 1_000, netCents: 900 }, scheduled: { minutes: 60, grossCents: 1_000, netCents: 900 } }, previous: { start: "2026-09-01", end: "2026-10-01", payday: previousDate, worked: { minutes: 120, grossCents: 2_000, netCents: 1_800 } } };
+  const none = { minutes: 0, grossCents: 0, netCents: 0 };
+  const current = { start: "2026-10-01", end: "2026-11-01", payday: currentDate, worked: { minutes: 60, grossCents: 1_000, netCents: 900 }, scheduled: { minutes: 60, grossCents: 1_000, netCents: 900 } };
+  const previous = { start: "2026-09-01", end: "2026-10-01", payday: previousDate, worked: { minutes: 120, grossCents: 2_000, netCents: 1_800 } };
+  const paychecks = [{ ...previous, scheduled: none }, current].filter((period): period is typeof period & { payday: string } => period.payday !== null && period.payday >= PAYROLL_TODAY);
+  return { jobId: id, jobName: id, jobColor: "#9486ff", scheduleLabel: "Monthly", current: { ...current, daysLeft: 11 }, previous, paychecks };
 }
 
-test("next payday includes a prior period paid in arrears and groups only matching dates", () => {
-  const result = nextPaydayFor([payroll("A", "2026-10-23", "2026-11-03"), payroll("B", "2026-10-23", "2026-11-04"), payroll("C", "2026-10-20", "2026-11-05")], "2026-10-21")!;
-  assert.equal(result.date, "2026-10-23");
-  assert.equal(result.netCents, 3_600);
-  assert.deepEqual(result.jobs.map((job) => job.jobId), ["A", "B"]);
+test("paychecks to come run across the jobs by date, and two on one day stay two", () => {
+  const rows = upcomingPaychecks([payroll("B", "2026-10-23", "2026-11-04"), payroll("A", "2026-10-23", "2026-11-03"), payroll("C", "2026-10-20", "2026-11-05")]);
+  assert.deepEqual(rows.map((row) => [row.payday, row.jobId, row.worked.netCents, row.scheduled.netCents]), [
+    ["2026-10-23", "A", 1_800, 0],
+    ["2026-10-23", "B", 1_800, 0],
+    ["2026-11-03", "A", 900, 900],
+    ["2026-11-04", "B", 900, 900],
+    ["2026-11-05", "C", 900, 900],
+  ]);
 });
 
-test("current-payday estimates include scheduled time and retain a payday due today", () => {
-  const result = nextPaydayFor([payroll("A", "2026-10-20", "2026-10-21")], "2026-10-21")!;
-  assert.equal(result.netCents, 1_800);
-  assert.equal(nextPaydayFor([payroll("A", null, null)], "2026-10-21"), null);
-  assert.equal(nextPaydayFor([], "2026-10-21"), null);
+test("a paycheck due today is still to come, and a period with no hours is no paycheck", () => {
+  assert.deepEqual(upcomingPaychecks([payroll("A", "2026-10-20", "2026-10-21")]).map((row) => row.payday), ["2026-10-21"]);
+  assert.deepEqual(upcomingPaychecks([payroll("A", null, null)]), []);
+  assert.deepEqual(upcomingPaychecks([]), []);
+  const [{ paychecks, ...job }] = [payroll("A", "2026-10-23", "2026-11-03")];
+  const none = { minutes: 0, grossCents: 0, netCents: 0 };
+  assert.deepEqual(upcomingPaychecks([{ ...job, paychecks: paychecks.map((paycheck) => ({ ...paycheck, worked: none, scheduled: none })) }]), []);
 });
 
 test("weekly forecast includes only the remaining part of running and scheduled shifts in this local week", () => {

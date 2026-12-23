@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { allocateWeekMinutes, buildJobLimitRows, buildWeekMeter, limitPosition, summarizeCapWeek } from "./week-meter";
+import { allocateWeekMinutes, buildJobLimitRows, buildWeekMeter, limitPosition, summarizeCapWeek, weekMeterChanged, type WeekMeterSource } from "./week-meter";
 import { checkOccurrences } from "./limit-check";
 import { demoDashboard } from "./dashboard-demo";
 
@@ -72,6 +72,25 @@ test("a job past its limit draws against its total", () => {
   assert.equal(row.tone, "danger");
   assert.equal(Math.round(row.loggedWidth + row.scheduledWidth), 100);
   assert.equal(row.percent, 125);
+});
+
+test("a later count is news only when the week on screen would read differently", () => {
+  const shown: WeekMeterSource = { jobs: [{ ...CAMPUS, usedMinutes: 60, scheduledMinutes: 30 }, { ...CAFE, usedMinutes: 0, scheduledMinutes: 0 }], limitMinutes: 600, countedAt: "2026-10-14T17:00:00.000Z", timer: null, timeZone: "America/Chicago", weekStartsOn: 0 };
+  const later = { ...shown, countedAt: "2026-10-14T19:30:00.000Z" };
+  assert.equal(weekMeterChanged(shown, later), false, "the same hours counted later in the day");
+  assert.equal(weekMeterChanged(shown, { ...later, jobs: [shown.jobs[0]] }), false, "a job with no time this week");
+  assert.equal(weekMeterChanged(shown, { ...later, jobs: [shown.jobs[1], shown.jobs[0]] }), false, "another order");
+
+  const timer = { jobId: CAMPUS.id, startedAt: "2026-10-14T18:00:00.000Z", adopted: null };
+  assert.equal(weekMeterChanged(shown, { ...later, timer }), true, "a clock started elsewhere");
+  assert.equal(weekMeterChanged({ ...shown, timer }, later), true, "a clock stopped elsewhere");
+  assert.equal(weekMeterChanged({ ...shown, timer }, { ...later, timer }), false, "the same clock");
+  assert.equal(weekMeterChanged(shown, { ...later, jobs: [{ ...CAMPUS, usedMinutes: 90, scheduledMinutes: 0 }] }), true, "a planned shift begun");
+  assert.equal(weekMeterChanged(shown, { ...later, jobs: [{ ...CAMPUS, name: "Library desk", usedMinutes: 60, scheduledMinutes: 30 }] }), true, "a job renamed");
+  assert.equal(weekMeterChanged(shown, { ...later, limitMinutes: 480 }), true, "a new limit");
+  // 5 AM UTC is midnight in Chicago in October.
+  assert.equal(weekMeterChanged(shown, { ...later, countedAt: "2026-10-15T04:59:00.000Z" }), false);
+  assert.equal(weekMeterChanged(shown, { ...later, countedAt: "2026-10-15T05:00:00.000Z" }), true, "a new local day");
 });
 
 test("overview, header and editor count archived work against the same break-week cap", () => {

@@ -29,7 +29,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   // Not awaited: the header meter streams in behind its own Suspense boundary,
   // so no page waits on it. A revalidating Server Action refreshes every
-  // dynamic segment, this layout included, so the meter follows each save.
+  // dynamic segment, this layout included, so the meter follows each save;
+  // `useLatestWeek` in the shell follows what other tabs and devices change.
   // The avatar's photo version streams the same way (initials until it lands).
   // The admin announcement streams the same way, above the page body and
   // outside the page template, so it does not slide with page changes.

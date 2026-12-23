@@ -136,6 +136,9 @@ function RunningClock({ timer, timeZone, weekStartsOn, snapshotAt, stopState: st
   const startedAt = new Date(timer.startedAt);
   const elapsed = now.getTime() - startedAt.getTime();
   const overDay = elapsed > MAX_SHIFT_MS;
+  // Nothing new can be logged to an archived job, by Stop or by the editor, so
+  // the way on is to restore it. A shift it adopted is already logged there.
+  const archived = timer.jobArchived && !timer.adopted;
   const editHref = withReturn(timerEditorHref(timer, new Date(Math.floor(now.getTime() / 60_000) * 60_000), timeZone), "/");
   const cardRef = useRef<HTMLElement>(null);
   const scrolledPast = useScrolledPast(cardRef);
@@ -157,7 +160,9 @@ function RunningClock({ timer, timeZone, weekStartsOn, snapshotAt, stopState: st
         <p className="mt-1.5 font-display text-[2.6rem] font-semibold leading-none tracking-[-0.035em] tabular-nums sm:text-5xl" role="timer" aria-label={`Running for ${formatMinutes(Math.floor(Math.max(0, elapsed) / 60_000))}`}>{formatElapsed(elapsed)}</p>
         <p className="mt-2 text-xs text-[var(--muted-foreground)]">Started {startedLabel(startedAt, now, timeZone, is24)}{timer.adopted && <> · your {stamp(timer.adopted.startsAt, timeZone, "h:mm a")}–{stamp(timer.adopted.endsAt, timeZone, "h:mm a")} shift</>}</p>
       </div>
-      {overDay
+      {archived
+        ? <Link href="/jobs" className={cn(buttonVariants({ size: "lg" }), "w-full rounded-full sm:w-auto")}>Open Jobs</Link>
+        : overDay
         ? <Link href={editHref} className={cn(buttonVariants({ size: "lg" }), "w-full rounded-full sm:w-auto")}><TimerReset className="size-4" aria-hidden="true" />Set end time</Link>
         : <form action={action} className="sm:shrink-0">
             <input type="hidden" name="startedAt" value={timer.startedAt} />
@@ -167,9 +172,9 @@ function RunningClock({ timer, timeZone, weekStartsOn, snapshotAt, stopState: st
 
     <div className="relative mt-4 border-t pt-3">
       {/* A refused Stop says why below; the live line would only repeat it. */}
-      {!state.message && <ClockOutlook outlook={outlook} now={now} elapsed={elapsed} archived={timer.jobArchived} timeZone={timeZone} />}
+      {!state.message && <ClockOutlook outlook={outlook} now={now} elapsed={elapsed} archived={archived} timeZone={timeZone} />}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        {!overDay && <Link href={editHref} className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] sm:min-h-9 transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Stopped earlier? Set end time</Link>}
+        {!overDay && !archived && <Link href={editHref} className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] sm:min-h-9 transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Stopped earlier? Set end time</Link>}
         <form action={discardShiftTimer} className="ml-auto">
           <input type="hidden" name="startedAt" value={timer.startedAt} />
           <ConfirmSubmit label="Discard" confirmLabel="Discard this timer?" detail="The clock stops and nothing is logged." />
