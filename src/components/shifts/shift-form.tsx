@@ -2,8 +2,8 @@
 
 import { useDisplay } from "@/components/display-provider";
 import { useActionState, useMemo, useState, type CSSProperties } from "react";
-import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
-import { History, NotebookPen, Timer } from "lucide-react";
+import { formatInTimeZone } from "date-fns-tz";
+import { ClockArrowUp, History, NotebookPen, Timer } from "lucide-react";
 import { createShift, updateShift, type ShiftActionState } from "@/app/actions/work";
 import Link from "next/link";
 import { Button, PendingLabel, buttonVariants } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { CalendarClashNotice } from "@/components/shifts/calendar-clash-notice";
 import { DayTrack } from "@/components/shifts/day-track";
 import { LimitCheckNotice, isNearLimit, useLimitCheck, type LimitCheck } from "@/components/shifts/limit-check-notice";
 import { ShiftScheduleFields } from "@/components/shifts/date-time-picker";
-import { applyEntries, scheduleProblem, type Entries, type ScheduleProblem, type ShiftDateTimeParts, type ShiftSchedule } from "@/components/shifts/schedule-entry";
+import { applyEntries, instantOf, minutesBetween, scheduleProblem, skippedTimes, type Entries, type ScheduleProblem, type ShiftDateTimeParts, type ShiftSchedule } from "@/components/shifts/schedule-entry";
 import { useActionForm } from "@/components/ui/use-action-form";
 import { calculateEarnings, repeatPayEstimate, formatCents, type DeductionSnapshot, type PaySnapshot } from "@/lib/earnings";
 import { combineShiftDateAndTime, parseShiftDateTimeInput } from "@/lib/shift-date-time";
@@ -40,6 +40,9 @@ type ShiftFormProps = {
     jobId: string;
     startsAt: string;
     endsAt: string;
+    /** The instants behind those times, when the times alone could mean others (`exactInstant`). */
+    startsAtExact?: string;
+    endsAtExact?: string;
     notes: string | null;
     /** What this shift was actually worked at. Absent when duplicating into a new shift. */
     paySnapshot?: PaySnapshot;
@@ -60,9 +63,9 @@ export type LastTimes = { start: string; end: string };
 
 const emptyShiftActionState: ShiftActionState = { message: "", field: null };
 
-function partsFromValue(value: string | undefined): ShiftDateTimeParts {
+function partsFromValue(value: string | undefined, exact?: string): ShiftDateTimeParts {
   const parsed = value ? parseShiftDateTimeInput(value) : null;
-  return parsed ? { date: parsed.date, time: parsed.time } : { date: "", time: "" };
+  return parsed ? { date: parsed.date, time: parsed.time, exact } : { date: "", time: "" };
 }
 
 function fieldMessage(problem: ScheduleProblem | null, state: ShiftActionState, dismissServerMessage: boolean, field: ShiftField) {
@@ -71,12 +74,6 @@ function fieldMessage(problem: ScheduleProblem | null, state: ShiftActionState, 
   return undefined;
 }
 
-
-/**
- * Minutes between the two pickers, measured through the viewer's zone so an
- * overnight shift across a DST boundary previews the same span the server
- * stores. Returns null until both halves parse into a forward interval.
- */
 /** "14:30" as "2:30 PM". */
 function clockLabel(time: string) {
   const [hours, minutes] = time.split(":").map(Number);
@@ -89,19 +86,11 @@ function nextDate(date: string) {
   return new Date(Date.UTC(year, month - 1, day + 1, 12)).toISOString().slice(0, 10);
 }
 
-function previewMinutes(startsAt: ShiftDateTimeParts, endsAt: ShiftDateTimeParts, timeZone: string) {
-  const start = combineShiftDateAndTime(startsAt.date, startsAt.time);
-  const end = combineShiftDateAndTime(endsAt.date, endsAt.time);
-  if (!start || !end) return null;
-  const minutes = Math.floor((fromZonedTime(end, timeZone).getTime() - fromZonedTime(start, timeZone).getTime()) / 60_000);
-  return minutes > 0 ? minutes : null;
-}
-
 export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, initialJobId, calendarCheck = false, lastTimes = {}, weekStartsOn, timerStartedAt }: ShiftFormProps) {
   const { is24 } = useDisplay();
   // A new, blank shift starts on today: the track needs a day to draw.
-  const initialStart = initialShift ? partsFromValue(initialShift.startsAt) : { date: initialDate ?? formatInTimeZone(new Date(), timeZone, "yyyy-MM-dd"), time: "" };
-  const initialEnd = initialDate && !initialShift ? { date: initialDate, time: "" } : partsFromValue(initialShift?.endsAt);
+  const initialStart = initialShift ? partsFromValue(initialShift.startsAt, initialShift.startsAtExact) : { date: initialDate ?? formatInTimeZone(new Date(), timeZone, "yyyy-MM-dd"), time: "" };
+  const initialEnd = initialDate && !initialShift ? { date: initialDate, time: "" } : partsFromValue(initialShift?.endsAt, initialShift?.endsAtExact);
   // Read once at render: the compiler cannot verify a memo whose dependency is
   // reached through an optional chain.
   const storedSnapshot = initialShift?.paySnapshot;
@@ -120,33 +109,34 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
   const submit = useActionForm(formAction);
   const dismissServerMessage = dismissedState === state;
 
+  // Measured through the viewer's zone, so an overnight shift across a clock
+  // change previews the same span the server stores.
+  const pickedMinutes = useMemo(() => minutesBetween({ startsAt, endsAt }, timeZone), [endsAt, startsAt, timeZone]);
+
   // The end date is freely pickable, so the 24-hour ceiling the action and the
   // `enforce_shift_weekly_limits` trigger both enforce is now reachable here.
   const intervalProblem = useMemo(() => {
-    const startValue = combineShiftDateAndTime(startsAt.date, startsAt.time);
-    const endValue = combineShiftDateAndTime(endsAt.date, endsAt.time);
-    if (!startValue || !endValue) return null;
-    if (endValue <= startValue) return { field: "endsAt" as const, message: "End time must be after start time." };
-    const minutes = (fromZonedTime(endValue, timeZone).getTime() - fromZonedTime(startValue, timeZone).getTime()) / 60_000;
-    return minutes > 24 * 60 ? { field: "endsAt" as const, message: "A shift cannot be longer than 24 hours." } : null;
-  }, [endsAt.date, endsAt.time, startsAt.date, startsAt.time, timeZone]);
+    if (pickedMinutes === null) return null;
+    if (pickedMinutes <= 0) return { field: "endsAt" as const, message: "End time must be after start time." };
+    return pickedMinutes > 24 * 60 ? { field: "endsAt" as const, message: "A shift cannot be longer than 24 hours." } : null;
+  }, [pickedMinutes]);
   const activeProblem = intervalProblem ?? submissionProblem;
 
   // The same span the server will store, as UTC instants, for the calendar check.
   const span = useMemo(() => {
-    const start = combineShiftDateAndTime(startsAt.date, startsAt.time);
-    const end = combineShiftDateAndTime(endsAt.date, endsAt.time);
+    const start = instantOf(startsAt, timeZone);
+    const end = instantOf(endsAt, timeZone);
     if (!start || !end || intervalProblem) return null;
-    return { startsAt: fromZonedTime(start, timeZone).toISOString(), endsAt: fromZonedTime(end, timeZone).toISOString() };
-  }, [endsAt.date, endsAt.time, intervalProblem, startsAt.date, startsAt.time, timeZone]);
+    return { startsAt: start.toISOString(), endsAt: end.toISOString() };
+  }, [endsAt, intervalProblem, startsAt, timeZone]);
 
   // The picker's wall-clock times, which the limit check turns into repeats the way createShift does.
   const localSpan = span ? { start: combineShiftDateAndTime(startsAt.date, startsAt.time), end: combineShiftDateAndTime(endsAt.date, endsAt.time) } : null;
 
   const preview = useMemo(() => {
-    const minutes = previewMinutes(startsAt, endsAt, timeZone);
+    const minutes = pickedMinutes;
     const job = jobs.find((candidate) => candidate.id === jobId);
-    if (minutes === null || !job) return null;
+    if (minutes === null || minutes <= 0 || !job) return null;
     // An existing shift keeps the rate it was worked at, so quoting the job's
     // current rate here would preview a figure the server is not going to save.
     // Moving the shift to another job is the case that does re-read the job.
@@ -155,7 +145,7 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
       : { hourlyRateCents: job.hourlyRateCents, taxRateBasisPoints: job.taxRateBasisPoints, deductions: job.deductions };
     const pay = calculateEarnings(minutes, snapshot);
     return { minutes, pay, snapshot };
-  }, [endsAt, jobId, jobs, startsAt, storedJobId, storedSnapshot, timeZone]);
+  }, [jobId, jobs, pickedMinutes, storedJobId, storedSnapshot]);
 
   function markEdited() {
     setSubmissionProblem(null);
@@ -166,8 +156,9 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
   // as last time"), which replaces anything half typed.
   function updateSchedule(next: ShiftSchedule, left: Entries = {}) {
     markEdited();
-    setStartsAt(next.startsAt);
-    setEndsAt(next.endsAt);
+    // Over the old ones, so a time set back to what it was still means the same instant.
+    setStartsAt({ ...startsAt, ...next.startsAt });
+    setEndsAt({ ...endsAt, ...next.endsAt });
     setEntries(left);
   }
 
@@ -190,7 +181,7 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
     const focused = document.activeElement;
     if (focused instanceof HTMLElement && focused !== (event.nativeEvent as SubmitEvent).submitter && event.currentTarget.contains(focused)) focused.blur();
     updateSchedule(typed.schedule, typed.entries);
-    const problem = scheduleProblem(typed);
+    const problem = scheduleProblem(typed, timeZone);
     if (!problem) return submit(event);
     event.preventDefault();
     setSubmissionProblem(problem);
@@ -200,13 +191,14 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
   const startError = fieldMessage(activeProblem, state, dismissServerMessage, "startsAt");
   const endError = fieldMessage(activeProblem, state, dismissServerMessage, "endsAt");
 
+  const skipped = skippedTimes({ startsAt, endsAt }, timeZone);
   const selectedJob = jobs.find((job) => job.id === jobId);
   const selection = selectionOf(startsAt, endsAt);
   // A tap places the job's usual length; a last shift under an hour was likely
   // a correction, not a pattern, so it falls back to two hours.
   const lastLength = last ? lengthOf(last) : null;
   const defaultLength = lastLength && lastLength >= 60 ? lastLength : selection ? selection.end - selection.start : 120;
-  const { check, status: checkStatus } = useLimitCheck({ start: localSpan?.start ?? null, end: localSpan?.end ?? null, jobId, repeatWeeks, excludeId: initialShift?.id });
+  const { check, status: checkStatus } = useLimitCheck({ start: localSpan?.start ?? null, end: localSpan?.end ?? null, startExact: startsAt.exact, endExact: endsAt.exact, jobId, repeatWeeks, excludeId: initialShift?.id });
 
   // A tile keeps the times and moves the whole shift, overnight end included.
   function pickDate(date: string) {
@@ -225,6 +217,8 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
     {timerStartedAt && <input type="hidden" name="timerStartedAt" value={timerStartedAt} />}
     <input type="hidden" name="startsAt" value={typed.entries.start ? "" : combineShiftDateAndTime(typed.schedule.startsAt.date, typed.schedule.startsAt.time)} />
     <input type="hidden" name="endsAt" value={typed.entries.end || typed.entries.length ? "" : combineShiftDateAndTime(typed.schedule.endsAt.date, typed.schedule.endsAt.time)} />
+    <input type="hidden" name="startsAtExact" value={typed.schedule.startsAt.exact ?? ""} />
+    <input type="hidden" name="endsAtExact" value={typed.schedule.endsAt.exact ?? ""} />
     <fieldset className="composer-section composer-job">
       <legend className="composer-label">Job</legend>
       <div className="job-chips">
@@ -240,7 +234,7 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
         <h2 id="shift-when" className="composer-label">When</h2>
         {last && !lastApplied && <button type="button" className="shift-last-time" onClick={applyLastTimes}><History aria-hidden="true" /><span>Same as last time</span><span className="shift-last-time-value">{is24 ? last.start : clockLabel(last.start)} – {is24 ? last.end : clockLabel(last.end)}</span></button>}
       </div>
-      <DayTrack date={startsAt.date} selection={selection} timeZone={timeZone} weekStartsOn={weekStartsOn} excludeId={initialShift?.id} jobName={selectedJob?.name ?? "Shift"} jobColor={selectedJob?.color ?? "#98a2b3"} defaultLength={defaultLength} onPickDate={pickDate} onChange={moveOnTrack} />
+      <DayTrack date={startsAt.date} selection={selection} minutes={pickedMinutes !== null && pickedMinutes > 0 ? pickedMinutes : null} timeZone={timeZone} weekStartsOn={weekStartsOn} excludeId={initialShift?.id} jobName={selectedJob?.name ?? "Shift"} jobColor={selectedJob?.color ?? "#98a2b3"} defaultLength={defaultLength} onPickDate={pickDate} onChange={moveOnTrack} />
       <div className="composer-exact">
         <ShiftScheduleFields startsAt={startsAt} endsAt={endsAt} timeZone={timeZone} entries={entries} onEntries={setEntries} endDatePicked={endDatePicked} onEndDatePicked={() => setEndDatePicked(true)} onChange={updateSchedule} startError={startError} endError={endError} />
       </div>
@@ -265,6 +259,7 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
     <div className="composer-checks shift-form-notices">
       {generalMessage && <p role="alert" className="shift-check shift-check-bad">{generalMessage}</p>}
       {timerStartedAt && <p className="shift-check shift-check-quiet"><Timer aria-hidden="true" /><span>{mode === "edit" ? "These are your clocked times. Saving updates this shift and stops its timer." : "Saving logs your running shift and stops its timer."}</span></p>}
+      {skipped.length > 0 && <p className="shift-check shift-check-quiet" role="status"><ClockArrowUp aria-hidden="true" /><span>The clocks go forward that night, so {skipped.map(({ time, becomes }) => `${is24 ? time : clockLabel(time)} is saved as ${is24 ? becomes : clockLabel(becomes)}`).join(" and ")}.</span></p>}
       <LimitCheckNotice check={check} jobId={jobId} timeZone={timeZone} />
       {calendarCheck && <CalendarClashNotice startsAt={span?.startsAt ?? null} endsAt={span?.endsAt ?? null} jobId={jobId} timeZone={timeZone} repeatWeeks={repeatWeeks} />}
     </div>

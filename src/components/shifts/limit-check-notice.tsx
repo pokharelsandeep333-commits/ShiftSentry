@@ -37,15 +37,17 @@ function reason(occurrence: OccurrenceResult, check: LimitCheck, timeZone: strin
  * returning only the result for the current inputs. The footer distinguishes
  * incomplete inputs, pending checks and failures. Save rechecks the series.
  */
-export function useLimitCheck({ start, end, jobId, repeatWeeks, excludeId }: { start: string | null; end: string | null; jobId: string; repeatWeeks: number; excludeId?: string }) {
+export function useLimitCheck({ start, end, startExact = "", endExact = "", jobId, repeatWeeks, excludeId }: { start: string | null; end: string | null; startExact?: string; endExact?: string; jobId: string; repeatWeeks: number; excludeId?: string }) {
   const [state, setState] = useState<CheckState>({ key: "", status: "unavailable" });
-  const key = `${start}|${end}|${jobId}|${repeatWeeks}|${excludeId ?? ""}`;
+  const key = `${start}|${end}|${startExact}|${endExact}|${jobId}|${repeatWeeks}|${excludeId ?? ""}`;
 
   useEffect(() => {
     if (!start || !end || !jobId) return;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       const query = new URLSearchParams({ start, end, job: jobId, repeat: String(repeatWeeks) });
+      if (startExact) query.set("startExact", startExact);
+      if (endExact) query.set("endExact", endExact);
       if (excludeId) query.set("exclude", excludeId);
       try {
         const response = await fetch(`/shifts/limit-check?${query}`, { signal: controller.signal, cache: "no-store" });
@@ -57,7 +59,7 @@ export function useLimitCheck({ start, end, jobId, repeatWeeks, excludeId }: { s
       }
     }, 400);
     return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [start, end, jobId, repeatWeeks, excludeId, key]);
+  }, [start, end, startExact, endExact, jobId, repeatWeeks, excludeId, key]);
 
   if (!start || !end || !jobId) return { status: "incomplete", check: null } as const;
   if (state.key !== key) return { status: "checking", check: null } as const;

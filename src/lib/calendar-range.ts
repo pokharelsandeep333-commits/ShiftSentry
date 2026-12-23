@@ -1,4 +1,5 @@
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
+import { startOfLocalDay } from "./time";
 
 /**
  * Which local days the calendar page shows. Dates are plain `YYYY-MM-DD`
@@ -96,7 +97,7 @@ export function resolveCalendarRange(input: { view?: string; date?: string }, no
   for (let day = first; day < end && days.length < 42; day = addLocalDays(day, 1)) days.push(day);
   return {
     view, anchor, today, month: anchor.slice(0, 7), days, prev, next, label,
-    timeMin: fromZonedTime(`${first}T00:00:00`, timeZone).toISOString(),
-    timeMax: fromZonedTime(`${end}T00:00:00`, timeZone).toISOString(),
+    timeMin: startOfLocalDay(first, timeZone).toISOString(),
+    timeMax: startOfLocalDay(end, timeZone).toISOString(),
   };
 }

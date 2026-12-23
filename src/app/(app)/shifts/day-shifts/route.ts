@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { fromZonedTime } from "date-fns-tz";
 import { z } from "zod";
 import { getSignedInProfile } from "@/lib/auth";
 import { addLocalDays } from "@/lib/day-track";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { startOfLocalDay } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -30,8 +30,8 @@ export async function GET(request: Request) {
   const from = dateSchema.safeParse(new URL(request.url).searchParams.get("from"));
   if (!from.success) return json({ status: "unavailable" }, 400);
 
-  const windowStart = fromZonedTime(`${from.data}T00:00:00`, profile.time_zone);
-  const windowEnd = fromZonedTime(`${addLocalDays(from.data, 7)}T00:00:00`, profile.time_zone);
+  const windowStart = startOfLocalDay(from.data, profile.time_zone);
+  const windowEnd = startOfLocalDay(addLocalDays(from.data, 7), profile.time_zone);
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.from("shifts").select("id,starts_at,ends_at,jobs(name,color)").eq("user_id", profile.id).lt("starts_at", windowEnd.toISOString()).gt("ends_at", windowStart.toISOString()).order("starts_at").limit(500);
   if (error) return json({ status: "unavailable" }, 500);

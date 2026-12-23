@@ -48,6 +48,8 @@ type DayTrackProps = {
   /** The start date, `YYYY-MM-DD`, or "" before one is picked. */
   date: string;
   selection: Selection | null;
+  /** The shift's real length. On a night the clocks change it is not the width drawn, since the track is 24 even hours. */
+  minutes: number | null;
   timeZone: string;
   weekStartsOn: number;
   /** The shift being edited, which must not be drawn as one already there. */
@@ -67,7 +69,7 @@ type DayTrackProps = {
  * so a clash shows before Save. Each end is also a slider for the keyboard,
  * and the typed fields under the track stay the precise way in.
  */
-export function DayTrack({ date, selection, timeZone, weekStartsOn, excludeId, jobName, jobColor, defaultLength, onPickDate, onChange }: DayTrackProps) {
+export function DayTrack({ date, selection, minutes, timeZone, weekStartsOn, excludeId, jobName, jobColor, defaultLength, onPickDate, onChange }: DayTrackProps) {
   const { formatMinutes, dayLabel: dayName, is24, stamp } = useDisplay();
   const now = useMemo(() => {
     const instant = new Date();
@@ -207,7 +209,7 @@ export function DayTrack({ date, selection, timeZone, weekStartsOn, excludeId, j
           : selection ? <>
             <b>{clockLabel(selection.start)} – {clockLabel(selection.end)}</b>
             {endsNextDay && <span className="track-next-day">ends {dayName(addLocalDays(date, 1), "EEE")}</span>}
-            <span>{formatMinutes(selection.end - selection.start)}</span>
+            {minutes !== null && <span>{formatMinutes(minutes)}</span>}
             {clash && <span className="track-clash">Overlaps a shift already on this day</span>}
           </>
             : <>Drag across {dayName(date, "EEE, MMM d")} to set the times, or tap to place {formatMinutes(defaultLength)}.</>}

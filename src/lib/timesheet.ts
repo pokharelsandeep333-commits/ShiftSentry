@@ -1,11 +1,11 @@
 import type { Display } from "@/lib/display-preferences";
-import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
+import { formatInTimeZone } from "date-fns-tz";
 import { z } from "zod";
 import { breakPeriodForWeek, type BreakPeriod } from "@/lib/break-periods";
 import { csvDocument, csvRow } from "@/lib/csv";
 import { addDays, formatPayDay, formatPayPeriod, isCalendarDate, lastDayOf, payPeriodFor, type PayPeriod, type PaySchedule } from "@/lib/pay-period";
 import { addWorkedMinutes, createTotals, type TotalsAccumulator, type WorkedShift } from "@/lib/period-totals";
-import { allocateShiftMinutes, weekEndFor, weekStartFor } from "@/lib/time";
+import { allocateShiftMinutes, startOfLocalDay, weekEndFor, weekStartFor } from "@/lib/time";
 import type { EarningsSummary } from "@/lib/types";
 import { formatMinutes } from "@/lib/utils";
 
@@ -145,10 +145,6 @@ function amountOf(totals: TotalsAccumulator): TimesheetAmount {
   return { minutes: totals.minutes, earnings: { ...totals.earnings } };
 }
 
-function localMidnight(day: string, timeZone: string) {
-  return fromZonedTime(`${day}T00:00:00`, timeZone);
-}
-
 /** A shift's minutes inside [start, end), rounded per shift, as the weekly-limit trigger rounds them. */
 function minutesWithin(shift: { startsAt: Date; endsAt: Date }, start: Date, end: Date) {
   const from = Math.max(shift.startsAt.getTime(), start.getTime());
@@ -163,8 +159,7 @@ function minutesWithin(shift: { startsAt: Date; endsAt: Date }, start: Date, end
  */
 export function weeksTouching(period: PayPeriod, timeZone: string, weekStartsOn: number) {
   const weeks: { start: string; end: string; startsAt: Date; endsAt: Date }[] = [];
-  // A skipped midnight may convert to the previous date. Find the first week from noon.
-  let cursor = weekStartFor(fromZonedTime(`${period.start}T12:00:00`, timeZone), timeZone, weekStartsOn);
+  let cursor = weekStartFor(startOfLocalDay(period.start, timeZone), timeZone, weekStartsOn);
   let start = formatInTimeZone(cursor, timeZone, "yyyy-MM-dd");
   while (start < period.end) {
     const next = weekEndFor(cursor, timeZone, weekStartsOn);
@@ -180,8 +175,8 @@ export function weeksTouching(period: PayPeriod, timeZone: string, weekStartsOn:
 export function timesheetQueryWindow(period: PayPeriod, timeZone: string, weekStartsOn: number) {
   const weeks = weeksTouching(period, timeZone, weekStartsOn);
   return {
-    periodStart: localMidnight(period.start, timeZone),
-    periodEnd: localMidnight(period.end, timeZone),
+    periodStart: startOfLocalDay(period.start, timeZone),
+    periodEnd: startOfLocalDay(period.end, timeZone),
     weeksStart: weeks[0].startsAt,
     weeksEnd: weeks[weeks.length - 1].endsAt,
     firstWeekDate: weeks[0].start,
@@ -221,8 +216,8 @@ export function buildTimesheet({ period, shifts, capShifts, now, timeZone, weekS
       const key = `${shift.id}|${date}`;
       let entry = entries.get(key);
       if (!entry) {
-        const dayStart = localMidnight(date, timeZone);
-        const dayEnd = localMidnight(addDays(date, 1), timeZone);
+        const dayStart = startOfLocalDay(date, timeZone);
+        const dayEnd = startOfLocalDay(addDays(date, 1), timeZone);
         const startsAt = shift.startsAt > dayStart ? shift.startsAt : dayStart;
         const endsAt = shift.endsAt < dayEnd ? shift.endsAt : dayEnd;
         entry = {
@@ -269,8 +264,8 @@ export function buildTimesheet({ period, shifts, capShifts, now, timeZone, weekS
     .map((job) => ({ id: job.id, name: job.name, color: job.color, hourlyRatesCents: Array.from(job.rates).sort((a, b) => a - b), worked: amountOf(job.worked), scheduled: amountOf(job.scheduled) }))
     .sort((a, b) => b.worked.minutes + b.scheduled.minutes - (a.worked.minutes + a.scheduled.minutes) || a.name.localeCompare(b.name));
 
-  const periodStart = localMidnight(period.start, timeZone);
-  const periodEnd = localMidnight(period.end, timeZone);
+  const periodStart = startOfLocalDay(period.start, timeZone);
+  const periodEnd = startOfLocalDay(period.end, timeZone);
   const weeks: TimesheetWeek[] = weeksTouching(period, timeZone, weekStartsOn).map((week) => {
     let minutes = 0;
     let inPeriodMinutes = 0;

@@ -2,7 +2,6 @@ export const metadata = { title: "Edit shift | ShiftSentry" };
 
 import { displayFor } from "@/lib/display-preferences";
 import { notFound } from "next/navigation";
-import { formatInTimeZone } from "date-fns-tz";
 import { ShiftEditorPage } from "@/components/shifts/shift-editor-page";
 import { ShiftForm } from "@/components/shifts/shift-form";
 import { requireUser } from "@/lib/auth";
@@ -12,6 +11,7 @@ import { stopFollowingGoogle, updateShiftNotes } from "@/app/actions/work";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { parseShiftDateTimeInput } from "@/lib/shift-date-time";
+import { exactInstant, localReading } from "@/lib/time";
 import { timerStartedAtSchema } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -71,9 +71,11 @@ export default async function EditShiftPage({ params, searchParams }: { params: 
   const clockedStart = parseShiftDateTimeInput(single(query.startsAt) ?? "");
   const clockedEnd = parseShiftDateTimeInput(single(query.endsAt) ?? "");
   const timer = timerStartedAtSchema.safeParse(single(query.timer));
-  const clocked = clockedStart && clockedEnd && timer.success ? { startsAt: clockedStart.value, endsAt: clockedEnd.value, timerStartedAt: timer.data } : null;
+  const clocked = clockedStart && clockedEnd && timer.success ? { startsAt: clockedStart.value, endsAt: clockedEnd.value, startsAtExact: single(query.startsAtExact), endsAtExact: single(query.endsAtExact) } : null;
+  const [start, end] = [new Date(shift.starts_at), new Date(shift.ends_at)];
+  const times = clocked ?? { startsAt: localReading(start, profile.time_zone), endsAt: localReading(end, profile.time_zone), startsAtExact: exactInstant(start, profile.time_zone), endsAtExact: exactInstant(end, profile.time_zone) };
 
   return <ShiftEditorPage title="Edit shift">
-    <ShiftForm calendarCheck={calendarCheck} weekStartsOn={profile.week_starts_on} mode="edit" jobs={selectableJobs} timeZone={profile.time_zone} timerStartedAt={clocked?.timerStartedAt} initialShift={{ id: shift.id, jobId: shift.job_id, startsAt: clocked?.startsAt ?? formatInTimeZone(shift.starts_at, profile.time_zone, "yyyy-MM-dd'T'HH:mm"), endsAt: clocked?.endsAt ?? formatInTimeZone(shift.ends_at, profile.time_zone, "yyyy-MM-dd'T'HH:mm"), notes: shift.notes, paySnapshot }} />
+    <ShiftForm calendarCheck={calendarCheck} weekStartsOn={profile.week_starts_on} mode="edit" jobs={selectableJobs} timeZone={profile.time_zone} timerStartedAt={clocked && timer.success ? timer.data : undefined} initialShift={{ id: shift.id, jobId: shift.job_id, ...times, notes: shift.notes, paySnapshot }} />
   </ShiftEditorPage>;
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { allocateShiftMinutes, percentage, weekEndFor, weekStartFor } from "@/lib/time";
+import { allocateShiftMinutes, exactInstant, localReading, localToInstant, percentage, startOfLocalDay, weekEndFor, weekStartFor } from "@/lib/time";
 
 const CHICAGO = "America/Chicago";
 
@@ -111,4 +111,69 @@ test("week boundaries match PostgreSQL when midnight is skipped or repeated", ()
   const zone = "America/Havana";
   assert.equal(weekStartFor(new Date("2026-03-08T15:00:00Z"), zone, 0).toISOString(), "2026-03-08T05:00:00.000Z");
   assert.equal(weekEndFor(new Date("2026-10-31T15:00:00Z"), zone, 0).toISOString(), "2026-11-01T05:00:00.000Z");
+});
+
+// ---- typed times on the two nights the clocks change ------------------------------
+
+test("a time the clocks skip moves forward with them, never back", () => {
+  const becomes = (value: string, zone: string) => localReading(localToInstant(value, zone), zone).slice(11);
+  assert.equal(becomes("2027-03-14T02:00", CHICAGO), "03:00");
+  assert.equal(becomes("2027-03-14T02:59", CHICAGO), "03:59");
+  assert.equal(becomes("2027-03-14T02:30", "America/Los_Angeles"), "03:30");
+  assert.equal(becomes("2027-03-28T01:30", "Europe/London"), "02:30");
+  assert.equal(becomes("2026-10-04T02:15", "Australia/Lord_Howe"), "02:45"); // its clocks move half an hour
+  assert.equal(becomes("2026-09-06T00:00", "America/Santiago"), "01:00"); // midnight itself is skipped
+  // Either side of the hour, and in a zone with no clock change, nothing moves.
+  for (const [value, zone] of [["2027-03-14T01:59", CHICAGO], ["2027-03-14T03:00", CHICAGO], ["2027-03-14T02:30", "America/Phoenix"], ["2027-03-14T02:30", "Asia/Kathmandu"]]) assert.equal(becomes(value, zone), value.slice(11), `${value} ${zone}`);
+});
+
+test("8 PM to 2 AM is six hours on the night the clocks go forward", () => {
+  const [startsAt, endsAt] = ["2027-03-13T20:00", "2027-03-14T02:00"].map((value) => localToInstant(value, CHICAGO));
+  assert.equal(totalMinutes(startsAt, endsAt), 360);
+  assert.equal(endsAt.toISOString(), "2027-03-14T08:00:00.000Z");
+});
+
+test("a time that comes twice means the first one, in every zone", () => {
+  assert.equal(localToInstant("2027-11-07T01:30", CHICAGO).toISOString(), "2027-11-07T06:30:00.000Z");
+  assert.equal(localToInstant("2027-10-31T01:30", "Europe/London").toISOString(), "2027-10-31T00:30:00.000Z");
+  assert.equal(localToInstant("2027-04-04T02:30", "Australia/Sydney").toISOString(), "2027-04-03T15:30:00.000Z");
+});
+
+test("the instant a time was read from is kept while it still reads the same, and only then", () => {
+  const second = "2027-11-07T07:30:00.000Z"; // 1:30 AM CST, an hour after the first 1:30
+  assert.equal(exactInstant(new Date(second), CHICAGO), second);
+  assert.equal(localToInstant("2027-11-07T01:30", CHICAGO, second).toISOString(), second);
+  assert.equal(localToInstant("2027-11-07T01:45", CHICAGO, second).toISOString(), "2027-11-07T06:45:00.000Z");
+  assert.equal(localToInstant("2027-11-14T01:30", CHICAGO, second).toISOString(), "2027-11-14T07:30:00.000Z");
+  for (const junk of ["", "nonsense", "2030-01-01T00:00:00Z"]) assert.equal(localToInstant("2027-11-07T01:30", CHICAGO, junk).toISOString(), "2027-11-07T06:30:00.000Z");
+  // Nearly every time needs nothing beside it: the first 1:30, and any ordinary one.
+  for (const plain of ["2027-11-07T06:30:00Z", "2027-11-07T08:00:00Z", "2027-03-14T08:00:00Z", "2026-06-15T14:00:00Z"]) assert.equal(exactInstant(new Date(plain), CHICAGO), undefined, plain);
+});
+
+test("typed times come out the same wherever the code runs", () => {
+  const cases = [["2027-03-14T02:30", CHICAGO], ["2027-11-07T01:30", CHICAGO], ["2027-10-31T01:30", "Europe/London"], ["2027-03-28T01:30", "Europe/London"], ["2026-09-06T00:00", "America/Santiago"]] as const;
+  const home = process.env.TZ;
+  const seen = ["UTC", CHICAGO, "Asia/Tokyo", "Europe/London", "Pacific/Auckland"].map((zone) => {
+    process.env.TZ = zone;
+    return cases.map(([value, timeZone]) => localToInstant(value, timeZone).toISOString()).join();
+  });
+  if (home === undefined) delete process.env.TZ; else process.env.TZ = home;
+  assert.equal(new Set(seen).size, 1);
+});
+
+test("a day split counts every minute on the date the clock showed, where midnight is skipped or repeated too", () => {
+  // Chile and Egypt skip midnight in spring, Lebanon and Cuba too; the Azores and Cuba repeat it in autumn.
+  const nights = [["America/Santiago", "2026-09-06"], ["Africa/Cairo", "2026-04-24"], ["Asia/Beirut", "2026-03-29"], ["America/Havana", "2026-03-08"], ["America/Havana", "2025-11-02"], ["Atlantic/Azores", "2026-10-25"], ["Atlantic/Azores", "2026-03-29"], ["America/Santiago", "2026-04-05"], [CHICAGO, "2027-03-14"], [CHICAGO, "2027-11-07"]] as const;
+  for (const [zone, day] of nights) {
+    const startsAt = new Date(localToInstant(`${day}T12:00`, zone).getTime() - 17 * 3_600_000);
+    const endsAt = new Date(startsAt.getTime() + 13 * 3_600_000);
+    const expected = new Map<string, number>();
+    for (let at = startsAt.getTime(); at < endsAt.getTime(); at += 60_000) {
+      const date = localReading(new Date(at), zone).slice(0, 10);
+      expected.set(date, (expected.get(date) ?? 0) + 1);
+    }
+    assert.equal(expected.size, 2, `${zone} ${day} runs overnight`);
+    assert.deepEqual(allocateShiftMinutes(startsAt, endsAt, zone), Array.from(expected, ([date, minutes]) => ({ date, minutes })), `${zone} ${day}`);
+  }
+  assert.equal(localReading(startOfLocalDay("2026-09-06", "America/Santiago"), "America/Santiago"), "2026-09-06T01:00");
 });

@@ -3,7 +3,7 @@
 import { useDisplay } from "@/components/display-provider";
 import { useMemo } from "react";
 import { DateField, formatDateLabel } from "@/components/ui/date-field";
-import { applyEntries, instantOf, partsInZone, withEndTime, withStart, type Entries, type ShiftDateTimeParts, type ShiftSchedule } from "@/components/shifts/schedule-entry";
+import { applyEntries, minutesBetween, partsInZone, withEndTime, withStart, type Entries, type ShiftDateTimeParts, type ShiftSchedule } from "@/components/shifts/schedule-entry";
 import { TimeField } from "@/components/shifts/time-field";
 import { formatDurationMinutes } from "@/components/shifts/time-parsing";
 
@@ -33,11 +33,8 @@ export function ShiftScheduleFields({ startsAt, endsAt, timeZone, entries, onEnt
   const now = useMemo(() => partsInZone(new Date(), timeZone), [timeZone]);
 
   const durationMinutes = useMemo(() => {
-    const start = instantOf(startsAt, timeZone);
-    const end = instantOf(endsAt, timeZone);
-    if (!start || !end) return null;
-    const minutes = Math.round((end.getTime() - start.getTime()) / 60_000);
-    return minutes > 0 ? minutes : null;
+    const minutes = minutesBetween({ startsAt, endsAt }, timeZone);
+    return minutes !== null && minutes > 0 ? minutes : null;
   }, [endsAt, startsAt, timeZone]);
 
   const durationDisplay = entries.length?.text ?? (durationMinutes === null ? "" : decimal ? formatMinutes(durationMinutes) : formatDurationMinutes(durationMinutes));

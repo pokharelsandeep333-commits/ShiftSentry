@@ -1,7 +1,7 @@
-import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import type { BreakPeriod } from "./break-periods";
 import { checkOccurrences, type ExistingShift } from "./limit-check";
 import { addWeeksToLocalDateTime } from "./shift-date-time";
+import { localReading, localToInstant } from "./time";
 
 /**
  * "Copy to next week" on the shift log: every shift that starts in one week,
@@ -47,12 +47,12 @@ export type CopyPlanItem = {
  * The same local wall-clock time `weeks` weeks later, in `timeZone`. Through
  * the local calendar rather than by adding 168 hours, so 9:00 stays 9:00 across
  * a daylight-saving change. A time that does not exist on the new day (inside
- * the spring-forward gap) comes out as `fromZonedTime` resolves it, an hour
- * later, exactly as Add shift's weekly repeat does.
+ * the spring-forward gap) comes out an hour later (`localToInstant`), exactly as
+ * Add shift's weekly repeat does.
  */
 export function shiftLocalByWeeks(instant: Date, timeZone: string, weeks: number): Date | null {
-  const moved = addWeeksToLocalDateTime(formatInTimeZone(instant, timeZone, "yyyy-MM-dd'T'HH:mm"), weeks);
-  return moved ? fromZonedTime(moved, timeZone) : null;
+  const moved = addWeeksToLocalDateTime(localReading(instant, timeZone), weeks);
+  return moved ? localToInstant(moved, timeZone) : null;
 }
 
 const DAY_MS = 86_400_000;

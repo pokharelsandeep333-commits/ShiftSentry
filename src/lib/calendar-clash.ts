@@ -1,4 +1,4 @@
-import { fromZonedTime } from "date-fns-tz";
+import { startOfLocalDay } from "@/lib/time";
 
 /**
  * Google events reduced to what ShiftSentry reads, and the one rule for when an
@@ -31,7 +31,7 @@ function instant(value: { date?: string; dateTime?: string } | undefined, timeZo
     const date = new Date(value.dateTime);
     return Number.isNaN(date.getTime()) ? null : date.toISOString();
   }
-  if (value?.date && /^\d{4}-\d{2}-\d{2}$/.test(value.date)) return fromZonedTime(`${value.date}T00:00:00`, timeZone).toISOString();
+  if (value?.date && /^\d{4}-\d{2}-\d{2}$/.test(value.date)) return startOfLocalDay(value.date, timeZone).toISOString();
   return null;
 }
 
