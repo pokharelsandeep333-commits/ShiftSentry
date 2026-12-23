@@ -12,6 +12,7 @@
     "test:auth": "tsx --test src/lib/request-origin.test.ts src/lib/validation.test.ts src/lib/auto-saver.test.ts src/lib/form-values.test.ts src/lib/save-failure.test.ts src/lib/add-once.test.ts src/lib/limited-fetch.test.ts src/lib/log-failure.test.ts src/lib/readiness.test.ts src/lib/must.test.ts src/lib/content-security-policy.test.ts src/lib/google/token-crypto.test.ts src/lib/google/config.test.ts src/lib/rate-limit.test.ts src/lib/google/oauth.test.ts src/lib/google/sync-work.test.ts src/lib/legal.test.ts src/lib/account-deletion.test.ts src/lib/admin-audit.test.ts src/lib/admin-usage.test.ts src/lib/admin-users.test.ts src/lib/admin-allowlist.test.ts src/lib/google/read-budget.test.ts src/proxy.test.ts src/lib/session-context.test.ts src/lib/session-cache.test.ts src/lib/supabase/session-cookie.test.ts src/lib/server-files.test.ts src/lib/profile-photo.test.ts src/lib/initials.test.ts src/lib/password.test.ts src/lib/email-link.test.ts src/lib/turnstile.test.ts src/app/auth/reset/route.test.ts",
     "test:game": "tsx --test src/lib/game.test.ts",
     "test:sql": "bash scripts/run-sql-tests.sh",
+    "test:browser": "node tests/browser/run.mjs",
     "test:security": "node --test scripts/check-production-audit.test.mjs scripts/purge-security-audit.test.mjs scripts/generate-third-party-notices.test.mjs scripts/stable-image.test.mjs scripts/lockfile.test.mjs",
     "db:generate": "prisma generate",
     "audit:production": "npm audit --omit=dev --json | node scripts/check-production-audit.mjs",

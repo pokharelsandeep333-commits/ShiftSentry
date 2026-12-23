@@ -31,7 +31,7 @@
 | 🔁 **Rules enforced twice** | Weekly caps, the pay snapshot, the tax-and-deductions ceiling and the no-overlap rule live in a TypeScript helper **and** a Postgres trigger or constraint. A direct authenticated write through the API hits the same wall |
 | 🕰️ **Your time, your week** | Hours count in the user's time zone and chosen week start. An overnight shift is split at local midnight, and every total (week, month, all time) is built the same way, so one shift is never worth two amounts |
 | 💵 **Money without floats** | Cents and basis points as integers end to end. Input is parsed with dedicated helpers, never `parseFloat` |
-| 🧪 **Tested at both layers** | More than 50 TypeScript test files and tests for the maintenance scripts, plus more than 35 SQL suites that apply every migration to a throwaway Postgres and attack the triggers, policies and grants directly |
+| 🧪 **Tested at every layer** | More than 50 TypeScript test files and tests for the maintenance scripts, plus more than 35 SQL suites that apply every migration to a throwaway Postgres and attack the triggers, policies and grants directly. A small browser suite then uses the finished app on a computer and a phone screen, from sign-in to a saved, paid shift |
 | 🚀 **Merge is deploy** | Six required checks gate `main`. A merge builds an immutable image, applies migrations, promotes it to `stable`, and the server pulls it within five minutes |
 
 ## 📸 Screens
@@ -173,6 +173,7 @@ flowchart LR
     pr([🔀 Pull request<br/>or push to main]) --> leaks[🔐 Secret scanning]
     leaks --> quality[✅ Application quality]
     leaks --> sql[🗄️ Database rule tests]
+    leaks --> browser[🖱️ Browser tests]
     leaks --> audit[📦 Production dependency audit]
     leaks --> codeql[🛡️ CodeQL]
     quality --> docker[🐳 Docker build verification]
@@ -191,6 +192,7 @@ flowchart LR
 | 🔐 **Secret scanning** | gitleaks on the new commits in a pull request or push | ✅ |
 | ✅ **Application quality** | Prisma generate and validate, every unit suite, the legal snapshot check, `tsc`, ESLint, a production build | ✅ |
 | 🗄️ **Database rule tests** | All migrations onto a fresh Postgres, each in one transaction, then every SQL suite in `supabase/tests`. New migrations also run on a database that already has rows, and fail if they remove or change one without naming the table | ✅ |
+| 🖱️ **Browser tests** | Builds the app and clicks through it in the runner's own Chrome, over a throwaway Postgres with every migration and made-up people. A small stand-in answers for Supabase, so it takes no secret and reaches no service. Fails on a script error or a failure in the app's log, even when the page looks fine | Not yet |
 | 📦 **Production dependency audit** | `npm audit` on runtime dependencies. Any high or critical advisory fails, with no allowlist. A malformed report fails too | ✅ |
 | 🐳 **Docker build verification** | Builds the production Dockerfile with placeholder values, starts the image and opens the sign-in page. Also applies every migration with the pinned Supabase CLI the release uses, to a throwaway Postgres over verified TLS | ✅ |
 | 🛡️ **CodeQL** | JavaScript and TypeScript analysis into GitHub code scanning | ✅ |
@@ -244,6 +246,7 @@ flowchart LR
 ├── 📦 src/vendor/               The landing page's scroll engine (MIT), kept in the repository
 ├── 🗄️ supabase/migrations/      Immutable, timestamped migrations: schema, RLS, triggers, RPCs
 ├── 🧪 supabase/tests/           SQL suites and the harness they run in
+├── 🖱️ tests/browser/            Tests that click through the built app, and what they run on
 ├── 🔷 prisma/                   Typed mirror of the schema for the admin client (the SQL is the source of truth)
 ├── 🛠️ scripts/                  SQL test runner, release and rollback steps, audit gate, retention purge, legal snapshot, license notices, landing-art renderer, dashboard capture
 ├── 🎨 public/                   Service worker and the pre-rendered landing art
@@ -253,7 +256,7 @@ flowchart LR
 
 ## 🚀 Running it locally
 
-**You need** Node.js 24, a Supabase project, and Docker (only for the SQL tests or the production image).
+**You need** Node.js 24, a Supabase project, and Docker (only for the SQL and browser tests or the production image).
 
 ```bash
 git clone https://github.com/pokharelsandeep333-commits/ShiftSentry.git
@@ -288,6 +291,7 @@ npm run dev                     # http://localhost:3000
 npm run db:generate && npx prisma validate
 npm run test:earnings && npm run test:auth && npm run test:game && npm run test:security
 npm run test:sql               # needs Docker; cleans up its container afterwards
+npm run test:browser           # needs Docker and Chrome; build again before using .next for anything else
 npm run check:legal
 npx tsc --noEmit
 npm run lint

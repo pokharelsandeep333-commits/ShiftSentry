@@ -1,0 +1,264 @@
+// Clicks through the app the way a person does, and checks what ended up in the
+// database. Started by run.mjs. Elements are found by the names their forms post,
+// their ids and their addresses, never by wording or layout, so a reworded label
+// or a moved card does not break a test.
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import { readFileSync } from "node:fs";
+import { after, afterEach, before, test } from "node:test";
+import pg from "pg";
+import { COMPUTER, PHONE, launch } from "./browser.mjs";
+import { PASSWORD } from "./supabase.mjs";
+
+const db = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL, max: 2 });
+const ZONE = "America/Chicago";
+let chrome;
+const pages = [];
+let logRead = 0;
+
+before(async () => { chrome = await launch(process.env.SITE); });
+after(async () => { await chrome?.close(); await db.end(); });
+afterEach(async (context) => {
+  if (!context.passed && process.env.PICTURES) for (const [index, page] of pages.entries()) await page.picture(`${process.env.PICTURES}/${context.name.replaceAll(/[^a-z]+/gi, "-")}-${index}.png`);
+  const problems = pages.flatMap((page) => page.problems);
+  for (const page of pages.splice(0)) await page.close();
+  const log = readFileSync(process.env.SITE_LOG, "utf8");
+  problems.push(...log.slice(logRead).split("\n").filter((line) => /^\[(?:request failed|failure)\]/.test(line)));
+  logRead = log.length;
+  assert.deepEqual(problems, [], "nothing goes wrong behind the page");
+});
+
+const one = async (sql, values) => (await db.query(sql, values)).rows[0];
+/** Waits for a row to be as expected, for changes that save by themselves. */
+async function eventually(what, sql, values, expected) {
+  let row;
+  for (let tries = 0; tries < 100; tries += 1) {
+    row = await one(sql, values);
+    if (JSON.stringify(row) === JSON.stringify(expected)) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.deepEqual(row, expected, what);
+}
+
+/** Someone who has agreed to the Terms. Weeks start on Sunday. */
+async function person(limitHours = null) {
+  const id = crypto.randomUUID();
+  const email = `${id.slice(0, 8)}@example.com`;
+  await db.query("insert into auth.users (id, email) values ($1, $2)", [id, email]);
+  await db.query("insert into public.legal_acceptances (user_id, version) select $1, version from public.legal_versions order by published_at desc limit 1", [id]);
+  await db.query("update public.profiles set time_zone = $2, week_starts_on = 0, global_weekly_limit_minutes = $3 where id = $1", [id, ZONE, limitHours && limitHours * 60]);
+  return { id, email };
+}
+const job = async (user, name, rate = 2000, tax = 1000) => (await one("insert into public.jobs (user_id, name, hourly_rate_cents, tax_rate_basis_points) values ($1, $2, $3, $4) returning id", [user.id, name, rate, tax])).id;
+/** `at` reads "2027-01-13 09:00" in the person's time zone. */
+const shift = async (user, jobId, start, end) => (await one(`insert into public.shifts (user_id, job_id, starts_at, ends_at) values ($1, $2, $3::timestamp at time zone '${ZONE}', $4::timestamp at time zone '${ZONE}') returning id`, [user.id, jobId, start, end])).id;
+const TIMES = `to_char(starts_at at time zone '${ZONE}', 'YYYY-MM-DD HH24:MI') as start, to_char(ends_at at time zone '${ZONE}', 'YYYY-MM-DD HH24:MI') as end`;
+const shiftsOf = async (user) => (await db.query(`select ${TIMES}, net_cents as net from public.shifts where user_id = $1 order by starts_at`, [user.id])).rows;
+
+/** The day `offset` days after the Sunday that opens next week, so a test's shifts share a week. */
+function nextWeek(offset) {
+  const today = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(new Date())}T12:00:00Z`);
+  today.setUTCDate(today.getUTCDate() + 7 - today.getUTCDay() + offset);
+  return today.toISOString().slice(0, 10);
+}
+
+async function open(size) {
+  const page = await chrome.open(size);
+  pages.push(page);
+  return page;
+}
+
+async function signIn(user, size, next = "/") {
+  const page = await open(size);
+  await page.go(`/login?next=${encodeURIComponent(next)}`);
+  await page.type("#email", user.email);
+  await page.type("#password", PASSWORD);
+  await page.press("form button:not([type=button])");
+  await page.arrives(new URL(next, "http://site").pathname);
+  return page;
+}
+
+const SAVE = "form:has([name=startsAt]) button[type=submit]";
+const ALERT = "form:has([name=startsAt]) [role=alert]";
+
+test("sign in and out, and nothing private shows without it", async () => {
+  const user = await person();
+  const page = await open();
+  for (const address of ["/jobs/picture.png", "/shifts", "/jobs", "/settings", "/pay-periods"]) {
+    await page.go(address);
+    await page.arrives("/login");
+  }
+  await page.type("#email", user.email);
+  await page.type("#password", "not the password");
+  await page.press("form button:not([type=button])");
+  await page.find("form [role=status]");
+  assert.equal(await page.evaluate(() => location.pathname), "/login");
+
+  await page.type("#password", PASSWORD);
+  await page.press("form button:not([type=button])");
+  await page.arrives("/pay-periods");
+  const { cookies } = await page.send("Network.getCookies");
+  const session = cookies.filter((cookie) => cookie.name.includes("auth-token"));
+  assert.ok(session.length > 0 && session.every((cookie) => cookie.secure), "the session cookies are for HTTPS");
+
+  await page.go("/account");
+  await page.press("button", "^(sign|log) out$");
+  await page.arrives("/");
+  await page.go("/shifts");
+  await page.arrives("/login");
+});
+
+test("every page opens on a computer and on a phone, and none scrolls sideways", async () => {
+  const user = await person(20);
+  const desk = await job(user, "Campus desk");
+  const planned = await shift(user, desk, `${nextWeek(2)} 09:00`, `${nextWeek(2)} 13:00`);
+  await shift(user, desk, `${nextWeek(-12)} 21:00`, `${nextWeek(-11)} 02:30`);
+  for (const size of [COMPUTER, PHONE]) {
+    const page = await signIn(user, size);
+    for (const address of ["/", "/shifts", "/shifts/new", `/shifts/${planned}/edit`, "/calendar", "/jobs", "/jobs/new", `/jobs/${desk}`, `/jobs/${desk}/settings`, "/pay-periods", "/settings", "/game", "/account"]) {
+      await page.go(address);
+      await page.until(`${address} to draw`, (wanted) => location.pathname === wanted && document.querySelector("h1, h2") && !document.querySelector("[aria-busy=true]"), address);
+      const beyond = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(beyond <= 0, `${address} is ${beyond} pixels too wide at ${size.width}`);
+    }
+  }
+});
+
+test("a job is added, and its page saves only the field that changed", async () => {
+  const user = await person();
+  const page = await signIn(user, PHONE, "/jobs/new");
+  await page.type("[name=name]", "Library");
+  await page.type("[name=hourlyRate]", "15.37");
+  await page.type("[name=taxRate]", "10.5");
+  await page.type("[name=weeklyLimitHours]", "12");
+  await page.press("form:has([name=hourlyRate]) button[type=submit]");
+  const JOB = "select name, hourly_rate_cents as rate, tax_rate_basis_points as tax, weekly_limit_minutes as limit from public.jobs where user_id = $1";
+  await eventually("the new job", JOB, [user.id], { name: "Library", rate: 1537, tax: 1050, limit: 720 });
+
+  // Adding a job lands where its details are changed.
+  const { id } = await one("select id from public.jobs where user_id = $1", [user.id]);
+  await page.until("the new job's page", (address) => location.pathname.startsWith(address), `/jobs/${id}`);
+  // Changed on another device while this page is open. It has to survive.
+  await db.query("update public.jobs set name = 'Main library' where id = $1", [id]);
+  await page.type("[name=hourlyRate]", "16.00");
+  await page.leave();
+  await eventually("the new rate", JOB, [user.id], { name: "Main library", rate: 1600, tax: 1050, limit: 720 });
+});
+
+test("a shift typed on a phone and saved at once is stored and paid as typed", async () => {
+  const user = await person();
+  await job(user, "Campus desk", 1537, 1050);
+  const day = nextWeek(3);
+  const page = await signIn(user, PHONE, `/shifts/new?date=${day}`);
+  await page.type("#startsAt-time", "9:10 am");
+  await page.type("#endsAt-time", "1:27 pm");
+  await page.press(SAVE);
+  await page.arrives("/shifts");
+  // 4 h 17 min at $15.37 is $65.83. 10.5% tax is $6.91.
+  assert.deepEqual(await shiftsOf(user), [{ start: `${day} 09:10`, end: `${day} 13:27`, net: 5892 }]);
+  const { id } = await one("select id from public.shifts where user_id = $1", [user.id]);
+  await page.until("the shift on the page", (address) => document.querySelector(`a[href^="${address}"]`) !== null, `/shifts/${id}/edit`);
+});
+
+test("a shift past the weekly limit is refused, keeps what was typed, and fits once shorter", async () => {
+  const user = await person(10);
+  const desk = await job(user, "Campus desk");
+  await shift(user, desk, `${nextWeek(1)} 09:00`, `${nextWeek(1)} 17:00`);
+  const day = nextWeek(4);
+  const page = await signIn(user, COMPUTER, `/shifts/new?date=${day}`);
+  await page.type("#startsAt-time", "9:00 am");
+  await page.type("#endsAt-time", "11:01 am");
+  await page.press(SAVE);
+  await page.find(ALERT);
+  assert.equal((await shiftsOf(user)).length, 1, "nothing is saved past the limit");
+  assert.equal(await page.value("[name=startsAt]"), `${day}T09:00`);
+  await page.type("#endsAt-time", "11:00 am");
+  await page.press(SAVE);
+  await page.arrives("/shifts");
+  assert.equal((await shiftsOf(user)).length, 2, "exactly the limit fits");
+});
+
+test("an edit keeps the pay rate of its day, and never undoes a change made elsewhere unasked", async () => {
+  const user = await person();
+  const desk = await job(user, "Campus desk", 2000, 0);
+  const day = nextWeek(2);
+  const id = await shift(user, desk, `${day} 09:00`, `${day} 13:00`);
+  await db.query("update public.jobs set hourly_rate_cents = 9900 where id = $1", [desk]);
+  const page = await signIn(user, COMPUTER, `/shifts/${id}/edit`);
+  await page.type("#endsAt-time", "2:00 pm");
+  await db.query("update public.shifts set starts_at = starts_at + interval '1 hour' where id = $1", [id]);
+  await page.press(SAVE);
+  await page.find(ALERT);
+  assert.deepEqual(await shiftsOf(user), [{ start: `${day} 10:00`, end: `${day} 13:00`, net: 6000 }], "the first press only asks");
+  await page.press(SAVE);
+  await page.arrives("/shifts");
+  assert.deepEqual(await shiftsOf(user), [{ start: `${day} 09:00`, end: `${day} 14:00`, net: 10000 }]);
+});
+
+test("a lost connection or a lost answer keeps the form, and never stores the shift twice", async () => {
+  const user = await person();
+  await job(user, "Campus desk", 2000, 0);
+  const day = nextWeek(5);
+  const page = await signIn(user, PHONE, `/shifts/new?date=${day}`);
+  await page.type("#startsAt-time", "8:00 am");
+  await page.type("#endsAt-time", "10:00 am");
+  await page.offline(true);
+  await page.press(SAVE);
+  await page.find(ALERT);
+  assert.equal(await page.value("[name=endsAt]"), `${day}T10:00`);
+  await page.offline(false);
+
+  // This time the shift is stored, but nobody hears about it.
+  await page.losePostAnswers(true);
+  await page.press(SAVE);
+  await eventually("the first copy", "select count(*)::integer as shifts from public.shifts where user_id = $1", [user.id], { shifts: 1 });
+  await page.find(ALERT);
+  const lost = await page.text(ALERT);
+  await page.losePostAnswers(false);
+  page.problems = page.problems.filter((problem) => !/ERR_(?:INTERNET_DISCONNECTED|CONNECTION_RESET)/.test(problem));
+  await page.press(SAVE);
+  await page.until("another answer", (alert, before) => document.querySelector(alert)?.innerText !== before, ALERT, lost);
+  assert.deepEqual(await shiftsOf(user), [{ start: `${day} 08:00`, end: `${day} 10:00`, net: 4000 }]);
+});
+
+test("the weekly limit saves by itself, and a typing slip is never read as no limit", async () => {
+  const user = await person(20);
+  const LIMIT = "select global_weekly_limit_minutes as limit, time_zone as zone from public.profiles where id = $1";
+  const page = await signIn(user, COMPUTER, "/settings");
+  await page.type("[name=globalWeeklyLimitHours]", "2o");
+  await page.leave();
+  await page.find("#settings-weekly-limit-error, form:has([name=globalWeeklyLimitHours]) [role=alert]");
+  assert.deepEqual(await one(LIMIT, [user.id]), { limit: 1200, zone: ZONE });
+  await page.type("[name=globalWeeklyLimitHours]", "17.5");
+  await page.leave();
+  await eventually("the new limit", LIMIT, [user.id], { limit: 1050, zone: ZONE });
+  await page.go("/settings");
+  await page.find("[name=globalWeeklyLimitHours]");
+  assert.equal(await page.value("[name=globalWeeklyLimitHours]"), "17.5");
+});
+
+test("clocking in and out logs the time in between", async () => {
+  const user = await person();
+  await job(user, "Campus desk", 2000, 0);
+  const page = await signIn(user, PHONE);
+  await page.press("form:has([name=jobId]) button[type=submit]");
+  await page.find("form:has([name=startedAt]) button[type=submit]");
+  // Two hours and five minutes go by.
+  await db.query("update public.shift_timers set started_at = started_at - interval '125 minutes' where user_id = $1", [user.id]);
+  await page.go("/");
+  await page.press("form:has([name=startedAt]) button[type=submit]");
+  await eventually("the logged shift", "select round(extract(epoch from ends_at - starts_at) / 60)::integer as minutes, (select count(*)::integer from public.shift_timers where user_id = $1) as running from public.shifts where user_id = $1", [user.id], { minutes: 125, running: 0 });
+});
+
+test("one person's shift and job are not there for another", async () => {
+  const [owner, visitor] = [await person(), await person()];
+  const desk = await job(owner, "A secret desk");
+  const id = await shift(owner, desk, `${nextWeek(2)} 09:00`, `${nextWeek(2)} 13:00`);
+  await job(visitor, "Cafe");
+  const page = await signIn(visitor);
+  for (const address of [`/shifts/${id}/edit`, `/jobs/${desk}`, `/jobs/${desk}/settings`]) {
+    await page.go(address);
+    await page.until("the page to draw", () => document.querySelector("h1") && !document.querySelector("[aria-busy=true]"));
+    assert.equal(await page.evaluate(() => document.querySelector("[name=startsAt], [name=hourlyRate]") !== null || document.body.innerText.includes("A secret desk")), false, address);
+  }
+});
