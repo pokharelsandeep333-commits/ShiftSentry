@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
  * Sandeep's own "SP." monogram, redrawn from that site's favicon in the same
  * line weight as the other icons, keeping its gold dot.
  */
-const PORTFOLIO_URL = "https://portfolio.sandeeppokharel.com.np";
+const PORTFOLIO_URL = "https://sandeeppokharel.com.np/";
 
 const SOCIAL_LINKS: { label: string; href: string; icon: ReactNode; external: boolean }[] = [
   { label: `Email ${LEGAL_CONTACT_EMAIL}`, href: `mailto:${LEGAL_CONTACT_EMAIL}`, icon: <Mail className="size-[18px]" strokeWidth={1.9} />, external: false },
