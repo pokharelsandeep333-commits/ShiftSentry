@@ -272,7 +272,7 @@ export async function deleteAccountAsAdmin(_previous: SavedFormState, formData: 
     lock: async () => {
       const { error } = await admin.rpc("prepare_account_deletion", { p_user_id: userId });
       forgetSession(userId);
-      if (error) throw new Error("Deletion lock failed.");
+      if (error) throw error;
     },
     revokeSessions: async () => {
       await prisma.$queryRaw`select public.admin_revoke_user_sessions(${userId}::uuid)`;
@@ -280,7 +280,7 @@ export async function deleteAccountAsAdmin(_previous: SavedFormState, formData: 
     revokeCalendar: () => revokeStoredCalendarToken(admin, userId),
     deleteAccount: async () => {
       const { error } = await admin.auth.admin.deleteUser(userId, false);
-      if (error) throw new Error("Auth deletion failed.");
+      if (error) throw error;
     },
   });
   revalidatePath("/admin");

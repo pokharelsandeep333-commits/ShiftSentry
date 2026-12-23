@@ -4,6 +4,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { contentSecurityPolicy, createNonce } from "@/lib/content-security-policy";
 import { turnstileSiteKey } from "@/lib/turnstile";
 import { safeInternalRedirect } from "@/lib/request-origin";
+import { limitedFetch } from "@/lib/limited-fetch";
 import { acceptancePath } from "@/lib/legal";
 import { cacheSession, readCachedSession } from "@/lib/session-cache";
 import { SESSION_HEADER, decodeSessionProfile, encodeSessionProfile, type SessionProfile } from "@/lib/session-context";
@@ -30,7 +31,7 @@ export async function proxy(request: NextRequest) {
 async function route(request: NextRequest) {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) return NextResponse.next({ request });
   let response = NextResponse.next({ request });
-  const supabase = createServerClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { cookies: { getAll: () => request.cookies.getAll(), setAll: (values) => { values.forEach(({ name, value }) => request.cookies.set(name, value)); response = NextResponse.next({ request }); values.forEach(({ name, value, options }) => response.cookies.set(name, value, options)); } } });
+  const supabase = createServerClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { global: { fetch: limitedFetch() }, cookies: { getAll: () => request.cookies.getAll(), setAll: (values) => { values.forEach(({ name, value }) => request.cookies.set(name, value)); response = NextResponse.next({ request }); values.forEach(({ name, value, options }) => response.cookies.set(name, value, options)); } } });
   // getClaims, not getUser: this project signs with ES256, so the JWT is
   // verified locally against the cached JWKS instead of a round trip to
   // /auth/v1/user on every request; it still refreshes an expired session
@@ -125,4 +126,4 @@ function rewriteWithCookies(url: URL, request: NextRequest, from: NextResponse) 
   return rewritten;
 }
 
-export const config ={ matcher: ["/((?!_next/static|_next/image|favicon.ico|api/health|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"] };
+export const config ={ matcher: ["/((?!_next/static|_next/image|favicon.ico|api/health|api/ready|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"] };

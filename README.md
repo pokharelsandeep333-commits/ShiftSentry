@@ -204,6 +204,7 @@ flowchart LR
 - ⏩ Only the newest commit on `main` can be released, so re-running an old release can't replace a newer one. Releases and rollbacks run one at a time.
 - 🧱 Migrations run **before** `stable` moves, so a new schema never waits on an old image for long.
 - 🩺 `/api/health` returns `{ status, commit }`, with the commit baked into the image. A release counts as live only when that commit matches the merge.
+- 🚨 `/api/ready` answers 200 while the database answers and 503 when it doesn't, for an outside uptime check. It reads one public row at most every 15 seconds, however often it is called. Releases don't wait on it.
 - 🗓️ Scheduled jobs: CodeQL weekly, the dependency audit weekly, a weekly Trivy scan of the `stable` image production runs, and a daily purge of security audit rows older than 30 days. Dependabot proposes npm, Docker and Actions updates weekly.
 
 ## 🛡️ Security controls in the code
@@ -226,7 +227,7 @@ flowchart LR
 
 ```text
 .
-├── 🧭 src/app/                  App Router pages, Server Actions, auth and OAuth callbacks, /api/health
+├── 🧭 src/app/                  App Router pages, Server Actions, auth and OAuth callbacks, /api/health, /api/ready
 ├── 🧩 src/components/           Dashboard, calendar, shifts, game, admin, and the UI primitives
 ├── 🧮 src/lib/                  Money, time, limits, period totals, Supabase clients, Google, CSP (+ unit tests)
 ├── 📦 src/vendor/               The landing page's scroll engine (MIT), kept in the repository

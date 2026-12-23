@@ -2,6 +2,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { createAdminClient } from "@supabase/server/core";
 import { cookies } from "next/headers";
+import { limitedFetch } from "@/lib/limited-fetch";
 import { requireSupabaseConfig } from "./config";
 import type { Database } from "./database.types";
 
@@ -9,6 +10,7 @@ export async function createServerSupabaseClient() {
   const { url, publishableKey } = requireSupabaseConfig();
   const cookieStore = await cookies();
   return createServerClient<Database>(url, publishableKey, {
+    global: { fetch: limitedFetch() },
     cookies: {
       getAll() { return cookieStore.getAll(); },
       setAll(values) {
@@ -27,5 +29,6 @@ export function createAdminSupabaseClient() {
       url,
       secretKeys: { default: secretKey },
     },
+    supabaseOptions: { global: { fetch: limitedFetch() } },
   });
 }

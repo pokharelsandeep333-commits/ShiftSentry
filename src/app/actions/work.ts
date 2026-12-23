@@ -8,6 +8,7 @@ import { dashboardOptionsSchema, missingDashboardOptionsColumn } from "@/lib/das
 import { CARDS, DATE_FORMATS, TIME_FORMATS, HOURS_FORMATS, displayFor, type Display } from "@/lib/display-preferences";
 import { requireUser } from "@/lib/auth";
 import type { BreakPeriodActionState } from "@/lib/break-periods";
+import { logFailure } from "@/lib/log-failure";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
 import { UNLINKED_SHIFT } from "@/lib/google/unlink";
@@ -30,6 +31,8 @@ import { weekStartOfLocalDate } from "@/lib/week-notes";
 import { forgetSession } from "@/lib/session-cache";
 
 function fail(message: string): never { throw new Error(message); }
+/** `fail` for something that broke rather than something typed: its code goes to the server log, never its text. */
+function failed(area: string, error: unknown, message: string): never { logFailure(area, error); return fail(message); }
 const COMBINED_RATE_MESSAGE = "Tax and deductions together cannot exceed 100%.";
 function combinedRateTooHigh(taxRateBasisPoints: number, deductions: DeductionSnapshot[]) { return taxRateBasisPoints + totalDeductionRate(deductions) > 10_000; }
 function checkCombinedRate(taxRateBasisPoints: number, deductions: DeductionSnapshot[]) { if (combinedRateTooHigh(taxRateBasisPoints, deductions)) fail(COMBINED_RATE_MESSAGE); }
@@ -60,7 +63,7 @@ async function changeBreakPeriod(
   if (error?.code === "23P01") return { message: "These dates overlap another break period.", savedAt: null };
   if (error?.code === "P0002") return { message: "This break period could not be found.", savedAt: null };
   const failure = values.p_start_date ? "Couldn't save the break period. Please try again." : "Couldn't delete the break period. Please try again.";
-  if (error || !data) return { message: failure, savedAt: null };
+  if (error || !data) { logFailure("break-period.change", error); return { message: failure, savedAt: null }; }
   if (data.confirmation !== null) {
     const weeks = breakPeriodImpactWeeksSchema.safeParse(data.weeks);
     if (!weeks.success) return { message: failure, savedAt: null };
@@ -94,7 +97,7 @@ export async function saveBreakPeriod(id: string | null, formData: FormData): Pr
     }
     const { data, error } = await supabase.from("break_periods").insert({ ...values, user_id: profile.id }).select("id").single();
     if (error?.code === "23P01") fail("These dates overlap another break period.");
-    if (error || !data) fail("Couldn't save the break period. Please try again.");
+    if (error || !data) failed("break-period.save", error, "Couldn't save the break period. Please try again.");
   });
   if (problem) return { message: problem, savedAt: null };
   return result ?? breakPeriodSaved();
@@ -155,13 +158,14 @@ function parseShiftInput(formData: FormData, timeZone: string): { data: ShiftInp
   return { error: shiftError(issue?.message ?? "Invalid shift.", issue?.path[0] === "startsAt" ? "startsAt" : issue?.path[0] === "endsAt" ? "endsAt" : null) };
 }
 
-function shiftDatabaseError(message: string): ShiftActionState {
-  const normalized = message.toLowerCase();
+function shiftDatabaseError(error: { message: string; code?: string }): ShiftActionState {
+  const normalized = error.message.toLowerCase();
   if (normalized.includes("global weekly limit")) return shiftError("This shift exceeds your global weekly limit.", "endsAt");
   if (normalized.includes("job weekly limit")) return shiftError("This shift exceeds this job's weekly limit.", "endsAt");
   if (normalized.includes("longer than zero") || normalized.includes("valid interval")) return shiftError("End time must be after start time.", "endsAt");
   if (normalized.includes("shifts_no_duplicate_span") || normalized.includes("duplicate key")) return shiftError("You already logged this exact shift.", "startsAt");
   if (normalized.includes("shifts_no_overlap") || normalized.includes("exclusion constraint")) return shiftError("This overlaps a shift you have already logged.", "startsAt");
+  logFailure("shift.save", error);
   return shiftError("We couldn't save this shift. Please try again.");
 }
 
@@ -229,7 +233,7 @@ export async function createShift(_previousState: ShiftActionState, formData: Fo
   for (const [week, occurrence] of weeklyOccurrences(input.start, input.end, weeks, profile.time_zone).entries()) {
     if (!occurrence) { firstFailure ??= shiftError("We couldn't schedule one of the repeats."); continue; }
     const { error } = await supabase.from("shifts").insert({ user_id: profile.id, ...shiftPayload({ ...input.data, ...occurrence }, snapshot) });
-    if (error) firstFailure ??= shiftDatabaseError(error.message);
+    if (error) firstFailure ??= shiftDatabaseError(error);
     else { created += 1; if (week === 0) firstCreated = true; }
   }
 
@@ -286,7 +290,7 @@ export async function updateShift(_previousState: ShiftActionState, formData: Fo
     ? { hourlyRateCents: existing.hourly_rate_cents, taxRateBasisPoints: existing.tax_rate_basis_points, deductions: Array.isArray(existing.deductions_snapshot) ? existing.deductions_snapshot as DeductionSnapshot[] : [] }
     : paySnapshotFromJob(job);
   const { data: written, error } = await supabase.from("shifts").update(shiftPayload(input.data, snapshot)).eq("id", existing.id).eq("user_id", profile.id).eq("updated_at", existing.updated_at).select("id").maybeSingle();
-  if (error) return shiftDatabaseError(error.message);
+  if (error) return shiftDatabaseError(error);
   // Changed between the read above and this write. The next Save says how.
   if (!written) return shiftError("This shift was just changed somewhere else. Save again to check it.");
   // Opened from a running timer that adopted this shift (timerEditorHref):
@@ -328,7 +332,7 @@ export async function startShiftTimer(_previous: TimerActionState, formData: For
     supabase.from("shifts").select("id,job_id,starts_at,ends_at,jobs(name)").eq("user_id", profile.id).lte("starts_at", soon.toISOString()).gt("ends_at", now.toISOString()).order("starts_at").limit(10),
   ]);
   if (jobError || !job || job.archived_at) return timerError("Choose one of your active jobs.");
-  if (nearbyError) return timerError("We couldn't start the timer. Please try again.");
+  if (nearbyError) { logFailure("timer.start", nearbyError); return timerError("We couldn't start the timer. Please try again."); }
 
   const adoption = adoptableShift((nearby ?? []).map((row) => ({ ...row, jobId: row.job_id, startsAt: new Date(row.starts_at), endsAt: new Date(row.ends_at) })), job.id, now);
   if (adoption && !adoption.sameJob) {
@@ -343,6 +347,7 @@ export async function startShiftTimer(_previous: TimerActionState, formData: For
     // Started on another device a moment ago: show that one.
     if (error.code === "23505") { revalidateTimer(); return timerError("A shift is already on the clock."); }
     if (error.code === "23514") return timerError("Choose one of your active jobs.");
+    logFailure("timer.start", error);
     return timerError("We couldn't start the timer. Please try again.");
   }
   revalidateTimer();
@@ -374,7 +379,7 @@ async function stopTimer(shown: string | null): Promise<TimerActionState> {
   const profile = await requireUser();
   const supabase = await createServerSupabaseClient();
   const { data: timer, error: timerReadError } = await supabase.from("shift_timers").select("job_id,started_at,shift_id,jobs(name)").eq("user_id", profile.id).maybeSingle();
-  if (timerReadError) return timerError("We couldn't stop the timer. Please try again.");
+  if (timerReadError) { logFailure("timer.stop", timerReadError); return timerError("We couldn't stop the timer. Please try again."); }
   // Not refusals: the card this was pressed on is about to go, so it is said in a toast.
   const gone = (message: string): TimerActionState => { revalidateTimer(); return { ...emptyTimerState, logged: message, loggedAt: Date.now() }; };
   if (!timer) return gone("This shift was already stopped.");
@@ -389,7 +394,8 @@ async function stopTimer(shown: string | null): Promise<TimerActionState> {
   const shift = timerShift(new Date(timer.started_at), now);
   const editHref = timerEditorHref({ jobId: timer.job_id, startedAt: timer.started_at, adopted: adopted ? { shiftId: adopted.id, startsAt: adopted.starts_at, endsAt: adopted.ends_at } : null }, now, profile.time_zone);
   if (shift.status === "too-short") {
-    await supabase.from("shift_timers").delete().eq("user_id", profile.id).eq("started_at", timer.started_at);
+    const { error } = await supabase.from("shift_timers").delete().eq("user_id", profile.id).eq("started_at", timer.started_at);
+    if (error) { logFailure("timer.stop", error); return timerError("We couldn't stop the timer. Please try again."); }
     revalidateTimer();
     return { ...emptyTimerState, logged: adopted ? "Stopped within a minute, so the shift was left as planned." : "Stopped within a minute, so nothing was logged.", loggedAt: Date.now() };
   }
@@ -409,7 +415,7 @@ async function stopTimer(shown: string | null): Promise<TimerActionState> {
     // started shift anyway.
     if (adopted.google_event_id && !(await forgetGoogleEvent(supabase, profile.id, adopted.id))) return timerError("We couldn't stop the timer. Please try again.", editHref);
     const { error } = await supabase.from("shifts").update({ ...shiftPayload(parsed.data, snapshot), ...(adopted.google_event_id ? UNLINKED_SHIFT : {}) }).eq("id", adopted.id).eq("user_id", profile.id);
-    if (error) return timerError(shiftDatabaseError(error.message).message, editHref);
+    if (error) return timerError(shiftDatabaseError(error).message, editHref);
   } else {
     const parsed = shiftSchema.safeParse({ jobId: timer.job_id, startsAt: shift.startsAt, endsAt: shift.endsAt });
     if (!parsed.success) return timerError(parsed.error.issues[0]?.message ?? "Invalid shift.", editHref);
@@ -418,7 +424,7 @@ async function stopTimer(shown: string | null): Promise<TimerActionState> {
     if (job.archived_at) return timerError("This job was archived while the shift was running. Restore it under Jobs, or discard the timer.");
     const problem = await attempt(async () => {
       const { error } = await supabase.from("shifts").insert({ user_id: profile.id, ...shiftPayload(parsed.data, paySnapshotFromJob(job)) });
-      if (error) fail(shiftDatabaseError(error.message).message);
+      if (error) fail(shiftDatabaseError(error).message);
     });
     if (problem) return timerError(problem, editHref);
   }
@@ -429,7 +435,10 @@ async function stopTimer(shown: string | null): Promise<TimerActionState> {
   const logged = `Logged ${displayFor(profile).formatMinutes(shift.minutes)}${jobName ? ` at ${jobName}` : ""}`;
   // Saved, but the clock is still showing: a later Stop would overlap this
   // shift and be refused, so say so rather than leave it to look stuck.
-  if (clearError) return { ...timerError(`${logged}, but the timer kept running. Discard it.`), logged, loggedAt: Date.now() };
+  if (clearError) {
+    logFailure("timer.clear", clearError);
+    return { ...timerError(`${logged}, but the timer kept running. Discard it.`), logged, loggedAt: Date.now() };
+  }
   return { ...emptyTimerState, logged, loggedAt: Date.now() };
 }
 
@@ -441,7 +450,7 @@ export async function discardShiftTimer(formData: FormData) {
   const shown = timerStartedAtSchema.safeParse(formData.get("startedAt"));
   if (shown.success) query = query.eq("started_at", shown.data);
   const { error } = await query;
-  if (error) fail("Unable to discard the timer. Please try again.");
+  if (error) failed("timer.discard", error, "Unable to discard the timer. Please try again.");
   revalidateTimer();
 }
 
@@ -456,7 +465,7 @@ export async function deleteShift(formData: FormData) {
   const remembered = wholeSeries ? await stopGoogleSeries(supabase, profile.id, id) : await forgetGoogleEvent(supabase, profile.id, id);
   if (!remembered) fail("Unable to delete the shift. Please try again.");
   const { error } = await supabase.from("shifts").delete().eq("id", id).eq("user_id", profile.id);
-  if (error) fail("Unable to delete the shift. Please try again.");
+  if (error) failed("shift.delete", error, "Unable to delete the shift. Please try again.");
   revalidatePath("/"); revalidatePath("/shifts"); revalidatePath("/calendar");
   // Back to the same depth and filters the delete was made from.
   redirect(shiftLogHref(clampWeeks(formData.get("weeks")), readShiftFilters((name) => formData.get(name)), { saved: wholeSeries ? "series-stopped" : "shift-deleted" }));
@@ -471,7 +480,7 @@ export async function createJob(_previousState: FormActionState, formData: FormD
   const problem = await attempt(async () => {
     const supabase = await createServerSupabaseClient();
     const { data: created, error } = await supabase.from("jobs").insert({ user_id: profile.id, name: job.name, color: job.color, weekly_limit_minutes: job.weeklyLimitMinutes, hourly_rate_cents: job.hourlyRateCents, tax_rate_basis_points: job.taxRateBasisPoints, ...job.schedule }).select("id").single();
-    if (error || !created) fail("Unable to create the job. Please try again.");
+    if (error || !created) failed("job.create", error, "Unable to create the job. Please try again.");
     createdId = created.id;
   });
   if (problem) return { message: problem };
@@ -500,7 +509,7 @@ export async function updateJobDetails(_previousState: SavedFormState, formData:
     const taxRate = job.taxRateBasisPoints;
     if (taxRate !== undefined) {
       const { data: deductions, error } = await supabase.from("job_deductions").select("name,rate_basis_points,jobs!inner(user_id)").eq("job_id", id).eq("jobs.user_id", profile.id);
-      if (error) fail("Unable to validate deductions. Please try again.");
+      if (error) failed("job.save", error, "Unable to validate deductions. Please try again.");
       if (combinedRateTooHigh(taxRate, deductions.map((item) => ({ name: item.name, rateBasisPoints: item.rate_basis_points })))) {
         // The tax rate is the field typed here; the deductions it meets are listed on the same page.
         fieldErrors.taxRate = COMBINED_RATE_MESSAGE;
@@ -520,7 +529,7 @@ export async function updateJobDetails(_previousState: SavedFormState, formData:
       ...job.schedule,
     };
     const { data: updated, error } = await supabase.from("jobs").update(changes).eq("id", id).eq("user_id", profile.id).select("id").maybeSingle();
-    if (error) fail("Unable to update job details. Please try again.");
+    if (error) failed("job.save", error, "Unable to update job details. Please try again.");
     if (!updated) fail("This job could not be found. It may have been deleted.");
   });
   if (problem) return { message: problem, savedAt: null, saved: [] };
@@ -542,7 +551,7 @@ export async function addJobDeduction(_previousState: FormActionState, formData:
     rateTooHigh = combinedRateTooHigh(job.tax_rate_basis_points, [...(job.job_deductions ?? []).map((item) => ({ name: item.name, rateBasisPoints: item.rate_basis_points })), { name: deduction.name, rateBasisPoints: deduction.rateBasisPoints }]);
     if (rateTooHigh) return;
     const { error } = await supabase.from("job_deductions").insert({ job_id: jobId, name: deduction.name, rate_basis_points: deduction.rateBasisPoints });
-    if (error) fail("Unable to add the deduction. Please try again.");
+    if (error) failed("deduction.add", error, "Unable to add the deduction. Please try again.");
   });
   if (problem) return { message: problem };
   if (rateTooHigh) return { message: "", fieldErrors: { rate: COMBINED_RATE_MESSAGE } };
@@ -566,11 +575,11 @@ export async function deleteJobDeduction(formData: FormData) {
   const { data: owned, error: lookupError } = await supabase.from("job_deductions").select("id,job_id,jobs!inner(user_id)").eq("id", id).eq("jobs.user_id", profile.id).maybeSingle();
   if (lookupError || !owned) fail("This deduction could not be found.");
   const { error } = await supabase.from("job_deductions").delete().eq("id", owned.id);
-  if (error) fail("Unable to delete the deduction. Please try again.");
+  if (error) failed("deduction.delete", error, "Unable to delete the deduction. Please try again.");
   revalidatePath("/jobs"); revalidatePath(`/jobs/${owned.job_id}`); redirect(`/jobs/${owned.job_id}?saved=deduction-removed`);
 }
 
-export async function archiveJob(formData: FormData) { const profile = await requireUser(); const id = resourceId(formData); const supabase = await createServerSupabaseClient(); const { error } = await supabase.from("jobs").update({ archived_at: new Date().toISOString() }).eq("id", id).eq("user_id", profile.id); if (error) fail("Unable to archive the job. Please try again."); revalidatePath("/"); revalidatePath("/jobs"); revalidatePath(`/jobs/${id}`); redirect("/jobs?saved=job-archived"); }
+export async function archiveJob(formData: FormData) { const profile = await requireUser(); const id = resourceId(formData); const supabase = await createServerSupabaseClient(); const { error } = await supabase.from("jobs").update({ archived_at: new Date().toISOString() }).eq("id", id).eq("user_id", profile.id); if (error) failed("job.archive", error, "Unable to archive the job. Please try again."); revalidatePath("/"); revalidatePath("/jobs"); revalidatePath(`/jobs/${id}`); redirect("/jobs?saved=job-archived"); }
 
 export async function deleteJob(formData: FormData) {
   const profile = await requireUser(); const id = resourceId(formData); const supabase = await createServerSupabaseClient();
@@ -580,16 +589,16 @@ export async function deleteJob(formData: FormData) {
   ]);
   if (!job) fail("This job could not be found.");
   if (!job.archived_at) fail("Archive the job before deleting it.");
-  if (countError) fail("Unable to delete the job. Please try again.");
+  if (countError) failed("job.delete", countError, "Unable to delete the job. Please try again.");
   // shifts.job_id is ON DELETE RESTRICT so the database refuses this anyway; the
   // explicit check turns a constraint violation into a message worth reading.
   if (count) fail("This job still has shifts logged against it. Delete those shifts first.");
   const { error } = await supabase.from("jobs").delete().eq("id", id).eq("user_id", profile.id);
-  if (error) fail("Unable to delete the job. Please try again.");
+  if (error) failed("job.delete", error, "Unable to delete the job. Please try again.");
   revalidatePath("/"); revalidatePath("/jobs"); redirect("/jobs?saved=job-deleted");
 }
 
-export async function unarchiveJob(formData: FormData) { const profile = await requireUser(); const id = resourceId(formData); const supabase = await createServerSupabaseClient(); const { error } = await supabase.from("jobs").update({ archived_at: null }).eq("id", id).eq("user_id", profile.id); if (error) fail("Unable to restore the job. Please try again."); revalidatePath("/"); revalidatePath("/jobs"); revalidatePath(`/jobs/${id}`); redirect("/jobs?saved=job-restored"); }
+export async function unarchiveJob(formData: FormData) { const profile = await requireUser(); const id = resourceId(formData); const supabase = await createServerSupabaseClient(); const { error } = await supabase.from("jobs").update({ archived_at: null }).eq("id", id).eq("user_id", profile.id); if (error) failed("job.restore", error, "Unable to restore the job. Please try again."); revalidatePath("/"); revalidatePath("/jobs"); revalidatePath(`/jobs/${id}`); redirect("/jobs?saved=job-restored"); }
 
 /** The changed choices of the Date and time pane or the Dashboard pane. One that isn't sent is left as it is. */
 const displayUpdate = z.strictObject({
@@ -618,7 +627,7 @@ export async function updateDisplay(_previous: SavedFormState, form: FormData): 
     const supabase = await createServerSupabaseClient();
     const { error } = await supabase.from("profiles").update(input.data).eq("id", profile.id).select("id").single();
     if (missingDashboardOptionsColumn(error)) fail("This database needs the Dashboard settings update before it can save card options.");
-    if (error) fail("Couldn't save your preferences. Try again.");
+    if (error) failed("display.save", error, "Couldn't save your preferences. Try again.");
     forgetSession(profile.id);
   });
   if (problem) return { message: problem, savedAt: null };
@@ -640,7 +649,7 @@ export async function updateSettings(_previousState: SavedFormState, formData: F
         ...(settings.globalWeeklyLimitMinutes !== undefined && { global_weekly_limit_minutes: settings.globalWeeklyLimitMinutes }),
       }).eq("id", profile.id);
       forgetSession(profile.id);
-      if (error) fail("Unable to update settings. Please try again.");
+      if (error) failed("settings.save", error, "Unable to update settings. Please try again.");
     });
     if (problem) return { message: problem, savedAt: null, saved: [] };
     revalidatePath("/"); revalidatePath("/settings");
@@ -655,7 +664,7 @@ export async function updateShiftNotes(formData: FormData) {
   const notes = foldNewlines(String(formData.get("notes") ?? "")).trim().slice(0, SHIFT_NOTE_MAX) || null;
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.from("shifts").update({ notes }).eq("id", id).eq("user_id", profile.id);
-  if (error) fail("Unable to save the notes. Please try again.");
+  if (error) failed("shift.notes", error, "Unable to save the notes. Please try again.");
   revalidatePath("/shifts"); revalidatePath(`/shifts/${id}/edit`); revalidatePath("/calendar");
   redirect(savedHref(formData.get(RETURN_PARAM), { saved: "shift-notes" }));
 }
@@ -681,7 +690,7 @@ export async function saveWeekNote(_previous: SavedFormState, formData: FormData
   const { error } = body
     ? await supabase.from("week_notes").upsert({ user_id: profile.id, week_start: weekStart, body }, { onConflict: "user_id,week_start" })
     : await supabase.from("week_notes").delete().eq("user_id", profile.id).eq("week_start", weekStart);
-  if (error) return { message: "Couldn't save the note. Try again.", savedAt: null };
+  if (error) { logFailure("week-note.save", error); return { message: "Couldn't save the note. Try again.", savedAt: null }; }
   // Best effort: if this fails the old rows stay, and the week still shows them.
   if (legacyIds.data.length) await supabase.from("week_notes").delete().in("id", legacyIds.data).eq("user_id", profile.id);
   revalidatePath("/shifts");
@@ -697,6 +706,7 @@ async function forgetGoogleEvent(supabase: Awaited<ReturnType<typeof createServe
   if (!linked?.google_calendar_id || !linked.google_event_id) return true;
   const ignored = withEventIgnored(linked.jobs?.google_sync_ignored ?? [], linked.google_calendar_id, linked.google_event_id);
   const { error } = await supabase.from("jobs").update({ google_sync_ignored: ignored }).eq("id", linked.job_id).eq("user_id", userId);
+  if (error) logFailure("google-ignore.save", error);
   return !error;
 }
 
@@ -716,15 +726,17 @@ async function stopGoogleSeries(supabase: Awaited<ReturnType<typeof createServer
 
   const ignored = withSeriesIgnored(linked.jobs?.google_sync_ignored ?? [], linked.google_calendar_id, seriesId);
   const { error } = await supabase.from("jobs").update({ google_sync_ignored: ignored }).eq("id", linked.job_id).eq("user_id", userId);
-  if (error) return false;
+  if (error) { logFailure("google-series.stop", error); return false; }
 
   const { data: upcoming, error: listError } = await supabase.from("shifts").select("id,google_event_id,google_adopted").eq("user_id", userId).eq("job_id", linked.job_id).neq("id", shiftId).not("google_event_id", "is", null).gt("starts_at", new Date().toISOString());
-  if (listError) return false;
+  if (listError) { logFailure("google-series.stop", listError); return false; }
   const siblings = (upcoming ?? []).filter((row) => row.google_event_id && seriesIdOf({ id: row.google_event_id }) === seriesId);
   const removeIds = siblings.filter((row) => !row.google_adopted).map((row) => row.id);
   const unlinkIds = siblings.filter((row) => row.google_adopted).map((row) => row.id);
-  if (removeIds.length && (await supabase.from("shifts").delete().in("id", removeIds).eq("user_id", userId)).error) return false;
-  if (unlinkIds.length && (await supabase.from("shifts").update(UNLINKED_SHIFT).in("id", unlinkIds).eq("user_id", userId)).error) return false;
+  const removed = removeIds.length ? await supabase.from("shifts").delete().in("id", removeIds).eq("user_id", userId) : null;
+  if (removed?.error) { logFailure("google-series.stop", removed.error); return false; }
+  const unlinked = unlinkIds.length ? await supabase.from("shifts").update(UNLINKED_SHIFT).in("id", unlinkIds).eq("user_id", userId) : null;
+  if (unlinked?.error) { logFailure("google-series.stop", unlinked.error); return false; }
   return true;
 }
 
@@ -739,7 +751,7 @@ export async function stopFollowingGoogle(formData: FormData) {
   const supabase = await createServerSupabaseClient();
   if (!(await forgetGoogleEvent(supabase, profile.id, id))) fail("Unable to update the shift. Please try again.");
   const { error } = await supabase.from("shifts").update(UNLINKED_SHIFT).eq("id", id).eq("user_id", profile.id);
-  if (error) fail("Unable to update the shift. Please try again.");
+  if (error) failed("shift.unlink", error, "Unable to update the shift. Please try again.");
   revalidatePath("/shifts"); revalidatePath("/calendar");
   redirect(withReturn(`/shifts/${id}/edit`, returnTarget(formData.get(RETURN_PARAM)).href));
 }
@@ -785,7 +797,7 @@ async function planCopyOfWeek(profile: Awaited<ReturnType<typeof requireUser>>, 
   const supabase = await createServerSupabaseClient();
   const { data: rows, error } = await supabase.from("shifts").select("id,job_id,starts_at,ends_at,notes").eq("user_id", profile.id)
     .gte("starts_at", sourceStart.toISOString()).lt("starts_at", targetStart.toISOString()).order("starts_at").limit(COPY_WEEK_MAX_SHIFTS + 1);
-  if (error) return { error: "We couldn't read this week's shifts. Please try again." } as const;
+  if (error) { logFailure("copy-week.read", error); return { error: "We couldn't read this week's shifts. Please try again." } as const; }
   if (!rows.length) return { error: "This week has no shifts to copy." } as const;
   if (rows.length > COPY_WEEK_MAX_SHIFTS) return { error: `This week has more than ${COPY_WEEK_MAX_SHIFTS} shifts, too many to copy at once.` } as const;
 
@@ -796,7 +808,10 @@ async function planCopyOfWeek(profile: Awaited<ReturnType<typeof requireUser>>, 
       .gte("end_date", weekStartDateFor(targetStart, timeZone, weekStartsOn))
       .lt("start_date", weekStartDateFor(windowEnd, timeZone, weekStartsOn)),
   ]);
-  if (jobsResult.error || !existing || breaks.error) return { error: "We couldn't check next week. Please try again." } as const;
+  if (jobsResult.error || !existing || breaks.error) {
+    logFailure("copy-week.plan", jobsResult.error ?? breaks.error ?? "cap-shifts");
+    return { error: "We couldn't check next week. Please try again." } as const;
+  }
 
   const jobs = new Map<string, CopyJobRow>((jobsResult.data ?? []).map((job) => [job.id, job]));
   const sources: CopySource[] = rows.map((row) => {
@@ -841,6 +856,7 @@ export async function copyWeekToNext(weekStart: string): Promise<CopyWeekOutcome
       else {
         const problem = await attempt(async () => {
           const { error } = await supabase.from("shifts").insert({ user_id: profile.id, ...shiftPayload(parsed.data, paySnapshotFromJob(job)) });
+          if (error && copySkipFromDatabase(error.message) === "not-saved") logFailure("copy-week.save", error);
           if (error) fail(error.message);
         });
         if (problem) skip = copySkipFromDatabase(problem);

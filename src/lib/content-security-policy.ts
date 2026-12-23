@@ -19,8 +19,8 @@ import { TURNSTILE_ORIGIN } from "./turnstile";
  * refused.
  *
  * Without a nonce (the static fallback) no inline script is allowed at all.
- * That is correct for what the proxy skips -- hashed chunks, icons, `/api/health`
- * -- none of which is a document with inline script in it.
+ * That is correct for what the proxy skips -- hashed chunks, icons, `/api/health`,
+ * `/api/ready` -- none of which is a document with inline script in it.
  *
  * Styles keep `'unsafe-inline'`: `style={{ ... }}` attributes are everywhere and
  * a nonce cannot cover an attribute. Adding a nonce to `style-src` would also
