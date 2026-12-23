@@ -16,10 +16,10 @@ import { weekEndFor, weekStartFor } from "@/lib/time";
 import type { DashboardData, DashboardTotals, MonthlyJobAllocation } from "@/lib/types";
 
 /**
- * What both Overview designs share: their figures, remembered choices and
- * wording. The drawing lives in `dashboard-view.tsx` (the default) and
- * `classic/` (the previous design, kept as a choice in Settings), so a fix to
- * a figure here reaches both.
+ * What the Overview designs share: their figures, remembered choices and
+ * wording. The drawing lives in `classic/` (Classic, the default) and
+ * `current-dashboard-view.tsx` (Clean and Bold), so a fix to a figure here
+ * reaches all three.
  */
 
 /**
