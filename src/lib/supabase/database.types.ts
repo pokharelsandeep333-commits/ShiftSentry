@@ -861,6 +861,8 @@ export type Database = {
           google_adopted: boolean;
           google_calendar_id: string | null;
           google_event_id: string | null;
+          google_former_event_id: string | null;
+          google_made: boolean;
           gross_cents: number;
           hourly_rate_cents: number;
           id: string;
@@ -881,6 +883,8 @@ export type Database = {
           google_adopted?: boolean;
           google_calendar_id?: string | null;
           google_event_id?: string | null;
+          google_former_event_id?: string | null;
+          google_made?: boolean;
           gross_cents?: number;
           hourly_rate_cents?: number;
           id?: string;
@@ -901,6 +905,8 @@ export type Database = {
           google_adopted?: boolean;
           google_calendar_id?: string | null;
           google_event_id?: string | null;
+          google_former_event_id?: string | null;
+          google_made?: boolean;
           gross_cents?: number;
           hourly_rate_cents?: number;
           id?: string;
@@ -1034,6 +1040,7 @@ export type Database = {
       };
       shift_month_totals: { Args: { p_time_zone: string; p_now: string }; Returns: Json };
       has_current_legal_acceptance: { Args: Record<PropertyKey, never>; Returns: boolean };
+      restore_own_profile: { Args: Record<PropertyKey, never>; Returns: undefined };
       get_session_context: { Args: Record<PropertyKey, never>; Returns: Json };
       accept_legal_terms: { Args: { p_version: string; p_agreed: boolean; p_eligible: boolean }; Returns: undefined };
       export_account_data: { Args: Record<PropertyKey, never>; Returns: Json };

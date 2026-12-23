@@ -45,6 +45,9 @@ function google(t: TestContext, calendars: Record<string, FakeEvent[]>, { broken
 }
 
 type Row = LinkedShift & { notes?: string };
+/** What `remember_google_link` keeps when a shift loses its link, and clears when it has one. */
+const letGo = (row?: Row): Partial<Row> => ({ calendarId: null, eventId: null, adopted: false, formerEventId: row?.eventId, made: !row?.adopted });
+const LINKED: Partial<Row> = { formerEventId: null, made: false };
 /** The shifts table as sync sees it: one user, no two shifts at once, one shift per event. */
 function database(rows: Row[], { diesAfter = Infinity, how = "drops" as "drops" | "loses the reply" | "crashes" } = {}) {
   let writes = 0, created = 0;
@@ -72,10 +75,10 @@ function database(rows: Row[], { diesAfter = Infinity, how = "drops" as "drops" 
   };
   const operations: ShiftWrites = {
     remove: (id) => write(() => { const row = synced(id); if (!row) return { rows: 0 }; rows.splice(rows.indexOf(row), 1); return { rows: 1 }; }),
-    unlink: (id) => write(() => patch(rows.find((row) => row.id === id && row.eventId), { calendarId: null, eventId: null, adopted: false })),
+    unlink: (id) => write(() => { const row = rows.find((item) => item.id === id && item.eventId); return patch(row, letGo(row)); }),
     move: ({ shiftId, ...values }) => write(() => patch(synced(shiftId), values)),
-    relink: ({ shiftId, calendarId, eventId, startsAt, endsAt }) => write(() => patch(synced(shiftId), { calendarId, eventId, startsAt, endsAt })),
-    adopt: ({ shiftId, calendarId, eventId, from }) => write(() => patch(rows.find((row) => row.id === shiftId && (from ? row.adopted && row.eventId === from : !row.eventId)), { calendarId, eventId, adopted: true })),
+    relink: ({ shiftId, made, ...values }) => write(() => patch(made ? rows.find((row) => row.id === shiftId && !row.eventId && row.made && row.startsAt > now.toISOString()) : synced(shiftId), { ...values, ...LINKED })),
+    adopt: ({ shiftId, calendarId, eventId, from, made }) => write(() => patch(rows.find((row) => row.id === shiftId && (made ? !row.eventId && row.made : from ? row.adopted && row.eventId === from : !row.eventId)), { calendarId, eventId, adopted: !made, ...LINKED })),
     create: (item) => write(() => {
       if (rows.some((row) => row.eventId === item.eventId && row.calendarId === item.calendarId)) return { refused: "duplicate key value violates unique constraint" };
       const row: Row = { id: `new-${item.eventId}-${++created}`, jobId: item.jobId, startsAt: item.startsAt, endsAt: item.endsAt, calendarId: item.calendarId, eventId: item.eventId, adopted: false };
@@ -332,6 +335,55 @@ test("a keyword changed and changed back does not bring the event of a typed shi
   assert.deepEqual(rows.map(own), [own(typedRow())]);
 });
 
+test("sync turned off and on again, or a keyword retyped, while the event moves: no second shift, and each goes on as it was", async (t) => {
+  const madeRow = (): Row => ({ ...typedAndLinked(), adopted: false, notes: "bring key" });
+  const moved = event("e", "Campus desk", 5, 14, 17);
+  const pauses: [string, (rows: Row[]) => Promise<unknown>][] = [
+    ["sync off and on", async (rows) => { Object.assign(rows[0], letGo(rows[0])); }],
+    ["another keyword and back", (rows) => sync(rows, { jobs: [{ ...job, keyword: "Night" }], run: 5 })],
+  ];
+  for (const [label, pause] of pauses) for (const start of [typedAndLinked, madeRow]) {
+    const rows = [start()];
+    google(t, { primary: [event("e", "Campus desk", 3, 9, 12)] });
+    await pause(rows);
+    t.mock.restoreAll();
+    google(t, { primary: [moved] });
+    for (const run of [10, 15]) {
+      const result = await sync(rows, { run });
+      const typed = start === typedAndLinked;
+      const expected = typed ? own(typedRow()) : { ...own(typedRow()), startsAt: moved.from, endsAt: moved.to, notes: "bring key" };
+      assert.deepEqual([rows.map(own), rows[0].eventId, rows[0].adopted], [[expected], "e", typed], label);
+      assert.deepEqual(result.issues.map((issue) => issue.reason), typed ? ["already logged at the time you typed"] : [], label);
+    }
+    t.mock.restoreAll();
+  }
+  // One the user has changed meanwhile is theirs: it keeps the times they gave it.
+  const rows: Row[] = [{ ...madeRow(), ...letGo(madeRow()), made: false, startsAt: at(3, 10) }];
+  google(t, { primary: [moved] });
+  await sync(rows);
+  assert.deepEqual([rows.length, rows[0].startsAt, rows[0].adopted], [1, at(3, 10), true]);
+});
+
+test("a worked shift lets go of an event that moved ahead, which then counts as a shift of its own", async (t) => {
+  const rows: Row[] = [{ ...linked(0), startsAt: at(-3, 9), endsAt: at(-3, 12), eventId: "e", notes: "worked" }];
+  google(t, { primary: [event("e", "Campus desk", 4, 9, 12)] });
+  await sync(rows);
+  assert.deepEqual(times(rows), ["e 05T09-05T12", "typed 28T09-28T12 worked"]);
+  const again = await sync(rows, { run: 5 });
+  assert.deepEqual([again.changed, rows.length], [0, 2]);
+  // Sync off and on after that: the new shift is found again, not the worked one.
+  for (const row of rows) if (row.eventId) Object.assign(row, letGo(row));
+  await sync(rows, { run: 10 });
+  assert.deepEqual(times(rows), ["e 05T09-05T12", "typed 28T09-28T12 worked"]);
+});
+
+test("a shift beyond the weeks sync loads is found by its event, and moved instead of refused", async (t) => {
+  const far: Row = { ...linked(0), startsAt: at(70, 9), endsAt: at(70, 12), eventId: "e", notes: "far" };
+  google(t, { primary: [event("e", "Campus desk", 6, 9, 12)] });
+  const result = await readSyncWork("test-token", ["primary"], [job], [], range, "UTC", now, new SyncBudget(), async (ids) => ids.includes("e") ? [far] : []);
+  assert.deepEqual([result.plan.update, result.plan.create], [[{ shiftId: far.id, jobId: job.id, startsAt: at(6, 9), endsAt: at(6, 12) }], []]);
+});
+
 /** A bit of everything: gone, adopted and gone, moved, sliding, republished, typed by hand, new, worked. */
 const busySchedule = (): Row[] => [
   { ...linked(0), startsAt: at(-1, 9), endsAt: at(-1, 12), eventId: "worked", notes: "worked" },
@@ -410,4 +462,8 @@ test("the line beside Sync now says up to date only when everything was read and
   assert.equal(syncNote({ ...ok, unread: 3, more: true }, "ran")?.text, "3 calendars couldn't be read");
   assert.equal(syncNote({ ...ok, more: true }, "ran")?.text, "Partly synced, the rest comes next time");
   assert.equal(syncNote({ status: "failed", changed: 0 }, "ran")?.text, "Couldn't sync");
+});
+
+test("Sync now pressed while a change waits for its own run says so", () => {
+  assert.deepEqual(syncNote({ status: "ok", changed: 0 }, "owed"), { text: "Your last change syncs in a moment", problem: false });
 });

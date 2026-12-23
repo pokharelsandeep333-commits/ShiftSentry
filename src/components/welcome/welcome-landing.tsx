@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { ArrowUpRight, BriefcaseBusiness, Clock3, ShieldCheck, type LucideProps } from "lucide-react";
@@ -101,7 +102,7 @@ export function WelcomeLanding() {
                     pointer while the pointer is on the other one, and the two
                     overlapped across their 10px gap. */}
                 <Pill prefetch>Get started</Pill>
-                <a href="#week" className="welcome-ghost inline-flex h-12 items-center whitespace-nowrap rounded-full px-5 text-sm font-semibold transition-[background-color,border-color,transform] duration-300 ease-out hover:-translate-y-0.5">Try the example week</a>
+                <Link href="#week" prefetch={false} className="welcome-ghost inline-flex h-12 items-center whitespace-nowrap rounded-full px-5 text-sm font-semibold transition-[background-color,border-color,transform] duration-300 ease-out hover:-translate-y-0.5">Try the example week</Link>
               </div>
               <p className="hero-fade mt-3.5 text-sm text-[var(--muted-foreground)]">Free to use. No payment details asked for.</p>
             </div>

@@ -140,3 +140,28 @@ begin
   perform dblink_exec(p_name, format('set request.jwt.claim.sub = %L', p_user));
 end;
 $$;
+
+-- Test-only helper: make sure a player is in the crew, by trading cards with
+-- somebody else in the round when they are not. An imposter who leaves ends the
+-- round, so a suite about any other departure has to say who is leaving.
+create or replace function test_keep_in_crew(p_round uuid, p_user uuid)
+returns void
+language plpgsql
+as $$
+declare
+  caller text := current_setting('role');
+  other uuid;
+begin
+  execute 'set local role postgres';
+  if (select role from public.game_round_secrets where round_id = p_round and user_id = p_user) = 'IMPOSTER' then
+    select user_id into other from public.game_round_secrets
+     where round_id = p_round and role = 'CREW' order by user_id limit 1;
+    update public.game_round_secrets mine
+       set role = theirs.role, assigned_word = theirs.assigned_word, category_hint_text = theirs.category_hint_text
+      from public.game_round_secrets theirs
+     where mine.round_id = p_round and theirs.round_id = p_round
+       and ((mine.user_id = p_user and theirs.user_id = other) or (mine.user_id = other and theirs.user_id = p_user));
+  end if;
+  if caller <> 'none' then execute format('set local role %I', caller); end if;
+end;
+$$;

@@ -81,7 +81,7 @@ export const GUIDES: Guide[] = [
     heading: "Staying under a weekly work-hour limit",
     lede: "Going over a weekly limit usually happens one extra shift at a time, and you only find out once the week is over. The fix is to count the week as you plan it, not after you have worked it.",
     published: "2026-11-02",
-    updated: "2026-11-23",
+    updated: "2026-12-23",
     sections: [
       {
         heading: "What counts toward the week",
@@ -92,7 +92,7 @@ export const GUIDES: Guide[] = [
       {
         heading: "Warnings before the limit",
         paragraphs: [
-          "ShiftSentry warns you when the week reaches 80% of your limit: the hours meter at the top of every page and the weekly limit card on your dashboard turn amber. On a 20 hour limit, that's at 16 hours, early enough to say no to the next extra shift. At 100% they turn red.",
+          "ShiftSentry warns you when the week reaches 80% of your limit: the weekly limit card on your dashboard turns amber, and on a computer so do the week's hours at the top of the other pages. On a 20 hour limit, that's at 16 hours, early enough to say no to the next extra shift. At 100% they turn red.",
           "The shift form checks the limit as you fill it in, so you see whether a shift fits before you save it.",
         ],
       },

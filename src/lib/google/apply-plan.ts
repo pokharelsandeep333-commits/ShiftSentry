@@ -12,9 +12,10 @@ export type ShiftWrites = {
   remove(shiftId: string, signal: AbortSignal): Promise<WriteOutcome>;
   unlink(shiftId: string, signal: AbortSignal): Promise<WriteOutcome>;
   move(item: { shiftId: string; jobId: string } & Times, signal: AbortSignal): Promise<WriteOutcome>;
-  relink(item: { shiftId: string } & Times & EventLink, signal: AbortSignal): Promise<WriteOutcome>;
-  /** Only the link of a typed shift: `from` is the event it is linked to now, if any. */
-  adopt(item: { shiftId: string; from?: string } & EventLink, signal: AbortSignal): Promise<WriteOutcome>;
+  /** `made`: a shift sync let go of earlier, so it has no link to replace. */
+  relink(item: { shiftId: string; jobId: string; made?: true } & Times & EventLink, signal: AbortSignal): Promise<WriteOutcome>;
+  /** Only the link: `from` is the event a typed shift is linked to now, if any, and `made` marks a shift that is sync's own. */
+  adopt(item: { shiftId: string; from?: string; made?: true } & EventLink, signal: AbortSignal): Promise<WriteOutcome>;
   create(item: { jobId: string } & Times & EventLink, signal: AbortSignal): Promise<WriteOutcome>;
 };
 
@@ -75,6 +76,8 @@ export async function applyPlan(writes: ShiftWrites, budget: SyncBudget, jobs: S
       if (resolution.action === "delete") await attempt((signal) => writes.remove(pending.shiftId, signal));
       else if (resolution.action === "detach") await attempt((signal) => writes.unlink(pending.shiftId, signal));
     }
+
+    for (const { shiftId } of plan.release) await attempt((signal) => writes.unlink(shiftId, signal));
 
     let waiting = moves;
     while (waiting.length > 0) {

@@ -46,22 +46,38 @@ export function normalizeGameCode(raw: string): string | null {
 /**
  * Pull a code out of whatever landed in the join box.
  *
- * People paste the whole invite link as often as the code itself, and a link
- * pasted into a six-character field is refused for being forty characters long
- * -- so if the text parses as a URL whose path is `/game/<code>`, the code is
- * lifted out. Anything else goes through `normalizeGameCode` unchanged, so a
- * bare code with a stray space still works and a mistyped one is still refused.
+ * People paste the whole invite as often as the code itself: a link, a link
+ * without its `https://`, or the message it came in. A `/game/<code>` anywhere
+ * in the text wins. A bare code with a stray space still works, and a mistyped
+ * one is still refused. In a sentence, a word counts as a code only when it is
+ * written like one (capitals, or with a digit) and it is the only one, because
+ * plenty of ordinary words have six letters.
  */
 export function extractGameCode(raw: string): string | null {
   const text = raw.trim();
-  try {
-    const url = new URL(text);
-    const match = url.pathname.match(/\/game\/([^/]+)\/?$/);
-    if (match) return normalizeGameCode(match[1]);
-  } catch {
-    // Not a URL. Fall through to the plain-code path.
-  }
-  return normalizeGameCode(text);
+  const link = text.match(/\/game(?:\/|\/?\?(?:[^\s#]*&)?code=)([A-Za-z0-9-]+)/);
+  if (link) return normalizeGameCode(link[1]);
+  const whole = normalizeGameCode(text);
+  if (whole) return whole;
+  const words = new Set((text.match(/[A-Za-z0-9]+/g) ?? [])
+    .filter((word) => word === word.toUpperCase() || /\d/.test(word))
+    .flatMap((word) => normalizeGameCode(word) ?? []));
+  return words.size === 1 ? [...words][0] : null;
+}
+
+/**
+ * What the heartbeat's answer means for the screen.
+ *
+ * `drawn` is the room's fingerprint from just before the page was read, so any
+ * difference is something the page does not show, including a change that
+ * landed while it was loading. No fingerprint at all is a change too: the
+ * caller is no longer in the room. Without a `drawn` (its read failed), the
+ * first answer becomes the baseline.
+ */
+export function roomPollResult(drawn: string | null, polled: string | null): "same" | "changed" | "baseline" {
+  if (polled === null) return "changed";
+  if (drawn === null) return "baseline";
+  return drawn === polled ? "same" : "changed";
 }
 
 /**

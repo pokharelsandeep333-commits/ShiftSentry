@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { syncNote, type SyncAnswer } from "@/lib/google/sync-note";
+import { syncNote, type SyncAnswer, type SyncPress } from "@/lib/google/sync-note";
 import { cn } from "@/lib/utils";
 
 /**
@@ -28,6 +28,37 @@ export async function runSync(force: boolean): Promise<SyncAnswer> {
   return answer;
 }
 
+/** The database admits a forced run every thirty seconds; a little more, so the second try is not early too. */
+const FORCED_SPACING_MS = 31_000;
+let owed: ReturnType<typeof setTimeout> | undefined;
+/** Draws the page on screen again, whichever page that is by the time a run ends. */
+const pages = new Set<() => void>();
+
+/**
+ * One run for a change just saved. If another run came moments before, this one
+ * is not admitted, and the change would wait for a page visit minutes later --
+ * so it runs once the wait is over, also from the next page. Only one is ever
+ * owed: it reads the settings as they are by then.
+ */
+export function syncAfterChange(triesLeft = 2) {
+  clearTimeout(owed);
+  owed = undefined;
+  void runSync(true).then((answer) => {
+    if (answer.status === "skipped" && triesLeft > 0) owed ??= setTimeout(() => syncAfterChange(triesLeft - 1), FORCED_SPACING_MS);
+    else if (answer.changed > 0 || answer.issuesChanged) for (const refresh of pages) refresh();
+  });
+}
+
+/** Lets a run started by `syncAfterChange` draw this page again. */
+export function useRefreshAfterSync() {
+  const router = useRouter();
+  useEffect(() => {
+    const refresh = () => router.refresh();
+    pages.add(refresh);
+    return () => { pages.delete(refresh); };
+  }, [router]);
+}
+
 /**
  * Starts a Google shift sync once the page is on screen, so the page never
  * waits on Google; the server throttles it to once every few minutes. When the
@@ -37,6 +68,7 @@ export async function runSync(force: boolean): Promise<SyncAnswer> {
  */
 export function GoogleSyncTrigger() {
   const router = useRouter();
+  useRefreshAfterSync();
   useEffect(() => {
     runSync(false).then((answer) => { if (answer.changed > 0 || answer.issuesChanged) router.refresh(); });
   }, [router]);
@@ -46,12 +78,12 @@ export function GoogleSyncTrigger() {
 export function SyncNowButton() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [press, setPress] = useState<"none" | "ran" | "too-soon">("none");
+  const [press, setPress] = useState<SyncPress>("none");
   const answer = useSyncExternalStore(subscribe, () => latest, () => null);
   async function sync() {
     setBusy(true);
     const result = await runSync(true);
-    setPress(result.status === "skipped" ? "too-soon" : "ran");
+    setPress(result.status !== "skipped" ? "ran" : owed ? "owed" : "too-soon");
     setBusy(false);
     router.refresh();
   }

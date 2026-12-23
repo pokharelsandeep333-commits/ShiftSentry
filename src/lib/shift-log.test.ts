@@ -105,12 +105,16 @@ test("the shift form goes back to the page it was opened from", () => {
   assert.deepEqual(returnTarget("/calendar?view=month&date=2026-12-25"), { href: "/calendar?view=month&date=2026-12-25", label: "Calendar" });
   assert.deepEqual(returnTarget(`/shifts?weeks=16&show=worked&job=${job}`), { href: `/shifts?weeks=16&show=worked&job=${job}`, label: "Shifts" });
   assert.deepEqual(returnTarget(`/jobs/${job}?saved=shift`), { href: `/jobs/${job}`, label: "Job" });
+  // The plus button is on these too.
+  for (const [given, label] of [["/jobs", "Jobs"], [`/jobs/${job}/settings`, "Job settings"], ["/pay-periods", "Pay periods"], [`/pay-periods?job=${job}&weeks=24`, "Pay periods"], ["/pay-periods?view=report&year=2026", "Report"], [`/pay-periods/timesheet?job=${job}&start=2026-12-13&scope=job`, "Timesheet"]]) assert.deepEqual(returnTarget(given), { href: given, label });
+  assert.equal(returnTarget("/pay-periods?view=report&created=1&year=x").href, "/pay-periods?view=report");
+  assert.equal(returnTarget("/pay-periods/timesheet?job=x&start=soon&next=//example.com").href, "/pay-periods/timesheet");
   // No page named, as on a bookmark, is the shift log.
   for (const nothing of [undefined, null, "", ["/", "/calendar"]]) assert.deepEqual(returnTarget(nothing), { href: "/shifts", label: "Shifts" });
 });
 
-test("the way back never leaves those four pages, whatever the address says", () => {
-  for (const given of ["https://example.com/", "//example.com", "/\\example.com", "javascript:alert(1)", "/calendar/../admin", "/calendar@example.com", "/shifts/../admin", "/jobs", "/jobs/new", `/jobs/${job}/settings`, `/jobs/${job}/../../admin`, `//jobs/${job}`, "/admin", "/shifts.example.com?weeks=16"]) assert.equal(returnTarget(given).href, "/shifts", given);
+test("the way back never leaves those pages, whatever the address says", () => {
+  for (const given of ["https://example.com/", "//example.com", "/\\example.com", "javascript:alert(1)", "/calendar/../admin", "/calendar@example.com", "/shifts/../admin", "/jobs/new", `/jobs/${job}/settings/x`, `/jobs/${job}x`, "/pay-periods/../admin", "/pay-periods/report/export", "/pay-periods.example.com", `/jobs/${job}/../../admin`, `//jobs/${job}`, "/admin", "/shifts.example.com?weeks=16"]) assert.equal(returnTarget(given).href, "/shifts", given);
   assert.equal(returnTarget("/calendar?view=year&date=2026-02-31&next=//example.com").href, "/calendar?view=week");
   assert.equal(returnTarget("/shifts?weeks=99999&show=all&job=x%27&next=//example.com").href, "/shifts?weeks=260");
 });

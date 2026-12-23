@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { CalendarEvent } from "./calendar-clash";
-import { isSameShift, jobForEvent, keywordsOf, matchEventsToShifts, sharedKeyword, suggestJob } from "./shift-match";
+import { isSameShift, jobForEvent, keywordFromName, keywordsOf, matchEventsToShifts, sharedKeyword, suggestJob } from "./shift-match";
 
 const event = (id: string, title: string, startsAt: string, endsAt: string, extra: Partial<CalendarEvent> = {}): CalendarEvent => ({ id, calendarId: "primary", title, startsAt, endsAt, allDay: false, free: false, declined: false, ...extra });
 const shift = { id: "s1", jobName: "Campus desk", startsAt: "2026-09-28T19:00:00.000Z", endsAt: "2026-09-28T23:00:00.000Z" }; // 2–6 PM Chicago
@@ -140,4 +140,20 @@ test("the job page names another job that looks for the same events", () => {
   assert.equal(sharedKeyword({ ...desk, calendarId: "a" }, [{ ...desk, calendarId: "b" }]), null, "two calendars never share an event");
   assert.equal(sharedKeyword({ ...desk, calendarId: "a" }, [{ ...desk, name: "Any" }])?.jobName, "Any");
   assert.equal(sharedKeyword(desk, []), null);
+});
+
+test("the same word in another spelling still counts: curly apostrophes, separate accents, scripts without spaces", () => {
+  const finds = (keyword: string, title: string) => suggestJob(event("e", title, shift.startsAt, shift.endsAt), [{ id: "j", name: "Any", keyword }]) !== null;
+  assert.ok(finds("Sandy's Diner", "Sandy\u2019s Diner, evening") && finds("Sandy\u2019s Diner", "Sandy's Diner"));
+  assert.ok(finds("Caf\u00e9", "Cafe\u0301 shift") && finds("Cafe\u0301", "Caf\u00e9 shift"));
+  assert.ok(finds("図書館", "図書館シフト") && finds("ร้านกาแฟ", "กะร้านกาแฟเช้า") && finds("ITS", "ITSシフト"));
+  // A vowel sign belongs to its letter: these are other words.
+  assert.ok(finds("काम", "काम 9-5") && !finds("काम", "कामी") && !finds("กา", "กาแฟ".normalize("NFD").replace("แ", "\u0E31")));
+  // An emoji beside the word is no part of it.
+  assert.ok(finds("ITS", "\u2615\uFE0FITS") && finds("ITS", "1\uFE0F\u20E3ITS"));
+  assert.ok(!finds("TA", "Statistics") && !finds("ITS", "BITS"));
+});
+
+test("a renamed job goes on by its old name, which is never split into several keywords", () => {
+  assert.deepEqual([keywordFromName("ITS"), keywordFromName("Sodexo, Inc."), keywordFromName(" , ")], ["ITS", "Sodexo", null]);
 });

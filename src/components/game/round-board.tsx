@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { EyeOff, MessagesSquare, Scale, Siren, Trophy, Users, Vote, Wrench } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { PhaseTracker } from "@/components/game/phase-tracker";
 import { PlayerAvatar } from "@/components/game/player-avatar";
 import {
@@ -13,6 +14,7 @@ import {
   SeatRow,
   VotePanel,
 } from "@/components/game/round-forms";
+import { leaveGameRoom } from "@/app/actions/game";
 import type { RoundSeat, RoundView } from "@/lib/game-round";
 import { cn } from "@/lib/utils";
 
@@ -177,7 +179,7 @@ function Reveal({ round }: { round: RoundView }) {
     </div>
 
     <CardContent className="grid gap-5 pt-5 sm:pt-6">
-      <div className="grid gap-2">
+      <div className="grid min-w-0 gap-2 [&>*]:min-w-0">
         <p className="text-xs font-semibold text-[var(--muted-foreground)]">{imposters.length === 1 ? "The imposter" : "The imposters"}</p>
         <div className="flex flex-wrap gap-2">
           {imposters.map((seat) => <span key={seat.userId} className="flex min-w-0 max-w-full items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--danger)_35%,var(--border))] bg-[color-mix(in_srgb,var(--danger)_8%,transparent)] py-1 pl-1 pr-3 text-sm font-semibold">
@@ -187,13 +189,17 @@ function Reveal({ round }: { round: RoundView }) {
           </span>)}
         </div>
         <div className="grid gap-1 text-sm text-[var(--muted-foreground)]">
-          <p>{caught ? <>Voted out: <span className="font-semibold text-[var(--foreground)]">{caught.displayName}</span></> : "The vote tied again, so nobody went out."}</p>
+          <p>{caught
+            ? <>Voted out: <span className="font-semibold text-[var(--foreground)]">{caught.displayName}</span></>
+            // Nobody caught and the crew won: the round ended because the last imposter left it.
+            : crewWon ? `${imposters.length === 1 ? "The imposter" : "The last imposter"} left the game, so the crew win.`
+            : "The vote tied again, so nobody went out."}</p>
           {round.tiebreakCount > 0 && <p>Went to {round.tiebreakCount === 1 ? "a tiebreak" : `${round.tiebreakCount} tiebreaks`}, so {round.tiebreakCount === 1 ? "one extra clue" : `${round.tiebreakCount} extra clues`} each.</p>}
           {round.finalGuess && <p>Final guess: <span className="font-semibold text-[var(--foreground)]">{round.finalGuess}</span> {round.outcome === "IMPOSTER_WIN" ? "(right)" : "(wrong)"}</p>}
         </div>
       </div>
 
-      {voted.length > 0 && <div className="grid gap-4 border-t pt-5">
+      {voted.length > 0 && <div className="grid min-w-0 gap-4 border-t pt-5">
         <p className="text-xs font-semibold text-[var(--muted-foreground)]">Votes</p>
         {voted.map((seat) => {
           const count = tally.get(seat.userId) ?? 0;
@@ -202,7 +208,7 @@ function Reveal({ round }: { round: RoundView }) {
             .filter((vote) => vote.targetId === seat.userId)
             .map((vote) => round.seats.find((other) => other.userId === vote.voterId))
             .filter((other): other is RoundSeat => Boolean(other));
-          return <div key={seat.userId} className="grid gap-1.5">
+          return <div key={seat.userId} className="grid min-w-0 gap-1.5 [&>*]:min-w-0">
             <div className="flex min-w-0 items-center justify-between gap-3 text-sm">
               <span className="min-w-0 truncate font-semibold">
                 {seat.displayName}
@@ -224,7 +230,7 @@ function Reveal({ round }: { round: RoundView }) {
   </Card>;
 }
 
-export function RoundBoard({ round, isHost }: { round: RoundView; isHost: boolean }) {
+export function RoundBoard({ round, roomId, isHost }: { round: RoundView; roomId: string; isHost: boolean }) {
   const turnSeat = round.seats.find((seat) => seat.isTurn);
   const you = round.seats.find((seat) => seat.isYou);
   const waitingOn = round.seats.filter((seat) => !seat.eliminated && !seat.hasLeft && !seat.hasVoted);
@@ -263,7 +269,7 @@ export function RoundBoard({ round, isHost }: { round: RoundView; isHost: boolea
           title={round.isYourTurn ? "Give your clue" : round.isTiebreak ? "Tiebreak" : "Clues"}
         >
           {round.isTiebreak && <p className="rounded-xl bg-[var(--primary-soft)] px-3 py-2.5 text-sm leading-5 text-[var(--primary-ink)]">
-            The vote tied, so nobody went out. One more clue each, and it has to be something nobody has said yet.
+            The vote tied, so nobody went out. One more clue each{round.banRepeatClues ? ", and it has to be something nobody has said yet" : ""}.
           </p>}
           {round.isYourTurn
             ? <ClueForm roundId={round.id} />
@@ -281,7 +287,7 @@ export function RoundBoard({ round, isHost }: { round: RoundView; isHost: boolea
           {seated
             ? <VotePanel roundId={round.id} seats={round.seats} yourVoteTargetId={round.yourVoteTargetId} cluesBy={cluesBy} />
             : <p className="text-sm leading-6 text-[var(--muted-foreground)]">You&rsquo;re not playing this round, so you don&rsquo;t get a vote.</p>}
-          {waitingOn.length > 0 && <div className="flex flex-wrap items-center gap-1.5 border-t pt-3 text-xs text-[var(--muted-foreground)]">
+          {waitingOn.length > 0 && <div className="flex min-w-0 flex-wrap items-center gap-1.5 border-t pt-3 text-xs text-[var(--muted-foreground)]">
             Still to vote:
             {waitingOn.map((seat) => <PlayerChip key={seat.userId} seat={seat} />)}
           </div>}
@@ -355,6 +361,7 @@ export function RoundBoard({ round, isHost }: { round: RoundView; isHost: boolea
             {round.seats.map((seat) => <SeatRow
               key={seat.userId}
               seat={seat}
+              removeFrom={isHost ? roomId : undefined}
               marker={
                 seat.eliminated ? "out"
                 : round.status === "CLUES" && seat.isTurn ? "turn"
@@ -368,5 +375,16 @@ export function RoundBoard({ round, isHost }: { round: RoundView; isHost: boolea
         <ClueList round={round} />
       </div>
     </div>
+
+    {/* The way out, in the same place as the lobby's. A round never waits on
+        somebody who has left (`depart_game_room`). */}
+    <form action={leaveGameRoom} className="mt-8 border-t pt-5">
+      <input type="hidden" name="roomId" value={roomId} />
+      <ConfirmSubmit
+        label="Leave game"
+        confirmLabel="Leave this game?"
+        detail={live ? "The others play on without you, and you can't come back until the round is over." : undefined}
+      />
+    </form>
   </>;
 }

@@ -50,19 +50,33 @@ type KeywordMatcher = { any: RegExp | null; words: { length: number; pattern: Re
 const MATCHER_CACHE_SIZE = 500;
 const matchers = new Map<string, KeywordMatcher>();
 
-/** Whole words, case-insensitive. */
-const wordsPattern = (alternatives: string[]) => new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${alternatives.join("|")})(?:$|[^\\p{L}\\p{N}])`, "iu");
+/** One spelling for what looks the same: accents stored as separate marks, and curly apostrophes. */
+const plainText = (text: string) => text.normalize("NFC").replace(/[\u2018\u2019\u02BC\uFF07]/g, "'");
+
+/** Scripts written without spaces between words, so a word there has no edge to look for. */
+const UNSPACED = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\u30FC\\p{Script=Thai}\\p{Script=Lao}\\p{Script=Khmer}\\p{Script=Myanmar}";
+const unspacedFirst = new RegExp(`^[${UNSPACED}]`, "u");
+const unspacedLast = new RegExp(`[${UNSPACED}]$`, "u");
+/** What may stand beside a word: anything but a letter, a number or a vowel sign, or a letter of an unspaced script. An emoji's own marks are no vowel signs. */
+const EDGE = `[^\\p{L}\\p{N}\\p{M}]|[\\uFE00-\\uFE0F\\u20E3${UNSPACED}]`;
+
+/** Whole words, case-insensitive. A vowel sign never comes loose from the letter before it. */
+function wordPattern(word: string) {
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+  return `${unspacedFirst.test(word) ? "" : `(?:^|${EDGE})`}${escaped}${unspacedLast.test(word) ? "(?!\\p{M})" : `(?:$|${EDGE})`}`;
+}
+const wordsPattern = (patterns: string[]) => new RegExp(patterns.map((pattern) => `(?:${pattern})`).join("|"), "iu");
 
 function matcherFor(keywords: string[]): KeywordMatcher {
   const key = keywords.join("\n");
   const known = matchers.get(key);
   if (known) return known;
   // Shorter than two characters never matches: a one-letter keyword would claim half a calendar.
-  const words = keywords.map((word) => word.trim()).filter((word) => word.length >= 2).sort((a, b) => b.length - a.length)
-    .map((word) => ({ length: word.length, escaped: word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+") }));
+  const words = keywords.map((word) => plainText(word.trim())).filter((word) => word.length >= 2).sort((a, b) => b.length - a.length)
+    .map((word) => ({ length: word.length, pattern: wordPattern(word) }));
   const matcher: KeywordMatcher = {
-    any: words.length ? wordsPattern(words.map((word) => word.escaped)) : null,
-    words: words.map((word) => ({ length: word.length, pattern: wordsPattern([word.escaped]) })),
+    any: words.length ? wordsPattern(words.map((word) => word.pattern)) : null,
+    words: words.map((word) => ({ length: word.length, pattern: wordsPattern([word.pattern]) })),
   };
   if (matchers.size >= MATCHER_CACHE_SIZE) matchers.delete(matchers.keys().next().value!);
   matchers.set(key, matcher);
@@ -72,7 +86,7 @@ function matcherFor(keywords: string[]): KeywordMatcher {
 /** The length of the longest of these keywords in the title, as whole words ("TA" in "TA shift", not in "Statistics"), or 0 when none is. */
 function longestKeywordIn(title: string, keywords: string[]) {
   const { any, words } = matcherFor(keywords);
-  const searched = title.slice(0, TITLE_SEARCH_LENGTH);
+  const searched = plainText(title.slice(0, TITLE_SEARCH_LENGTH));
   if (!any?.test(searched)) return 0;
   return words.find((word) => word.pattern.test(searched))?.length ?? 0;
 }
@@ -85,6 +99,14 @@ export function keywordsOf(job: { name: string; keyword?: string | null }) {
   const saved = job.keyword?.trim();
   if (!saved) return [job.name.trim()];
   return saved.split(",").map((word) => word.trim()).filter((word) => word.length > 0).slice(0, GOOGLE_KEYWORD_LIMIT);
+}
+
+/**
+ * The keyword that keeps finding a job's events after a rename. A name with
+ * commas would be split into several, so its longest part stands for it.
+ */
+export function keywordFromName(name: string) {
+  return name.split(",").map((part) => part.trim()).sort((a, b) => b.length - a.length)[0] || null;
 }
 
 const keywordMatchLength = (title: string, job: { name: string; keyword?: string | null }) => longestKeywordIn(title, keywordsOf(job));
@@ -163,7 +185,7 @@ export function suggestJob(event: CalendarEvent, jobs: MatchJob[]): MatchJob | n
   return jobForEvent(event, jobs);
 }
 
-const normalKeyword = (word: string) => word.trim().toLowerCase().replace(/\s+/g, " ");
+const normalKeyword = (word: string) => plainText(word).trim().toLowerCase().replace(/\s+/g, " ");
 
 /**
  * The first other job that looks for one of this job's keywords in a calendar

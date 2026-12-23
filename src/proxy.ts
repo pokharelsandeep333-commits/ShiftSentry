@@ -7,7 +7,7 @@ import { turnstileSiteKey } from "@/lib/turnstile";
 import { safeInternalRedirect } from "@/lib/request-origin";
 import { limitedFetch } from "@/lib/limited-fetch";
 import { acceptancePath } from "@/lib/legal";
-import { cacheSession, readCachedSession } from "@/lib/session-cache";
+import { cacheSession, readCachedSession, sessionMark } from "@/lib/session-cache";
 import { SESSION_HEADER, SIGN_IN_UNREACHABLE_HEADER, decodeSessionProfile, encodeSessionProfile, type SessionProfile } from "@/lib/session-context";
 
 export async function proxy(request: NextRequest) {
@@ -60,6 +60,7 @@ async function route(request: NextRequest) {
     // changes to it clear it).
     const cached = readCachedSession(user.id);
     let session: { accepted?: unknown; profile?: unknown } | null = cached ? { accepted: true, profile: cached } : null;
+    const asked = sessionMark();
     if (!cached) {
       const { data: context, error } = await supabase.rpc("get_session_context");
       session = !error && context && typeof context === "object" && !Array.isArray(context) ? context as { accepted?: unknown; profile?: unknown } : null;
@@ -75,7 +76,7 @@ async function route(request: NextRequest) {
     if (accepted && sessionProfile?.id === user.id) {
       // Kept only in the exact shape the page would accept from the header.
       const checked = cached ?? decodeSessionProfile(encodeSessionProfile(sessionProfile), user.id);
-      if (!cached && checked) cacheSession(checked);
+      if (!cached && checked) cacheSession(checked, Date.now(), asked);
       // Hand the profile to the page so getSignedInProfile() and
       // requireUser() skip their own reads (session-context.ts). The
       // response is rebuilt so the forwarded request headers include it,

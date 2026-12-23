@@ -13,6 +13,7 @@ import { logFailure } from "@/lib/log-failure";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
 import { UNLINKED_SHIFT } from "@/lib/google/unlink";
+import { keywordFromName } from "@/lib/shift-match";
 import { seriesIdOf, withEventIgnored, withSeriesIgnored } from "@/lib/google-sync-plan";
 import { calculateEarnings, totalDeductionRate, type DeductionSnapshot, type PaySnapshot } from "@/lib/earnings";
 import { SHIFT_NOTE_MAX, breakPeriodConfirmationSchema, breakPeriodImpactWeeksSchema, breakPeriodSchema, foldNewlines, resourceIdSchema, shiftSchema, timerStartedAtSchema, weekNoteSchema } from "@/lib/validation";
@@ -548,9 +549,18 @@ export async function updateJobDetails(_previousState: SavedFormState, formData:
     }
     if (!saved.length) return;
     // Renaming is safe: shifts reference the job by id, and each one carries its
-    // own pay snapshot, so nothing historical moves.
+    // own pay snapshot, so nothing historical moves. A syncing job with no
+    // keywords finds its Google events by its name, so the old one stays as the
+    // keyword; without it the rename would end the sync.
+    let keyword: string | null = null;
+    if (job.name !== undefined) {
+      const { data: current, error } = await supabase.from("jobs").select("name,google_keyword,google_sync").eq("id", id).eq("user_id", profile.id).maybeSingle();
+      if (error) failed("job.save", error, "Unable to update job details. Please try again.");
+      if (current?.google_sync && !current.google_keyword?.trim() && current.name !== job.name) keyword = keywordFromName(current.name);
+    }
     const changes = {
       ...(job.name !== undefined && { name: job.name }),
+      ...(keyword && { google_keyword: keyword }),
       ...(job.color !== undefined && { color: job.color }),
       ...(job.weeklyLimitMinutes !== undefined && { weekly_limit_minutes: job.weeklyLimitMinutes }),
       ...(job.hourlyRateCents !== undefined && { hourly_rate_cents: job.hourlyRateCents }),
@@ -792,6 +802,10 @@ export async function stopFollowingGoogle(formData: FormData) {
   const id = resourceId(formData);
   const supabase = await createServerSupabaseClient();
   if (!(await forgetGoogleEvent(supabase, profile.id, id))) fail("Unable to update the shift. Please try again.");
+  // The user takes it over: marked as theirs first, so the database remembers it
+  // as a typed shift and no later sync moves it (remember_google_link).
+  const { error: ownError } = await supabase.from("shifts").update({ google_adopted: true }).eq("id", id).eq("user_id", profile.id).not("google_event_id", "is", null);
+  if (ownError) failed("shift.unlink", ownError, "Unable to update the shift. Please try again.");
   const { error } = await supabase.from("shifts").update(UNLINKED_SHIFT).eq("id", id).eq("user_id", profile.id);
   if (error) failed("shift.unlink", error, "Unable to update the shift. Please try again.");
   revalidatePath("/shifts"); revalidatePath("/calendar");

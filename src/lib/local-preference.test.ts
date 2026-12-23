@@ -97,3 +97,19 @@ test("keepNewestKeys drops the lowest keys once past the limit", () => {
   assert.deepEqual(keepNewestKeys(record, 10), record);
   assert.deepEqual(keepNewestKeys(record, 2), { "2026-03": false, "2026-04": true });
 });
+
+test("follows a choice made in another tab", () => {
+  const heard: ((event: { key: string | null }) => void)[] = [];
+  const store = memoryStore();
+  useStore(store);
+  Object.assign(window, { addEventListener: (_: string, listener: (event: { key: string | null }) => void) => heard.push(listener), removeEventListener: () => heard.pop() });
+  const preference = createLocalPreference("k", 7, reviveCount);
+  let calls = 0;
+  const unsubscribe = preference.subscribe(() => { calls += 1; });
+  store.setItem("k", "3");
+  heard[0]({ key: "k" });
+  heard[0]({ key: "other" });
+  assert.deepEqual([calls, preference.read()], [1, 3]);
+  unsubscribe();
+  assert.equal(heard.length, 0);
+});

@@ -13,6 +13,7 @@ import {
   maxImpostersFor,
   normalizeGameCode,
   reconcileGameSettings,
+  roomPollResult,
   startBlocker,
   type GameSettings,
 } from "./game";
@@ -50,6 +51,27 @@ test("lifts the code out of a pasted invite link", () => {
   assert.equal(extractGameCode("https://shiftsentry.example/shifts"), null);
   assert.equal(extractGameCode("https://shiftsentry.example/game/ABCDOEF"), null);
   assert.equal(extractGameCode("https://shiftsentry.example/game/"), null);
+});
+
+test("finds the code in whatever the invite was pasted with", () => {
+  assert.equal(extractGameCode("shiftsentry.example/game/ABC234"), "ABC234");
+  assert.equal(extractGameCode("Join my game: https://shiftsentry.example/game/abc234. See you there!"), "ABC234");
+  assert.equal(extractGameCode("https://shiftsentry.example/game?code=ABC234"), "ABC234");
+  assert.equal(extractGameCode("Join with ABC234 please"), "ABC234");
+  assert.equal(extractGameCode("the code is 7kq2mp"), "7KQ2MP");
+  // Six letters are not a code because they could be: these are words.
+  assert.equal(extractGameCode("join my sentry game"), null);
+  assert.equal(extractGameCode("ABC234 or XYZ789"), null);
+});
+
+test("a heartbeat that differs from the drawn page is a change", () => {
+  assert.equal(roomPollResult("a", "a"), "same");
+  // The change landed while the page was loading: the first answer already differs.
+  assert.equal(roomPollResult("a", "b"), "changed");
+  // Removed from the room.
+  assert.equal(roomPollResult("a", null), "changed");
+  assert.equal(roomPollResult(null, null), "changed");
+  assert.equal(roomPollResult(null, "a"), "baseline");
 });
 
 test("the invite path is the room page", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import { useActionState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { AlertCircle, Check } from "lucide-react";
 import { acceptLegalTerms } from "@/app/actions/account";
@@ -25,12 +25,20 @@ function Confirmation({ name, disabled, children }: { name: string; disabled: bo
   </label>;
 }
 
+const noChanges = () => () => {};
+function deviceTimeZone() {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone ?? ""; } catch { return ""; }
+}
+
 export function AcceptanceForm({ next, demo = false }: { next: string; demo?: boolean }) {
   const [state, action, pending] = useActionState(acceptLegalTerms, emptyFormState);
   const disabled = demo || pending;
+  // Where this device is, for an account that is only starting (acceptLegalTerms).
+  const timeZone = useSyncExternalStore(noChanges, deviceTimeZone, () => "");
   return <form action={action} className="grid gap-5" aria-busy={pending}>
     <input type="hidden" name="version" value={LEGAL_VERSION} />
     <input type="hidden" name="next" value={next} />
+    <input type="hidden" name="timeZone" value={timeZone} />
     <div className="divide-y rounded-xl border">
       <Confirmation name="agreed" disabled={disabled}>
         I agree to the <Link href={`/terms?version=${LEGAL_VERSION}`} className={legalLink} target="_blank" rel="noopener">Terms of Service</Link> and acknowledge the <Link href={`/privacy?version=${LEGAL_VERSION}`} className={legalLink} target="_blank" rel="noopener">Privacy Policy</Link>.

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { cacheSession, forgetSession, readCachedSession, SESSION_CACHE_TTL_MS } from "./session-cache";
+import { cacheSession, forgetSession, readCachedSession, sessionMark, SESSION_CACHE_TTL_MS } from "./session-cache";
 import type { SessionProfile } from "./session-context";
 
 const profile = (id: string, extra: Partial<SessionProfile> = {}): SessionProfile => ({
@@ -63,4 +63,15 @@ test("the store never grows past its cap", () => {
   assert.equal(readCachedSession(ids[0], now), null, "the oldest entries are dropped first");
   assert.equal(readCachedSession(ids.at(-1)!, now)?.id, ids.at(-1));
   forgetSession(...ids);
+});
+
+test("an answer asked for before the account was forgotten is not kept", () => {
+  const mark = sessionMark();
+  forgetSession(A);
+  cacheSession(profile(A), Date.now(), mark);
+  cacheSession(profile(B), Date.now(), mark);
+  assert.equal(readCachedSession(A), null, "disabled while the answer was on its way");
+  assert.equal(readCachedSession(B)?.id, B, "another account is not affected");
+  cacheSession(profile(A), Date.now(), sessionMark());
+  assert.equal(readCachedSession(A)?.id, A, "a fresh answer is");
 });

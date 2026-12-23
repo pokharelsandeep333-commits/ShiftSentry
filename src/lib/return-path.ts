@@ -4,14 +4,16 @@ import { clampWeeks, readShiftFilters, shiftLogHref } from "./shift-log";
 /** The query parameter, and the form field, that says which page opened the shift form. */
 export const RETURN_PARAM = "from";
 
-export type ReturnTarget = { href: string; label: "Overview" | "Shifts" | "Calendar" | "Job" };
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+export type ReturnTarget = { href: string; label: "Overview" | "Shifts" | "Calendar" | "Jobs" | "Job" | "Job settings" | "Pay periods" | "Report" | "Timesheet" };
 
 /**
  * Where Save and Cancel go from the shift form: the page it was opened from,
  * at the same week, month or filters. The value comes from the address, so it
  * is only read, never followed. The answer is built again from the parts it
- * recognises, which keeps it inside these four pages. Anything else, and a
- * form opened with no page named, goes to the shift log.
+ * recognises, which keeps it inside these pages (each shows `ShiftSavedToast`).
+ * Anything else, and a form opened with no page named, goes to the shift log.
  */
 export function returnTarget(value: unknown): ReturnTarget {
   const given = typeof value === "string" ? value : "";
@@ -23,7 +25,21 @@ export function returnTarget(value: unknown): ReturnTarget {
     const date = validDate(params.get("date") ?? undefined);
     return { href: `/calendar?view=${view}${date ? `&date=${date}` : ""}`, label: "Calendar" };
   }
-  if (/^\/jobs\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(pathname)) return { href: pathname, label: "Job" };
+  if (pathname === "/jobs") return { href: pathname, label: "Jobs" };
+  if (pathname.startsWith("/jobs/") && UUID.test(pathname.slice(6, 42))) {
+    const rest = pathname.slice(42);
+    if (rest === "") return { href: pathname, label: "Job" };
+    if (rest === "/settings") return { href: pathname, label: "Job settings" };
+  }
+  // Only the parts that look right are kept, and the page itself reads them again.
+  const keep = (rules: Record<string, RegExp>) => {
+    const kept = Object.entries(rules).flatMap(([name, rule]) => rule.test(params.get(name) ?? "") ? [[name, params.get(name)!]] : []);
+    return kept.length ? `${pathname}?${new URLSearchParams(kept)}` : pathname;
+  };
+  if (pathname === "/pay-periods/timesheet") return { href: keep({ job: UUID, start: /^\d{4}-\d{2}-\d{2}$/, scope: /^job$/ }), label: "Timesheet" };
+  if (pathname === "/pay-periods") return params.get("view") === "report"
+    ? { href: keep({ view: /^report$/, year: /^\d{4}$/ }), label: "Report" }
+    : { href: keep({ job: UUID, weeks: /^\d{1,4}$/ }), label: "Pay periods" };
   const read = (name: string) => (pathname === "/shifts" ? params.get(name) : null);
   return { href: shiftLogHref(clampWeeks(read("weeks")), readShiftFilters(read)), label: "Shifts" };
 }

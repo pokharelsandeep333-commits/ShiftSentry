@@ -144,7 +144,9 @@ export async function withCalendarAccess<T>(userId: string, run: (accessToken: s
 export async function deleteConnection(userId: string) {
   const config = readGoogleCalendarConfig();
   const supabase = await createServerSupabaseClient();
-  const { data: row } = await supabase.from("google_calendar_connections").select("refresh_token_ciphertext").eq("user_id", userId).maybeSingle();
+  const { data: row, error: readError } = await supabase.from("google_calendar_connections").select("refresh_token_ciphertext").eq("user_id", userId).maybeSingle();
+  // Going on without the row would forget the token and leave Google's access in place.
+  if (readError) throw new Error("Could not read the Google connection.");
   if (row && config) await revokeStoredToken(config, userId, row.refresh_token_ciphertext);
   await unlinkSyncedShifts(supabase, userId);
   const { data: deleted, error } = await supabase.from("google_calendar_connections").delete().eq("user_id", userId).select("user_id");

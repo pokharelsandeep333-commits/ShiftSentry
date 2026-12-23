@@ -45,8 +45,14 @@ export function createLocalPreference<T>(storageKey: string, fallback: T, revive
     read,
     serverSnapshot: () => fallback,
     subscribe(listener) {
+      // The event comes only from other tabs, and names every key as null when they clear the store.
+      const onStorage = (event: StorageEvent) => { if (event.key === storageKey || event.key === null) listener(); };
       listeners.add(listener);
-      return () => { listeners.delete(listener); };
+      window.addEventListener?.("storage", onStorage);
+      return () => {
+        listeners.delete(listener);
+        window.removeEventListener?.("storage", onStorage);
+      };
     },
     write(value) {
       const raw = JSON.stringify(value);

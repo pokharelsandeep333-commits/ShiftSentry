@@ -115,6 +115,8 @@ model Shift {
   googleCalendarId       String?  @map("google_calendar_id")
   googleEventId          String?  @map("google_event_id")
   googleAdopted          Boolean  @default(false) @map("google_adopted")
+  googleFormerEventId    String?  @map("google_former_event_id")
+  googleMade             Boolean  @default(false) @map("google_made")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   user      Profile  @relation(fields: [userId], references: [id], onDelete: Cascade)

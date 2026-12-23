@@ -7,6 +7,8 @@ import { Button, PendingLabel, type ButtonProps } from "@/components/ui/button";
 type ConfirmSubmitProps = {
   /** Resting label, e.g. "Archive". Doubles as the affirmative button in the dialog. */
   label: string;
+  /** The trigger's accessible name, where several on one page share a label ("Remove"). */
+  triggerLabel?: string;
   /** The question, e.g. "Archive job?". Should read as a question. */
   confirmLabel: string;
   /**
@@ -55,7 +57,7 @@ type ConfirmSubmitProps = {
  *
  * Still no dialog dependency -- this is the platform element, not a library.
  */
-export function ConfirmSubmit({ label, confirmLabel, confirmActionLabel, detail, alternative, variant = "ghost", size = "sm", className, icon }: ConfirmSubmitProps) {
+export function ConfirmSubmit({ label, triggerLabel, confirmLabel, confirmActionLabel, detail, alternative, variant = "ghost", size = "sm", className, icon }: ConfirmSubmitProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const { pending, data } = useFormStatus();
@@ -95,7 +97,7 @@ export function ConfirmSubmit({ label, confirmLabel, confirmActionLabel, detail,
     <>
       {/* The label never changes and the button is never swapped out, so the
           row this sits in keeps exactly the same shape from first tap to last. */}
-      <Button type="button" variant={variant} size={size} className={className} disabled={pending} onClick={() => setOpen(true)}>
+      <Button type="button" variant={variant} size={size} className={className} disabled={pending} aria-label={triggerLabel} onClick={() => setOpen(true)}>
         {icon}{label}
       </Button>
 
@@ -111,7 +113,7 @@ export function ConfirmSubmit({ label, confirmLabel, confirmActionLabel, detail,
       >
         <div className="grid gap-4 p-5">
           <div className="grid gap-1.5">
-            <p id={questionId} className="text-base font-semibold leading-6">{confirmLabel}</p>
+            <p id={questionId} className="text-base font-semibold leading-6 wrap-anywhere">{confirmLabel}</p>
             {detail && <p className="text-sm leading-6 text-[var(--muted-foreground)]">{detail}</p>}
           </div>
           {alternative ? <div className="grid gap-2">

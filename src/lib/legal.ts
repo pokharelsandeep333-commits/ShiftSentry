@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export { acceptancePath, legalDestination } from "./legal-paths";
+export { acceptancePath, legalDestination, signInPath } from "./legal-paths";
 
 /** Deliberately matches the immutable legal_versions row in the migration. */
 export const LEGAL_VERSION = "2026-12-13.1";

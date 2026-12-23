@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { safeInternalRedirect } from "@/lib/request-origin";
 import { LoginForm, type SignInMode } from "./login-form";
 
 const COPY: Record<SignInMode, { title: string; lead: string }> = {
@@ -29,6 +30,8 @@ export function SignInPanel({ captchaSiteKey }: { captchaSiteKey?: string }) {
   const search = useSearchParams();
   const mode: SignInMode = search.get("mode") === "signup" ? "signup" : "signin";
   const [switched, setSwitched] = useState(false);
+  // Sent here from a page, because the session had ended or never began.
+  const returning = mode === "signin" && safeInternalRedirect(search.get("next")) !== "/";
 
   function changeMode(nextMode: SignInMode) {
     setSwitched(true);
@@ -42,7 +45,7 @@ export function SignInPanel({ captchaSiteKey }: { captchaSiteKey?: string }) {
   return <div data-mode={mode} data-switched={switched ? "true" : undefined}>
     <div key={mode} className="mode-swap">
       <h1 className="font-display text-[1.75rem] font-semibold leading-tight sm:text-[2rem]">{COPY[mode].title}</h1>
-      <p className="mt-1.5 text-[15px] leading-6 text-[var(--muted-foreground)]">{COPY[mode].lead}</p>
+      <p className="mt-1.5 text-[15px] leading-6 text-[var(--muted-foreground)]">{returning ? "Sign in to go on to the page you opened." : COPY[mode].lead}</p>
     </div>
     <div className="mt-7">
       <LoginForm mode={mode} onModeChange={changeMode} captchaSiteKey={captchaSiteKey} />

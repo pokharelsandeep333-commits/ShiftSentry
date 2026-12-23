@@ -155,13 +155,20 @@ export function RerollWordButton({ roundId }: { roundId: string }) {
   </form>;
 }
 
-export function KickPlayerButton({ roomId, userId, displayName }: { roomId: string; userId: string; displayName: string }) {
+/** `midRound` asks first: during a round the player can't simply come back in. */
+export function KickPlayerButton({ roomId, userId, displayName, midRound = false }: { roomId: string; userId: string; displayName: string; midRound?: boolean }) {
   const [state, formAction, pending] = useActionState(kickGamePlayer, emptyFormState);
 
-  return <form action={formAction} title={state.message || undefined}>
+  return <form action={formAction} title={state.message || undefined} className="shrink-0">
     <input type="hidden" name="roomId" value={roomId} />
     <input type="hidden" name="userId" value={userId} />
-    <Button
+    {midRound ? <ConfirmSubmit
+      label="Remove"
+      triggerLabel={`Remove ${displayName} from the game`}
+      className="text-[var(--muted-foreground)] hover:text-[var(--danger)]"
+      confirmLabel={`Remove ${displayName}?`}
+      detail="The round goes on without them, and they can't come back until it is over."
+    /> : <Button
       type="submit"
       variant="ghost"
       size="sm"
@@ -170,7 +177,7 @@ export function KickPlayerButton({ roomId, userId, displayName }: { roomId: stri
       className="text-[var(--muted-foreground)] hover:text-[var(--danger)]"
     >
       Remove
-    </Button>
+    </Button>}
   </form>;
 }
 
@@ -234,23 +241,41 @@ export function AbandonRoundButton({ roundId }: { roundId: string }) {
   </form>;
 }
 
-/** A seat in the turn order, used by the clue and voting screens. */
-export function SeatRow({ seat, marker }: { seat: RoundSeat; marker?: "turn" | "voted" | "out" }) {
+/**
+ * A seat in the turn order, used by the clue and voting screens. `removeFrom` is
+ * the room, for a host who may remove whoever sits here.
+ */
+export function SeatRow({ seat, marker, removeFrom }: { seat: RoundSeat; marker?: "turn" | "voted" | "out"; removeFrom?: string }) {
+  const canRemove = Boolean(removeFrom) && !seat.isYou && !seat.hasLeft;
+  const status = <>
+    {marker === "turn" && <span className="shrink-0 text-xs font-semibold text-[var(--primary-ink)]">{seat.isYou ? "your turn" : "their turn"}</span>}
+    {marker === "out" && <span className="shrink-0 text-xs font-semibold text-[var(--danger)]">voted out</span>}
+    {seat.hasLeft
+      ? marker !== "out" && <span className="shrink-0 text-xs text-[var(--muted-foreground)]">left</span>
+      : !seat.present && !seat.isYou && <span className="shrink-0 text-xs text-[var(--muted-foreground)]">away</span>}
+  </>;
   return <div className={cn(
     "flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2",
+    // One height for every row, whether or not it has the button.
+    removeFrom && "min-h-15 py-1.5 sm:min-h-12",
     marker === "turn" ? "border-[color-mix(in_srgb,var(--primary)_45%,var(--border))] bg-[var(--primary-soft)]" : "bg-[var(--card)]/45",
     marker === "out" && "opacity-55",
   )}>
     <span className="w-4 shrink-0 text-center text-xs font-semibold tabular-nums text-[var(--muted-foreground)]" aria-label={`Turn ${seat.turnOrder}`}>{seat.turnOrder}</span>
-    <PlayerAvatar userId={seat.userId} name={seat.displayName} size="sm" />
-    <span className="min-w-0 flex-1 truncate text-sm font-medium">{seat.displayName}</span>
+    {/* The lobby's dot, so a room waiting on somebody can see that they have gone. */}
+    <PlayerAvatar userId={seat.userId} name={seat.displayName} size="sm" present={seat.hasLeft ? undefined : seat.present} />
+    {/* With a Remove button beside it, what the seat is doing goes under the
+        name, or a phone has no room left for the name. */}
+    <span className="min-w-0 flex-1">
+      <span className="block truncate text-sm font-medium">{seat.displayName}</span>
+      {canRemove && <span className="flex gap-2 empty:hidden">{status}</span>}
+    </span>
     {/* Outside the truncating span, not inside it. `truncate` clips its
         overflow, so a long enough name would hide the one marker telling you
         which row is yours. */}
     {seat.isYou && <span className="shrink-0 text-xs font-normal text-[var(--muted-foreground)]">(you)</span>}
-    {marker === "turn" && <span className="shrink-0 text-xs font-semibold text-[var(--primary)]">{seat.isYou ? "your turn" : "their turn"}</span>}
-    {marker === "voted" && <Check className="size-4 text-[var(--success)]" />}
-    {marker === "out" && <span className="text-xs font-semibold text-[var(--danger)]">voted out</span>}
-    {seat.hasLeft && marker !== "out" && <span className="text-xs text-[var(--muted-foreground)]">left</span>}
+    {!canRemove && status}
+    {marker === "voted" && <Check className="size-4 shrink-0 text-[var(--success)]" />}
+    {canRemove && removeFrom && <KickPlayerButton roomId={removeFrom} userId={seat.userId} displayName={seat.displayName} midRound />}
   </div>;
 }
