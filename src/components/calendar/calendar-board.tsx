@@ -153,7 +153,7 @@ export function CalendarBoard({ range, base, google, timeZone, weekStartsOn, syn
   return <CalendarNavigateProvider value={navigate}>
     {showSync && <GoogleSyncTrigger />}
     <div className="flex flex-col gap-4 lg:-mb-8 lg:h-[calc(100dvh-5.5rem)] lg:min-h-[34rem] xl:grid xl:grid-cols-[13.5rem_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)] xl:gap-5">
-      <div className="flex min-h-0 min-w-0 flex-col gap-3 lg:gap-2 xl:col-start-2 xl:row-start-1">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 lg:gap-2 xl:col-start-2 xl:row-start-1">
         {/* Phones keep their range controls next to the dates. */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-2.5">
           <div className="order-2 hidden min-w-0 items-center gap-1 lg:flex">

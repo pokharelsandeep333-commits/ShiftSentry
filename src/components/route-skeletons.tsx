@@ -65,7 +65,7 @@ function CurrentDashboardSkeleton() {
  */
 export function CalendarSkeleton() {
   return <div className="flex flex-col gap-4 lg:-mb-8 lg:h-[calc(100dvh-5.5rem)] lg:min-h-[34rem] xl:grid xl:grid-cols-[13.5rem_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)] xl:gap-5">
-    <div className="flex min-h-0 min-w-0 flex-col gap-3 lg:gap-2 xl:col-start-2 xl:row-start-1">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 lg:gap-2 xl:col-start-2 xl:row-start-1">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2.5">
         <Skeleton className="hidden h-9 w-20 rounded-full lg:block" />
         <Skeleton className="hidden size-9 rounded-full lg:block" />
