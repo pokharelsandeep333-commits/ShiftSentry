@@ -1,6 +1,10 @@
 import { parseMoneyToCents, parsePercentToBasisPoints } from "@/lib/earnings";
 import type { FieldErrors } from "@/lib/form-state";
+import { PAY_FIELDS } from "@/lib/form-values";
 import { deductionSchema, jobSchema, payScheduleFormSchema, profileSettingsSchema } from "@/lib/validation";
+import { readWeeklyLimit } from "@/lib/weekly-limit";
+
+export { readWeeklyLimit };
 
 /**
  * Reading the job and settings forms into validated values, with every problem
@@ -39,15 +43,6 @@ function failed<T>(message: string, fieldErrors: FieldErrors, fallback: string):
   return { ok: false, message: message || (Object.keys(fieldErrors).length ? "" : fallback), fieldErrors };
 }
 
-/** Hours typed into a weekly limit field, as minutes. Blank is no limit. */
-export function readWeeklyLimit(value: FormDataEntryValue | null): { minutes: number | null } | { error: string } {
-  const raw = String(value ?? "").trim();
-  if (!raw) return { minutes: null };
-  const hours = Number(raw);
-  if (!Number.isFinite(hours) || hours <= 0 || hours > 168) return { error: "Enter a weekly limit between 1 and 168 hours, or leave it blank for no cap." };
-  return { minutes: Math.round(hours * 60) };
-}
-
 const JOB_FIELDS = { name: "name", color: "color", weeklyLimitMinutes: "weeklyLimitHours", hourlyRateCents: "hourlyRate", taxRateBasisPoints: "taxRate" };
 const PAY_SCHEDULE_FIELDS = { frequency: "payFrequency", anchorDate: "payAnchorDate", monthDay: "payMonthDay", paydayOffsetDays: "paydayOffsetDays" };
 
@@ -61,25 +56,86 @@ type JobInput = {
   schedule: ReturnType<typeof payScheduleFormSchema.parse>;
 };
 
-/** The add-job and edit-job form. A form without the pay schedule fields (an older page) means no schedule. */
+const HOURLY_RATE_MESSAGE = "Enter a valid hourly rate, such as 18.50.";
+const TAX_RATE_MESSAGE = "Enter a valid tax rate between 0% and 100%.";
+
+function readPaySchedule(formData: FormData) {
+  return payScheduleFormSchema.safeParse({ frequency: formData.get("payFrequency") ?? "none", anchorDate: formData.get("payAnchorDate"), monthDay: formData.get("payMonthDay"), paydayOffsetDays: formData.get("paydayOffsetDays") });
+}
+
+/** The add-job form, read whole. A form without the pay schedule fields (an older page) means no schedule. */
 export function readJobForm(formData: FormData): FormRead<JobInput> {
   const fieldErrors: FieldErrors = {};
   const limit = readWeeklyLimit(formData.get("weeklyLimitHours"));
   if ("error" in limit) fieldErrors.weeklyLimitHours = limit.error;
   const hourlyRateCents = parseMoneyToCents(String(formData.get("hourlyRate") ?? ""));
-  if (hourlyRateCents === null) fieldErrors.hourlyRate = "Enter a valid hourly rate, such as 18.50.";
+  if (hourlyRateCents === null) fieldErrors.hourlyRate = HOURLY_RATE_MESSAGE;
   const taxRateBasisPoints = parsePercentToBasisPoints(String(formData.get("taxRate") ?? ""));
-  if (taxRateBasisPoints === null) fieldErrors.taxRate = "Enter a valid tax rate between 0% and 100%.";
+  if (taxRateBasisPoints === null) fieldErrors.taxRate = TAX_RATE_MESSAGE;
 
   // A field that failed above already has its message; the stand-in values
   // only let the schema check the others.
   const job = jobSchema.safeParse({ name: formData.get("name"), color: formData.get("color"), weeklyLimitMinutes: "error" in limit ? null : limit.minutes, hourlyRateCents: hourlyRateCents ?? 0, taxRateBasisPoints: taxRateBasisPoints ?? 0 });
   let message = job.success ? "" : fileIssues(job.error.issues, JOB_FIELDS, fieldErrors);
-  const schedule = payScheduleFormSchema.safeParse({ frequency: formData.get("payFrequency") ?? "none", anchorDate: formData.get("payAnchorDate"), monthDay: formData.get("payMonthDay"), paydayOffsetDays: formData.get("paydayOffsetDays") });
+  const schedule = readPaySchedule(formData);
   if (!schedule.success) message ||= fileIssues(schedule.error.issues, PAY_SCHEDULE_FIELDS, fieldErrors);
 
   if (!job.success || !schedule.success || Object.keys(fieldErrors).length) return failed(message, fieldErrors, "Invalid job.");
   return { ok: true, data: { ...job.data, weeklyLimitMinutes: job.data.weeklyLimitMinutes ?? null, schedule: schedule.data } };
+}
+
+/**
+ * What an auto-saving form sent: only the fields that changed. Each one stands
+ * alone, so an unfinished field never holds back the others. `data` holds the
+ * ones that can be written, `saved` their input names, and the rest have a
+ * message in `fieldErrors`. A field that was not sent is in neither.
+ */
+export type FormChanges<T> = { data: Partial<T>; saved: string[]; fieldErrors: FieldErrors };
+
+type Read<Value> = { value: Value } | { error: string };
+
+function readLimitField(value: FormDataEntryValue | null): Read<number | null> {
+  const limit = readWeeklyLimit(value);
+  return "error" in limit ? limit : { value: limit.minutes };
+}
+
+function parsed<Value>(result: { success: true; data: Value } | { success: false; error: { issues: readonly Issue[] } }, fallback: string): Read<Value> {
+  return result.success ? { value: result.data } : { error: result.error.issues[0]?.message ?? fallback };
+}
+
+function readChanges<T extends object>(formData: FormData, readers: { [Key in keyof T]?: { input: string; read: (value: FormDataEntryValue | null) => Read<T[Key]> } }): FormChanges<T> {
+  const changes: FormChanges<T> = { data: {}, saved: [], fieldErrors: {} };
+  for (const key of Object.keys(readers) as (keyof T)[]) {
+    const reader = readers[key];
+    if (!reader || !formData.has(reader.input)) continue;
+    const result = reader.read(formData.get(reader.input));
+    if ("error" in result) changes.fieldErrors[reader.input] = result.error;
+    else { changes.data[key] = result.value; changes.saved.push(reader.input); }
+  }
+  return changes;
+}
+
+/** The changed fields of a job's page. The pay schedule's inputs are one field: all of them or none. */
+export function readJobChanges(formData: FormData): FormChanges<JobInput> {
+  const fields = jobSchema.shape;
+  const changes = readChanges<JobInput>(formData, {
+    name: { input: "name", read: (value) => parsed(fields.name.safeParse(value), "Check the job name.") },
+    color: { input: "color", read: (value) => parsed(fields.color.safeParse(value), "Check the colour.") },
+    weeklyLimitMinutes: { input: "weeklyLimitHours", read: readLimitField },
+    hourlyRateCents: { input: "hourlyRate", read: (value) => {
+      const cents = parseMoneyToCents(String(value ?? ""));
+      return cents === null ? { error: HOURLY_RATE_MESSAGE } : parsed(fields.hourlyRateCents.safeParse(cents), HOURLY_RATE_MESSAGE);
+    } },
+    taxRateBasisPoints: { input: "taxRate", read: (value) => {
+      const rate = parsePercentToBasisPoints(String(value ?? ""));
+      return rate === null ? { error: TAX_RATE_MESSAGE } : { value: rate };
+    } },
+  });
+  if (!formData.has("payFrequency")) return changes;
+  const schedule = readPaySchedule(formData);
+  if (schedule.success) { changes.data.schedule = schedule.data; changes.saved.push(...PAY_FIELDS); }
+  else fileIssues(schedule.error.issues, PAY_SCHEDULE_FIELDS, changes.fieldErrors);
+  return changes;
 }
 
 /** The add-deduction form on a job's page. */
@@ -95,13 +151,13 @@ export function readDeductionForm(formData: FormData): FormRead<ReturnType<typeo
 
 type SettingsInput = ReturnType<typeof profileSettingsSchema.parse>;
 
-/** Profile and week in Settings. */
-export function readSettingsForm(formData: FormData): FormRead<SettingsInput> {
-  const fieldErrors: FieldErrors = {};
-  const limitHours = String(formData.get("globalWeeklyLimitHours") ?? "");
-  const limitMinutes = limitHours ? Math.round(Number(limitHours) * 60) : null;
-  const parsed = profileSettingsSchema.safeParse({ displayName: formData.get("displayName"), timeZone: formData.get("timeZone"), weekStartsOn: formData.get("weekStartsOn"), globalWeeklyLimitMinutes: limitMinutes });
-  if (parsed.success) return { ok: true, data: parsed.data };
-  const message = fileIssues(parsed.error.issues, { displayName: "displayName", timeZone: "timeZone", weekStartsOn: "weekStartsOn", globalWeeklyLimitMinutes: "globalWeeklyLimitHours" }, fieldErrors);
-  return failed(message, fieldErrors, "Invalid settings.");
+/** The changed fields of Profile and week in Settings. */
+export function readSettingsChanges(formData: FormData): FormChanges<SettingsInput> {
+  const fields = profileSettingsSchema.shape;
+  return readChanges<SettingsInput>(formData, {
+    displayName: { input: "displayName", read: (value) => parsed(fields.displayName.safeParse(value), "Check the name.") },
+    timeZone: { input: "timeZone", read: (value) => parsed(fields.timeZone.safeParse(value), "Choose a time zone from the list.") },
+    weekStartsOn: { input: "weekStartsOn", read: (value) => parsed(fields.weekStartsOn.safeParse(value), "Choose the day your week starts.") },
+    globalWeeklyLimitMinutes: { input: "globalWeeklyLimitHours", read: readLimitField },
+  });
 }

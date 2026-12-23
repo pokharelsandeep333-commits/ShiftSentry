@@ -4,6 +4,7 @@ import { displayFor } from "@/lib/display-preferences";
 import Link from "next/link";
 import { BriefcaseBusiness, ChevronRight, Plus } from "lucide-react";
 import { PageIntro } from "@/components/page-header";
+import { ActionForm } from "@/components/ui/action-form";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
@@ -135,8 +136,8 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
           <JobAvatar name={job.name} color={job.color} muted />
           <div className="min-w-0 flex-1"><p className="truncate font-medium">{job.name}</p><p className="mt-0.5 text-xs text-[var(--muted-foreground)]">{formatCents(job.hourly_rate_cents)}/hr · archived {display.stamp(job.archived_at!, profile.time_zone, "MMM d, yyyy")}{shiftCount(job) ? ` · ${shiftCount(job)} shift${shiftCount(job) === 1 ? "" : "s"} logged` : ""}</p></div>
           <div className="flex items-center gap-2">
-            {!shiftCount(job) && <form action={deleteJob}><input type="hidden" name="id" value={job.id} /><ConfirmSubmit label="Delete" confirmLabel="Delete job?" size="sm" /></form>}
-            <form action={unarchiveJob}><input type="hidden" name="id" value={job.id} /><Button variant="outline" size="sm">Restore</Button></form>
+            {!shiftCount(job) && <ActionForm action={deleteJob}><input type="hidden" name="id" value={job.id} /><ConfirmSubmit label="Delete" confirmLabel="Delete job?" size="sm" /></ActionForm>}
+            <ActionForm action={unarchiveJob}><input type="hidden" name="id" value={job.id} /><Button variant="outline" size="sm">Restore</Button></ActionForm>
           </div>
         </li>)}</ul>
       </Card>

@@ -15,6 +15,7 @@ import { applyEntries, instantOf, minutesBetween, scheduleProblem, skippedTimes,
 import { useActionForm } from "@/components/ui/use-action-form";
 import { calculateEarnings, repeatPayEstimate, formatCents, type DeductionSnapshot, type PaySnapshot } from "@/lib/earnings";
 import { RETURN_PARAM } from "@/lib/return-path";
+import { keepForm, type SaveFailure } from "@/lib/save-failure";
 import { combineShiftDateAndTime, parseShiftDateTimeInput } from "@/lib/shift-date-time";
 import { addLocalDays, minuteOf, scheduleOf, selectionOf, weekStartDate, type Selection } from "@/lib/day-track";
 
@@ -45,6 +46,8 @@ type ShiftFormProps = {
     startsAtExact?: string;
     endsAtExact?: string;
     notes: string | null;
+    /** When editing, the shift's `updated_at` as opened, so Save notices that it changed since. */
+    version?: string;
     /** What this shift was actually worked at. Absent when duplicating into a new shift. */
     paySnapshot?: PaySnapshot;
   };
@@ -65,6 +68,9 @@ type ShiftFormProps = {
 export type LastTimes = { start: string; end: string };
 
 const emptyShiftActionState: ShiftActionState = { message: "", field: null };
+const lostShift = ({ message }: SaveFailure): ShiftActionState => ({ message, field: null });
+const saveNewShift = keepForm(createShift, lostShift);
+const saveEditedShift = keepForm(updateShift, (failure, form) => ({ ...lostShift(failure), version: String(form.get("version") ?? "") || undefined }));
 
 function partsFromValue(value: string | undefined, exact?: string): ShiftDateTimeParts {
   const parsed = value ? parseShiftDateTimeInput(value) : null;
@@ -107,10 +113,13 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
   const [repeatWeeks, setRepeatWeeks] = useState(1);
   const [submissionProblem, setSubmissionProblem] = useState<ScheduleProblem | null>(null);
   const [dismissedState, setDismissedState] = useState<ShiftActionState | null>(null);
-  const action = mode === "create" ? createShift : updateShift;
+  const action = mode === "create" ? saveNewShift : saveEditedShift;
   const [state, formAction, pending] = useActionState(action, emptyShiftActionState);
   const submit = useActionForm(formAction);
   const dismissServerMessage = dismissedState === state;
+  // Once a Save has said what the shift became, the next one is about that.
+  const [seenVersion, setSeenVersion] = useState(initialShift?.version);
+  if (state.version && state.version !== seenVersion) setSeenVersion(state.version);
 
   // Measured through the viewer's zone, so an overnight shift across a clock
   // change previews the same span the server stores.
@@ -217,6 +226,7 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
 
   return <form action={formAction} onSubmit={handleSubmit} onInput={markEdited} className="shift-form shift-composer" data-mode={mode}>
     {mode === "edit" && <input type="hidden" name="id" value={initialShift?.id ?? ""} />}
+    {seenVersion && <input type="hidden" name="version" value={seenVersion} />}
     {timerStartedAt && <input type="hidden" name="timerStartedAt" value={timerStartedAt} />}
     <input type="hidden" name={RETURN_PARAM} value={returnTo} />
     <input type="hidden" name="startsAt" value={typed.entries.start ? "" : combineShiftDateAndTime(typed.schedule.startsAt.date, typed.schedule.startsAt.time)} />

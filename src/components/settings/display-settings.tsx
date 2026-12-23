@@ -5,12 +5,13 @@ import dynamic from "next/dynamic";
 import { Check, Monitor, RotateCcw, Smartphone, Undo2 } from "lucide-react";
 import { updateDisplay } from "@/app/actions/work";
 import { Button } from "@/components/ui/button";
-import { AutoSaveStatus, useAutoSave } from "@/components/ui/use-auto-save";
+import { AutoSaveProblem, AutoSaveStatus, useAutoSave } from "@/components/ui/use-auto-save";
 import { CARDS, DEFAULT_FORMATS, displayFor, type CardId, type DashboardDesign, type Formats } from "@/lib/display-preferences";
 import { DashboardLayoutEditor } from "@/components/settings/dashboard-layout-editor";
 import { designFor, layoutWidths, type DashboardOptions } from "@/lib/dashboard-options";
 import { dashboardPreviewData, type PreviewJob } from "@/lib/dashboard-preview";
 import { useSettingsPaneActive } from "./settings-dialog";
+import { splitValues, type FormValues } from "@/lib/auto-saver";
 import { cn } from "@/lib/utils";
 
 const DashboardView = dynamic(() => import("@/components/dashboard/dashboard-view").then((module) => module.DashboardView), {
@@ -18,10 +19,17 @@ const DashboardView = dynamic(() => import("@/components/dashboard/dashboard-vie
   loading: () => <div aria-busy="true" className="min-h-44 rounded-xl border bg-[var(--surface-subtle)]" />,
 });
 
-function usePreference<T>(initial: T, serialize: (value: T) => FormData) {
+/** `withLatest` puts the named fields' values from `/settings/values` into the preference. */
+function usePreference<T>(initial: T, serialize: (value: T) => FormData, withLatest: (value: T, names: string[], values: FormValues) => T) {
   const [value, setValue] = useState(initial);
   const latest = useRef(initial);
-  const save = useAutoSave(updateDisplay, () => serialize(latest.current));
+  const save = useAutoSave(updateDisplay, () => serialize(latest.current), {
+    latest: "/settings/values",
+    onLatest: (names, values) => {
+      latest.current = withLatest(latest.current, names, values);
+      setValue(latest.current);
+    },
+  });
   function change(next: T) {
     latest.current = next;
     setValue(next);
@@ -34,7 +42,7 @@ function Footer({ save, reset, changed }: { save: ReturnType<typeof useAutoSave>
   return <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
     <Button type="button" variant="ghost" disabled={!changed} onClick={reset}><RotateCcw aria-hidden="true" className="size-4" /> Restore defaults</Button>
     <AutoSaveStatus {...save} />
-    {save.state.message && !save.pending && <p role="alert" className="w-full text-sm text-[var(--danger)]">{save.state.message} <button type="button" className="font-semibold underline" onClick={() => save.schedule(0)}>Retry</button></p>}
+    {!save.pending && <div className="w-full"><AutoSaveProblem {...save} /></div>}
   </div>;
 }
 
@@ -49,7 +57,7 @@ export function DateTimeSettings({ initial }: { initial: Formats }) {
     const form = new FormData();
     for (const [key, choice] of Object.entries(formats)) form.set(key, choice);
     return form;
-  });
+  }, (formats, names, values) => ({ ...formats, ...Object.fromEntries(names.map((name) => [name, values[name]])) }));
   const display = displayFor(value);
   return <>
     <div className="space-y-5">
@@ -117,7 +125,10 @@ export function DashboardSettings({ initial, optionsAvailable, jobs }: { initial
     for (const card of cards) form.append("dashboard_cards", card);
     if (optionsAvailable) form.set("dashboard_options", JSON.stringify(options));
     return form;
-  });
+  }, (before, names, values) => ({
+    cards: names.includes("dashboard_cards") ? splitValues(values.dashboard_cards) as CardId[] : before.cards,
+    options: names.includes("dashboard_options") ? JSON.parse(values.dashboard_options) as DashboardOptions : before.options,
+  }));
   const wide = useSyncExternalStore(subscribeToSettingsWidth, () => window.matchMedia(WIDE_SETTINGS).matches, () => false);
   const [chosenView, setView] = useState<"phone" | "desktop" | null>(null);
   const view = chosenView ?? (wide ? "desktop" : "phone");
@@ -195,7 +206,7 @@ export function DashboardSettings({ initial, optionsAvailable, jobs }: { initial
         <p className="text-xs text-[var(--muted-strong)]">Sample shifts and pay</p>
         <AutoSaveStatus {...save} />
       </div>
-      {save.state.message && !save.pending && !save.queued && <p role="alert" className="mt-2 text-sm text-[var(--danger)]">{save.state.message} <button type="button" className="font-semibold underline" onClick={() => save.schedule(0)}>Retry</button></p>}
+      {!save.pending && !save.queued && <div className="mt-2"><AutoSaveProblem {...save} /></div>}
     </div>
     {active && <DashboardView data={preview} clock={{ timer: null, initialJobId: "job-campus" }} preview={{
       cards: value.cards, options: value.options,

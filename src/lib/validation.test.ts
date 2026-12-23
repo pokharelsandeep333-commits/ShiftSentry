@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { jobGoogleSettingsSchema, payScheduleFormSchema, resourceIdSchema, shiftSchema, timerStartedAtSchema } from "./validation";
-import { fileIssues, readDeductionForm, readJobForm, readSettingsForm } from "./form-input";
+import { breakPeriodSchema, deductionSchema, jobGoogleSettingsSchema, jobSchema, profileSettingsSchema, payScheduleFormSchema, resourceIdSchema, shiftSchema, timerStartedAtSchema } from "./validation";
+import { fileIssues, readDeductionForm, readJobChanges, readJobForm, readSettingsChanges } from "./form-input";
+import { readWeeklyLimit } from "./weekly-limit";
 
 test("rejects malformed and injection-shaped resource identifiers", () => {
   assert.equal(resourceIdSchema.safeParse("not-a-uuid").success, false);
@@ -160,14 +161,43 @@ test("deduction form: rate and name messages go under rate and name; a bad job i
   assert.deepEqual(good.ok && good.data, { jobId, name: "Retirement", rateBasisPoints: 300 });
 });
 
-test("settings form: the weekly limit message goes under the hours input", () => {
-  const read = readSettingsForm(form({ displayName: "Sam", timeZone: "America/Chicago", weekStartsOn: "1", globalWeeklyLimitHours: "200" }));
-  assert.equal(read.ok, false);
-  if (!read.ok) assert.deepEqual([read.message, Object.keys(read.fieldErrors)], ["", ["globalWeeklyLimitHours"]]);
-  const zone = readSettingsForm(form({ displayName: "", timeZone: "Mars/Olympus", weekStartsOn: "1", globalWeeklyLimitHours: "" }));
-  assert.equal(!zone.ok && zone.fieldErrors.timeZone, "Choose a valid IANA time zone.");
-  const good = readSettingsForm(form({ displayName: "Sam", timeZone: "America/Chicago", weekStartsOn: "0", globalWeeklyLimitHours: "20" }));
-  assert.deepEqual(good.ok && [good.data.timeZone, good.data.weekStartsOn, good.data.globalWeeklyLimitMinutes], ["America/Chicago", 0, 1200]);
+test("a changed field is saved or refused by itself, and one that was not sent is in neither list", () => {
+  const settings = readSettingsChanges(form({ timeZone: "Mars/Olympus", globalWeeklyLimitHours: "20" }));
+  assert.deepEqual(settings, { data: { globalWeeklyLimitMinutes: 1200 }, saved: ["globalWeeklyLimitHours"], fieldErrors: { timeZone: "Choose a time zone from the list." } });
+  assert.deepEqual(readSettingsChanges(form({ displayName: "", weekStartsOn: "0" })).data, { displayName: "", weekStartsOn: 0 });
+  assert.deepEqual(readSettingsChanges(form({ globalWeeklyLimitHours: "" })).data, { globalWeeklyLimitMinutes: null }, "an emptied limit is no limit");
+
+  const job = readJobChanges(form({ hourlyRate: "18", payFrequency: "2w", payAnchorDate: "", paydayOffsetDays: "7" }));
+  assert.deepEqual([job.data, job.saved, Object.keys(job.fieldErrors)], [{ hourlyRateCents: 1800 }, ["hourlyRate"], ["payAnchorDate"]], "an unfinished pay schedule holds back only itself");
+  assert.deepEqual(readJobChanges(form({ weeklyLimitHours: "10" })).data, { weeklyLimitMinutes: 600 }, "the rate, colour and schedule are left alone");
+  const schedule = readJobChanges(form({ payFrequency: "none" }));
+  assert.deepEqual([schedule.data.schedule?.pay_schedule, schedule.saved], ["none", ["payFrequency", "payAnchorDate", "payMonthDay", "paydayOffsetDays"]]);
+  assert.deepEqual(readJobChanges(form({})), { data: {}, saved: [], fieldErrors: {} });
+});
+
+test("a weekly limit is digits, and anything else is an error, never no limit", () => {
+  const minutes = (value: string) => { const read = readWeeklyLimit(value); return "error" in read ? "error" : read.minutes; };
+  for (const bad of ["20-", "2e", "1e1", "0x10", "-5", "0", "169", "20 h", "20,5", ".", "abc"]) assert.equal(minutes(bad), "error", bad);
+  for (const [good, expected] of [["20", 1200], ["37.5", 2250], ["20.", 1200], [" 168 ", 10_080], [".5", 30], ["", null], ["  ", null]] as const) assert.equal(minutes(good), expected, good);
+  assert.deepEqual(readSettingsChanges(form({ globalWeeklyLimitHours: "20-" })).saved, []);
+  assert.deepEqual(Object.keys(readJobChanges(form({ payFrequency: "1w", payAnchorDate: "2026-12-01", paydayOffsetDays: "7-" })).fieldErrors), ["paydayOffsetDays"]);
+});
+
+test("every refusal is a sentence for a person, in the units the form uses", () => {
+  const uuid = "5b7e0d52-6a4e-4b8e-9d1a-2f3c4d5e6f70";
+  const long = "x".repeat(200);
+  const refusals = [
+    profileSettingsSchema.safeParse({ displayName: long, timeZone: "", weekStartsOn: 9, globalWeeklyLimitMinutes: 12_000 }),
+    profileSettingsSchema.safeParse({ displayName: long, timeZone: undefined, weekStartsOn: "x", globalWeeklyLimitMinutes: "x" }),
+    jobSchema.safeParse({ name: long, color: "red", weeklyLimitMinutes: 12_000, hourlyRateCents: 2_000_000, taxRateBasisPoints: 0 }),
+    deductionSchema.safeParse({ jobId: uuid, name: long, rateBasisPoints: 0 }),
+    breakPeriodSchema.safeParse({ startDate: "2026-12-01", endDate: "2026-12-02", weeklyLimitMinutes: 12_000, label: long }),
+    shiftSchema.safeParse({ jobId: null, startsAt: new Date(0), endsAt: new Date(1), notes: long.repeat(3) }),
+  ];
+  for (const refusal of refusals) {
+    assert.equal(refusal.success, false);
+    for (const { message } of refusal.error?.issues ?? []) assert.doesNotMatch(message, /expected|invalid|Too (big|small)|10080|1000000/i, message);
+  }
 });
 
 test("fileIssues: first message per field wins, an earlier message is kept, unmapped issues become the top message", () => {

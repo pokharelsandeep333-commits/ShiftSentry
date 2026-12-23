@@ -20,7 +20,7 @@ import { weeklyOccurrences, type PickedTime } from "@/lib/limit-check";
 import { RETURN_PARAM, returnTarget, savedHref, withReturn } from "@/lib/return-path";
 import { clampWeeks, readShiftFilters, shiftLogHref } from "@/lib/shift-log";
 import { emptyTimerState, type FieldErrors, type FormActionState, type SavedFormState, type TimerActionState } from "@/lib/form-state";
-import { readDeductionForm, readJobForm, readSettingsForm, readWeeklyLimit } from "@/lib/form-input";
+import { readDeductionForm, readJobChanges, readJobForm, readSettingsChanges, readWeeklyLimit } from "@/lib/form-input";
 import { ADOPT_EARLY_MINUTES, adoptableShift, timerEditorHref, timerShift } from "@/lib/shift-timer";
 import { readCapShifts } from "@/lib/cap-shifts";
 import { COPY_WEEK_MAX_SHIFTS, copySkipFromDatabase, planWeekCopy, type CopyPlanItem, type CopySkipReason, type CopySource, type CopyWeekItem, type CopyWeekOutcome, type CopyWeekPreview } from "@/lib/copy-week";
@@ -38,7 +38,8 @@ function weeklyLimitMinutes(value: FormDataEntryValue | null) { const limit = re
 function rejected(read: { message: string; fieldErrors: FieldErrors }): FormActionState { return { message: read.message, fieldErrors: read.fieldErrors }; }
 function resourceId(formData: FormData, name = "id") { const parsed = resourceIdSchema.safeParse(formData.get(name)); return parsed.success ? parsed.data : fail("Invalid resource identifier."); }
 
-export type ShiftActionState = { message: string; field: "startsAt" | "endsAt" | null };
+/** `version` is set when the shift had changed since the form was opened: the one the message describes, which a second Save replaces. */
+export type ShiftActionState = { message: string; field: "startsAt" | "endsAt" | null; version?: string };
 
 function breakPeriodSaved(): BreakPeriodActionState {
   revalidatePath("/");
@@ -242,12 +243,25 @@ export async function createShift(_previousState: ShiftActionState, formData: Fo
   redirect(savedHref(formData.get(RETURN_PARAM), { created: String(created), skipped: String(weeks - created) }));
 }
 
+type StoredShift = { job_id: string; starts_at: string; ends_at: string; notes: string | null; jobs: { name: string } | null };
+
+function sameShift(stored: StoredShift, input: ShiftInput) {
+  return stored.job_id === input.jobId && Date.parse(stored.starts_at) === input.startsAt.getTime() && Date.parse(stored.ends_at) === input.endsAt.getTime() && (stored.notes ?? "") === (input.notes ?? "");
+}
+
+function changedShiftMessage(stored: StoredShift, input: ShiftInput, profile: Awaited<ReturnType<typeof requireUser>>) {
+  const { stamp } = displayFor(profile);
+  const times = `${stamp(stored.starts_at, profile.time_zone, "EEE, MMM d, h:mm a")} to ${stamp(stored.ends_at, profile.time_zone, "h:mm a")}`;
+  const note = (stored.notes ?? "") === (input.notes ?? "") ? "" : stored.notes ? ", with a different note" : ", without a note";
+  return `This shift was changed in another tab or on another device since you opened it. It is now ${stored.jobs?.name ?? "another job"}, ${times}${note}. Save again to replace that with what you have here.`;
+}
+
 export async function updateShift(_previousState: ShiftActionState, formData: FormData): Promise<ShiftActionState> {
   const profile = await requireUser();
   const id = resourceIdSchema.safeParse(formData.get("id"));
   if (!id.success) return shiftError("This shift could not be found.");
   const supabase = await createServerSupabaseClient();
-  const { data: existing, error: existingError } = await supabase.from("shifts").select("id,job_id,hourly_rate_cents,tax_rate_basis_points,deductions_snapshot,google_event_id").eq("id", id.data).eq("user_id", profile.id).maybeSingle();
+  const { data: existing, error: existingError } = await supabase.from("shifts").select("id,job_id,starts_at,ends_at,notes,hourly_rate_cents,tax_rate_basis_points,deductions_snapshot,google_event_id,updated_at,jobs(name)").eq("id", id.data).eq("user_id", profile.id).maybeSingle();
   if (existingError || !existing) return shiftError("This shift could not be found.");
   // A synced shift follows its Google event; only its notes are edited here.
   if (existing.google_event_id) return shiftError("This shift follows Google Calendar. Choose “Stop following Google” to edit it here.");
@@ -257,6 +271,13 @@ export async function updateShift(_previousState: ShiftActionState, formData: Fo
   const { data: job, error: jobError } = await supabase.from("jobs").select("id,archived_at,hourly_rate_cents,tax_rate_basis_points,job_deductions(name,rate_basis_points)").eq("id", input.data.jobId).eq("user_id", profile.id).maybeSingle();
   if (jobError || !job || (job.archived_at && job.id !== existing.job_id)) return shiftError("Choose one of your active jobs.");
 
+  // Another tab or device saved this shift after the form was opened. Saving now
+  // would quietly undo that, so say what it became and let a second Save decide.
+  // An answer that got lost looks the same, except that nothing differs.
+  const opened = formData.get("version");
+  const changedSince = typeof opened === "string" && opened !== "" && opened !== existing.updated_at && !sameShift(existing, input.data);
+  if (changedSince) return { ...shiftError(changedShiftMessage(existing, input.data, profile)), version: existing.updated_at };
+
   // Editing a shift must not reprice it. The stored snapshot is what the work
   // was worth when it was worked, so it carries over untouched unless the shift
   // moves to a different job -- where the old job's rate no longer describes it.
@@ -264,8 +285,10 @@ export async function updateShift(_previousState: ShiftActionState, formData: Fo
   const snapshot: PaySnapshot = input.data.jobId === existing.job_id
     ? { hourlyRateCents: existing.hourly_rate_cents, taxRateBasisPoints: existing.tax_rate_basis_points, deductions: Array.isArray(existing.deductions_snapshot) ? existing.deductions_snapshot as DeductionSnapshot[] : [] }
     : paySnapshotFromJob(job);
-  const { error } = await supabase.from("shifts").update(shiftPayload(input.data, snapshot)).eq("id", existing.id).eq("user_id", profile.id);
+  const { data: written, error } = await supabase.from("shifts").update(shiftPayload(input.data, snapshot)).eq("id", existing.id).eq("user_id", profile.id).eq("updated_at", existing.updated_at).select("id").maybeSingle();
   if (error) return shiftDatabaseError(error.message);
+  // Changed between the read above and this write. The next Save says how.
+  if (!written) return shiftError("This shift was just changed somewhere else. Save again to check it.");
   // Opened from a running timer that adopted this shift (timerEditorHref):
   // saving the corrected times is the clock-out, so the timer stops. Matched
   // on the exact start and this shift, so a stale link stops nothing else.
@@ -456,32 +479,53 @@ export async function createJob(_previousState: FormActionState, formData: FormD
   revalidatePath("/"); revalidatePath("/jobs"); redirect(`/jobs/${createdId}?saved=job-created`);
 }
 
-/** Saves a job's details. Answers with state, not a redirect: the job page saves on every change (JobDetailsForm). */
+/** What an auto-saving form is told: the fields that were written, and a message at each one that was not. */
+function savedFields(saved: string[], fieldErrors: FieldErrors): SavedFormState {
+  return { message: "", savedAt: saved.length ? Date.now() : null, saved, ...(Object.keys(fieldErrors).length ? { fieldErrors } : {}) };
+}
+
+/**
+ * Saves the changed fields of a job's details and leaves every other column
+ * alone, so a page opened a while ago can't write its old values back. Answers
+ * with state, not a redirect: the job page saves on every change (JobDetailsForm).
+ */
 export async function updateJobDetails(_previousState: SavedFormState, formData: FormData): Promise<SavedFormState> {
   const profile = await requireUser();
   const jobId = resourceIdSchema.safeParse(formData.get("id"));
-  if (!jobId.success) return { message: "Invalid resource identifier.", savedAt: null };
+  if (!jobId.success) return { message: "This job could not be found.", savedAt: null };
   const id = jobId.data;
-  const input = readJobForm(formData);
-  if (!input.ok) return { ...rejected(input), savedAt: null };
-  const job = input.data;
-  let rateTooHigh = false;
+  const { data: job, saved, fieldErrors } = readJobChanges(formData);
   const problem = await attempt(async () => {
     const supabase = await createServerSupabaseClient();
-    const { data: deductions, error: deductionError } = await supabase.from("job_deductions").select("name,rate_basis_points,jobs!inner(user_id)").eq("job_id", id).eq("jobs.user_id", profile.id);
-    if (deductionError) fail("Unable to validate deductions. Please try again.");
-    rateTooHigh = combinedRateTooHigh(job.taxRateBasisPoints, (deductions ?? []).map((item) => ({ name: item.name, rateBasisPoints: item.rate_basis_points })));
-    if (rateTooHigh) return;
+    const taxRate = job.taxRateBasisPoints;
+    if (taxRate !== undefined) {
+      const { data: deductions, error } = await supabase.from("job_deductions").select("name,rate_basis_points,jobs!inner(user_id)").eq("job_id", id).eq("jobs.user_id", profile.id);
+      if (error) fail("Unable to validate deductions. Please try again.");
+      if (combinedRateTooHigh(taxRate, deductions.map((item) => ({ name: item.name, rateBasisPoints: item.rate_basis_points })))) {
+        // The tax rate is the field typed here; the deductions it meets are listed on the same page.
+        fieldErrors.taxRate = COMBINED_RATE_MESSAGE;
+        delete job.taxRateBasisPoints;
+        saved.splice(saved.indexOf("taxRate"), 1);
+      }
+    }
+    if (!saved.length) return;
     // Renaming is safe: shifts reference the job by id, and each one carries its
     // own pay snapshot, so nothing historical moves.
-    const { error } = await supabase.from("jobs").update({ name: job.name, color: job.color, weekly_limit_minutes: job.weeklyLimitMinutes, hourly_rate_cents: job.hourlyRateCents, tax_rate_basis_points: job.taxRateBasisPoints, ...job.schedule }).eq("id", id).eq("user_id", profile.id);
+    const changes = {
+      ...(job.name !== undefined && { name: job.name }),
+      ...(job.color !== undefined && { color: job.color }),
+      ...(job.weeklyLimitMinutes !== undefined && { weekly_limit_minutes: job.weeklyLimitMinutes }),
+      ...(job.hourlyRateCents !== undefined && { hourly_rate_cents: job.hourlyRateCents }),
+      ...(job.taxRateBasisPoints !== undefined && { tax_rate_basis_points: job.taxRateBasisPoints }),
+      ...job.schedule,
+    };
+    const { data: updated, error } = await supabase.from("jobs").update(changes).eq("id", id).eq("user_id", profile.id).select("id").maybeSingle();
     if (error) fail("Unable to update job details. Please try again.");
+    if (!updated) fail("This job could not be found. It may have been deleted.");
   });
-  if (problem) return { message: problem, savedAt: null };
-  // The tax rate is the field typed here; the deductions it meets are listed on the same page.
-  if (rateTooHigh) return { message: "", fieldErrors: { taxRate: COMBINED_RATE_MESSAGE }, savedAt: null };
-  revalidatePath("/"); revalidatePath("/jobs"); revalidatePath(`/jobs/${id}`);
-  return { message: "", savedAt: Date.now() };
+  if (problem) return { message: problem, savedAt: null, saved: [] };
+  if (saved.length) { revalidatePath("/"); revalidatePath("/jobs"); revalidatePath(`/jobs/${id}`); }
+  return savedFields(saved, fieldErrors);
 }
 
 export async function addJobDeduction(_previousState: FormActionState, formData: FormData): Promise<FormActionState> {
@@ -547,14 +591,14 @@ export async function deleteJob(formData: FormData) {
 
 export async function unarchiveJob(formData: FormData) { const profile = await requireUser(); const id = resourceId(formData); const supabase = await createServerSupabaseClient(); const { error } = await supabase.from("jobs").update({ archived_at: null }).eq("id", id).eq("user_id", profile.id); if (error) fail("Unable to restore the job. Please try again."); revalidatePath("/"); revalidatePath("/jobs"); revalidatePath(`/jobs/${id}`); redirect("/jobs?saved=job-restored"); }
 
-const displayUpdate = z.union([
-  z.strictObject({
-    date_format: z.enum(DATE_FORMATS),
-    time_format: z.enum(TIME_FORMATS),
-    hours_format: z.enum(HOURS_FORMATS),
-  }),
-  z.strictObject({ dashboard_cards: z.array(z.enum(CARDS)).min(1).max(CARDS.length).refine((cards) => new Set(cards).size === cards.length), dashboard_options: dashboardOptionsSchema.optional() }),
-]);
+/** The changed choices of the Date and time pane or the Dashboard pane. One that isn't sent is left as it is. */
+const displayUpdate = z.strictObject({
+  date_format: z.enum(DATE_FORMATS).optional(),
+  time_format: z.enum(TIME_FORMATS).optional(),
+  hours_format: z.enum(HOURS_FORMATS).optional(),
+  dashboard_cards: z.array(z.enum(CARDS)).min(1).max(CARDS.length).refine((cards) => new Set(cards).size === cards.length).optional(),
+  dashboard_options: dashboardOptionsSchema.optional(),
+}).refine((changes) => Object.values(changes).some((value) => value !== undefined));
 
 export async function updateDisplay(_previous: SavedFormState, form: FormData): Promise<SavedFormState> {
   const profile = await requireUser();
@@ -564,9 +608,11 @@ export async function updateDisplay(_previous: SavedFormState, form: FormData): 
     if (typeof rawOptions !== "string" || rawOptions.length > 3000) return { message: "Check your dashboard choices and try again.", savedAt: null };
     try { options = JSON.parse(rawOptions); } catch { return { message: "Check your dashboard choices and try again.", savedAt: null }; }
   }
-  const input = displayUpdate.safeParse(form.has("dashboard_cards")
-    ? { dashboard_cards: form.getAll("dashboard_cards"), dashboard_options: options }
-    : { date_format: form.get("date_format"), time_format: form.get("time_format"), hours_format: form.get("hours_format") });
+  const sent = (name: string) => (form.has(name) ? form.get(name) : undefined);
+  const input = displayUpdate.safeParse({
+    date_format: sent("date_format"), time_format: sent("time_format"), hours_format: sent("hours_format"),
+    dashboard_cards: form.has("dashboard_cards") ? form.getAll("dashboard_cards") : undefined, dashboard_options: options,
+  });
   if (!input.success) return { message: "Check your display choices and try again.", savedAt: null };
   const problem = await attempt(async () => {
     const supabase = await createServerSupabaseClient();
@@ -580,21 +626,26 @@ export async function updateDisplay(_previous: SavedFormState, form: FormData): 
   return { message: "", savedAt: Date.now() };
 }
 
-/** Save the Profile and week pane in place on every change. */
+/** Saves the changed fields of the Profile and week pane, in place, on every change. */
 export async function updateSettings(_previousState: SavedFormState, formData: FormData): Promise<SavedFormState> {
   const profile = await requireUser();
-  const input = readSettingsForm(formData);
-  if (!input.ok) return { ...rejected(input), savedAt: null };
-  const settings = input.data;
-  const problem = await attempt(async () => {
-    const supabase = await createServerSupabaseClient();
-    const { error } = await supabase.from("profiles").update({ display_name: settings.displayName || null, time_zone: settings.timeZone, week_starts_on: settings.weekStartsOn, global_weekly_limit_minutes: settings.globalWeeklyLimitMinutes ?? null }).eq("id", profile.id);
-    forgetSession(profile.id);
-    if (error) fail("Unable to update settings. Please try again.");
-  });
-  if (problem) return { message: problem, savedAt: null };
-  revalidatePath("/"); revalidatePath("/settings");
-  return { message: "", savedAt: Date.now() };
+  const { data: settings, saved, fieldErrors } = readSettingsChanges(formData);
+  if (saved.length) {
+    const problem = await attempt(async () => {
+      const supabase = await createServerSupabaseClient();
+      const { error } = await supabase.from("profiles").update({
+        ...(settings.displayName !== undefined && { display_name: settings.displayName || null }),
+        ...(settings.timeZone !== undefined && { time_zone: settings.timeZone }),
+        ...(settings.weekStartsOn !== undefined && { week_starts_on: settings.weekStartsOn }),
+        ...(settings.globalWeeklyLimitMinutes !== undefined && { global_weekly_limit_minutes: settings.globalWeeklyLimitMinutes }),
+      }).eq("id", profile.id);
+      forgetSession(profile.id);
+      if (error) fail("Unable to update settings. Please try again.");
+    });
+    if (problem) return { message: problem, savedAt: null, saved: [] };
+    revalidatePath("/"); revalidatePath("/settings");
+  }
+  return savedFields(saved, fieldErrors);
 }
 
 /** Notes are the one thing edited here on a shift that comes from Google Calendar. */

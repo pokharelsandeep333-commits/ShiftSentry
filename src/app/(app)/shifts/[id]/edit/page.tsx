@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { isGoogleCalendarEnabled } from "@/lib/google/config";
 import { getConnectionSummary } from "@/lib/google/connection";
 import { stopFollowingGoogle, updateShiftNotes } from "@/app/actions/work";
+import { ActionForm } from "@/components/ui/action-form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { RETURN_PARAM, returnTarget } from "@/lib/return-path";
@@ -32,7 +33,7 @@ export default async function EditShiftPage({ params, searchParams }: { params: 
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const supabase = await createServerSupabaseClient();
   const [{ data: shift }, { data: jobs }] = await Promise.all([
-    supabase.from("shifts").select("id,job_id,starts_at,ends_at,notes,hourly_rate_cents,tax_rate_basis_points,deductions_snapshot,google_event_id").eq("id", id).eq("user_id", profile.id).maybeSingle(),
+    supabase.from("shifts").select("id,job_id,starts_at,ends_at,notes,hourly_rate_cents,tax_rate_basis_points,deductions_snapshot,google_event_id,updated_at").eq("id", id).eq("user_id", profile.id).maybeSingle(),
     supabase.from("jobs").select("id,name,color,hourly_rate_cents,tax_rate_basis_points,job_deductions(name,rate_basis_points),archived_at").eq("user_id", profile.id).order("name"),
   ]);
   if (!shift) notFound();
@@ -54,18 +55,18 @@ export default async function EditShiftPage({ params, searchParams }: { params: 
     return <ShiftEditorPage back={back} title="Shift from Google Calendar"><div className="shift-google-editor grid content-start gap-5">
           <p className="text-sm leading-6 text-[var(--muted-foreground)]">{description}</p><h2 className="font-semibold">{job?.name ?? "Shift"}</h2>
           <p className="text-sm text-[var(--muted-foreground)]">{stamp(shift.starts_at, profile.time_zone, "EEEE, MMM d · h:mm a")} – {stamp(shift.ends_at, profile.time_zone, "h:mm a")}</p>
-          <form action={updateShiftNotes} className="grid gap-3">
+          <ActionForm action={updateShiftNotes} className="grid gap-3">
             <input type="hidden" name="id" value={shift.id} />
             <input type="hidden" name={RETURN_PARAM} value={back.href} />
             <label className="field-label"><span>Notes</span><textarea name="notes" defaultValue={shift.notes ?? ""} maxLength={500} className="field-textarea text-sm" placeholder="Optional notes" /></label>
             <div><SubmitButton label="Save notes" pendingLabel="Saving…" /></div>
-          </form>
-          <form action={stopFollowingGoogle} className="border-t pt-5">
+          </ActionForm>
+          <ActionForm action={stopFollowingGoogle} className="border-t pt-5">
             <input type="hidden" name="id" value={shift.id} />
             <input type="hidden" name={RETURN_PARAM} value={back.href} />
             <p className="mb-3 text-sm text-[var(--muted-foreground)]">Stop following Google to change the job or times here. Google Calendar will no longer update this shift, and its event won&apos;t be added again.</p>
             <SubmitButton label="Stop following Google and edit here" pendingLabel="Updating…" variant="outline" />
-          </form>
+          </ActionForm>
         </div></ShiftEditorPage>;
   }
 
@@ -80,6 +81,6 @@ export default async function EditShiftPage({ params, searchParams }: { params: 
   const times = clocked ?? { startsAt: localReading(start, profile.time_zone), endsAt: localReading(end, profile.time_zone), startsAtExact: exactInstant(start, profile.time_zone), endsAtExact: exactInstant(end, profile.time_zone) };
 
   return <ShiftEditorPage back={back} title="Edit shift">
-    <ShiftForm returnTo={back.href} calendarCheck={calendarCheck} weekStartsOn={profile.week_starts_on} mode="edit" jobs={selectableJobs} timeZone={profile.time_zone} timerStartedAt={clocked && timer.success ? timer.data : undefined} initialShift={{ id: shift.id, jobId: shift.job_id, ...times, notes: shift.notes, paySnapshot }} />
+    <ShiftForm returnTo={back.href} calendarCheck={calendarCheck} weekStartsOn={profile.week_starts_on} mode="edit" jobs={selectableJobs} timeZone={profile.time_zone} timerStartedAt={clocked && timer.success ? timer.data : undefined} initialShift={{ id: shift.id, jobId: shift.job_id, ...times, notes: shift.notes, paySnapshot, version: shift.updated_at }} />
   </ShiftEditorPage>;
 }

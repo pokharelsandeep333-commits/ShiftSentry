@@ -9,6 +9,9 @@ import { SettingsGroup } from "@/components/settings/settings-section";
 import { useSettingsFormDirty } from "@/components/settings/use-settings-form-dirty";
 import type { BreakPeriod, BreakPeriodActionState, BreakPeriodImpact } from "@/lib/break-periods";
 import { emptySavedFormState } from "@/lib/form-state";
+import { keepForm, type SaveFailure } from "@/lib/save-failure";
+
+const lostPeriod = ({ message }: SaveFailure): BreakPeriodActionState => ({ message, savedAt: null });
 
 function BreakImpact({ impact, pending }: { impact: BreakPeriodImpact; pending: boolean }) {
   const { formatMinutes, dayLabel: formatDate } = useDisplay();
@@ -51,12 +54,12 @@ function PeriodEditor({ period, today, onClose, onSaved }: {
     fields.weeklyLimitHours !== initial.weeklyLimitHours ||
     fields.label !== initial.label,
   );
-  const [state, action, pending] = useActionState<BreakPeriodActionState, FormData>(async (_previous, formData) => {
+  const [state, action, pending] = useActionState<BreakPeriodActionState, FormData>(keepForm<BreakPeriodActionState>(async (_previous, formData) => {
     const result = await saveBreakPeriod(period?.id ?? null, formData);
     if (result.savedAt !== null) onSaved();
     setShowImpact(Boolean(result.impact));
     return result;
-  }, emptySavedFormState);
+  }, lostPeriod), emptySavedFormState);
   const impact = showImpact ? state.impact : undefined;
   const change = (field: keyof typeof fields, value: string) => {
     setShowImpact(false);
@@ -90,11 +93,11 @@ function PeriodEditor({ period, today, onClose, onSaved }: {
 function PeriodRemoval({ period, onClose, onDeleted }: { period: BreakPeriod; onClose: () => void; onDeleted: () => void }) {
   const cancel = useRef<HTMLButtonElement>(null);
   useEffect(() => { cancel.current?.focus(); }, []);
-  const [state, action, pending] = useActionState<BreakPeriodActionState, FormData>(async (_previous, formData) => {
+  const [state, action, pending] = useActionState<BreakPeriodActionState, FormData>(keepForm<BreakPeriodActionState>(async (_previous, formData) => {
     const result = await deleteBreakPeriod(period.id, formData);
     if (result.savedAt !== null) onDeleted();
     return result;
-  }, emptySavedFormState);
+  }, lostPeriod), emptySavedFormState);
   return <form action={action} className="grid gap-2">
     <p className="text-sm">Delete this break period? Affected weeks will use your default weekly cap.</p>
     {state.message && <p role="alert" className="text-sm text-[var(--danger)]">{state.message}</p>}

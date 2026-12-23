@@ -2,7 +2,10 @@
 
 import { useLayoutEffect } from "react";
 
+/** Forms that closing the tab would cost something. */
 const dirtyForms = new Set<symbol>();
+/** Of those, the ones that moving to another page of the app would too. */
+const leavingForms = new Set<symbol>();
 let confirmedClick: MouseEvent | null = null;
 
 function warnBeforeUnload(event: BeforeUnloadEvent) {
@@ -13,8 +16,13 @@ function warnBeforeUnload(event: BeforeUnloadEvent) {
   event.returnValue = true;
 }
 
+/** Asks before a change that wasn't saved is dropped. True when there is none, or it may be. */
+export function confirmLeaving() {
+  return !leavingForms.size || window.confirm("You have unsaved settings changes. Leave this page?");
+}
+
 function confirmLinkNavigation(event: MouseEvent) {
-  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (!leavingForms.size || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
   const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
   if (!(anchor instanceof HTMLAnchorElement) || anchor.hasAttribute("download")) return;
@@ -25,7 +33,7 @@ function confirmLinkNavigation(event: MouseEvent) {
   if (destination.origin !== current.origin) return;
   if (destination.pathname === current.pathname && destination.search === current.search) return;
 
-  if (!window.confirm("You have unsaved settings changes. Leave this page?")) {
+  if (!confirmLeaving()) {
     event.preventDefault();
     event.stopPropagation();
     return;
@@ -37,7 +45,19 @@ function confirmLinkNavigation(event: MouseEvent) {
   }, 500);
 }
 
-export function useSettingsFormDirty(dirty: boolean) {
+/**
+ * Warns before unsaved changes are lost. `dirty` guards closing or reloading
+ * the tab. `leaving` guards moving on inside the app, and is false for a form
+ * that carries on saving after it has left the page (`useAutoSave`).
+ */
+export function useSettingsFormDirty(dirty: boolean, leaving = dirty) {
+  useLayoutEffect(() => {
+    if (!leaving) return;
+    const form = Symbol();
+    leavingForms.add(form);
+    return () => { leavingForms.delete(form); };
+  }, [leaving]);
+
   useLayoutEffect(() => {
     if (!dirty) return;
 

@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Camera } from "lucide-react";
 import { removeProfilePhoto, saveProfilePhoto } from "@/app/actions/photo";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { SettingRow } from "@/components/settings/setting-row";
 import { AutoSaveStatus } from "@/components/ui/use-auto-save";
 import { emptySavedFormState, type SavedFormState } from "@/lib/form-state";
+import { saveFailure } from "@/lib/save-failure";
 import { cn } from "@/lib/utils";
 
 /** The largest file the picker takes. The browser shrinks it before upload. */
@@ -59,35 +60,42 @@ export function ProfilePhotoField({ version, initials }: { version: string | nul
   const [picked, setPicked] = useState<{ url: string; over: string | null } | null>(null);
   const preview = picked && picked.over === version ? picked.url : null;
   const [state, setState] = useState<SavedFormState>(emptySavedFormState);
-  const [pending, startTransition] = useTransition();
+  // Not a transition: that would hold every page change until the upload ends.
+  const [pending, setPending] = useState(false);
 
   // Free each preview's object URL once it is replaced or the row unmounts.
   useEffect(() => () => { if (picked) URL.revokeObjectURL(picked.url); }, [picked]);
 
-  function choose(file: File | undefined) {
+  async function send(save: () => Promise<SavedFormState>) {
+    setPending(true);
+    let result: SavedFormState | null = null;
+    try {
+      result = await save();
+    } catch (error) {
+      // A redirect is not a failure: the page is already moving on.
+      try { result = { message: saveFailure(error).message, savedAt: null }; } catch { /* leaving */ }
+    }
+    setPending(false);
+    if (result) setState(result);
+    return result;
+  }
+
+  async function choose(file: File | undefined) {
     if (!file) return;
     if (file.size > MAX_PHOTO_FILE_BYTES) { setState({ message: "That photo is over 10 MB. Choose a smaller one.", savedAt: null }); return; }
-    startTransition(async () => {
+    const result = await send(async () => {
       let upload: Blob;
       try {
         upload = await shrinkForUpload(file);
       } catch {
-        setState({ message: "This browser can't open that photo. Try a JPG or PNG.", savedAt: null });
-        return;
+        return { message: "This browser can't open that photo. Try a JPG or PNG.", savedAt: null };
       }
       setPicked({ url: URL.createObjectURL(upload), over: version });
       const data = new FormData();
       data.set("photo", upload, "photo.jpg");
-      const result = await saveProfilePhoto(emptySavedFormState, data);
-      setState(result);
-      if (result.message) setPicked(null);
+      return saveProfilePhoto(emptySavedFormState, data);
     });
-  }
-
-  function remove() {
-    startTransition(async () => {
-      setState(await removeProfilePhoto());
-    });
+    if (result?.message) setPicked(null);
   }
 
   const hasPhoto = Boolean(preview ?? version);
@@ -95,7 +103,7 @@ export function ProfilePhotoField({ version, initials }: { version: string | nul
   return <SettingRow label="Profile photo" labelId={`${hintId}-label`} hint="JPG, PNG, WebP, GIF or HEIC, up to 10 MB. Only you see it." hintId={hintId} wide>
     <div className="flex items-center justify-end gap-3">
       {!(state.message && !pending) && <span id={statusId}><AutoSaveStatus state={state} pending={pending} queued={false} /></span>}
-      {hasPhoto && <button type="button" onClick={remove} disabled={pending} className="inline-flex min-h-11 items-center rounded-full px-3 text-xs font-semibold text-[var(--muted-foreground)] transition-colors hover:text-[var(--danger)] disabled:opacity-50 sm:min-h-9">Remove</button>}
+      {hasPhoto && <button type="button" onClick={() => void send(removeProfilePhoto)} disabled={pending} className="inline-flex min-h-11 items-center rounded-full px-3 text-xs font-semibold text-[var(--muted-foreground)] transition-colors hover:text-[var(--danger)] disabled:opacity-50 sm:min-h-9">Remove</button>}
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
@@ -107,7 +115,7 @@ export function ProfilePhotoField({ version, initials }: { version: string | nul
         <ProfileAvatar version={version} src={preview} initials={initials} className="size-full text-sm" />
         <span aria-hidden="true" className="absolute inset-0 grid place-items-center rounded-full bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"><Camera className="size-4" /></span>
       </button>
-      <input ref={inputRef} type="file" accept={ACCEPT} className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(event) => { choose(event.target.files?.[0]); event.target.value = ""; }} />
+      <input ref={inputRef} type="file" accept={ACCEPT} className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(event) => { void choose(event.target.files?.[0]); event.target.value = ""; }} />
     </div>
     {state.message && !pending && <p id={statusId} role="alert" className="mt-2 text-right text-sm text-[var(--danger)]">{state.message}</p>}
   </SettingRow>;

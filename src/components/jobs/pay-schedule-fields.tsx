@@ -6,8 +6,9 @@ import { FieldAffix, SettingRow } from "@/components/settings/setting-row";
 import { DateField } from "@/components/ui/date-field";
 import { fieldA11y } from "@/components/ui/field-error";
 import { PremiumSelect } from "@/components/ui/premium-select";
+import type { FormValues } from "@/lib/auto-saver";
 import type { FieldErrors } from "@/lib/form-state";
-import { PAY_FREQUENCY_OPTIONS, isCalendarDate, payFrequencyOf, payPeriodFor, type PayFrequency, type PaySchedule } from "@/lib/pay-period";
+import { PAY_FREQUENCY_OPTIONS, isCalendarDate, payPeriodFor, type PayFrequency, type PaySchedule } from "@/lib/pay-period";
 
 const MONTH_DAY_OPTIONS = Array.from({ length: 31 }, (_, index) => {
   const day = index + 1;
@@ -31,12 +32,12 @@ function draftSchedule(frequency: PayFrequency, anchorDate: string, monthDay: st
  * page about which day it is. The input names are `createJob` and
  * `updateJobDetails`'s contract.
  */
-export function PayScheduleFields({ schedule, today, errors = {}, onEdit }: { schedule: PaySchedule | null; today: string; errors?: FieldErrors; /** Told after a select or the date changes, which fire no input event the form sees. */ onEdit?: () => void }) {
+export function PayScheduleFields({ values, today, errors = {}, onEdit }: { /** The inputs' values by name (`jobFormValues`). */ values: FormValues; today: string; errors?: FieldErrors; /** Told after a select or the date changes, which fire no input event the form sees. */ onEdit?: () => void }) {
   const { formatPayPeriod } = useDisplay();
   const id = useId();
-  const [frequency, setFrequency] = useState<PayFrequency>(payFrequencyOf(schedule));
-  const [anchorDate, setAnchorDate] = useState(schedule?.kind === "every_n_weeks" ? schedule.anchorDate : "");
-  const [monthDay, setMonthDay] = useState(String(schedule?.kind === "monthly_day" ? schedule.monthDay : 1));
+  const [frequency, setFrequency] = useState<PayFrequency>(values.payFrequency as PayFrequency);
+  const [anchorDate, setAnchorDate] = useState(values.payAnchorDate ?? "");
+  const [monthDay, setMonthDay] = useState(values.payMonthDay ?? "1");
   const draft = draftSchedule(frequency, anchorDate, monthDay);
   const current = draft ? payPeriodFor(today, draft) : null;
   const next = draft && current ? payPeriodFor(current.end, draft) : null;
@@ -68,7 +69,7 @@ export function PayScheduleFields({ schedule, today, errors = {}, onEdit }: { sc
 
     {frequency !== "none" && <SettingRow label="Payday" labelFor={`${id}-payday`} hint="Days after a period ends. Optional." hintId={`${id}-payday-hint`} error={errors.paydayOffsetDays} errorId={errorId("payday")}>
       <div className="relative">
-        <input id={`${id}-payday`} name="paydayOffsetDays" type="number" min={0} max={31} step={1} defaultValue={schedule?.paydayOffsetDays ?? ""} placeholder="e.g. 7" {...fieldA11y(errorId("payday"), errors.paydayOffsetDays, `${id}-payday-hint`)} className="field-control !pr-24" />
+        <input id={`${id}-payday`} name="paydayOffsetDays" inputMode="numeric" autoComplete="off" defaultValue={values.paydayOffsetDays ?? ""} placeholder="e.g. 7" {...fieldA11y(errorId("payday"), errors.paydayOffsetDays, `${id}-payday-hint`)} className="field-control !pr-24" />
         <FieldAffix>days after</FieldAffix>
       </div>
     </SettingRow>}
