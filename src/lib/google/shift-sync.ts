@@ -1,3 +1,4 @@
+import "server-only";
 import { workForUnchangedJobs, type LinkedShift, type SyncIssue, type SyncJob } from "@/lib/google-sync-plan";
 import { logFailure } from "@/lib/log-failure";
 import { createServerSupabaseClient } from "@/lib/supabase/server";

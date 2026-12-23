@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
+import { SESSION_COOKIE } from "@/lib/supabase/session-cookie";
 import { contentSecurityPolicy, createNonce } from "@/lib/content-security-policy";
 import { turnstileSiteKey } from "@/lib/turnstile";
 import { safeInternalRedirect } from "@/lib/request-origin";
@@ -33,7 +34,7 @@ export async function proxy(request: NextRequest) {
 async function route(request: NextRequest) {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) return NextResponse.next({ request });
   let response = NextResponse.next({ request });
-  const supabase = createServerClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { global: { fetch: limitedFetch() }, cookies: { getAll: () => request.cookies.getAll(), setAll: (values) => { values.forEach(({ name, value }) => request.cookies.set(name, value)); response = NextResponse.next({ request }); values.forEach(({ name, value, options }) => response.cookies.set(name, value, options)); } } });
+  const supabase = createServerClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { global: { fetch: limitedFetch() }, cookieOptions: SESSION_COOKIE, cookies: { getAll: () => request.cookies.getAll(), setAll: (values) => { values.forEach(({ name, value }) => request.cookies.set(name, value)); response = NextResponse.next({ request }); values.forEach(({ name, value, options }) => response.cookies.set(name, value, options)); } } });
   // getClaims, not getUser: this project signs with ES256, so the JWT is
   // verified locally against the cached JWKS instead of a round trip to
   // /auth/v1/user on every request; it still refreshes an expired session
@@ -141,4 +142,9 @@ function rewriteWithCookies(url: URL, request: NextRequest, from: NextResponse) 
   return rewritten;
 }
 
-export const config ={ matcher: ["/((?!_next/static|_next/image|favicon.ico|api/health|api/ready|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"] };
+/**
+ * Everything goes through the proxy but build output, the two health addresses
+ * and the image files the app ships: its icons and the landing's pictures. They
+ * are named one by one, so no other address skips it.
+ */
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|api/health|api/ready|welcome/|icon-(?:192|512|maskable-512)\\.png$).*)"] };

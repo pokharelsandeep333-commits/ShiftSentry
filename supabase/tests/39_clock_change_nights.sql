@@ -41,7 +41,7 @@ begin
   begin
     insert into public.shifts (user_id, job_id, starts_at, ends_at) values (owner_id, desk_id, spring_start, spring_end);
     raise exception 'a week one minute over its cap was accepted';
-  exception when raise_exception then
+  exception when sqlstate 'SH001' then
     if sqlerrm not like '%global weekly limit%' then raise; end if;
   end;
 

@@ -1,3 +1,4 @@
+import "server-only";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { cache } from "react";
 import { redirect } from "next/navigation";

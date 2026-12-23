@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import type { Database } from "@/lib/supabase/database.types";
+import { SESSION_COOKIE } from "@/lib/supabase/session-cookie";
 import { NEXT_COOKIE, publicRequestOrigin, safeInternalRedirect } from "@/lib/request-origin";
 import { acceptancePath } from "@/lib/legal";
 import { limitedFetch } from "@/lib/limited-fetch";
@@ -23,6 +24,7 @@ export async function GET(request: Request) {
   if (remembered) response.cookies.set(NEXT_COOKIE, "", { path: "/", maxAge: 0 });
   const supabase = createServerClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
     global: { fetch: limitedFetch() },
+    cookieOptions: SESSION_COOKIE,
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (values) => values.forEach(({ name, value, options }) => response.cookies.set(name, value, options)),

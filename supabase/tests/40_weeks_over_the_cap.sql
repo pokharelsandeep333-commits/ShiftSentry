@@ -15,7 +15,7 @@ create function pg_temp.attempt(statement text) returns text language plpgsql as
 begin
   execute statement;
   return 'saved';
-exception when raise_exception then
+exception when others then
   return sqlerrm;
 end;
 $$;

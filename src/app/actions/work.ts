@@ -17,6 +17,7 @@ import { keywordFromName } from "@/lib/shift-match";
 import { seriesIdOf, withEventIgnored, withSeriesIgnored } from "@/lib/google-sync-plan";
 import { calculateEarnings, totalDeductionRate, type DeductionSnapshot, type PaySnapshot } from "@/lib/earnings";
 import { SHIFT_NOTE_MAX, breakPeriodConfirmationSchema, breakPeriodImpactWeeksSchema, breakPeriodSchema, foldNewlines, resourceIdSchema, shiftSchema, timerStartedAtSchema, weekNoteSchema } from "@/lib/validation";
+import { refusalOf, rowLimitMessage } from "@/lib/refusal";
 import { isWeekStart } from "@/lib/week-notes";
 import { parseShiftDateTimeInput } from "@/lib/shift-date-time";
 import { weeklyOccurrences, type PickedTime } from "@/lib/limit-check";
@@ -37,13 +38,9 @@ function fail(message: string): never { throw new Error(message); }
 function failed(area: string, error: unknown, message: string): never {
   const full = rowLimitMessage(error);
   if (full) return fail(full);
+  if (refusalOf(error) === "over-100-percent") return fail(COMBINED_RATE_MESSAGE);
   logFailure(area, error);
   return fail(message);
-}
-/** The database's own words when an account is at a row limit (`enforce_row_limit`). They are written for the person who reads them. */
-function rowLimitMessage(error: unknown) {
-  const message = error && typeof error === "object" && "message" in error ? String(error.message) : "";
-  return /^(You can keep|A job can have) up to /.test(message) ? message : null;
 }
 const COMBINED_RATE_MESSAGE = "Tax and deductions together cannot exceed 100%.";
 function combinedRateTooHigh(taxRateBasisPoints: number, deductions: DeductionSnapshot[]) { return taxRateBasisPoints + totalDeductionRate(deductions) > 10_000; }
@@ -172,17 +169,17 @@ function parseShiftInput(formData: FormData, timeZone: string): { data: ShiftInp
 
 const NOT_SAVED = "We couldn't save this shift. Please try again.";
 
+/** A rule the database refused a shift under, as the form says it. Anything else is logged and told in general words. */
 function shiftDatabaseError(error: { message: string; code?: string }): ShiftActionState {
-  const normalized = error.message.toLowerCase();
-  if (normalized.includes("global weekly limit")) return shiftError("This shift exceeds your global weekly limit.", "endsAt");
-  if (normalized.includes("job weekly limit")) return shiftError("This shift exceeds this job's weekly limit.", "endsAt");
-  if (normalized.includes("longer than zero") || normalized.includes("valid interval")) return shiftError("End time must be after start time.", "endsAt");
-  if (normalized.includes("shifts_no_duplicate_span") || normalized.includes("duplicate key")) return shiftError("You already logged this exact shift.", "startsAt");
-  if (normalized.includes("shifts_no_overlap") || normalized.includes("exclusion constraint")) return shiftError("This overlaps a shift you have already logged.", "startsAt");
-  const full = rowLimitMessage(error);
-  if (full) return shiftError(full);
-  logFailure("shift.save", error);
-  return shiftError(NOT_SAVED);
+  switch (refusalOf(error)) {
+    case "global-limit": return shiftError("This shift exceeds your global weekly limit.", "endsAt");
+    case "job-limit": return shiftError("This shift exceeds this job's weekly limit.", "endsAt");
+    case "bad-span": return shiftError("End time must be after start time.", "endsAt");
+    case "duplicate": return shiftError("You already logged this exact shift.", "startsAt");
+    case "overlap": return shiftError("This overlaps a shift you have already logged.", "startsAt");
+    case "row-limit": return shiftError(error.message);
+    default: logFailure("shift.save", error); return shiftError(NOT_SAVED);
+  }
 }
 
 async function jobSnapshot(userId: string, jobId: string) {
@@ -912,11 +909,11 @@ export async function copyWeekToNext(weekStart: string): Promise<CopyWeekOutcome
       else {
         const problem = await attempt(async () => {
           const { error } = await supabase.from("shifts").insert({ user_id: profile.id, ...shiftPayload(parsed.data, paySnapshotFromJob(job)) });
-          if (error && copySkipFromDatabase(error.message) === "not-saved") logFailure("copy-week.save", error);
-          if (error) fail(error.message);
+          if (error) skip = copySkipFromDatabase(error);
+          if (skip === "not-saved") logFailure("copy-week.save", error);
         });
-        if (problem) skip = copySkipFromDatabase(problem);
-        else created += 1;
+        if (problem) skip = "not-saved";
+        if (!skip) created += 1;
       }
     } else if (!skip) skip = "not-saved";
     items.push(copyWeekItem(displayFor(profile), item, job, profile.time_zone, skip));

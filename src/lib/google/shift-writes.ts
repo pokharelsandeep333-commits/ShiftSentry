@@ -1,3 +1,5 @@
+import "server-only";
+import { refusalOf } from "@/lib/refusal";
 import type { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { ShiftWrites, WriteOutcome } from "./apply-plan";
 import { UNLINKED_SHIFT } from "./unlink";
@@ -15,7 +17,7 @@ const NO_ANSWER = /^(?:$|PGRST0|08|40|53|57)/;
 async function outcomeOf(query: PromiseLike<Answer>): Promise<WriteOutcome> {
   const { data, error } = await query;
   if (!error) return { rows: data?.length ?? 0 };
-  return NO_ANSWER.test(error.code ?? "") ? { unanswered: true } : { refused: error.message };
+  return NO_ANSWER.test(error.code ?? "") ? { unanswered: true } : { refused: refusalOf(error) };
 }
 
 /**

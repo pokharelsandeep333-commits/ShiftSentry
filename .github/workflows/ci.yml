@@ -2,10 +2,13 @@
 # 🚀 ShiftSaaS — Production CI/CD Pipeline
 # ============================================================
 # GATES:
-#   1. Secrets  → Gitleaks scans the full Git history
+#   1. Secrets  → Gitleaks scans the new commits (secret-scan.yml scans the
+#                 full history every week)
 #   2. Quality  → Prisma, tests, types, lint, production build
 #   3. DB rules → Migrations (also over existing rows) + trigger/policy/grant
 #                 suites on real Postgres
+#      Browser  → The built app clicked through in Chrome (reports only: the
+#                 release does not wait for it)
 #   4. Audit    → Blocks all high/critical production findings
 #   5. Image    → Docker build, the image started, the release's database
 #                 steps rehearsed
@@ -29,7 +32,7 @@ permissions:
 
 jobs:
   # ================================================================
-  # JOB 1: SECRET SCANNING — Full Git history with Gitleaks
+  # JOB 1: SECRET SCANNING. The new commits, with Gitleaks
   # ================================================================
   gitleaks:
     name: "🔐 Secret scanning"
@@ -121,6 +124,37 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: "🗄️ Apply migrations and run database suites"
         run: bash scripts/run-sql-tests.sh
+
+  # ================================================================
+  # JOB 3c: BROWSER TESTS. The built app, clicked through in Chrome
+  # ================================================================
+  # The jobs above check the parts. This one opens the pages the way a person
+  # does: it signs in, adds a job, saves a shift and reads what the page and the
+  # database say afterwards. Everything it uses is made up and thrown away: a
+  # Postgres with every migration, and a small stand-in for Supabase in front of
+  # it (tests/browser/supabase.mjs). It takes no secret and reaches no service.
+  #
+  # Chrome is the runner's own, so there is no browser to install. The job runs
+  # beside the others, and the release does not wait for it.
+  browser-tests:
+    name: "🖱️ Browser tests"
+    needs: gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: "📥 Check out repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: "📦 Set up Node.js"
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: "📦 Install dependencies"
+        run: npm ci
+      - name: "🗃️ Generate Prisma client"
+        run: npm run db:generate
+      - name: "🖱️ Build the app and click through it"
+        run: npm run test:browser
 
   # ================================================================
   # JOB 4: IMAGE CHECK. Prove the production Dockerfile builds and runs, and
@@ -254,7 +288,7 @@ jobs:
       # Trivy reads a `docker save` tarball. Its work dir is runner.temp, not
       # the checkout, so the tarball can never land in the build context.
       - name: "🐳 Build candidate locally for scanning"
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.0.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           load: true
@@ -316,7 +350,7 @@ jobs:
           --exit-code "$TRIVY_EXIT_CODE" --format table
       - name: "🐳 Push immutable candidate"
         id: push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.0.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: true

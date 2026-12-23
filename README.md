@@ -31,7 +31,7 @@
 | 🔁 **Rules enforced twice** | Weekly caps, the pay snapshot, the tax-and-deductions ceiling and the no-overlap rule live in a TypeScript helper **and** a Postgres trigger or constraint. A direct authenticated write through the API hits the same wall |
 | 🕰️ **Your time, your week** | Hours count in the user's time zone and chosen week start. An overnight shift is split at local midnight, and every total (week, month, all time) is built the same way, so one shift is never worth two amounts |
 | 💵 **Money without floats** | Cents and basis points as integers end to end. Input is parsed with dedicated helpers, never `parseFloat` |
-| 🧪 **Tested at both layers** | More than 50 TypeScript test files and tests for the maintenance scripts, plus more than 35 SQL suites that apply every migration to a throwaway Postgres and attack the triggers, policies and grants directly |
+| 🧪 **Tested at every layer** | More than 50 TypeScript test files and tests for the maintenance scripts, plus more than 35 SQL suites that apply every migration to a throwaway Postgres and attack the triggers, policies and grants directly. A small browser suite then uses the finished app on a computer and a phone screen, from sign-in to a saved, paid shift |
 | 🚀 **Merge is deploy** | Six required checks gate `main`. A merge builds an immutable image, applies migrations, promotes it to `stable`, and the server pulls it within five minutes |
 
 ## 📸 Screens
@@ -160,6 +160,8 @@ flowchart LR
 | At most 100 jobs, 20 deductions per job, 20,000 shifts, 5,000 week notes and 500 break periods per account | the database's own message is shown | `enforce_row_limit` triggers |
 | A disabled account stops writing at once | `src/lib/auth.ts` redirect | restrictive `is_account_enabled()` policies |
 
+The database refuses each of these under a code of its own (`supabase/migrations/20261223200000_refusal_codes.sql`), and the app goes by the code, never by the wording (`src/lib/refusal.ts`). About 50 cases of limits, overlaps, clock changes and pay sit in one list, SQL suite 43. That suite plays them against the triggers, and `src/lib/shared-rules.test.ts` plays the same ones against the TypeScript copies.
+
 The user-local week start is written out in more than one place, and the copies must match: `weekStartFor()` in `src/lib/time.ts`, the `enforce_shift_weekly_limits` trigger, and the `change_break_period` and `shift_week_count_before` functions. Unit tests pin the TypeScript copy, and SQL suites pin the trigger and `change_break_period`.
 
 Every page that adds up pay reads its shifts through `src/lib/shifts-read.ts`, in pages of 1,000, so a long history is never cut short. The Overview's older months come added up from Postgres (`shift_month_totals`), one figure per job and month. `src/lib/period-totals.test.ts` and SQL suite 42 run the same cases, so the two calculations have to agree to the cent.
@@ -171,6 +173,7 @@ flowchart LR
     pr([🔀 Pull request<br/>or push to main]) --> leaks[🔐 Secret scanning]
     leaks --> quality[✅ Application quality]
     leaks --> sql[🗄️ Database rule tests]
+    leaks --> browser[🖱️ Browser tests]
     leaks --> audit[📦 Production dependency audit]
     leaks --> codeql[🛡️ CodeQL]
     quality --> docker[🐳 Docker build verification]
@@ -189,6 +192,7 @@ flowchart LR
 | 🔐 **Secret scanning** | gitleaks on the new commits in a pull request or push | ✅ |
 | ✅ **Application quality** | Prisma generate and validate, every unit suite, the legal snapshot check, `tsc`, ESLint, a production build | ✅ |
 | 🗄️ **Database rule tests** | All migrations onto a fresh Postgres, each in one transaction, then every SQL suite in `supabase/tests`. New migrations also run on a database that already has rows, and fail if they remove or change one without naming the table | ✅ |
+| 🖱️ **Browser tests** | Builds the app and clicks through it in the runner's own Chrome, over a throwaway Postgres with every migration and made-up people. A small stand-in answers for Supabase, so it takes no secret and reaches no service. Fails on a script error or a failure in the app's log, even when the page looks fine | Not yet |
 | 📦 **Production dependency audit** | `npm audit` on runtime dependencies. Any high or critical advisory fails, with no allowlist. A malformed report fails too | ✅ |
 | 🐳 **Docker build verification** | Builds the production Dockerfile with placeholder values, starts the image and opens the sign-in page. Also applies every migration with the pinned Supabase CLI the release uses, to a throwaway Postgres over verified TLS | ✅ |
 | 🛡️ **CodeQL** | JavaScript and TypeScript analysis into GitHub code scanning | ✅ |
@@ -199,6 +203,7 @@ flowchart LR
 **How the pipeline is locked down**
 
 - 📌 Every third-party action is pinned to a **full commit SHA**.
+- 📦 Every package in the lockfile has a checksum, so `npm ci` notices if one changed. A package that wants to run a script while installing has to be named in `allowScripts`, version included, and a new version waits seven days (`.npmrc`, Dependabot's `cooldown`). A security fix doesn't have to wait: `npm install name@version --min-release-age=0`.
 - 🔑 Every workflow starts at `contents: read`. Only the CodeQL jobs and the jobs that upload Trivy results get `security-events: write`.
 - 🧹 The runtime image has no npm, npx, corepack or yarn: production only runs `node server.js`, and the base image's npm was where its vulnerability findings came from.
 - 🔍 Trivy runs from its image pinned by digest, reading a `docker save` tarball with no Docker socket mounted. The Trivy GitHub Actions are not used.
@@ -208,7 +213,7 @@ flowchart LR
 - 🧱 Migrations run **before** `stable` moves, so a new schema never waits on an old image for long.
 - 🩺 `/api/health` returns `{ status, commit }`, with the commit baked into the image. A release counts as live only when that commit matches the merge.
 - 🚨 `/api/ready` answers 200 while the database answers and 503 when it doesn't, for an outside uptime check. It reads one public row at most every 15 seconds, however often it is called. Releases don't wait on it.
-- 🗓️ Scheduled jobs: CodeQL weekly, the dependency audit weekly, a weekly Trivy scan of the `stable` image production runs, and a daily purge of security audit rows older than 30 days. Dependabot proposes npm, Docker and Actions updates weekly.
+- 🗓️ Scheduled jobs: a secret scan of the full Git history weekly, CodeQL weekly, the dependency audit weekly, a weekly Trivy scan of the `stable` image production runs, and a daily purge of security audit rows older than 30 days. Dependabot proposes npm, Docker and Actions updates weekly.
 
 ## 🛡️ Security controls in the code
 
@@ -225,7 +230,11 @@ flowchart LR
 | 🎲 Every game write goes through a security-definer RPC. The game's Server Actions never call `.insert()` or `.update()` | `src/app/actions/game.ts`, `supabase/migrations/` |
 | 🗑️ Deletion locks the account first, revokes sessions, then deletes. A failed step never unlocks automatically | `src/app/actions/account.ts` |
 | 📜 Published legal texts are immutable: a snapshot in a migration, checked in CI | `scripts/snapshot-legal.mjs` |
-| 🐳 Image runs as a non-root user with a health check | `Dockerfile` |
+| 🍪 In production the session cookies travel over HTTPS only | `src/lib/supabase/session-cookie.ts` |
+| 🚪 Every address passes the proxy's checks, except build output, the health checks and the image files the app ships, which are named one by one | `src/proxy.ts` |
+| 🧱 Files that hold keys or tokens can't end up in a browser bundle: `server-only` stops the build, or a test stops CI | `src/lib/server-files.test.ts` |
+| 🐳 Image runs as a non-root user that can read the app's files and not change them, with a health check | `Dockerfile` |
+| 📮 Where to report a security problem | `SECURITY.md`, `/.well-known/security.txt` |
 
 ## 📁 Repository layout
 
@@ -237,6 +246,7 @@ flowchart LR
 ├── 📦 src/vendor/               The landing page's scroll engine (MIT), kept in the repository
 ├── 🗄️ supabase/migrations/      Immutable, timestamped migrations: schema, RLS, triggers, RPCs
 ├── 🧪 supabase/tests/           SQL suites and the harness they run in
+├── 🖱️ tests/browser/            Tests that click through the built app, and what they run on
 ├── 🔷 prisma/                   Typed mirror of the schema for the admin client (the SQL is the source of truth)
 ├── 🛠️ scripts/                  SQL test runner, release and rollback steps, audit gate, retention purge, legal snapshot, license notices, landing-art renderer, dashboard capture
 ├── 🎨 public/                   Service worker and the pre-rendered landing art
@@ -246,7 +256,7 @@ flowchart LR
 
 ## 🚀 Running it locally
 
-**You need** Node.js 24, a Supabase project, and Docker (only for the SQL tests or the production image).
+**You need** Node.js 24, a Supabase project, and Docker (only for the SQL and browser tests or the production image).
 
 ```bash
 git clone https://github.com/pokharelsandeep333-commits/ShiftSentry.git
@@ -281,6 +291,7 @@ npm run dev                     # http://localhost:3000
 npm run db:generate && npx prisma validate
 npm run test:earnings && npm run test:auth && npm run test:game && npm run test:security
 npm run test:sql               # needs Docker; cleans up its container afterwards
+npm run test:browser           # needs Docker and Chrome; build again before using .next for anything else
 npm run check:legal
 npx tsc --noEmit
 npm run lint

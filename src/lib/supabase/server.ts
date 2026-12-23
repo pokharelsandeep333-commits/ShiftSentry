@@ -5,12 +5,14 @@ import { cookies } from "next/headers";
 import { limitedFetch } from "@/lib/limited-fetch";
 import { requireSupabaseConfig } from "./config";
 import type { Database } from "./database.types";
+import { SESSION_COOKIE } from "./session-cookie";
 
 export async function createServerSupabaseClient() {
   const { url, publishableKey } = requireSupabaseConfig();
   const cookieStore = await cookies();
   return createServerClient<Database>(url, publishableKey, {
     global: { fetch: limitedFetch() },
+    cookieOptions: SESSION_COOKIE,
     cookies: {
       getAll() { return cookieStore.getAll(); },
       setAll(values) {
