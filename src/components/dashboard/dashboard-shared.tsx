@@ -1,0 +1,322 @@
+"use client";
+
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useDisplay } from "@/components/display-provider";
+import { niceAxisTicks } from "@/lib/chart-ticks";
+import type { DashboardOptions } from "@/lib/dashboard-options";
+import type { CardId, Display } from "@/lib/display-preferences";
+import { formatCents } from "@/lib/earnings";
+import { EARNINGS_RANGE_PRESETS, monthKeyLabel, monthRangeForPreset, monthSpanLabel, selectMonths, type EarningsRangePreset } from "@/lib/earnings-range";
+import { createLocalPreference } from "@/lib/local-preference";
+import type { PayPeriodSummary } from "@/lib/pay-period";
+import { combineMonthTotals } from "@/lib/period-totals";
+import type { LiveTimer, RunningTimer } from "@/lib/shift-timer";
+import { weekEndFor, weekStartFor } from "@/lib/time";
+import type { DashboardData, DashboardTotals, MonthlyJobAllocation } from "@/lib/types";
+
+/**
+ * What both Overview designs share: their figures, remembered choices and
+ * wording. The drawing lives in `dashboard-view.tsx` (the default) and
+ * `classic/` (the previous design, kept as a choice in Settings), so a fix to
+ * a figure here reaches both.
+ */
+
+/**
+ * `timer` is the viewer's running timer, which the cap card counts as it
+ * ticks, as the header meter does. `clock` is the Clock in card's data: the
+ * card defaults to the bottom of Overview under the header's #clock link. The
+ * demo has no clock. `preview` is the Settings editor drawing its own copy.
+ */
+export type DashboardViewProps = {
+  data: DashboardData;
+  timer?: LiveTimer | null;
+  clock?: { timer: RunningTimer | null; initialJobId: string | null };
+  preview?: { cards: CardId[]; options: DashboardOptions; render: (content: Record<CardId, ReactNode>) => ReactNode };
+};
+
+/**
+ * A full load of /#clock (the header's timer chip, opened in a new tab) asks
+ * for the card before the streamed page has it, so the browser's own anchor
+ * jump finds nothing. Go there once it has rendered.
+ */
+export function useClockAnchor(previewing: boolean) {
+  useEffect(() => {
+    if (!previewing && window.location.hash === "#clock") document.getElementById("clock")?.scrollIntoView({ block: "start" });
+  }, [previewing]);
+}
+
+const HOVER_POINTER_QUERY = "(hover: hover) and (pointer: fine)";
+
+/**
+ * The media query only describes the browser's idea of the *primary* pointer,
+ * and a touch laptop is where that idea goes wrong: some browsers report it as
+ * coarse and the chart would sit in tap mode under a mouse. A real event is
+ * definitive, so the first one observed overrides the guess -- and keeps
+ * following the viewer, so a finger on that same laptop gets the tap readout.
+ */
+let observedPointerType: "mouse" | "touch" | null = null;
+const pointerListeners = new Set<() => void>();
+
+function notePointerType(event: PointerEvent) {
+  const next = event.pointerType === "touch" ? "touch" : "mouse";
+  if (next === observedPointerType) return;
+  observedPointerType = next;
+  pointerListeners.forEach((listener) => listener());
+}
+
+function subscribeToPointer(listener: () => void) {
+  const query = window.matchMedia(HOVER_POINTER_QUERY);
+  query.addEventListener("change", listener);
+  if (pointerListeners.size === 0) {
+    // `pointerover` rather than `pointermove`: it fires once per element
+    // crossed instead of once per pixel, and a mouse still declares itself
+    // long before it reaches a bar.
+    window.addEventListener("pointerover", notePointerType, { passive: true });
+    window.addEventListener("pointerdown", notePointerType, { passive: true });
+  }
+  pointerListeners.add(listener);
+  return () => {
+    query.removeEventListener("change", listener);
+    pointerListeners.delete(listener);
+    if (pointerListeners.size === 0) {
+      window.removeEventListener("pointerover", notePointerType);
+      window.removeEventListener("pointerdown", notePointerType);
+    }
+  };
+}
+
+function readHoverPointer() {
+  if (observedPointerType) return observedPointerType === "mouse";
+  return window.matchMedia(HOVER_POINTER_QUERY).matches;
+}
+
+/**
+ * Touch has no hover, so a floating tooltip appears under the finger that
+ * summoned it and vanishes the moment the finger lifts. Touch gets a pinned
+ * readout below the chart instead; the server snapshot assumes a mouse.
+ */
+function useHoverPointer() {
+  return useSyncExternalStore(subscribeToPointer, readHoverPointer, () => true);
+}
+
+/** A job with no deductions configured was reading "−$0.00", which announces a
+ *  subtraction that never happened. Nothing taken means no sign. */
+export function withheld(cents: number) {
+  return cents === 0 ? formatCents(0) : `−${formatCents(cents)}`;
+}
+
+export type DashboardRange = EarningsRangePreset | "payPeriod";
+type StoredEarningsRange = { preset: DashboardRange; custom: { from: string; to: string } | null };
+
+const DEFAULT_EARNINGS_RANGE: StoredEarningsRange = { preset: "week", custom: null };
+
+function reviveEarningsRange(parsed: unknown): StoredEarningsRange | null {
+  if (!parsed || typeof parsed !== "object") return null;
+  const value = parsed as Partial<StoredEarningsRange>;
+  const preset = value.preset === "payPeriod" ? value.preset : EARNINGS_RANGE_PRESETS.find((entry) => entry.key === value.preset)?.key;
+  if (!preset) return null;
+  const custom = value.custom && typeof value.custom.from === "string" && typeof value.custom.to === "string" ? { from: value.custom.from, to: value.custom.to } : null;
+  return { preset, custom };
+}
+
+const earningsRange = createLocalPreference<StoredEarningsRange>("shiftsentry:earnings-range", DEFAULT_EARNINGS_RANGE, reviveEarningsRange);
+
+/**
+ * The remembered range, and whether the client has taken over from the server.
+ *
+ * localStorage cannot be read while the server renders, so the first paint is
+ * always "This week" and the remembered choice arrives on the first client
+ * render. `hydrated` exists to re-key the uncontrolled listbox at that moment,
+ * which is the only time its internal value can disagree with the store.
+ */
+function useStoredEarningsRange() {
+  const range = useSyncExternalStore(earningsRange.subscribe, earningsRange.read, earningsRange.serverSnapshot);
+  const hydrated = useSyncExternalStore(earningsRange.subscribe, () => true, () => false);
+  return { range, hydrated, setRange: earningsRange.write };
+}
+
+/** What the Earnings card shows for its chosen range, and the picker's choices. */
+export function useEarningsRange({ totals, periods, openingRange, preview }: { totals: DashboardTotals; periods: PayPeriodSummary[]; openingRange: NonNullable<DashboardOptions["earningsDefault"]>; preview: boolean }) {
+  const { formatPayPeriod } = useDisplay();
+  const months = totals.months;
+  const { range: stored, hydrated, setRange } = useStoredEarningsRange();
+  const [choice, setChoice] = useState<StoredEarningsRange | null>(null);
+  const [periodJob, setPeriodJob] = useState<string>();
+  const remember = openingRange === "remember" && !preview;
+  const { preset: requested, custom } = remember ? stored : choice ?? { preset: openingRange === "remember" ? "week" : openingRange, custom: null };
+  const period = periods.find((entry) => entry.jobId === periodJob) ?? periods[0];
+  const preset = requested === "payPeriod" ? (period ? requested : "week") : (!months.length ? "week" : requested);
+  const worked = preset === "payPeriod" ? period?.current.worked : undefined;
+  const changeRange = remember ? setRange : setChoice;
+
+  const span = useMemo(() => {
+    const selection = preset === "week" || preset === "payPeriod" ? null : preset === "custom" ? custom : monthRangeForPreset(preset, months);
+    const first = months[0]?.key;
+    const last = months[months.length - 1]?.key;
+    if (!selection || !first || !last) return null;
+    // Ordered here rather than policed at the picker, so choosing an end month
+    // before the start one reads as the span between them instead of emptying
+    // the card with no way to tell why. Then clamped, because a remembered span
+    // outlives the data it described -- archiving a job moves the first month
+    // worked, and a stored range pointing outside the history would read zero.
+    const [from, to] = selection.from <= selection.to ? [selection.from, selection.to] : [selection.to, selection.from];
+    const clamp = (key: string) => key < first ? first : key > last ? last : key;
+    return { from: clamp(from), to: clamp(to) };
+  }, [custom, months, preset]);
+
+  const summary = useMemo(
+    () => preset === "week" ? totals.week : combineMonthTotals(span ? selectMonths(months, span.from, span.to) : []),
+    [months, preset, span, totals.week],
+  );
+
+  /**
+   * The same listbox the From/To pickers use, and deliberately so: Radix's menu
+   * carries the portal, floating-ui autoUpdate, scroll lock and focus guards
+   * that `premium-select.tsx` documents as the reason Radix Select was dropped,
+   * and a range picker is opened far more often than an account menu is.
+   *
+   * An active custom span replaces the generic label, so the trigger still
+   * states the period the figures below it cover.
+   */
+  const rangeOptions: { value: DashboardRange; label: string }[] = EARNINGS_RANGE_PRESETS
+    // With no history every month preset totals zero, which would be six ways
+    // of reading the same empty card.
+    .filter((entry) => entry.key === "week" || months.length > 0)
+    .map((entry) => ({
+      value: entry.key,
+      label: entry.key === "custom" && preset === "custom" && span ? monthSpanLabel(span.from, span.to) : entry.label,
+    }));
+  if (periods.length) rangeOptions.splice(1, 0, { value: "payPeriod", label: "This pay period" });
+
+  const description = worked ? `${period.jobName} · ${formatPayPeriod(period.current)}`
+    : preset === "week" ? "Worked so far, including a shift under way."
+    : !span ? "Nothing has been logged yet."
+    : span.from === span.to ? `Everything you worked in ${monthKeyLabel(span.from)}.`
+    : `Everything you worked from ${monthKeyLabel(span.from)} to ${monthKeyLabel(span.to)}.`;
+
+  const monthOptions = months.map((month) => ({ value: month.key, label: month.label }));
+
+  function choosePreset(next: DashboardRange) {
+    // Opening the custom picker on a blank pair would show zeros; it starts on
+    // the last three months, which is the span most people narrow from.
+    changeRange({ preset: next, custom: next === "custom" ? custom ?? monthRangeForPreset("last3", months) : custom });
+  }
+  return {
+    monthOptions, period, preset, worked, custom, summary, description, rangeOptions, choosePreset, changeRange, setPeriodJob,
+    netCents: worked?.netCents ?? summary.earnings.netCents,
+    pickerKey: `${remember && hydrated}-${Boolean(period)}-${Boolean(months.length)}`,
+  };
+}
+
+export const payPeriodsPreference = createLocalPreference<"open" | "closed">("shiftsentry:pay-periods", "closed", (value) => (value === "open" || value === "closed" ? value : null));
+
+/**
+ * Whether the pay periods card is open, and whether it may animate yet.
+ *
+ * Closed on first use, then remembered per device. Only user interaction
+ * animates; hydration restores the preference without a folding animation.
+ */
+export function usePayPeriodsOpen() {
+  const open = useSyncExternalStore(payPeriodsPreference.subscribe, payPeriodsPreference.read, payPeriodsPreference.serverSnapshot) === "open";
+  const [canAnimate, setCanAnimate] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setCanAnimate(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return { open, canAnimate, toggle: () => payPeriodsPreference.write(open ? "closed" : "open") };
+}
+
+export type MonthBreakdownData = { label: string; rows: { key: string; name: string; color: string; value: number }[]; total: number };
+
+/**
+ * One month, split by job, largest share first, with the month's total.
+ *
+ * Jobs worth nothing that month are dropped rather than listed as zeroes: with
+ * nine jobs plus "Other", a stack of three real bars used to come with seven
+ * $0.00 rows, and the number the viewer wanted -- what the month came to -- was
+ * the one thing they had to work out themselves.
+ */
+export function breakdownFor(allocation: MonthlyJobAllocation, monthKey: string | null, isEarnings: boolean): MonthBreakdownData | null {
+  const month = allocation.months.find((entry) => entry.key === monthKey);
+  if (!month) return null;
+  const values = isEarnings ? month.netCents : month.loggedMinutes;
+  const rows = allocation.series
+    .map((series) => ({ key: series.key, name: series.name, color: series.color, value: values[series.key] ?? 0 }))
+    .filter((row) => row.value > 0)
+    .sort((left, right) => right.value - left.value);
+
+  return { label: month.label, rows, total: rows.reduce((total, row) => total + row.value, 0) };
+}
+
+/**
+ * The window always spans six months, so someone who started two months ago
+ * saw four empty slots and their bars squeezed against the right edge. Months
+ * before the first one with any work are dropped; an empty month after it is
+ * a real gap and stays. "Any work" counts hours as well as pay, so the months
+ * shown do not change when the metric switch does. No work at all leaves
+ * nothing, and the card shows its empty state.
+ */
+function monthsFromFirstWork(months: MonthlyJobAllocation["months"]) {
+  const first = months.findIndex((month) => Object.values(month.loggedMinutes).some((value) => value > 0) || Object.values(month.netCents).some((value) => value > 0));
+  return first === -1 ? [] : months.slice(first);
+}
+
+/**
+ * `niceAxisTicks` steps by 1, 2 or 5, and asked for four intervals alone it
+ * can end the axis half again above the tallest bar ($1,010 drew to $1,500).
+ * Asking for four, five or six and keeping the lowest top caps that at a
+ * third, still on round steps and never more than seven ticks.
+ * `finer` takes more gridlines when they end at the same top.
+ */
+function fittedAxisTicks(max: number, unit: number, finer: boolean) {
+  let best = niceAxisTicks(max, unit, 4);
+  for (const target of [5, 6]) {
+    const candidate = niceAxisTicks(max, unit, target);
+    const [top, lowest] = [candidate[candidate.length - 1], best[best.length - 1]];
+    if (top < lowest || (finer && top === lowest)) best = candidate;
+  }
+  return best;
+}
+
+export type HistoryMetric = "earnings" | "hours";
+const historyMetric = createLocalPreference<HistoryMetric>("shiftsentry:history-metric", "earnings", (value) => (value === "earnings" || value === "hours" ? value : null));
+
+/** The history card's figures for the chosen metric, and the month tapped on a phone. */
+export function useHistory(allocation: MonthlyJobAllocation, finerTicks = false) {
+  const metric = useSyncExternalStore(historyMetric.subscribe, historyMetric.read, historyMetric.serverSnapshot);
+  const isEarnings = metric === "earnings";
+  const coarsePointer = !useHoverPointer();
+  const [pinnedMonthKey, setPinnedMonthKey] = useState<string | null>(null);
+  const months = monthsFromFirstWork(allocation.months);
+  const monthTotal = (month: (typeof months)[number]) => Object.values(isEarnings ? month.netCents : month.loggedMinutes).reduce((total, value) => total + value, 0);
+  const chartData = months.map((month) => ({ label: month.label, monthKey: month.key, ...(isEarnings ? month.netCents : month.loggedMinutes) }));
+  // The tallest stack, so the axis can end on a round value just above it.
+  const ticks = fittedAxisTicks(Math.max(0, ...months.map(monthTotal)), isEarnings ? 100 : 60, finerTicks);
+  // Until a bar is tapped the readout shows the current month, so the panel is
+  // never an empty box waiting to be earned.
+  const readout = breakdownFor(allocation, pinnedMonthKey ?? allocation.months[allocation.months.length - 1]?.key ?? null, isEarnings);
+
+  function pinMonthAt(index: unknown) {
+    const monthIndex = Number(index);
+    const monthKey = Number.isInteger(monthIndex) ? months[monthIndex]?.key ?? null : null;
+    setPinnedMonthKey((current) => current === monthKey ? null : monthKey);
+  }
+
+  return { metric, setMetric: historyMetric.write, isEarnings, coarsePointer, months, monthTotal, chartData, ticks, readout, pinnedMonthKey, pinMonthAt };
+}
+
+/** The week every figure is measured in: the viewer's zone and week-start day,
+ *  the same `weekStartFor` the totals use, the last day being the instant
+ *  before `weekEndFor`'s midnight. */
+export function weekRangeLabel({ timeZone, weekStartsOn }: DashboardData["viewer"], snapshotAt: string, display: Display) {
+  const now = new Date(snapshotAt);
+  const first = weekStartFor(now, timeZone, weekStartsOn);
+  const last = new Date(weekEndFor(now, timeZone, weekStartsOn).getTime() - 1);
+  return display.range(first, last, timeZone);
+}
+
+export const FIRST_RUN_STEPS = [
+  { href: "/jobs/new", cta: "Create a job", title: "Add your first job", body: "Its pay rate, tax, and deductions are copied onto every shift you log against it, so a later raise never rewrites what you already earned." },
+  { href: "/settings#week", cta: "Set your cap", title: "Set your weekly limit", body: "Confirm your time zone and the day your week starts, then set the weekly hour cap you need to stay under. Everything is measured in that zone." },
+  { href: "/shifts/new", cta: "Log a shift", title: "Log a shift", body: "Past and future both count. Scheduled shifts feed the projection, so you are warned before you go over rather than after." },
+];

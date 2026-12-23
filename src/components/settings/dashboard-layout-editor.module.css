@@ -40,7 +40,9 @@
   background: transparent;
   gap: 20px;
 }
-.previewPage :global(aside) > .slot .previewContent {
+.root .previewPage :global(aside) > div { gap: 20px; }
+.root .previewPage :global(aside) .slot { border: 0; }
+.previewPage :global(aside) .slot .previewContent {
   border: 1px solid var(--border);
   background: var(--card);
 }

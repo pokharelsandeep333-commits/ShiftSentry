@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { AutoSaveStatus, useAutoSave } from "@/components/ui/use-auto-save";
 import { CARDS, DEFAULT_FORMATS, displayFor, type CardId, type Formats } from "@/lib/display-preferences";
 import { DashboardLayoutEditor } from "@/components/settings/dashboard-layout-editor";
-import type { DashboardOptions } from "@/lib/dashboard-options";
+import { layoutWidths, type DashboardDesign, type DashboardOptions } from "@/lib/dashboard-options";
 import { dashboardPreviewData, type PreviewJob } from "@/lib/dashboard-preview";
 import { useSettingsPaneActive } from "./settings-dialog";
 import { cn } from "@/lib/utils";
@@ -73,7 +73,35 @@ export function DateTimeSettings({ initial }: { initial: Formats }) {
 }
 
 type DashboardConfiguration = { cards: CardId[]; options: DashboardOptions };
-const DEFAULT_DASHBOARD: DashboardConfiguration = { cards: [...CARDS], options: {} };
+const DESIGNS = [
+  { id: undefined, label: "Clean", detail: "Flat white cards" },
+  { id: "bold", label: "Bold", detail: "Your week on a dark panel" },
+  { id: "classic", label: "Previous", detail: "The earlier Overview" },
+] as const;
+
+/** The default cards and card options, in the design already chosen: the
+ *  choice of design sits above the layout and is not part of it. */
+function defaultDashboard({ options: { design } }: DashboardConfiguration): DashboardConfiguration {
+  return { cards: [...CARDS], options: design ? { design } : {} };
+}
+
+/** A small sketch of each design, drawn from the app's own tokens. */
+function DesignSketch({ design }: { design: DashboardDesign }) {
+  const card = "rounded-[5px] border bg-[var(--card)]";
+  return <span aria-hidden="true" className="grid gap-1 rounded-lg border bg-[var(--background)] p-1.5">
+    {design === "classic" ? <>
+      <span className="h-5 rounded-[5px] border bg-[color-mix(in_srgb,var(--primary)_16%,var(--card))]" />
+      <span className="grid h-7 grid-cols-[1.6fr_1fr] gap-1"><span className={card} /><span className={card} /></span>
+    </> : <>
+      {design === "bold"
+        ? <span className="grid h-7 grid-cols-[5fr_7fr] divide-x divide-[#263149] rounded-[5px] border bg-[#0e1524]"><span /><span /></span>
+        : <span className="grid h-7 grid-cols-[5fr_7fr] gap-1"><span className={card} /><span className={card} /></span>}
+      <span className={cn("grid h-5 grid-cols-[2fr_1fr] divide-x", card)}><span /><span /></span>
+    </>}
+    <span className="grid h-6 grid-cols-2 gap-1"><span className={card} /><span className={card} /></span>
+  </span>;
+}
+
 const WIDE_SETTINGS = "(min-width: 64rem)";
 
 function subscribeToSettingsWidth(callback: () => void) {
@@ -117,7 +145,31 @@ export function DashboardSettings({ initial, optionsAvailable, jobs }: { initial
     setNotice("Last dashboard change undone.");
   }
 
+  function chooseDesign(design: DashboardDesign, label: string) {
+    const options = { ...value.options };
+    if (design) options.design = design;
+    else delete options.design;
+    commit({ ...value, options }, label + " design chosen.");
+  }
+
   return <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+    {optionsAvailable && <fieldset className="mb-4">
+      <legend className="mb-2 text-sm font-semibold">Design</legend>
+      <div className="grid grid-cols-3 gap-2 sm:max-w-xl sm:gap-3">
+        {DESIGNS.map(({ id, label, detail }) => {
+          const selected = value.options.design === id;
+          return <label key={label} className={cn("grid cursor-pointer content-start gap-2.5 rounded-xl border p-2.5 text-sm focus-within:ring-2 focus-within:ring-[var(--primary)]",
+            selected ? "border-[var(--primary)] bg-[var(--primary-soft)]" : "hover:bg-[var(--surface-subtle)]")}>
+            <input type="radio" name="dashboard-design" value={label} className="sr-only" checked={selected} onChange={() => chooseDesign(id, label)} />
+            <DesignSketch design={id} />
+            <span className="px-0.5">
+              <span className={cn("flex items-center justify-between gap-1 font-semibold", selected && "text-[var(--primary)]")}>{label}{selected && <Check aria-hidden="true" className="size-4 shrink-0" />}</span>
+              <span className="mt-0.5 block text-xs leading-5 text-[var(--muted-foreground)]">{detail}</span>
+            </span>
+          </label>;
+        })}
+      </div>
+    </fieldset>}
     <div ref={toolbar} className="sticky -top-6 z-10 -mt-3 border-b bg-[var(--card)] py-2 lg:-top-5">
       <div className="flex flex-wrap items-center justify-between gap-1">
         <div className="flex gap-0.5 rounded-xl bg-[var(--surface-subtle)] p-1" role="group" aria-label="Preview device">
@@ -135,8 +187,8 @@ export function DashboardSettings({ initial, optionsAvailable, jobs }: { initial
             <Undo2 aria-hidden="true" className="size-4" /><span className="hidden sm:inline">Undo</span>
           </Button>
           <Button type="button" variant="ghost" size="sm" className="w-11 px-0 sm:w-auto sm:px-3 sm:text-sm" aria-label="Restore defaults" title="Restore defaults"
-            disabled={JSON.stringify(value) === JSON.stringify(DEFAULT_DASHBOARD)}
-            onClick={() => commit(DEFAULT_DASHBOARD, "Default dashboard restored.")}>
+            disabled={JSON.stringify(value) === JSON.stringify(defaultDashboard(value))}
+            onClick={() => commit(defaultDashboard(value), "Default dashboard restored.")}>
             <RotateCcw aria-hidden="true" className="size-4" /><span className="hidden sm:inline">Restore defaults</span>
           </Button>
         </div>
@@ -150,7 +202,7 @@ export function DashboardSettings({ initial, optionsAvailable, jobs }: { initial
     {active && <DashboardView data={preview} clock={{ timer: null, initialJobId: "job-campus" }} preview={{
       cards: value.cards, options: value.options,
       render: (content) => <DashboardLayoutEditor value={value.cards} onChange={(cards, message) => commit({ ...value, cards }, message)}
-        content={content} toolbar={toolbar} view={view} widths={value.options.widths} />,
+        content={content} toolbar={toolbar} view={view} design={value.options.design} widths={layoutWidths(value.options)} />,
     }} />}
     <span role="status" className="sr-only">{notice}</span>
   </div>;

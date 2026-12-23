@@ -1,7 +1,7 @@
 import { formatInTimeZone } from "date-fns-tz";
 import { formatMinutes } from "./utils";
 import { formatPayDay, formatPayPeriod, lastDayOf, type PayPeriod } from "./pay-period";
-import type { CardWidths } from "./dashboard-options";
+import type { CardWidths, DashboardDesign } from "./dashboard-options";
 
 export const DATE_FORMATS = ["named", "mdy", "dmy", "iso"] as const;
 export const TIME_FORMATS = ["12h", "24h"] as const;
@@ -63,24 +63,27 @@ export function stepCard(cards: CardId[], id: CardId, step: -1 | 1) {
   return moveCard(cards, cards.indexOf(id), step);
 }
 
+const PAIRS: [CardId, CardId][] = [["cap", "climb"], ["next", "payday"], ["earnings", "history"]];
+const CLASSIC_PAIRS: [CardId, CardId][] = [["climb", "next"], ["climb", "payday"], ["next", "payday"], ["earnings", "history"]];
+
 // Preserve the paired desktop rows when adjacent. Every other arrangement
 // flows in the chosen reading order, including when cards are unavailable.
-export function dashboardRows(saved: CardId[], hasPeriods: boolean, hasClock: boolean, running: boolean, widths: CardWidths = {}) {
+export function dashboardRows(saved: CardId[], hasPeriods: boolean, hasClock: boolean, running: boolean, widths: CardWidths = {}, design?: DashboardDesign) {
   const ids = saved.filter((id) => (id !== "periods" || hasPeriods) && (id !== "clock" || hasClock));
   if (running && hasClock && !ids.includes("clock")) ids.unshift("clock");
+  const pairs = design === "classic" ? CLASSIC_PAIRS : PAIRS;
   const rows: CardId[][] = [];
   for (let index = 0; index < ids.length;) {
     const id = ids[index];
     const next = ids[index + 1];
-    const following = ids[index + 2];
     const row = [id];
     const auto = (card: CardId) => !widths[card] || widths[card] === "auto";
     if (next && widths[id] === "pair" && widths[next] !== "full") {
       row.push(next);
-    } else if (next && auto(id) && auto(next) &&
-      ((id === "climb" && (next === "next" || next === "payday")) ||
-        (id === "next" && next === "payday") || (id === "earnings" && next === "history"))) {
+    } else if (next && auto(id) && auto(next) && pairs.some(([first, second]) => id === first && next === second)) {
       row.push(next);
+      // The classic rail stacks Payday under Next shift, beside the pay forecast.
+      const following = ids[index + 2];
       if (id === "climb" && next === "next" && following === "payday" && auto(following)) row.push(following);
     }
     rows.push(row);

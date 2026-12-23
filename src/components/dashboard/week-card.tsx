@@ -1,35 +1,34 @@
 import { useDisplay } from "@/components/display-provider";
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
-import { buildWeekMeter, limitPosition, type WeekMeter, type CapJob } from "@/lib/week-meter";
+import type { CSSProperties } from "react";
+import { buildJobLimitRows, buildWeekMeter, limitPosition, type WeekMeter, type CapJob } from "@/lib/week-meter";
+import type { WorkDay } from "@/lib/dashboard-insights";
+import type { JobSummary } from "@/lib/types";
 import { cn, splitMinutes } from "@/lib/utils";
 import styles from "./dashboard.module.css";
 
-// Text tones mixed toward the ink, as in the header meter and the shift log:
-// the raw amber and coral fills are too pale as text on the accent wash.
 export const TONE_TEXT = {
   calm: "text-[var(--foreground)]",
   warning: "text-[var(--warning-ink)]",
   danger: "text-[var(--danger-ink)]",
 } as const;
 
-const TONE_PILL = {
-  calm: "border-[color-mix(in_srgb,var(--success)_30%,var(--border))] bg-[color-mix(in_srgb,var(--success)_10%,var(--card))] text-[var(--success-ink)]",
-  warning: "border-[color-mix(in_srgb,var(--warning)_35%,var(--border))] bg-[color-mix(in_srgb,var(--warning)_12%,var(--card))] " + TONE_TEXT.warning,
-  danger: "border-[color-mix(in_srgb,var(--danger)_35%,var(--border))] bg-[color-mix(in_srgb,var(--danger)_10%,var(--card))] " + TONE_TEXT.danger,
-} as const;
+const ink = (color: string) => ({ "--job": color }) as CSSProperties;
 
 /** The overall limit, said once, where the eye lands first. */
-function StatusPill({ meter }: { meter: WeekMeter }) {
-  if (meter.limitMinutes === null) return <Link href="/settings#week" className="press inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border border-dashed px-3.5 text-xs font-semibold text-[var(--primary)] hover:bg-[var(--primary-soft)] sm:min-h-9">Set a weekly limit</Link>;
-  return <span className={cn("inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-xs font-semibold tabular-nums", TONE_PILL[meter.tone])}>
+function CapState({ meter }: { meter: WeekMeter }) {
+  if (meter.limitMinutes === null) return <Link href="/settings#week" className={styles.link}>Set a weekly limit</Link>;
+  return <span className={cn(styles.state, meter.tone === "calm" ? "text-[var(--muted-foreground)]" : TONE_TEXT[meter.tone])}>
     {meter.tone !== "calm" && <AlertTriangle aria-hidden="true" className="size-3.5" />}
     {meter.percent}% of cap
   </span>;
 }
 
-/** The compact global cap summary; the days and job limits live in the week panel below it. */
-export function WeekCard({ jobs, workedMinutes, limitMinutes, activeBreakLabel, rangeLabel, upcomingCount, detail = "standard" }: { jobs: CapJob[]; workedMinutes: number; limitMinutes: number | null; activeBreakLabel: string | null; rangeLabel: string; upcomingCount: number; detail?: "compact" | "standard" | "detailed" }) {
+type WeekCardProps = { jobs: CapJob[]; days: WorkDay[]; limits: JobSummary[]; snapshotAt: string; workedMinutes: number; limitMinutes: number | null; activeBreakLabel: string | null; rangeLabel: string; upcomingCount: number; detail?: "compact" | "standard" | "detailed" };
+
+/** The week's hours: planned against the cap, then where they fall, day by day. */
+export function WeekCard({ jobs, days, limits, snapshotAt, workedMinutes, limitMinutes, activeBreakLabel, rangeLabel, upcomingCount, detail = "standard" }: WeekCardProps) {
   const { formatMinutes, decimal } = useDisplay();
   const meter = buildWeekMeter(jobs, limitMinutes);
   const archivedMinutes = jobs.reduce((sum, job) => job.archived ? sum + job.usedMinutes + job.scheduledMinutes : sum, 0);
@@ -39,44 +38,82 @@ export function WeekCard({ jobs, workedMinutes, limitMinutes, activeBreakLabel, 
   const tick = limitPosition(meter);
   const width = limitMinutes === null ? (meter.plannedMinutes > 0 ? 100 : 0) : Math.min(100, meter.percent);
 
-  if (detail === "compact") return <section aria-label="Global weekly cap" className={cn("premium-card", styles.cap, styles.compactCap)}>
-    <h2 className="font-display font-semibold">Global weekly cap</h2>
+  if (detail === "compact") return <section data-ink aria-label="Global weekly cap" className={cn("premium-card", styles.compactCap)}>
+    <h2 className={styles.title}>Global weekly cap</h2>
     <p className={cn("text-sm font-semibold tabular-nums", TONE_TEXT[meter.tone])}>
       {limitMinutes === null ? `${formatMinutes(meter.plannedMinutes)} planned` : `${formatMinutes(Math.abs(limitMinutes - meter.plannedMinutes))} ${over ? "over limit" : "left this week"}`}
     </p>
-    {limitMinutes === null && <StatusPill meter={meter} />}
+    {limitMinutes === null && <CapState meter={meter} />}
   </section>;
 
-  return <section aria-labelledby="week-card-title" className={cn("premium-card min-w-0", styles.cap)}>
-    <div className={styles.capBody}>
-      <div className="min-w-0">
-        <div className={styles.capHeader}>
-          <h2 id="week-card-title" className={styles.capTitle}>Global weekly cap</h2>
-          <StatusPill meter={meter} />
-          <p className={cn(styles.capDescription, "text-sm text-[var(--muted-foreground)]")} title={rangeLabel}>Logged plus scheduled hours.</p>
-        </div>
-        {activeBreakLabel && limitMinutes !== null && <p className="mt-2 break-words text-sm text-[var(--muted-foreground)]"><Link href="/settings#break-periods" className="font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">{activeBreakLabel}</Link> · {formatMinutes(limitMinutes)} cap this week</p>}
-        <p className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <span className={cn("font-display font-semibold leading-none tracking-[-0.035em] normal-nums", styles.capAmount)}>{decimal ? formatMinutes(meter.plannedMinutes).slice(0, -1) : planned.hours}<span className={cn("ml-0.5", styles.capUnit)}>h</span>{!decimal && planned.minutes > 0 && <span className={cn("ml-2", styles.capUnit)}>{planned.minutes}m</span>}</span>
-          <span className="text-sm text-[var(--muted-foreground)]">{limitMinutes === null ? "planned · no cap set" : `of ${formatMinutes(limitMinutes)}`}</span>
-        </p>
-        <div className="relative mt-5 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--foreground)_7%,transparent)] shadow-inner" role="progressbar" aria-label="Global weekly cap" aria-valuemin={0} aria-valuemax={100} aria-valuenow={width} aria-valuetext={`${formatMinutes(meter.plannedMinutes)} planned${limitMinutes === null ? ", no cap set" : ` of ${formatMinutes(limitMinutes)}`}`}>
-          {meter.segments.map((segment) => <span key={`${segment.jobId}-${segment.scheduled}`} className="h-full rounded-full" style={{ width: `${segment.widthPercent}%`, background: segment.color }} />)}
-          {tick !== null && tick < 100 && <span aria-hidden="true" className="absolute inset-y-0 w-0.5 bg-[var(--foreground)]" style={{ left: `${tick}%` }} />}
-        </div>
-        <div className="mt-3 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs tabular-nums text-[var(--muted-foreground)]"><span>{formatMinutes(workedMinutes)} logged</span><span>{formatMinutes(scheduledMinutes)} scheduled</span></div>
-        {archivedMinutes > 0 && <p className="mt-2 text-xs text-[var(--muted-foreground)]">Includes {formatMinutes(archivedMinutes)} from archived jobs.</p>}
-        {detail === "detailed" && jobs.length > 0 && <dl className="mt-4 divide-y border-t text-sm">
-          {jobs.map((job) => <div key={job.id} className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2">
-            <dt className="flex min-w-0 items-center gap-2 break-words"><span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: job.color }} />{job.name}{job.archived && <span className="text-xs text-[var(--muted-foreground)]">(archived)</span>}</dt>
-            <dd className="tabular-nums">{formatMinutes(job.usedMinutes + job.scheduledMinutes)} planned</dd>
-          </div>)}
-        </dl>}
-      </div>
-      <dl className={styles.capFacts}>
-        <div><dt>{over ? "Over limit" : "Remaining"}</dt><dd className={over ? TONE_TEXT.danger : undefined}>{limitMinutes === null ? "Not set" : formatMinutes(Math.abs(limitMinutes - meter.plannedMinutes))}</dd></div>
-        <div><dt>Upcoming</dt><dd title="Upcoming shifts this week">{upcomingCount}</dd></div>
-      </dl>
+  return <section data-ink aria-labelledby="week-card-title" className={cn("premium-card", styles.card)}>
+    <div className={styles.head}>
+      <h2 id="week-card-title" className={styles.title} title={rangeLabel}>Global weekly cap</h2>
+      <CapState meter={meter} />
     </div>
+    {activeBreakLabel && limitMinutes !== null && <p className={cn(styles.sub, "mt-1 break-words")}><Link href="/settings#break-periods" className="font-semibold text-[var(--primary)]">{activeBreakLabel}</Link> · {formatMinutes(limitMinutes)} cap this week</p>}
+    <div className={styles.capTop}>
+      <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+        <span className={styles.figure}>{decimal ? formatMinutes(meter.plannedMinutes) : <>{planned.hours}<span className={styles.figureMinor}>h</span>{planned.minutes > 0 && <> {planned.minutes}<span className={styles.figureMinor}>m</span></>}</>}</span>
+        <span className={styles.sub}>{limitMinutes === null ? "planned, no cap set" : `of ${formatMinutes(limitMinutes)}`}</span>
+      </p>
+      {limitMinutes !== null && <p className={cn("text-sm font-semibold tabular-nums", over && TONE_TEXT.danger)}>{formatMinutes(Math.abs(limitMinutes - meter.plannedMinutes))} <span className="font-normal text-[var(--muted-foreground)]">{over ? "over limit" : "remaining"}</span></p>}
+    </div>
+    <div className={styles.capBar} role="progressbar" aria-label="Global weekly cap" aria-valuemin={0} aria-valuemax={100} aria-valuenow={width} aria-valuetext={`${formatMinutes(meter.plannedMinutes)} planned${limitMinutes === null ? ", no cap set" : ` of ${formatMinutes(limitMinutes)}`}`}>
+      {meter.segments.map((segment) => <span key={`${segment.jobId}-${segment.scheduled}`} title={`${segment.name}: ${formatMinutes(segment.minutes)} ${segment.scheduled ? "scheduled" : "logged"}`} className={segment.scheduled ? styles.planned : styles.worked} style={{ ...ink(segment.color), width: `${segment.widthPercent}%` }} />)}
+      {tick !== null && tick < 100 && <span aria-hidden="true" className="absolute inset-y-0 w-0.5 bg-[var(--foreground)]" style={{ left: `${tick}%` }} />}
+    </div>
+    <p className={styles.key}>
+      <span><i className={styles.worked} />{formatMinutes(workedMinutes)} logged</span>
+      <span><i className={styles.planned} />{formatMinutes(scheduledMinutes)} scheduled{upcomingCount > 0 && <> in {upcomingCount} upcoming shift{upcomingCount === 1 ? "" : "s"}</>}</span>
+    </p>
+    {archivedMinutes > 0 && <p className={cn(styles.key)}>Includes {formatMinutes(archivedMinutes)} from archived jobs.</p>}
+    <DayColumns days={days} snapshotAt={snapshotAt} />
+    {detail === "detailed" && jobs.length > 0 && <dl className={styles.limits}>
+      {jobs.map((job) => <div key={job.id} className={styles.limitRow}>
+        <dt className="flex min-w-0 items-center gap-2 break-words"><span aria-hidden="true" className={styles.dot} style={{ background: job.color }} />{job.name}{job.archived && <span className="text-xs text-[var(--muted-foreground)]">(archived)</span>}</dt>
+        <dd className="ml-auto tabular-nums">{formatMinutes(job.usedMinutes + job.scheduledMinutes)} planned</dd>
+      </div>)}
+    </dl>}
+    <JobLimits jobs={limits} />
   </section>;
+}
+
+/** Hours per day, stacked by job: logged solid, scheduled hatched. */
+function DayColumns({ days, snapshotAt }: { days: WorkDay[]; snapshotAt: string }) {
+  const { formatMinutes } = useDisplay();
+  const now = Date.parse(snapshotAt);
+  // A four-hour day never fills the plot, so a light week still looks light.
+  const top = Math.max(300, ...days.map((day) => day.workedMinutes + day.scheduledMinutes)) * 1.16;
+  return <ol className={styles.daysPlot} aria-label="Hours by day">
+    {days.map((day) => {
+      const total = day.workedMinutes + day.scheduledMinutes;
+      return <li key={day.date} className={styles.day}>
+        <span className={styles.dayTrack} aria-hidden="true">
+          {day.shifts.map((shift) => <span key={shift.id} title={`${shift.jobName}, ${formatMinutes(shift.minutes)}`} className={Date.parse(shift.startsAt) > now ? styles.planned : styles.worked} style={{ ...ink(shift.jobColor), height: `${(shift.minutes / top) * 100}%` }} />)}
+          {total > 0 && <em>{formatMinutes(total)}</em>}
+        </span>
+        <span className={cn(styles.dayName, day.isToday && styles.dayToday)}><span>{day.weekday}</span><b>{day.dayNumber}</b></span>
+        <span className="sr-only">{total ? `${formatMinutes(total)} planned` : "nothing planned"}</span>
+      </li>;
+    })}
+  </ol>;
+}
+
+/** Jobs with a limit of their own. One nearing or past it takes the warning tone. */
+export function JobLimits({ jobs }: { jobs: JobSummary[] }) {
+  const { formatMinutes } = useDisplay();
+  const rows = buildJobLimitRows(jobs.map((job) => ({ ...job, limitMinutes: job.weeklyLimitMinutes }))).filter((row) => row.limitMinutes !== null);
+  if (rows.length === 0) return null;
+  const warned = rows.some((row) => row.tone !== "calm");
+  return <div className={styles.limits}>
+    <ul aria-label="Job limits this week">
+      {rows.map((row, index) => <li key={row.id} className={styles.limitRow}>
+        {row.tone === "calm" ? <span aria-hidden="true" className={styles.dot} style={{ background: row.color }} /> : <AlertTriangle aria-hidden="true" className={cn("size-3.5 shrink-0", TONE_TEXT[row.tone])} />}
+        <span className="min-w-0 truncate" title={row.name}>{row.name}</span>
+        <span className="whitespace-nowrap tabular-nums"><span className={cn("font-semibold", TONE_TEXT[row.tone])}>{formatMinutes(row.plannedMinutes)}</span><span className="text-[var(--muted-foreground)]"> of {formatMinutes(row.limitMinutes ?? 0)}</span></span>
+        {warned && index === 0 && <Link href="/jobs" className={cn(styles.link, "ml-auto")}>Review limits</Link>}
+      </li>)}
+    </ul>
+  </div>;
 }
