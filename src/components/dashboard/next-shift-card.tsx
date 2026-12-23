@@ -1,5 +1,6 @@
 import { useDisplay } from "@/components/display-provider";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { ChevronRight, Plus } from "lucide-react";
 import type { ShiftSummary } from "@/lib/types";
 import { addDays } from "@/lib/pay-period";
@@ -46,13 +47,16 @@ function Feature({ shift, live, now, timeZone }: { shift: ShiftSummary; live: bo
   const elapsed = live ? Math.min(100, Math.max(0, ((now.getTime() - start) / (end - start)) * 100)) : 0;
   const left = Math.max(0, Math.round((end - now.getTime()) / MINUTE));
 
-  return <Link href={`/shifts/${shift.id}/edit`} aria-label={`${shift.jobName}, ${dayLabel(shift.startsAt, now, timeZone)} ${time(shift.startsAt, timeZone)} to ${time(shift.endsAt, timeZone)}. Open shift`} className={styles.feature}>
-    <p className={styles.sub} suppressHydrationWarning><span className="font-medium text-[var(--foreground)]">{dayLabel(shift.startsAt, now, timeZone)}</span>, {live ? `${formatMinutes(left)} to go` : startsIn(shift.startsAt, now)}</p>
+  return <Link href={`/shifts/${shift.id}/edit`} aria-label={`${shift.jobName}, ${dayLabel(shift.startsAt, now, timeZone)} ${time(shift.startsAt, timeZone)} to ${time(shift.endsAt, timeZone)}. Open shift`} className={styles.feature} style={{ "--job": shift.jobColor } as CSSProperties}>
+    <p className={styles.featureHead}>
+      <span className="font-medium" suppressHydrationWarning>{dayLabel(shift.startsAt, now, timeZone)}</span>
+      <span className={styles.featureQuiet} suppressHydrationWarning>{live ? `${formatMinutes(left)} to go` : startsIn(shift.startsAt, now)}</span>
+    </p>
     <p className={styles.featureTime}><span className="whitespace-nowrap">{time(shift.startsAt, timeZone)}</span> <span className="text-[var(--muted-foreground)]">–</span> <span className="whitespace-nowrap">{time(shift.endsAt, timeZone)}</span></p>
     <p className="mt-3 flex min-w-0 items-center gap-2 text-[0.8125rem]">
       <span aria-hidden="true" className={styles.dot} style={{ background: shift.jobColor }} />
       <span className="min-w-0 truncate font-medium" title={shift.jobName}>{shift.jobName}</span>
-      <span className="shrink-0 tabular-nums text-[var(--muted-foreground)]">{length(shift)}</span>
+      <span className={cn(styles.featureQuiet, "shrink-0")}>{length(shift)}</span>
     </p>
     {live && <span aria-hidden="true" className="mt-4 flex h-1 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--foreground)_8%,transparent)]"><span className="h-full rounded-full" style={{ width: `${elapsed}%`, background: shift.jobColor }} /></span>}
   </Link>;
