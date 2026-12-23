@@ -1,6 +1,7 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { readGoogleCalendarConfig, type GoogleCalendarConfig } from "./config";
 import { GoogleAuthError, refreshAccessToken, revokeToken, type exchangeCode } from "./client";
+import { replaceConnection } from "./save-connection";
 import { TokenDecryptError, decryptToken, encryptToken } from "./token-crypto";
 import { UNLINKED_SHIFT } from "./unlink";
 import { createGoogleReadBudget, readableCalendarIds } from "./read-budget";
@@ -24,24 +25,54 @@ export async function getConnectionSummary(userId: string): Promise<ConnectionSu
   return data ? { googleEmail: data.google_email, selectedCalendarIds: data.selected_calendar_ids, status: data.status === "needs_reconnect" ? "needs_reconnect" : "active" } : null;
 }
 
+/** Revokes a stored refresh token. An undecryptable one is nothing we could revoke. */
+async function revokeStoredToken(config: GoogleCalendarConfig, userId: string, ciphertext: string) {
+  try { await revokeToken(decryptToken(ciphertext, userId, config.encryptionKey)); } catch { /* undecryptable: nothing to revoke */ }
+}
+
+/**
+ * Stops every sync and forgets Google's identifiers: synced shifts stay as
+ * ordinary shifts the user can edit, and no event or calendar id is left behind
+ * (a shared calendar's id is often someone's address). Shared by Disconnect and
+ * by a reconnect that brings another account.
+ */
+async function unlinkSyncedShifts(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, userId: string) {
+  const { error: shiftError } = await supabase.from("shifts").update(UNLINKED_SHIFT).eq("user_id", userId).not("google_event_id", "is", null);
+  const { error: jobError } = await supabase.from("jobs").update({ google_sync: false, google_sync_ignored: [], google_calendar_id: null, google_whole_calendar: false }).eq("user_id", userId);
+  if (shiftError || jobError) throw new Error("Could not unlink synced shifts.");
+}
+
+/**
+ * Stores what Google sent back from Connect or Reconnect. `switched` means it
+ * was another account than before, so the synced shifts became ordinary ones
+ * (the order of the steps, and why, is in save-connection.ts).
+ */
 export async function saveNewConnection(config: GoogleCalendarConfig, userId: string, tokens: Awaited<ReturnType<typeof exchangeCode>>) {
   const supabase = await createServerSupabaseClient();
-  const { data: previous } = await supabase.from("google_calendar_connections").select("google_email,selected_calendar_ids").eq("user_id", userId).maybeSingle();
-  const googleEmail = tokens.email ?? "Google account";
-  // A reconnect to the same account keeps the calendars already chosen; another
-  // account's calendar ids would only 404, so a different account starts over.
-  const keepSelection = previous && previous.google_email.toLowerCase() === googleEmail.toLowerCase();
-  const { error } = await supabase.from("google_calendar_connections").upsert({
-    user_id: userId,
-    google_email: googleEmail,
-    refresh_token_ciphertext: encryptToken(tokens.refreshToken, userId, config.encryptionKey),
-    access_token_ciphertext: encryptToken(tokens.accessToken, userId, config.encryptionKey),
-    access_token_expires_at: tokens.expiresAt,
-    scopes: tokens.scope.split(/\s+/).filter(Boolean),
-    selected_calendar_ids: keepSelection ? previous.selected_calendar_ids : ["primary"],
-    status: "active",
+  const { data: previous, error: readError } = await supabase.from("google_calendar_connections").select("google_email,selected_calendar_ids,status,refresh_token_ciphertext").eq("user_id", userId).maybeSingle();
+  // Without the old row there is no telling whether this is another account.
+  if (readError) throw new Error("Could not read the Google connection.");
+  return replaceConnection({ previous: previous && { googleEmail: previous.google_email, status: previous.status }, email: tokens.email }, {
+    unlinkShifts: () => unlinkSyncedShifts(supabase, userId),
+    save: async ({ sameAccount }) => {
+      const { error } = await supabase.from("google_calendar_connections").upsert({
+        user_id: userId,
+        google_email: tokens.email ?? "Google account",
+        refresh_token_ciphertext: encryptToken(tokens.refreshToken, userId, config.encryptionKey),
+        access_token_ciphertext: encryptToken(tokens.accessToken, userId, config.encryptionKey),
+        access_token_expires_at: tokens.expiresAt,
+        scopes: tokens.scope.split(/\s+/).filter(Boolean),
+        // The same account keeps the calendars already chosen. Another account's
+        // calendar ids would only 404, so a different one starts over, and so
+        // does the list of events its predecessor's sync could not add.
+        ...(sameAccount && previous ? { selected_calendar_ids: previous.selected_calendar_ids } : { selected_calendar_ids: ["primary"], sync_issues: [] }),
+        status: "active",
+      });
+      if (error) throw new Error("Could not save the Google connection.");
+    },
+    revokeOld: async () => { if (previous) await revokeStoredToken(config, userId, previous.refresh_token_ciphertext); },
+    revokeNew: () => revokeToken(tokens.refreshToken),
   });
-  if (error) throw new Error("Could not save the Google connection.");
 }
 
 async function markNeedsReconnect(userId: string) {
@@ -103,15 +134,8 @@ export async function deleteConnection(userId: string) {
   const config = readGoogleCalendarConfig();
   const supabase = await createServerSupabaseClient();
   const { data: row } = await supabase.from("google_calendar_connections").select("refresh_token_ciphertext").eq("user_id", userId).maybeSingle();
-  if (row && config) {
-    try { await revokeToken(decryptToken(row.refresh_token_ciphertext, userId, config.encryptionKey)); } catch { /* undecryptable: nothing to revoke */ }
-  }
-  // Disconnecting stops every sync and forgets Google's identifiers: synced
-  // shifts stay as ordinary shifts the user can edit, and no event or calendar
-  // id is left behind (a shared calendar's id is often someone's address).
-  const { error: shiftError } = await supabase.from("shifts").update(UNLINKED_SHIFT).eq("user_id", userId).not("google_event_id", "is", null);
-  const { error: jobError } = await supabase.from("jobs").update({ google_sync: false, google_sync_ignored: [], google_calendar_id: null, google_whole_calendar: false }).eq("user_id", userId);
-  if (shiftError || jobError) throw new Error("Could not unlink synced shifts.");
+  if (row && config) await revokeStoredToken(config, userId, row.refresh_token_ciphertext);
+  await unlinkSyncedShifts(supabase, userId);
   const { data: deleted, error } = await supabase.from("google_calendar_connections").delete().eq("user_id", userId).select("user_id");
   // RLS that filters out every row reports no error, so a delete that removed
   // nothing has to be caught here or Disconnect would claim success.

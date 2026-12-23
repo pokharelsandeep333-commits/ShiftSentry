@@ -28,7 +28,7 @@ export const metadata = { title: "Settings | ShiftSentry" };
 
 export const dynamic = "force-dynamic";
 
-const SAVED_MESSAGES: Record<string, string> = { "1": "Settings saved", "google-connected": "Google Calendar connected", "google-disconnected": "Google Calendar disconnected" };
+const SAVED_MESSAGES: Record<string, string> = { "1": "Settings saved", "google-connected": "Google Calendar connected", "google-switched": "Google account changed", "google-disconnected": "Google Calendar disconnected" };
 const GOOGLE_PROBLEMS: Record<string, string> = {
   denied: "Google Calendar was not connected: access was not allowed.",
   scopes: "Google Calendar was not connected: both calendar permissions are needed. Try again and leave both ticked.",
@@ -95,7 +95,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     "break-periods": <SettingsSection plain id="break-periods" title="Break periods" description="When the first day of your workweek falls within these dates, the break cap applies for the whole week. Both dates count. Per-job limits still apply.">
       {periods ? <BreakPeriodsForm periods={periods} today={formatInTimeZone(new Date(), profile.time_zone, "yyyy-MM-dd")} bare /> : <p role="alert" className="text-sm text-[var(--danger)]">Couldn&apos;t load break periods. Refresh to try again.</p>}
     </SettingsSection>,
-    "google-calendar": <Suspense fallback={<GoogleCalendarCardSkeleton plain />}><GoogleCalendarCard userId={profile.id} plain /></Suspense>,
+    "google-calendar": <Suspense fallback={<GoogleCalendarCardSkeleton plain />}><GoogleCalendarCard userId={profile.id} plain switched={saved === "google-switched"} /></Suspense>,
     "date-time": <SettingsSection plain id="date-time" title="Date and time" description="Choose how your schedule and work hours appear across devices. Your time zone stays the same.">
       <DateTimeSettings initial={formatsFor(profile)} />
     </SettingsSection>,
