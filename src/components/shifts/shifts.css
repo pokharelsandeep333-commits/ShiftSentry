@@ -5,7 +5,7 @@
    The log is a ledger: one white card per week (no tint: only the dashboard's
    cap card carries the accent wash), its title on the left and hours and
    net on the right, and the shifts filed under date tiles. No bars: the
-   header's week meter is the one chart of the week (owner's call, 2026-11-17). */
+   header's week hours are the one total of the week (owner's call, 2026-11-17). */
 .shift-log { --shift-tint: color-mix(in srgb, var(--primary) 8%, var(--card)); --shift-edge: color-mix(in srgb, var(--primary) 12%, var(--border)); --shift-copy: var(--muted-foreground); --shift-green: var(--success-ink); --shift-white: var(--card); --hair: color-mix(in srgb, var(--border) 70%, transparent); color: var(--foreground); max-width: 1320px; margin-inline: auto; }
 details.shift-check { display: block; }
 .shift-log ::selection { background: color-mix(in srgb, var(--primary) 22%, transparent); }

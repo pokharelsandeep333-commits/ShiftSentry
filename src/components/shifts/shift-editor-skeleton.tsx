@@ -9,9 +9,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function ShiftEditorSkeleton({ label, mode = "edit" }: { label: string; mode?: "create" | "edit" }) {
   return <div aria-busy="true" aria-live="polite" className="max-w-[72rem]">
     <span className="sr-only">{label}</span>
-    <Skeleton className="mb-3 h-6 w-20 rounded-lg" />
-    <Skeleton className="h-10 w-48 rounded-2xl" />
-    <Skeleton className="mb-8 mt-3 h-4 w-[26rem] max-w-full" />
+    <Skeleton className="mb-3 h-6 w-20 rounded-lg lg:hidden" />
+    <Skeleton className="h-9 w-48 rounded-2xl" />
+    <Skeleton className="mb-6 mt-2.5 h-4 w-[26rem] max-w-full" />
     <div className="shift-log shift-page-card"><div className="shift-composer" data-mode={mode}>
       <div className="composer-section composer-job grid content-start gap-3"><Skeleton className="h-4 w-12" /><div className="flex flex-wrap gap-2"><Skeleton className="h-11 w-28 rounded-full" /><Skeleton className="h-11 w-24 rounded-full" /></div></div>
       <div className="composer-section composer-when grid content-start gap-4">

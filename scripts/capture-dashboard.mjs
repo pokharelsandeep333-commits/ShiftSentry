@@ -18,7 +18,7 @@
 //   3. Headless Edge or Chrome over the DevTools protocol (set BROWSER to a
 //      Chromium binary if neither default path exists). Before each load the
 //      page gets `theme` and `shiftsentry:accent` in localStorage and the same
-//      pinned clock. Desktop is 1440x824 (a height that ends in the gap below
+//      pinned clock. Desktop is 1440x762 (a height that ends in the gap below
 //      the pay and Up next row, so no card is cut), phone 390x844, both at 1x.
 //   4. Every colour theme in ACCENTS (src/lib/accent.ts) x light/dark x
 //      desktop/phone, named by `captureName`: WebP quality 82 and AVIF quality
@@ -45,7 +45,7 @@ const PORT = 3100;
 const BASE = `http://localhost:${PORT}/`;
 const CLOCK = "2026-11-19T18:00:00Z";
 const SIZES = {
-  desktop: { width: 1440, height: 824, mobile: false },
+  desktop: { width: 1440, height: 762, mobile: false },
   mobile: { width: 390, height: 844, mobile: true },
 };
 const MODES = ["light", "dark"];

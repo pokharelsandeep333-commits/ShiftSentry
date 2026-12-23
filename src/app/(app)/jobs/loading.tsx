@@ -5,8 +5,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function Loading() {
   return <div aria-busy="true" aria-live="polite">
     <span className="sr-only">Loading jobs</span>
-    <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div><Skeleton className="h-10 w-32 rounded-2xl" /><Skeleton className="mt-3 h-4 w-[30rem] max-w-full" /></div>
+    <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div className="flex h-6 items-center"><Skeleton className="h-4 w-[30rem] max-w-full" /></div>
       <Skeleton className="h-11 w-28 shrink-0 rounded-xl" />
     </div>
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

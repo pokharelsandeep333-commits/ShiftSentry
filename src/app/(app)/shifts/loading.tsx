@@ -4,11 +4,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function Loading() {
   return <div aria-busy="true" aria-live="polite">
     <span className="sr-only">Loading shifts</span>
-    <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div>
-        <Skeleton className="h-10 w-40 rounded-2xl" />
-        <Skeleton className="mt-3 h-4 w-[28rem] max-w-full" />
-      </div>
+    <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div className="flex h-6 items-center"><Skeleton className="h-4 w-[28rem] max-w-full" /></div>
       <Skeleton className="h-11 w-32 shrink-0 rounded-xl" />
     </div>
     <div className="mb-4 flex flex-wrap gap-2 sm:mb-5"><Skeleton className="h-9 w-56 rounded-full" /></div>

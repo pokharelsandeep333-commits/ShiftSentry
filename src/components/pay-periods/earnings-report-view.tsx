@@ -2,7 +2,7 @@ import type { Display } from "@/lib/display-preferences";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Download } from "lucide-react";
-import { PageHeader } from "@/components/page-header";
+import { PageIntro } from "@/components/page-header";
 import { PayPeriodsTabs } from "@/components/pay-periods/pay-periods-tabs";
 import { PrintButton } from "@/components/pay-periods/timesheet-controls";
 import { buttonVariants } from "@/components/ui/button";
@@ -67,8 +67,7 @@ export function EarningsReportView({ display, data, viewerName, timeZone, genera
       </dl>
     </header>
     <div className="print:hidden">
-      <PageHeader
-        title="Pay periods"
+      <PageIntro
         description="Hours and estimated take-home by month for every active job, with or without a pay schedule."
         actions={<div className="flex gap-2">
           <a href={reportHref("/pay-periods/report/export", report.year)} download className={buttonVariants({ variant: "outline" })}><Download aria-hidden="true" className="size-4" />CSV</a>

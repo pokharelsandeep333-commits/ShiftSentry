@@ -3,8 +3,8 @@ import type { LiveTimer } from "@/lib/shift-timer";
 
 /**
  * The header's "this week" meter: the same planned total the dashboard's cap
- * card shows (logged plus scheduled, including archived work), drawn as one bar
- * with a segment per job. Pure so it can be tested; `getWeekMeter` in
+ * card shows (logged plus scheduled, including archived work). The header says it
+ * in words; the cap card draws it as one bar with a segment per job. Pure so it can be tested; `getWeekMeter` in
  * `dashboard.ts` feeds it.
  */
 
