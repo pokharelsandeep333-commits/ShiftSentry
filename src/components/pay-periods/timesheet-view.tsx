@@ -13,7 +13,7 @@ import type { TimesheetData } from "@/lib/timesheet-data";
 import { cn } from "@/lib/utils";
 
 const MONEY = "text-[var(--success-ink)]";
-const CELL = "px-3 py-2.5 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6 print:px-2 print:py-1 print:first:pl-0 print:last:pr-0";
+const CELL = "px-1.5 py-2.5 first:pl-5 last:pr-5 sm:px-3 sm:first:pl-6 sm:last:pr-6 print:px-2 print:py-1 print:first:pl-0 print:last:pr-0";
 const HEAD = cn(CELL, "text-left text-xs font-semibold text-[var(--muted-foreground)]");
 const NUM = "whitespace-nowrap text-right tabular-nums";
 const WIDE = "hidden sm:table-cell print:table-cell";
@@ -216,13 +216,13 @@ export function TimesheetView({ display, data, viewerName, timeZone, generatedAt
             </tr>
             {day.entries.map((entry) => <tr key={`${entry.shiftId}-${entry.date}`} className="border-t border-dashed">
               <td className={cn(CELL, "tabular-nums")}>
-                <span className="whitespace-nowrap">{entry.continuesFromPreviousDay ? "Midnight" : stamp(entry.startsAt, timeZone, "h:mm a")} – {entry.endsAtNextMidnight ? "midnight" : stamp(entry.endsAt, timeZone, "h:mm a")}</span>
+                <span className="min-[360px]:whitespace-nowrap">{entry.continuesFromPreviousDay ? "Midnight" : stamp(entry.startsAt, timeZone, "h:mm a")} – {entry.endsAtNextMidnight ? "midnight" : stamp(entry.endsAt, timeZone, "h:mm a")}</span>
                 {showJobColumn && <span className={cn(NARROW, "block text-xs text-[var(--muted-foreground)] [overflow-wrap:anywhere]")}>{entry.jobName}</span>}
                 {(entry.continuesFromPreviousDay || entry.continuesNextDay) && <span className="block text-xs text-[var(--muted-foreground)]">{entry.continuesNextDay ? "Continues the next day" : "Continued from the day before"}</span>}
               </td>
               {showJobColumn && <td className={cn(CELL, WIDE)}><span className="flex min-w-0 items-center gap-2"><span aria-hidden="true" className="timesheet-dot size-2 shrink-0 rounded-full" style={{ background: entry.jobColor }} /><span className="[overflow-wrap:anywhere]">{entry.jobName}</span></span></td>}
               <td className={cn(CELL, WIDE, "text-[var(--muted-foreground)]")}>{entryStatusLabel(entry.status)}{entry.scheduled.minutes > 0 && <span className="block text-xs">{formatMinutes(entry.scheduled.minutes)} planned</span>}</td>
-              <td className={cn(CELL, NUM)}>{hours(entry.worked.minutes)}{entry.scheduled.minutes > 0 && <span className={cn(NARROW, "block text-xs text-[var(--muted-foreground)]")}>{formatMinutes(entry.scheduled.minutes)} planned</span>}</td>
+              <td className={cn(CELL, NUM)}>{hours(entry.worked.minutes)}{entry.scheduled.minutes > 0 && <span className={cn(NARROW, "block whitespace-normal text-xs text-[var(--muted-foreground)]")}>{formatMinutes(entry.scheduled.minutes)} planned</span>}</td>
               {moneyCells(entry.worked)}
             </tr>)}
           </tbody>)}

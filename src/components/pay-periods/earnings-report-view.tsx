@@ -3,18 +3,19 @@ import type { Display } from "@/lib/display-preferences";
 import type { ReactNode } from "react";
 import { Download } from "lucide-react";
 import { PageIntro } from "@/components/page-header";
+import { MonthChart } from "@/components/pay-periods/month-chart";
 import { PayPeriodsTabs } from "@/components/pay-periods/pay-periods-tabs";
 import { PrintButton } from "@/components/pay-periods/timesheet-controls";
 import { buttonVariants } from "@/components/ui/button";
 import { formatCents } from "@/lib/earnings";
-import { monthName, reportHref, type ReportAmount, type ReportJobAmount } from "@/lib/earnings-report";
+import { bestMonth, monthName, reportHref, type ReportAmount, type ReportJobAmount } from "@/lib/earnings-report";
 import type { EarningsReportData } from "@/lib/earnings-report-data";
 import { cn } from "@/lib/utils";
 
 // Shares the timesheet's print rules (`.timesheet` in globals.css), so Print
 // gives the same clean page with no app shell.
 const MONEY = "text-[var(--success-ink)]";
-const CELL = "px-3 py-2.5 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6 print:px-2 print:py-1 print:first:pl-0 print:last:pr-0";
+const CELL = "px-1.5 py-2.5 first:pl-5 last:pr-5 sm:px-3 sm:first:pl-6 sm:last:pr-6 print:px-2 print:py-1 print:first:pl-0 print:last:pr-0";
 const HEAD = cn(CELL, "text-left text-xs font-semibold text-[var(--muted-foreground)]");
 const NUM = "whitespace-nowrap text-right tabular-nums";
 const WIDE = "hidden sm:table-cell print:table-cell";
@@ -52,7 +53,7 @@ export function EarningsReportView({ display, data, viewerName, timeZone, genera
   </>;
   const multipleJobs = report.jobs.length > 1;
   const workedMonths = report.months.filter((month) => month.minutes > 0).length;
-  const busiest = report.months.reduce<typeof report.months[number] | null>((best, month) => month.earnings.netCents > (best?.earnings.netCents ?? 0) ? month : best, null);
+  const best = bestMonth(report.months);
 
   return <div className="timesheet">
     <header className="timesheet-print-header hidden">
@@ -90,25 +91,26 @@ export function EarningsReportView({ display, data, viewerName, timeZone, genera
     </div>
 
     <Section title={`${report.year} summary`} className="timesheet-summary">
-      <div className="grid grid-cols-2 divide-x sm:grid-cols-3 print:grid-cols-3 print:divide-x-0">
+      <div className="grid grid-cols-2 divide-x max-sm:[&>:nth-child(2)]:border-r-0 max-sm:[&>:last-child]:col-span-2 max-sm:[&>:last-child]:border-t sm:grid-cols-3 print:grid-cols-3 print:divide-x-0">
         <Stat label="Worked" value={formatMinutes(report.total.minutes)} sub={`${workedMonths} ${workedMonths === 1 ? "month" : "months"} with work`} />
-        <Stat label="Estimated take-home" value={formatCents(report.total.earnings.netCents)} sub={`${formatCents(report.total.earnings.grossCents)} gross`} money />
-        <Stat label="Best month" value={busiest ? monthName(busiest.key) : "None yet"} sub={busiest ? `${formatCents(busiest.earnings.netCents)} take-home` : "No work yet"} />
+        <Stat label="Take-home, estimated" value={formatCents(report.total.earnings.netCents)} sub={`${formatCents(report.total.earnings.grossCents)} gross`} money />
+        <Stat label="Best month" value={best ? monthName(best.month.key) : "None yet"} sub={!best ? "No work yet" : best.by === "pay" ? `${formatCents(best.month.earnings.netCents)} take-home` : `${formatMinutes(best.month.minutes)} worked`} />
       </div>
     </Section>
 
     <Section title="By month">
       {report.total.minutes === 0
         ? <p className="px-5 py-6 text-sm text-[var(--muted-foreground)] sm:px-6 print:px-0">No worked shifts in {report.year}.</p>
-        : <table className="w-full text-sm">
+        : <><MonthChart display={display} report={report} />
+        <table className="w-full border-t text-sm">
           <thead><tr className="bg-[var(--surface-subtle)] print:bg-transparent">
             <th scope="col" className={HEAD}>Month</th>
             <th scope="col" className={cn(HEAD, NUM)}>Hours</th>
             <th scope="col" className={cn(HEAD, NUM, WIDE)}>Gross</th>
             <th scope="col" className={cn(HEAD, NUM)}>Take-home</th>
           </tr></thead>
-          {report.months.map((month) => <tbody key={month.key} className="timesheet-day">
-            <tr className={cn("border-t", multipleJobs && month.minutes > 0 && "bg-[color-mix(in_srgb,var(--muted)_45%,var(--card))] print:bg-transparent", month.minutes === 0 && "text-[var(--muted-foreground)]")}>
+          {report.months.filter((month) => month.minutes > 0).reverse().map((month) => <tbody key={month.key} className="timesheet-day">
+            <tr className={cn("border-t", multipleJobs && "bg-[color-mix(in_srgb,var(--muted)_45%,var(--card))] print:bg-transparent")}>
               <th scope={multipleJobs ? "rowgroup" : "row"} className={cn(CELL, "text-left font-semibold")}>{monthName(month.key)}</th>
               <td className={cn(CELL, NUM, multipleJobs && "font-semibold")}>{hours(month.minutes)}</td>
               {moneyCells(month, multipleJobs ? "font-semibold" : undefined)}
@@ -124,7 +126,7 @@ export function EarningsReportView({ display, data, viewerName, timeZone, genera
             <td className={cn(CELL, NUM, "font-semibold")}>{formatMinutes(report.total.minutes)}</td>
             {moneyCells(report.total, "font-semibold")}
           </tr></tfoot>
-        </table>}
+        </table></>}
     </Section>
 
     {report.jobs.length > 0 && <Section title="By job">

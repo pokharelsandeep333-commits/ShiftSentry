@@ -18,6 +18,8 @@ const RETRY_MS = 3_000;
  * release, with a full page load, and that would drop what was typed.
  */
 const READING_PAGES = new Set(["/", "/shifts", "/calendar", "/jobs", "/pay-periods"]);
+/** A job's overview is one too: `/jobs/<id>`, not its settings and not the new-job form. */
+const isReadingPage = (pathname: string) => READING_PAGES.has(pathname) || /^\/jobs\/[0-9a-f-]{36}$/i.test(pathname);
 
 /** Someone is part way through something here: a dialog is open, or a text field is in use. */
 function isMidway() {
@@ -70,7 +72,7 @@ export function useLatestWeek(rendered: WeekMeterSource | null, enabled: boolean
         const before = current.current;
         const isNews = owed || !before.shown || weekMeterChanged(before.shown, reply.week);
         setFetched(reply.week);
-        if (!READING_PAGES.has(before.pathname) || !(isNews || (reason === "return" && before.pathname === "/"))) return;
+        if (!isReadingPage(before.pathname) || !(isNews || (reason === "return" && before.pathname === "/"))) return;
         owed = isMidway();
         if (!owed) router.refresh();
       } catch {

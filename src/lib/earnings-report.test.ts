@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fromZonedTime } from "date-fns-tz";
-import { buildEarningsReport, earningsReportCsv, MAX_REPORT_YEARS, monthName, readReportYear, reportYearBounds, reportYears } from "./earnings-report";
+import { bestMonth, buildEarningsReport, earningsReportCsv, MAX_REPORT_YEARS, monthName, readReportYear, reportYearBounds, reportYears } from "./earnings-report";
 import { bucketWorkedShiftsByMonth, type WorkedShift } from "./period-totals";
 
 const ZONE = "America/Chicago";
@@ -109,4 +109,15 @@ test("the CSV lists each job per month, closes each month with all jobs, and def
   const total = report.total.earnings.netCents;
   assert.ok(csv.includes(`"Take-home","${Math.floor(total / 100)}.${String(total % 100).padStart(2, "0")}"`));
   assert.ok(!csv.includes('"=Campus Cafe"'));
+});
+
+test("the best month is the best paid one, or the busiest when nothing is paid", () => {
+  const months = (shifts: WorkedShift[]) => buildEarningsReport({ year: 2026, shifts, now: NOW, timeZone: ZONE }).months;
+  // More hours in March, more money in January.
+  const paid = bestMonth(months([shift("2026-01-05T09:00:00", "2026-01-05T13:00:00"), shift("2026-03-10T09:00:00", "2026-03-10T14:00:00", { hourlyRateCents: 500 })]));
+  assert.deepEqual([paid?.by, paid?.month.key], ["pay", "2026-01"]);
+  const free = { hourlyRateCents: 0 };
+  const unpaid = bestMonth(months([shift("2026-01-05T09:00:00", "2026-01-05T13:00:00", free), shift("2026-03-10T09:00:00", "2026-03-10T14:00:00", free)]));
+  assert.deepEqual([unpaid?.by, unpaid?.month.key], ["hours", "2026-03"]);
+  assert.equal(bestMonth(months([])), null);
 });

@@ -23,7 +23,7 @@ import { demoDashboardFor } from "@/lib/dashboard-demo";
 export default async function AppLayout({ children }: { children: ReactNode }) {
   if (!isSupabaseConfigured()) {
     const demo = demoDashboardFor(new Date());
-    return <AppShell isDemo weekMeter={Promise.resolve({ jobs: demo.jobs, limitMinutes: demo.globalLimitMinutes, countedAt: demo.snapshotAt, timer: null, timeZone: demo.viewer.timeZone, weekStartsOn: demo.viewer.weekStartsOn })}>{children}</AppShell>;
+    return <AppShell isDemo weekMeter={Promise.resolve({ jobs: demo.jobs, limitMinutes: demo.globalLimitMinutes, countedAt: demo.snapshotAt, timer: null, timeZone: demo.viewer.timeZone, weekStartsOn: demo.viewer.weekStartsOn, clockJobs: [], openShifts: [] })}>{children}</AppShell>;
   }
   const profile = await requireUser();
 

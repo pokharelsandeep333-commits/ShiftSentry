@@ -27,12 +27,19 @@ export type WeekMeter = {
 
 export type WeekMeterShift = { jobId: string; startsAt: Date; endsAt: Date };
 
+/** A job that can be clocked into: every active one, with or without hours this week. */
+export type ClockJob = { id: string; name: string; color: string; limitMinutes: number | null };
+/** One of this week's shifts that has not ended yet, as sent to the browser. */
+export type OpenShift = { id: string; jobId: string; startsAt: string; endsAt: string };
+
 /**
  * What the header meter is drawn from: the server's per-job minutes for the
  * week, the moment they were counted, and any running timer, which the shell
  * folds in as it ticks (`liveWeekJobs` in shift-timer.ts) before `buildWeekMeter`.
+ * `clockJobs` and `openShifts` are for the phone's plus button (quick-add.ts),
+ * so its figures are the header's and are kept fresh with them.
  */
-export type WeekMeterSource = { jobs: WeekMeterJob[]; limitMinutes: number | null; countedAt: string; timer: LiveTimer | null; timeZone: string; weekStartsOn: number };
+export type WeekMeterSource = { jobs: WeekMeterJob[]; limitMinutes: number | null; countedAt: string; timer: LiveTimer | null; timeZone: string; weekStartsOn: number; clockJobs: ClockJob[]; openShifts: OpenShift[] };
 
 /**
  * Whether the week as counted later says anything the one on screen does not:

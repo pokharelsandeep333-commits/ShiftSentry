@@ -1,70 +1,59 @@
+import "server-only";
 import { formatInTimeZone } from "date-fns-tz";
-import { JOB_PAY_COLUMNS, describePaySchedule, payPeriodsBack, payScheduleFromColumns, summarizePayHistory, type JobPayColumns, type PayPeriodHistoryEntry } from "@/lib/pay-period";
+import { buildPayOverview, olderPayWeeks, payOverviewPeriods, type PayJob, type PayRow, type ScheduledJob } from "@/lib/pay-overview";
+import { JOB_PAY_COLUMNS, payScheduleFromColumns } from "@/lib/pay-period";
 import { readPaidShifts } from "@/lib/shifts-read";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { startOfLocalDay } from "@/lib/time";
 
-/** Periods load six at a time; the cap keeps a hand-edited address from asking for decades. */
-export const PAY_HISTORY_STEP = 6;
-const PAY_HISTORY_MAX = 312;
-
-export function clampPeriodCount(value: string | undefined) {
-  const parsed = Number.parseInt(value ?? "", 10);
-  if (!Number.isFinite(parsed) || parsed < PAY_HISTORY_STEP) return PAY_HISTORY_STEP;
-  return Math.min(PAY_HISTORY_MAX, Math.ceil(parsed / PAY_HISTORY_STEP) * PAY_HISTORY_STEP);
-}
-
-export type PayHistoryJob = { id: string; name: string; color: string };
-export type PayHistory = {
-  jobs: PayHistoryJob[];
-  job: PayHistoryJob & { scheduleLabel: string } | null;
-  periods: PayPeriodHistoryEntry[];
-  hasOlder: boolean;
+export type PayOverview = {
+  /** Active jobs with a pay schedule, the only ones that have pay periods. */
+  jobs: PayJob[];
+  /** The job the list is narrowed to, when the address names one of them. */
+  jobId: string | null;
+  next: PayRow[];
+  rows: PayRow[];
+  /** What "Load older" asks for, or null when there is nothing older. */
+  olderWeeks: number | null;
+  today: string;
 };
 
-type JobRow = JobPayColumns & { id: string; name: string; color: string };
-
 /**
- * One job's pay periods, newest first, through the RLS client. Only active
- * jobs with a schedule are offered, as on the dashboard. Shifts are read for
- * the span the requested periods cover; a second, head-only query asks whether
- * anything older exists, so "Load older" never appears when it would do nothing.
+ * The Periods page through the RLS client: every scheduled job's shifts in one
+ * read, and one more for the newest shift before them, so "Load older" never
+ * appears when it would do nothing.
  */
-export async function getPayHistory(profile: { id: string; time_zone: string }, requestedJobId: string | undefined, count: number): Promise<PayHistory> {
+export async function getPayOverview(profile: { id: string; time_zone: string }, requestedJobId: string | undefined, weeks: number): Promise<PayOverview> {
   const supabase = await createServerSupabaseClient();
   const { data: jobRows, error: jobsError } = await supabase.from("jobs").select(`id,name,color,${JOB_PAY_COLUMNS}`).eq("user_id", profile.id).is("archived_at", null).order("created_at");
   if (jobsError) throw jobsError;
 
-  const scheduled = (jobRows as JobRow[]).flatMap((row) => {
-    const schedule = payScheduleFromColumns(row);
-    return schedule ? [{ row, schedule }] : [];
-  });
-  const jobs = scheduled.map(({ row }) => ({ id: row.id, name: row.name, color: row.color }));
-  const selected = scheduled.find(({ row }) => row.id === requestedJobId) ?? scheduled[0];
-  if (!selected) return { jobs, job: null, periods: [], hasOlder: false };
-
   const now = new Date();
-  const today = formatInTimeZone(now, profile.time_zone, "yyyy-MM-dd");
-  const periods = payPeriodsBack(today, selected.schedule, count);
-  const windowStart = startOfLocalDay(periods[periods.length - 1].start, profile.time_zone);
-  const windowEnd = startOfLocalDay(periods[0].end, profile.time_zone);
+  const timeZone = profile.time_zone;
+  const today = formatInTimeZone(now, timeZone, "yyyy-MM-dd");
+  const scheduled = jobRows.flatMap((row): ScheduledJob[] => {
+    const schedule = payScheduleFromColumns(row);
+    return schedule ? [{ id: row.id, name: row.name, color: row.color, schedule }] : [];
+  });
+  const jobs = scheduled.map(({ id, name, color }) => ({ id, name, color }));
+  if (!scheduled.length) return { jobs, jobId: null, next: [], rows: [], olderWeeks: null, today };
+  const jobId = jobs.find((job) => job.id === requestedJobId)?.id ?? null;
 
-  const shifts = await readPaidShifts(supabase, profile.id, { from: windowStart, to: windowEnd, jobId: selected.row.id });
-  const { count: olderCount, error: olderError } = await supabase.from("shifts").select("id", { count: "exact", head: true })
-    .eq("user_id", profile.id).eq("job_id", selected.row.id).lte("ends_at", windowStart.toISOString());
-  if (olderError) throw olderError;
+  const periods = payOverviewPeriods(scheduled, today, weeks);
+  const firstDay = (id: string) => periods.get(id)!.at(-1)!.start;
+  const from = [...periods.keys()].map(firstDay).reduce((first, day) => day < first ? day : first);
+  const to = [...periods.values()].map(([current]) => current.end).reduce((last, day) => day > last ? day : last);
+  const windowStart = startOfLocalDay(from, timeZone);
+  const listed = jobId ? [jobId] : jobs.map((job) => job.id);
+  const [shifts, { data: before, error: beforeError }] = await Promise.all([
+    readPaidShifts(supabase, profile.id, { from: windowStart, to: startOfLocalDay(to, timeZone) }),
+    supabase.from("shifts").select("starts_at").eq("user_id", profile.id).in("job_id", listed).lt("starts_at", windowStart.toISOString()).order("starts_at", { ascending: false }).limit(1),
+  ]);
+  if (beforeError) throw beforeError;
 
-  const job = { id: selected.row.id, name: selected.row.name, color: selected.row.color };
-  return {
-    jobs,
-    job: { ...job, scheduleLabel: describePaySchedule(selected.schedule) },
-    periods: summarizePayHistory({
-      periods,
-      schedule: selected.schedule,
-      now,
-      timeZone: profile.time_zone,
-      shifts,
-    }),
-    hasOlder: (olderCount ?? 0) > 0 && count < PAY_HISTORY_MAX,
-  };
+  const { next, rows } = buildPayOverview({ jobs: scheduled, shifts, now, timeZone, weeks });
+  // One job's list can start later than another's; what was read before it is older too.
+  const day = (date: Date | string) => formatInTimeZone(date, timeZone, "yyyy-MM-dd");
+  const older = [...before.map((shift) => day(shift.starts_at)), ...shifts.filter((shift) => listed.includes(shift.jobId) && day(shift.startsAt) < firstDay(shift.jobId)).map((shift) => day(shift.startsAt))].sort();
+  return { jobs, jobId, next, rows: rows.filter((row) => !jobId || row.job.id === jobId), olderWeeks: olderPayWeeks(weeks, older.at(-1) ?? null, today), today };
 }

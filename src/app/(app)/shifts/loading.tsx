@@ -8,8 +8,6 @@ export default function Loading() {
       <div className="flex h-6 items-center"><Skeleton className="h-4 w-[28rem] max-w-full" /></div>
       <Skeleton className="h-11 w-32 shrink-0 rounded-xl" />
     </div>
-    {/* On the heading's row on a phone, where ShiftLogHeader puts the button. */}
-    <Skeleton className="-mt-[54px] mb-2.5 ml-auto h-11 w-[115px] rounded-xl sm:hidden" />
     <div className="mb-4 flex flex-wrap gap-2 sm:mb-5"><Skeleton className="h-[52px] w-56 rounded-full sm:h-[38px]" /></div>
 
     <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--card)]">

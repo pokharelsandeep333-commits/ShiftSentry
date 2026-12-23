@@ -17,53 +17,50 @@ import { useLiveWeekJobs } from "@/components/use-live-week";
 import { Button } from "@/components/ui/button";
 import { AccountMenu } from "@/components/account-menu";
 import { Brand, BrandMark } from "@/components/brand";
+import { QuickAdd, hasQuickAdd } from "@/components/quick-add";
 import { LEGAL_CONTACT_EMAIL } from "@/components/legal-page";
 import dashboardShell from "./quiet-dashboard-shell.module.css";
 import { LAST_PAGE_KEY } from "@/components/settings/settings-dialog";
 
-/**
- * The work the app is for. These five are the bottom tab bar on a phone, where
- * there is room for exactly this many thumb-sized targets and no more.
- */
-const navigation = [
-  { href: "/", label: "Overview", icon: ChartNoAxesCombined },
-  { href: "/shifts", label: "Shifts", icon: ClipboardClock },
-  { href: "/calendar", label: "Calendar", icon: CalendarDays },
-  { href: "/jobs", label: "Jobs", icon: BriefcaseBusiness },
-  { href: "/settings", label: "Settings", icon: Settings },
-];
+const overviewItem = { href: "/", label: "Overview", icon: ChartNoAxesCombined };
+const shiftsItem = { href: "/shifts", label: "Shifts", icon: ClipboardClock };
+const calendarItem = { href: "/calendar", label: "Calendar", icon: CalendarDays };
+const jobsItem = { href: "/jobs", label: "Jobs", icon: BriefcaseBusiness };
+const payItem = { href: "/pay-periods", label: "Pay periods", icon: Wallet };
+const settingsItem = { href: "/settings", label: "Settings", icon: Settings };
 
 /**
- * The menus -- the drawer on a phone, the sidebar on a desktop -- provide a
- * place for Pay periods and Imposter outside the bottom bar.
- *
+ * The work the app is for. These five are the bottom tab bar on a phone, where
+ * there is room for exactly this many thumb-sized targets and no more. Settings
+ * gave its tab to Pay periods: it is opened far less often, and it is in the
+ * account menu and the drawer.
+ */
+const tabNavigation = [overviewItem, shiftsItem, calendarItem, payItem, jobsItem];
+
+/**
  * Imposter is a diversion, not part of tracking your hours, so it does not
  * belong in the five permanent tabs a phone shows over every page. Putting it
  * only in the drawer would hide it from desktop entirely, since the drawer is
- * `lg:hidden` and the sidebar takes over there -- so "menu" means both of them,
- * and the bottom bar is the one place it stays out of.
+ * `lg:hidden` and the sidebar takes over there -- so it is in both of them, and
+ * the bottom bar is the one place it stays out of.
  */
-const payNavigation = { href: "/pay-periods", label: "Pay periods", icon: Wallet };
-const menuNavigation = [
-  ...navigation,
-  payNavigation,
-  { href: "/game", label: "Imposter", icon: Drama },
-];
+const gameItem = { href: "/game", label: "Imposter", icon: Drama };
 
 const ADMIN_ITEM = { href: "/admin", label: "Admin", icon: ShieldCheck };
 
 /** The desktop rail, top to bottom: the work, then the extras, then Settings at the foot. */
-const railMainNavigation = [...navigation.filter((item) => item.href !== "/settings"), payNavigation];
-const railExtraNavigation = menuNavigation.filter((item) => item.href === "/game");
-const railSettings = navigation.filter((item) => item.href === "/settings");
+const railMainNavigation = [overviewItem, shiftsItem, calendarItem, jobsItem, payItem];
+const railExtraNavigation = [gameItem];
+const railSettings = [settingsItem];
 
-type NavigationItem = typeof navigation[number];
+type NavigationItem = typeof overviewItem;
 
 /** The page within a section, for the header's way back: a form, a timesheet, a game room or an admin sub-page. */
 function pageLabel(section: NavigationItem, pathname: string) {
   if (pathname === "/pay-periods/timesheet") return "Timesheet";
   if (pathname.endsWith("/new")) return "New";
   if (pathname.endsWith("/edit")) return "Edit";
+  if (section.href === "/jobs" && pathname.endsWith("/settings")) return "Pay and settings";
   if (section.href === "/game") return "Room";
   if (section.href === "/admin") {
     const segment = pathname.split("/")[2] ?? "";
@@ -289,7 +286,7 @@ function BottomNavigationLink({ item, active, shown, onTap }: { item: Navigation
   // (new tab, new window) leaves this page where it is, so it moves nothing.
   const tap = (event: MouseEvent<HTMLAnchorElement>) => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onTap(); };
   return <Link href={item.href} prefetch={prefetch} onClick={tap} onPointerEnter={onIntent} onFocus={onIntent} aria-current={active ? "page" : undefined} aria-label={item.label} className={cn(
-    "app-tab press relative isolate flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-full px-0.5 text-[10.5px] font-medium leading-none outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
+    "app-tab press relative isolate flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-full px-0.5 font-medium leading-none outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
     shown ? "text-[color-mix(in_srgb,var(--primary)_88%,var(--foreground))]" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]",
   )}>
     <Icon className="size-[22px] shrink-0" strokeWidth={shown ? 2 : 1.75} />
@@ -346,19 +343,26 @@ function useCompactOnScroll() {
  * address changes, so it never needs resetting. No view transition is
  * involved: a snapshot of this bar can't show its glass blur.
  *
- * Admin stays in the drawer; these five are the everyday destinations.
+ * Settings and Admin stay in the drawer; these five are the everyday
+ * destinations. The plus button (quick-add.tsx) sits at the end of the row, and
+ * the folded bar stays beside it.
  */
-function BottomNavigation({ pathname }: { pathname: string }) {
+function BottomNavigation({ pathname, week, isDemo }: { pathname: string; week: WeekMeterSource | null | undefined; isDemo: boolean }) {
+  // The demo has nothing to clock into and no form to open.
+  const canAdd = !isDemo && hasQuickAdd(pathname);
   const compact = useCompactOnScroll();
   const [tapped, setTapped] = useState<{ index: number; from: string } | null>(null);
-  const current = navigation.findIndex((item) => isNavigationActive(pathname, item.href));
+  const current = tabNavigation.findIndex((item) => isNavigationActive(pathname, item.href));
   const shownIndex = tapped && tapped.from === pathname ? tapped.index : current;
-  return <nav aria-label="Primary" data-compact={compact ? "" : undefined} className="app-tab-bar fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] z-30 mx-auto rounded-full p-1.5 lg:hidden">
-    <div className="relative flex items-stretch gap-1">
-      <span aria-hidden="true" className="app-tab-slide app-tab-lens" data-hidden={shownIndex < 0 ? "" : undefined} style={{ "--tab-index": Math.max(shownIndex, 0) } as CSSProperties} />
-      {navigation.map((item, index) => <BottomNavigationLink key={item.href} item={item} active={index === current} shown={index === shownIndex} onTap={() => setTapped({ index, from: pathname })} />)}
-    </div>
-  </nav>;
+  return <div className="app-dock pointer-events-none fixed z-30 flex items-center justify-center gap-2.5 lg:hidden print:hidden">
+    <nav aria-label="Primary" data-compact={compact ? "" : undefined} className={cn("app-tab-bar pointer-events-auto min-w-0 flex-1 rounded-full p-1.5", canAdd && "ml-auto")}>
+      <div className="relative flex items-stretch">
+        <span aria-hidden="true" className="app-tab-slide app-tab-lens" data-hidden={shownIndex < 0 ? "" : undefined} style={{ "--tab-index": Math.max(shownIndex, 0) } as CSSProperties} />
+        {tabNavigation.map((item, index) => <BottomNavigationLink key={item.href} item={item} active={index === current} shown={index === shownIndex} onTap={() => setTapped({ index, from: pathname })} />)}
+      </div>
+    </nav>
+    {canAdd && <QuickAdd week={week} />}
+  </div>;
 }
 
 function MobileNavigation({ pathname, isAdmin }: { pathname: string; isAdmin: boolean }) {
@@ -367,7 +371,7 @@ function MobileNavigation({ pathname, isAdmin }: { pathname: string; isAdmin: bo
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const shouldRestoreFocus = useRef(false);
-  const mobileItems = isAdmin ? [...menuNavigation, ADMIN_ITEM] : menuNavigation;
+  const mobileItems = [...tabNavigation, gameItem, ...(isAdmin ? [ADMIN_ITEM] : []), settingsItem];
 
   function closeMenu(restoreFocus = false) {
     shouldRestoreFocus.current = restoreFocus;
@@ -449,9 +453,14 @@ function meterNote(meter: WeekMeter, formatMinutes: (minutes: number) => string)
   return over > 0 ? `${formatMinutes(over)} over` : `${formatMinutes(-over)} left`;
 }
 
-/** The week's hours and any running clock, brought up to date when someone comes back to the tab. */
-function HeaderWeek({ weekMeter, showHours, live }: { weekMeter: Promise<WeekMeterSource | null>; showHours: boolean; live: boolean }) {
+/**
+ * The week's hours and any running clock, brought up to date when someone comes
+ * back to the tab. `onWeek` hands the same figures to the plus button, which is
+ * drawn at once and outside this one's wait for them.
+ */
+function HeaderWeek({ weekMeter, showHours, live, onWeek }: { weekMeter: Promise<WeekMeterSource | null>; showHours: boolean; live: boolean; onWeek: (week: WeekMeterSource | null) => void }) {
   const source = useLatestWeek(use(weekMeter), live);
+  useEffect(() => { onWeek(source); }, [onWeek, source]);
   if (!source) return null;
   return <>
     {showHours && <div className="hidden md:block"><WeekHours source={source} /></div>}
@@ -513,6 +522,7 @@ function TimerChip({ source }: { source: WeekMeterSource }) {
 
 export function AppShell({ children, isAdmin = false, isDemo = false, userEmail, userName, userPhoto, weekMeter }: { children: React.ReactNode; isAdmin?: boolean; isDemo?: boolean; userEmail?: string; userName?: string | null; userPhoto?: Promise<string | null>; weekMeter?: Promise<WeekMeterSource | null> }) {
   const pathname = usePathname();
+  const [week, setWeek] = useState<WeekMeterSource | null>();
   /* Settings opens as a window over the app; its Close returns to the last
      page that was not Settings, recorded here. */
   useEffect(() => {
@@ -566,13 +576,13 @@ export function AppShell({ children, isAdmin = false, isDemo = false, userEmail,
         </div>
         <div className="order-last min-w-0 basis-full max-lg:[&>h1]:mt-1.5 lg:order-none lg:flex-1 lg:basis-0">{section && <PageTitle section={section} pathname={pathname} />}</div>
         <div className="flex h-10 flex-none items-center justify-end gap-1 sm:gap-2 print:hidden">
-          {weekMeter && <Suspense fallback={null}><HeaderWeek weekMeter={weekMeter} showHours={showWeekHours} live={!isDemo} /></Suspense>}
+          {weekMeter && <Suspense fallback={null}><HeaderWeek weekMeter={weekMeter} showHours={showWeekHours} live={!isDemo} onWeek={setWeek} /></Suspense>}
           <ThemeToggle />
           {!isDemo && <AccountMenu email={userEmail} name={userName} photo={userPhoto} />}
         </div>
       </header>
       <main id="main-content" tabIndex={-1} className="mx-auto max-w-[96rem] px-4 pb-[calc(var(--tab-bar-top)+1.5rem)] pt-3 outline-none sm:px-6 lg:px-8 lg:pb-12 print:max-w-none print:p-0">{children}</main>
-      <BottomNavigation pathname={pathname} />
+      <BottomNavigation pathname={pathname} week={week} isDemo={isDemo} />
     </div>
   </div>;
 }

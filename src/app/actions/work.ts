@@ -324,6 +324,9 @@ function timerError(message: string, editHref: string | null = null): TimerActio
   return { ...emptyTimerState, message, editHref };
 }
 
+/** Both of a job's tabs: its overview and what it is set to. */
+function revalidateJob(id: string) { revalidatePath(`/jobs/${id}`); revalidatePath(`/jobs/${id}/settings`); }
+
 function revalidateTimer() { revalidatePath("/"); revalidatePath("/shifts"); }
 
 /**
@@ -511,7 +514,7 @@ export async function createJob(_previousState: FormActionState, formData: FormD
   });
   if (problem) return { message: problem };
   // Land on the new job's page: deductions and Google settings are added there.
-  revalidatePath("/"); revalidatePath("/jobs"); redirect(`/jobs/${createdId}?saved=job-created`);
+  revalidatePath("/"); revalidatePath("/jobs"); redirect(`/jobs/${createdId}/settings?saved=job-created`);
 }
 
 /** What an auto-saving form is told: the fields that were written, and a message at each one that was not. */
@@ -559,7 +562,7 @@ export async function updateJobDetails(_previousState: SavedFormState, formData:
     if (!updated) fail("This job could not be found. It may have been deleted.");
   });
   if (problem) return { message: problem, savedAt: null, saved: [] };
-  if (saved.length) { revalidatePath("/"); revalidatePath("/jobs"); revalidatePath(`/jobs/${id}`); }
+  if (saved.length) { revalidatePath("/"); revalidatePath("/jobs"); revalidateJob(id); }
   return savedFields(saved, fieldErrors);
 }
 
@@ -590,7 +593,7 @@ export async function addJobDeduction(_previousState: FormActionState, formData:
   });
   if (problem) return { message: problem };
   if (rateTooHigh) return { message: "", fieldErrors: { rate: COMBINED_RATE_MESSAGE } };
-  revalidatePath("/jobs"); revalidatePath(`/jobs/${jobId}`); redirect(`/jobs/${jobId}?saved=deduction-added`);
+  revalidatePath("/jobs"); revalidateJob(jobId); redirect(`/jobs/${jobId}/settings?saved=deduction-added`);
 }
 
 /**
@@ -612,7 +615,7 @@ export async function deleteJobDeduction(formData: FormData) {
   if (!owned) fail("This deduction could not be found.");
   const { error } = await supabase.from("job_deductions").delete().eq("id", owned.id);
   if (error) failed("deduction.delete", error, "Unable to delete the deduction. Please try again.");
-  revalidatePath("/jobs"); revalidatePath(`/jobs/${owned.job_id}`); redirect(`/jobs/${owned.job_id}?saved=deduction-removed`);
+  revalidatePath("/jobs"); revalidateJob(owned.job_id); redirect(`/jobs/${owned.job_id}/settings?saved=deduction-removed`);
 }
 
 export async function archiveJob(formData: FormData) { const profile = await requireUser(); const id = resourceId(formData); const supabase = await createServerSupabaseClient(); const { error } = await supabase.from("jobs").update({ archived_at: new Date().toISOString() }).eq("id", id).eq("user_id", profile.id); if (error) failed("job.archive", error, "Unable to archive the job. Please try again."); revalidatePath("/"); revalidatePath("/jobs"); revalidatePath(`/jobs/${id}`); redirect("/jobs?saved=job-archived"); }

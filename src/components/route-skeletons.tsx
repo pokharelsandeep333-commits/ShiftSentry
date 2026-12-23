@@ -73,17 +73,22 @@ function IntroSkeleton({ action = false }: { action?: boolean }) {
   </div>;
 }
 
-/** Header with the Timesheet button, the Periods and Report switch, job pills, then one card of period rows. */
+/** The sentence (from sm), the Periods and Report switch with Timesheet beside it on a phone, the next paychecks, then one card of rows. */
 export function PayPeriodsSkeleton() {
   return <div>
-    <IntroSkeleton action />
-    <Skeleton className="mb-5 h-11 w-40 rounded-full sm:h-9" />
-    <div className="mb-5 flex flex-wrap gap-2"><Skeleton className="h-11 w-28 rounded-full sm:h-9" /><Skeleton className="h-11 w-24 rounded-full sm:h-9" /></div>
-    <div className="premium-card overflow-hidden rounded-2xl border bg-[var(--card)]">
-      <div className="border-b px-5 py-3 sm:px-6"><Skeleton className="h-4 w-12" /></div>
-      {[0, 1, 2, 3, 4, 5].map((row) => <div key={row} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 border-b px-5 py-4 last:border-b-0 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_5rem_7rem] sm:px-6">
-        <div><Skeleton className="h-4 w-40 max-w-full" /><Skeleton className="mt-2 h-3.5 w-24" /></div>
-        <Skeleton className="hidden h-4 w-24 sm:block" />
+    <div className="hidden sm:block"><IntroSkeleton action /></div>
+    <div className="mb-5 flex items-center justify-between gap-3"><Skeleton className="h-12 w-40 rounded-full sm:h-9" /><Skeleton className="h-11 w-32 rounded-xl sm:hidden" /></div>
+    <Skeleton className="mb-3 h-7 w-36" />
+    <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">{[0, 1].map((job) => <div key={job} className="flex items-center justify-between gap-4 rounded-2xl border bg-[var(--card)] px-5 py-4 sm:block sm:py-5">
+      <div><Skeleton className="h-4 w-28" /><Skeleton className="mt-2 h-3.5 w-24 sm:hidden" /></div>
+      <Skeleton className="h-7 w-24 sm:mt-4" />
+      <div className="mt-5 hidden border-t pt-4 sm:block"><Skeleton className="h-4 w-32" /></div>
+    </div>)}</div>
+    <Skeleton className="mb-3 mt-8 h-7 w-32" />
+    <div className="overflow-hidden rounded-2xl border bg-[var(--card)]">
+      {[0, 1, 2, 3, 4, 5].map((row) => <div key={row} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 border-b px-5 py-3.5 last:border-b-0 sm:grid-cols-[7.5rem_minmax(0,1fr)_5rem_7rem] sm:px-6">
+        <div><Skeleton className="h-4 w-28 max-w-full" /><Skeleton className="mt-2 h-3.5 w-24 sm:hidden" /></div>
+        <Skeleton className="hidden h-4 w-36 sm:block" />
         <Skeleton className="hidden h-4 w-12 sm:block" />
         <Skeleton className="h-5 w-20 justify-self-end" />
       </div>)}

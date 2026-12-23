@@ -29,10 +29,8 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
  * refresh, a save (which comes back to them) and the back button. The job
  * chips are the active jobs, in their colours.
  *
- * On a phone the sentence goes, so this week starts higher, and Add shift sits
- * at the end of the heading's own row. The shell draws that row (`PageTitle` in
- * app-shell.tsx): 40px tall, then 12px of page padding, so a 44px button starts
- * 54px up.
+ * On a phone the sentence and Add shift both go, so this week starts higher:
+ * the plus button beside the tab bar (quick-add.tsx) adds a shift from any page.
  */
 export function ShiftLogHeader({ weeks, filters, jobs, addHref }: { weeks: number; filters: ShiftFilters; jobs: { id: string; name: string; color: string }[]; addHref: string }) {
   return <>
@@ -42,7 +40,6 @@ export function ShiftLogHeader({ weeks, filters, jobs, addHref }: { weeks: numbe
         actions={<Link href={addHref} className={buttonVariants()}><Plus className="size-4" aria-hidden="true" />Add shift</Link>}
       />
     </div>
-    <Link href={addHref} className={cn(buttonVariants(), "-mt-[54px] mb-2.5 ml-auto flex w-fit sm:hidden")}><Plus className="size-4" aria-hidden="true" />Add shift</Link>
     {/* Wraps at every width: the sideways scroller it used on phones hid
         every job past the first one or two (owner's call, 2026-11-22). The
         divider only shows from sm, where the row rarely wraps. */}

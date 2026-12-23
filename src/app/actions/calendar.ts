@@ -107,6 +107,6 @@ export async function saveJobGoogleSettings(_previous: SavedFormState, formData:
     const { error: lateError } = await supabase.from("shifts").update(UNLINKED_SHIFT).eq("job_id", jobId).eq("user_id", profile.id).not("google_event_id", "is", null);
     if (lateError) return failed("calendar.detach", lateError, "Couldn't turn off sync completely. Try again.");
   }
-  revalidatePath("/"); revalidatePath("/jobs"); revalidatePath(`/jobs/${jobId}`); revalidatePath("/calendar"); revalidatePath("/shifts");
+  revalidatePath("/"); revalidatePath("/jobs"); revalidatePath(`/jobs/${jobId}`); revalidatePath(`/jobs/${jobId}/settings`); revalidatePath("/calendar"); revalidatePath("/shifts");
   return { message: "", savedAt: Date.now() };
 }
