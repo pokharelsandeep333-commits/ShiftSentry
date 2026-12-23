@@ -1,7 +1,7 @@
 import { formatInTimeZone } from "date-fns-tz";
 import { formatMinutes } from "./utils";
 import { formatPayDay, formatPayPeriod, lastDayOf, type PayPeriod } from "./pay-period";
-import type { CardWidths, DashboardDesign } from "./dashboard-options";
+import type { CardWidths } from "./dashboard-options";
 
 export const DATE_FORMATS = ["named", "mdy", "dmy", "iso"] as const;
 export const TIME_FORMATS = ["12h", "24h"] as const;
@@ -63,12 +63,18 @@ export function stepCard(cards: CardId[], id: CardId, step: -1 | 1) {
   return moveCard(cards, cards.indexOf(id), step);
 }
 
+/** The Overview designs, in the order Settings lists them. */
+export const DESIGNS = ["classic", "clean", "bold"] as const;
+export type DashboardDesign = typeof DESIGNS[number];
+/** What Overview shows until the viewer picks a design. */
+export const DEFAULT_DESIGN: DashboardDesign = "classic";
+
 const PAIRS: [CardId, CardId][] = [["cap", "climb"], ["next", "payday"], ["earnings", "history"]];
 const CLASSIC_PAIRS: [CardId, CardId][] = [["climb", "next"], ["climb", "payday"], ["next", "payday"], ["earnings", "history"]];
 
 // Preserve the paired desktop rows when adjacent. Every other arrangement
 // flows in the chosen reading order, including when cards are unavailable.
-export function dashboardRows(saved: CardId[], hasPeriods: boolean, hasClock: boolean, running: boolean, widths: CardWidths = {}, design?: DashboardDesign) {
+export function dashboardRows(saved: CardId[], hasPeriods: boolean, hasClock: boolean, running: boolean, widths: CardWidths = {}, design = DEFAULT_DESIGN) {
   const ids = saved.filter((id) => (id !== "periods" || hasPeriods) && (id !== "clock" || hasClock));
   if (running && hasClock && !ids.includes("clock")) ids.unshift("clock");
   const pairs = design === "classic" ? CLASSIC_PAIRS : PAIRS;

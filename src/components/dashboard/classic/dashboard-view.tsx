@@ -34,8 +34,8 @@ import styles from "./dashboard.module.css";
 const HistoryBarChart = dynamic(() => import("@/components/dashboard/classic/history-bar-chart"), { ssr: false });
 
 /**
- * The Overview design used until December 2026, kept as a choice under
- * Settings > Dashboard. It is frozen: change it only to keep it working.
+ * Classic, the default Overview design. Clean and Bold are the other choices
+ * under Settings > Dashboard.
  * Figures and remembered choices come from `dashboard-shared.tsx`.
  */
 export function ClassicDashboardView({ data, timer = null, clock, preview }: DashboardViewProps) {

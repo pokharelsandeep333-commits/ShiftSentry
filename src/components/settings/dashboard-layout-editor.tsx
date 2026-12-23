@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { CalendarClock, CalendarRange, ChartColumn, ChartLine, EyeOff, Gauge, GripVertical, History, Plus, Timer, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
-import { CARDS, dashboardRows, hideCard, placeCard, stepCard, type CardId } from "@/lib/display-preferences";
-import type { CardWidths, DashboardDesign } from "@/lib/dashboard-options";
+import { CARDS, dashboardRows, hideCard, placeCard, stepCard, type CardId, type DashboardDesign } from "@/lib/display-preferences";
+import type { CardWidths } from "@/lib/dashboard-options";
 import { DashboardGrid as ClassicGrid } from "@/components/dashboard/classic/dashboard-grid";
 import { DashboardGrid } from "@/components/dashboard/dashboard-grid";
 import { cn } from "@/lib/utils";
