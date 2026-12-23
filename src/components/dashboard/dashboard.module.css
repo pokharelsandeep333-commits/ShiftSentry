@@ -113,7 +113,7 @@
 .feature:hover { border-color: color-mix(in srgb, var(--job) 50%, var(--border)); }
 .featureHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; font-size: 0.8125rem; line-height: 1.5; }
 .featureQuiet { color: var(--muted-strong); font-variant-numeric: tabular-nums; }
-.feature:focus-visible, .laterRow:focus-visible, .recentRow:focus-visible, .periodRow:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.feature:focus-visible, .laterRow:focus-visible, .recentRow:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .featureTime { margin-top: 8px; font-family: var(--font-display); font-size: 1.625rem; font-weight: 500; line-height: 1.1; letter-spacing: -0.03em; transition: color 160ms var(--ease-out); }
 .feature:hover .featureTime { color: var(--primary); }
 .laterRow { display: grid; min-height: 44px; min-width: 0; grid-template-columns: 8px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding-block: 8px; font-size: 0.8125rem; font-variant-numeric: tabular-nums; border-radius: 6px; }
@@ -156,17 +156,23 @@
 .split { display: flex; height: 8px; gap: 3px; }
 .split > span { border-radius: 999px; }
 .jobRows { margin-top: 10px; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
-.jobRows li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding-block: 8px; }
+.jobRows li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding-block: 10px; }
+.jobRows li + li { border-top: 1px solid var(--line-soft); }
 
-/* Six months */
-.stats { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-top: 18px; }
-.stats dd { font-size: 1.25rem; }
-@media (min-width: 40rem) { .stats { column-gap: 36px; } .stats dd { font-size: 1.5rem; } }
-.stats dt { font-size: 0.75rem; color: var(--muted-foreground); }
-.stats dd { margin-top: 6px; }
+/* Pay periods: one stub a job. Each draws its right and bottom hairline as a
+   shadow, which the card clips at its edges, so a short last row leaves no
+   stray line. */
+.stubs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); border-top: 1px solid var(--line); }
+.stub { display: flex; width: 100%; min-width: 0; flex-direction: column; padding: var(--gutter); box-shadow: 1px 0 0 var(--line), 0 1px 0 var(--line); font-variant-numeric: tabular-nums; outline: none; transition: background-color 160ms var(--ease-out); }
+.stub:hover { background: color-mix(in srgb, var(--surface-subtle) 60%, var(--card)); }
+.stub:focus-visible { box-shadow: inset 0 0 0 2px var(--primary); }
+.stubName { display: flex; min-width: 0; align-items: center; gap: 8px; font-size: 0.8125rem; font-weight: 500; line-height: 1.4; }
+.stubNet { margin-top: 12px; font-family: var(--font-display); font-size: 1.75rem; font-weight: 600; line-height: 1; letter-spacing: -0.03em; white-space: nowrap; }
+.stubNote { margin-top: 10px; margin-bottom: 18px; font-size: 0.75rem; line-height: 1.5; color: var(--muted-foreground); }
+.stubFoot { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line-soft); }
 
 /* Lists read as tables: a header line, then hairline rows. */
-.listHead, .recentRow, .periodRow { display: grid; align-items: center; column-gap: 20px; font-variant-numeric: tabular-nums; }
+.listHead, .recentRow { display: grid; align-items: center; column-gap: 20px; font-variant-numeric: tabular-nums; }
 .listHead { display: none; padding-bottom: 8px; font-size: 0.75rem; font-weight: 500; color: var(--muted-foreground); border-bottom: 1px solid var(--line); }
 .recentRow { min-height: 64px; grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 14px; row-gap: 2px; padding-block: 10px; font-size: 0.8125rem; border-radius: 6px; }
 /* The day it ended, as a calendar tile; it spans both lines of a phone row. */
@@ -174,14 +180,10 @@
 .dateTile > span:first-child { font-size: 0.625rem; font-weight: 600; color: var(--muted-foreground); }
 .dateTile > span:last-child { font-family: var(--font-display); font-size: 1.0625rem; font-weight: 600; }
 .rows > li + li { border-top: 1px solid var(--line-soft); }
-.recentRow:hover .rowName, .periodRow:hover .rowName { color: var(--primary); }
+.recentRow:hover .rowName { color: var(--primary); }
 .rowName { font-weight: 500; transition: color 160ms var(--ease-out); }
 .end { text-align: right; }
 .wide { display: none; }
-.periodRow { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; padding-block: 14px; font-size: 0.8125rem; }
-.progress { display: flex; align-items: center; gap: 10px; font-size: 0.75rem; color: var(--muted-foreground); white-space: nowrap; }
-.progress i { position: relative; flex-shrink: 0; display: block; width: 72px; height: 4px; overflow: hidden; border-radius: 999px; background: var(--track); }
-.progress i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--at); border-radius: 999px; background: color-mix(in srgb, var(--foreground) 55%, transparent); }
 .list { container: list / inline-size; }
 @container list (min-width: 50rem) {
   .listHead { display: grid; }
@@ -189,7 +191,6 @@
   .narrow { display: none; }
   .recentRow, .recentHead { grid-template-columns: 44px minmax(0, 1.2fr) minmax(0, 1.2fr) 72px 80px 88px; column-gap: 20px; }
   .dateTile { grid-row: auto; }
-  .periodRow, .periodHead { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) 150px 68px 84px 88px 116px; }
 }
 .periodsToggle { display: flex; width: 100%; min-height: 60px; align-items: center; justify-content: space-between; gap: 12px; padding: 16px var(--gutter); text-align: left; outline: none; }
 .periodsToggle:focus-visible { box-shadow: inset 0 0 0 2px var(--primary); border-radius: 14px; }

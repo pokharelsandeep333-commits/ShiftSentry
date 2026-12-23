@@ -4,11 +4,11 @@ import { useDisplay } from "@/components/display-provider";
 import { DashboardGrid } from "./dashboard-grid";
 import { dashboardRows } from "@/lib/display-preferences";
 import { layoutWidths, type DashboardOptions } from "@/lib/dashboard-options";
-import { useId, type CSSProperties } from "react";
+import { useId } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { formatInTimeZone } from "date-fns-tz";
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarCheck, ChevronDown } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { NextShiftCard } from "@/components/dashboard/next-shift-card";
 import { WeekCard } from "@/components/dashboard/week-card";
@@ -184,41 +184,43 @@ function PayPeriodsCard({ periods, today }: { periods: PayPeriodSummary[]; today
     </h2>
     <div id={contentId} inert={!open} className={cn("card-collapse", open && "is-open", canAnimate && "can-animate")}>
       <div>
-        <div className="px-[var(--gutter)] pb-3"><div className={styles.list}>
-          <div aria-hidden="true" className={cn(styles.listHead, styles.periodHead)}><span>Job</span><span>Period</span><span>Progress</span><span className={styles.end}>Worked</span><span className={styles.end}>Planned</span><span className={styles.end}>So far</span><span className={styles.end}>Payday</span></div>
-          <ul className={styles.rows}>{periods.map((period) => <PayPeriodRow key={period.jobId} period={period} today={today} />)}</ul>
-        </div></div>
+        <ul className={styles.stubs}>{periods.map((period) => <PayStub key={period.jobId} period={period} today={today} />)}</ul>
       </div>
     </div>
   </section>;
 }
 
-function PayPeriodRow({ period, today }: { period: PayPeriodSummary; today: string }) {
+function PayStub({ period, today }: { period: PayPeriodSummary; today: string }) {
   const { formatMinutes, formatPayDay, formatPayPeriod } = useDisplay();
   const { current } = period;
   const days = current.payday ? daysBetween(today, current.payday) : null;
   const when = days === null ? null : days <= 0 ? "Today" : days === 1 ? "Tomorrow" : `in ${days} days`;
-  // `end` is the first day after the period.
-  const length = Math.max(1, daysBetween(current.start, current.end));
-  const day = Math.min(length, Math.max(1, daysBetween(current.start, today) + 1));
-  const payday = current.payday ? formatPayDay(current.payday, true) : "Not set";
 
-  return <li><Link href={`/pay-periods?job=${encodeURIComponent(period.jobId)}`} aria-label={`${period.jobName}: ${formatCents(current.worked.netCents)} so far. All pay periods`} className={styles.periodRow}>
-    <span className="flex min-w-0 items-center gap-2.5"><span aria-hidden="true" className={styles.dot} style={{ background: period.jobColor }} /><span className={cn(styles.rowName, "truncate")} title={period.jobName}>{period.jobName}</span></span>
-    <span className={cn(styles.wide, "text-[var(--muted-foreground)]")} title={period.scheduleLabel}>{formatPayPeriod(current)}</span>
-    <span className={cn(styles.wide)}><span className={styles.progress} style={{ "--at": `${(day / length) * 100}%` } as CSSProperties}><i />Day {day} of {length}</span></span>
-    <span className={cn(styles.wide, styles.end)}>{formatMinutes(current.worked.minutes)}</span>
-    <span className={cn(styles.wide, styles.end, "text-[var(--muted-foreground)]")} title="Planned shifts left in this period, after tax and deductions">{current.scheduled.netCents > 0 ? `+${formatCents(current.scheduled.netCents)}` : "–"}</span>
-    <span className={cn(styles.end, "font-semibold", earnedTone(current.worked.netCents))}>{formatCents(current.worked.netCents)}</span>
-    <span className={cn(styles.wide, styles.end)}>{payday}{when && <span className="block text-xs text-[var(--muted-foreground)]">{when}</span>}</span>
-    <span className={cn(styles.narrow, "min-w-0 pl-[18px] text-xs leading-5 text-[var(--muted-foreground)]")}>{formatPayPeriod(current)}, day {day} of {length}<br />Payday {payday}{when && `, ${when.toLowerCase()}`}</span>
-    <span className={cn(styles.narrow, styles.end, "text-xs leading-5 text-[var(--muted-foreground)]")}>{formatMinutes(current.worked.minutes)}<br />{current.scheduled.netCents > 0 && `+${formatCents(current.scheduled.netCents)} planned`}</span>
+  return <li className="flex min-w-0"><Link href={`/pay-periods?job=${encodeURIComponent(period.jobId)}`} aria-label={`${period.jobName}: ${formatCents(current.worked.netCents)} so far. All pay periods`} className={cn(styles.stub, "group")}>
+    {/* A long name takes a second line; it is never cut to fit. */}
+    <p className={styles.stubName}>
+      <span aria-hidden="true" className={styles.dot} style={{ background: period.jobColor }} />
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{period.jobName}</span>
+      <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-[var(--muted-foreground)] transition-[color,translate] duration-200 group-hover:-translate-y-px group-hover:translate-x-px group-hover:text-[var(--foreground)]" />
+    </p>
+    <p className={cn(styles.stubNet, earnedTone(current.worked.netCents))}>{formatCents(current.worked.netCents)}</p>
+    <p className={styles.stubNote}>
+      {formatMinutes(current.worked.minutes)} worked
+      {current.scheduled.netCents > 0 && <> · <span className="whitespace-nowrap" title="Planned shifts left in this period, after tax and deductions">+{formatCents(current.scheduled.netCents)} planned</span></>}
+    </p>
+    <div className={styles.stubFoot}>
+      <p className="flex items-center gap-2 text-[0.8125rem]">
+        <CalendarCheck aria-hidden="true" className="size-4 shrink-0 text-[var(--muted-foreground)]" />
+        <span className="min-w-0 flex-1 font-semibold">{current.payday ? formatPayDay(current.payday, true) : "No payday set"}</span>
+        {when && <span className="shrink-0 text-xs text-[var(--muted-foreground)]">{when}</span>}
+      </p>
+      <p className="mt-1.5 text-xs text-[var(--muted-foreground)]" title={period.scheduleLabel}>{formatPayPeriod(current)}</p>
+    </div>
   </Link></li>;
 }
 
 /** Each job's share of the period's net: one bar, then the jobs largest first. */
 function JobSplit({ jobs, total }: { jobs: PeriodJobTotal[]; total: number }) {
-  const { formatMinutes } = useDisplay();
   if (!jobs.length) return <p className={cn(styles.sub, "mt-5")}>No worked shifts in this period.</p>;
   const ordered = [...jobs].sort((left, right) => right.netCents - left.netCents);
   return <div className="mt-5">
@@ -230,7 +232,6 @@ function JobSplit({ jobs, total }: { jobs: PeriodJobTotal[]; total: number }) {
       {ordered.map((job) => <li key={job.id}>
         <span aria-hidden="true" className={styles.dot} style={{ background: job.color }} />
         <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{job.name}</span>
-        <span className="whitespace-nowrap text-xs text-[var(--muted-foreground)]">{formatMinutes(job.minutes)}{total > 0 && `, ${Math.round((job.netCents / total) * 100)}%`}</span>
         <span className="whitespace-nowrap font-semibold">{formatCents(job.netCents)}</span>
       </li>)}
     </ul>
@@ -258,9 +259,9 @@ function MonthBreakdown({ label, rows, total, isEarnings, className }: MonthBrea
 
 /** Two buttons in a track: pressed is the one showing. */
 function MetricSwitch({ value, onChange }: { value: HistoryMetric; onChange: (next: HistoryMetric) => void }) {
-  return <div role="group" aria-label="Show" className="inline-flex shrink-0 rounded-[10px] bg-[var(--surface-subtle)] p-[3px]">
+  return <div role="group" aria-label="Show" className="inline-flex shrink-0 rounded-full bg-[var(--surface-subtle)] p-1">
     {(["earnings", "hours"] as const).map((option) => <button key={option} type="button" aria-pressed={value === option} onClick={() => onChange(option)} className={cn(
-      "press min-h-11 rounded-[8px] px-3 text-xs font-medium outline-none transition-colors focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] sm:min-h-8",
+      "press min-h-11 rounded-full px-3.5 text-xs font-medium outline-none transition-colors focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] sm:min-h-8",
       value === option ? "bg-[var(--card)] text-[var(--foreground)] shadow-[0_1px_2px_rgb(16_24_40/0.12)]" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]",
     )}>{option === "earnings" ? "Earnings" : "Hours"}</button>)}
   </div>;
@@ -272,17 +273,8 @@ function MetricSwitch({ value, onChange }: { value: HistoryMetric; onChange: (ne
  * choice is remembered per device; the first paint is earnings.
  */
 function HistoryChart({ allocation }: { allocation: MonthlyJobAllocation }) {
-  const { formatMinutes } = useDisplay();
-  const { metric, setMetric, isEarnings, coarsePointer, months, chartData, ticks, readout, pinnedMonthKey, pinMonthAt, monthTotal } = useHistory(allocation, true);
+  const { metric, setMetric, isEarnings, coarsePointer, months, chartData, ticks, readout, pinnedMonthKey, pinMonthAt } = useHistory(allocation, true);
   const title = "Last six months";
-
-  const total = months.reduce((sum, month) => sum + monthTotal(month), 0);
-  // The month in progress would drag the average down, so it is left out once
-  // there is a finished month to average.
-  const finished = months.length > 1 ? months.slice(0, -1) : months;
-  const average = finished.length ? Math.round(finished.reduce((sum, month) => sum + monthTotal(month), 0) / finished.length) : 0;
-  const best = months.reduce<(typeof months)[number] | null>((top, month) => (!top || monthTotal(month) > monthTotal(top) ? month : top), null);
-  const show = (value: number) => isEarnings ? <Amount cents={value} /> : formatMinutes(Math.round(value / 60) * 60);
 
   return <section aria-labelledby="history-title" className={cn("premium-card", styles.card)}>
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -291,14 +283,9 @@ function HistoryChart({ allocation }: { allocation: MonthlyJobAllocation }) {
     </div>
     <p className={cn(styles.sub, "mt-2")}>{isEarnings ? "Net pay" : "Hours worked"} by job. {coarsePointer ? "Tap" : "Hover"} a month for its breakdown.</p>
     {allocation.series.length && months.length ? <>
-      <dl className={styles.stats}>
-        <div><dt>Total</dt><dd className={styles.figureSide}>{show(total)}</dd></div>
-        <div><dt>Average a month</dt><dd className={styles.figureSide}>{show(average)}</dd></div>
-        {best && <div><dt>Best month, {best.label}</dt><dd className={styles.figureSide}>{show(monthTotal(best))}</dd></div>}
-      </dl>
       {/* Each entry wraps as a unit rather than mid-name, so a legend that needs
           two lines still reads as a list of jobs. */}
-      <div className="mb-2 mt-5 flex flex-wrap gap-x-4 gap-y-2" aria-label={`${title} legend`}>{allocation.series.map((series) => <span key={series.key} className="flex min-w-0 max-w-full items-center gap-2 text-xs text-[var(--muted-foreground)]"><i className={styles.dot} style={{ background: series.color }} /><span className="truncate" title={series.name}>{series.name}</span></span>)}{average > 0 && <span className="flex items-center gap-2 text-xs text-[var(--muted-foreground)]"><i className="w-4 border-t-[1.5px] border-dashed border-[var(--muted-foreground)]" />Monthly average</span>}</div>
+      <div className="mb-2 mt-4 flex flex-wrap gap-x-4 gap-y-2" aria-label={`${title} legend`}>{allocation.series.map((series) => <span key={series.key} className="flex min-w-0 max-w-full items-center gap-2 text-xs text-[var(--muted-foreground)]"><i className={styles.dot} style={{ background: series.color }} /><span className="truncate" title={series.name}>{series.name}</span></span>)}</div>
       {/* A container so the tooltip can size itself against this chart's
           width rather than the viewport's. */}
       <div className="@container relative min-h-64 flex-1">
@@ -311,7 +298,6 @@ function HistoryChart({ allocation }: { allocation: MonthlyJobAllocation }) {
           coarsePointer={coarsePointer}
           pinnedMonthKey={pinnedMonthKey}
           onPinIndex={pinMonthAt}
-          average={average}
           renderTooltip={(monthKey) => {
             const breakdown = breakdownFor(allocation, monthKey, isEarnings);
             // Recharts keeps the tooltip inside the plot area (the chart
