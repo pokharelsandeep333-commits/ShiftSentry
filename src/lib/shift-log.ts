@@ -10,10 +10,10 @@ export const WEEKS_PER_PAGE = 8;
 export const MAX_WEEKS = 260;
 
 /**
- * How far back the log is showing. The page reads it from the query string and
- * `deleteShift` reads it from a hidden field so it can redirect back to the same
- * depth -- both clamp identically, so a hand-edited value cannot widen the scan
- * by going through the form instead of the URL.
+ * How far back the log is showing. The page reads it from the query string,
+ * `deleteShift` from a hidden field, and the way back from the shift form
+ * (`returnTarget`) from the page's address. All clamp identically, so a
+ * hand-edited value cannot widen the scan by any of them.
  */
 export function clampWeeks(value: unknown) {
   const requested = Number(value);
@@ -33,8 +33,9 @@ function firstValue(value: unknown) {
 }
 
 /**
- * The log's filters, read the same way from the URL and from `deleteShift`'s
- * hidden fields, so a delete lands back on the same filtered view. Anything
+ * The log's filters, read the same way from the URL, from `deleteShift`'s hidden
+ * fields and from the way back from the shift form, so a delete or a save lands
+ * on the same filtered view. Anything
  * unrecognised means no filter; `job` must look like an id (whether it is one
  * of the viewer's jobs is RLS's business, and a stranger's id just matches
  * nothing).
@@ -61,6 +62,23 @@ export function shiftLogHref(weeks: number, filters: ShiftFilters, extra: Record
   for (const [key, value] of Object.entries(extra)) params.set(key, value);
   const query = params.toString();
   return query ? `/shifts?${query}` : "/shifts";
+}
+
+/** What the shift actions add to the address they return to, read once by `SavedToast` and then taken off it. */
+export const SHIFT_SAVED_FLAGS = ["created", "skipped", "saved"];
+
+/** What a shift action that went back to a page did, for that page's toast. Empty when it did nothing. */
+export function shiftSavedMessage(params: Record<string, string | string[] | undefined>) {
+  const saved = firstValue(params.saved);
+  if (saved === "shift") return "Shift saved";
+  if (saved === "shift-notes") return "Notes saved";
+  if (saved === "shift-deleted") return "Shift deleted";
+  if (saved === "series-stopped") return "Repeating event removed. Google sync won’t add it again.";
+  const created = Number(firstValue(params.created));
+  if (!created) return "";
+  const added = created === 1 ? "Shift added" : `${created} shifts added`;
+  const skipped = Number(firstValue(params.skipped));
+  return skipped ? `${added}. ${skipped} skipped: they clash with an existing shift or a weekly cap.` : added;
 }
 
 /**

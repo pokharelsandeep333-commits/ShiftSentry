@@ -4,6 +4,7 @@ import { AlertTriangle } from "lucide-react";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import type { PayClimbStep, WorkDay } from "@/lib/dashboard-insights";
 import { formatCents } from "@/lib/earnings";
+import { withReturn } from "@/lib/return-path";
 import type { JobSummary } from "@/lib/types";
 import { buildJobLimitRows } from "@/lib/week-meter";
 import { cn } from "@/lib/utils";
@@ -127,8 +128,8 @@ export function PayClimb({ steps, days, jobs, weekStartsAt, weekEndsAt, snapshot
     </ol>}
 
     <div className={styles.climbFoot}>
-      {next ? <p className="min-w-0 text-sm text-[var(--muted-foreground)]">Next step: <Link href={`/shifts/${next.id}/edit`} className="font-semibold text-[var(--foreground)] transition-colors hover:text-[var(--primary)]">{stamp(next.startsAt, timeZone, "EEE h:mm a")}</Link>, <span title={next.jobName}>{next.jobName}</span>, <span className={styles.climbMoney}>+{formatCents(next.plannedNetCents)}</span></p>
-        : steps.length === 0 ? <Link href="/shifts/new" className="text-sm font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Add a shift</Link>
+      {next ? <p className="min-w-0 text-sm text-[var(--muted-foreground)]">Next step: <Link href={withReturn(`/shifts/${next.id}/edit`, "/")} className="font-semibold text-[var(--foreground)] transition-colors hover:text-[var(--primary)]">{stamp(next.startsAt, timeZone, "EEE h:mm a")}</Link>, <span title={next.jobName}>{next.jobName}</span>, <span className={styles.climbMoney}>+{formatCents(next.plannedNetCents)}</span></p>
+        : steps.length === 0 ? <Link href={withReturn("/shifts/new", "/")} className="text-sm font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Add a shift</Link>
         : <p className="text-sm text-[var(--muted-foreground)]">That&apos;s the week. Nothing else planned.</p>}
       <JobLimits jobs={jobs} />
     </div>

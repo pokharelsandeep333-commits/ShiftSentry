@@ -12,6 +12,7 @@ import { useToast } from "@/components/ui/toast-provider";
 import { useActionForm } from "@/components/ui/use-action-form";
 import { emptyTimerState, type TimerActionState } from "@/lib/form-state";
 import { createLocalPreference } from "@/lib/local-preference";
+import { withReturn } from "@/lib/return-path";
 import { LONG_TIMER_MS, MAX_SHIFT_MS, formatElapsed, limitCheckQuery, startedLabel, timerEditorHref, timerOutlook, type LimitCheckReply, type RunningTimer, type TimerOutlook } from "@/lib/shift-timer";
 import { cn } from "@/lib/utils";
 
@@ -135,7 +136,7 @@ function RunningClock({ timer, timeZone, weekStartsOn, snapshotAt, stopState: st
   const startedAt = new Date(timer.startedAt);
   const elapsed = now.getTime() - startedAt.getTime();
   const overDay = elapsed > MAX_SHIFT_MS;
-  const editHref = timerEditorHref(timer, new Date(Math.floor(now.getTime() / 60_000) * 60_000), timeZone);
+  const editHref = withReturn(timerEditorHref(timer, new Date(Math.floor(now.getTime() / 60_000) * 60_000), timeZone), "/");
   const cardRef = useRef<HTMLElement>(null);
   const scrolledPast = useScrolledPast(cardRef);
 
@@ -247,7 +248,7 @@ function ClockOutlook({ outlook, now, elapsed, archived, timeZone }: { outlook: 
 
 function Problem({ message, href, linkLabel }: { message: string; href: string | null; linkLabel: string }) {
   return <p role="alert" className="relative mt-3 rounded-xl bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-3 py-2.5 text-sm leading-6 text-[var(--danger-ink)]">
-    {message}{href && <> <Link href={href} className="font-semibold transition-colors hover:text-[var(--primary)]">{linkLabel}</Link></>}
+    {message}{href && <> <Link href={withReturn(href, "/")} className="font-semibold transition-colors hover:text-[var(--primary)]">{linkLabel}</Link></>}
   </p>;
 }
 

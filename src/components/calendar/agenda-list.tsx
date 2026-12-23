@@ -1,18 +1,22 @@
 import Link from "next/link";
 import { ChevronRight, Plus } from "lucide-react";
+import { ItemLink } from "@/components/calendar/shift-card";
 import { useDisplay } from "@/components/display-provider";
 import { buttonVariants } from "@/components/ui/button";
 import type { CalendarItem } from "@/lib/calendar-layout";
 import { quickAddDayHref } from "@/lib/calendar-quick-add";
+import { withReturn } from "@/lib/return-path";
 import { cn } from "@/lib/utils";
 
 const rowClass = "flex min-h-14 items-start gap-3 px-3.5 py-3";
 
-export function AgendaList({ days, today, itemsByDay, timeZone, rangePending, googlePending }: {
+/** `from`: the calendar as it is on screen, which every form opened here comes back to. */
+export function AgendaList({ days, today, itemsByDay, timeZone, from, rangePending, googlePending }: {
   days: string[];
   today: string;
   itemsByDay: Map<string, CalendarItem[]>;
   timeZone: string;
+  from: string;
   rangePending: boolean;
   googlePending: boolean;
 }) {
@@ -25,12 +29,12 @@ export function AgendaList({ days, today, itemsByDay, timeZone, rangePending, go
       return <section key={day}>
         <div className="mb-2 flex min-h-11 flex-wrap items-center justify-between gap-x-2">
           <h2 className={cn("min-w-0 flex-1 font-display text-lg font-semibold leading-tight", day === today && "text-[var(--primary)]")}>{day === today && <span className="sr-only">Today, </span>}{date}</h2>
-          <Link href={quickAddDayHref(day) ?? "/shifts/new"} prefetch={false} aria-label={`Add shift on ${date}`}
+          <Link href={withReturn(quickAddDayHref(day) ?? "/shifts/new", from)} prefetch={false} aria-label={`Add shift on ${date}`}
             className={buttonVariants({ variant: "outline", className: "shrink-0 gap-1.5 rounded-full px-3 text-[var(--primary)] shadow-none" })}><Plus aria-hidden="true" className="size-4" />Add shift</Link>
         </div>
         {dayItems.length ? <ul className="divide-y rounded-2xl border bg-[var(--card)]">
           {dayItems.map((item) => {
-            const target = item.href ?? item.importHref;
+            const opens = Boolean(item.href ?? item.importHref);
             const body = <>
               <span aria-hidden="true" className={cn("mt-1.5 size-2.5 shrink-0 rounded-full", item.kind === "event" && "border-2")} style={item.kind === "shift" ? { backgroundColor: item.color } : { borderColor: item.color }} />
               <span className="min-w-0 flex-1">
@@ -42,10 +46,10 @@ export function AgendaList({ days, today, itemsByDay, timeZone, rangePending, go
                 </span>
                 {item.importJob && <span className="mt-1 block text-sm font-semibold text-[var(--primary)] wrap-anywhere">Add as {item.importJob} shift</span>}
               </span>
-              {target && <ChevronRight aria-hidden="true" className="mt-1 size-4 shrink-0 text-[var(--muted-foreground)]" />}
+              {opens && <ChevronRight aria-hidden="true" className="mt-1 size-4 shrink-0 text-[var(--muted-foreground)]" />}
             </>;
             return <li key={item.key} className="first:rounded-t-2xl last:rounded-b-2xl">
-              {target ? <Link href={target} prefetch={false} className={cn(rowClass, "rounded-[inherit] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--primary)]")}>{body}</Link>
+              {opens ? <ItemLink item={item} from={from} className={cn(rowClass, "rounded-[inherit] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--primary)]")}>{body}</ItemLink>
                 : <div className={rowClass}>{body}</div>}
             </li>;
           })}

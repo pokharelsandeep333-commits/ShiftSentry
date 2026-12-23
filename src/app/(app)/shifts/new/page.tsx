@@ -10,6 +10,7 @@ import { isGoogleCalendarEnabled } from "@/lib/google/config";
 import { getConnectionSummary } from "@/lib/google/connection";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { validDate } from "@/lib/calendar-range";
+import { RETURN_PARAM, returnTarget } from "@/lib/return-path";
 import { parseShiftDateTimeInput } from "@/lib/shift-date-time";
 import { timerStartedAtSchema } from "@/lib/validation";
 
@@ -58,7 +59,9 @@ export default async function NewShiftPage({ searchParams }: { searchParams: Pro
     lastTimes[shift.job_id] ??= { start: formatInTimeZone(shift.starts_at, profile.time_zone, "HH:mm"), end: formatInTimeZone(shift.ends_at, profile.time_zone, "HH:mm") };
   }
 
-  return <ShiftEditorPage title="Add shift" description="Pick the job and the times. You'll see your weekly totals before you save.">
-    {selectableJobs.length ? <ShiftForm calendarCheck={calendarCheck} lastTimes={lastTimes} weekStartsOn={profile.week_starts_on} mode="create" jobs={selectableJobs} timeZone={profile.time_zone} initialShift={initialShift} initialDate={initialDate} initialJobId={initialJobId} timerStartedAt={timerStartedAt} /> : <div className="shift-google-editor"><p className="mb-4 text-sm text-[var(--muted-foreground)]">Create a job before adding a shift.</p><Link href="/jobs/new" className={buttonVariants()}>Create a job</Link></div>}
+  const back = returnTarget(single(params[RETURN_PARAM]));
+
+  return <ShiftEditorPage back={back} title="Add shift" description="Pick the job and the times. You'll see your weekly totals before you save.">
+    {selectableJobs.length ? <ShiftForm returnTo={back.href} calendarCheck={calendarCheck} lastTimes={lastTimes} weekStartsOn={profile.week_starts_on} mode="create" jobs={selectableJobs} timeZone={profile.time_zone} initialShift={initialShift} initialDate={initialDate} initialJobId={initialJobId} timerStartedAt={timerStartedAt} /> : <div className="shift-google-editor"><p className="mb-4 text-sm text-[var(--muted-foreground)]">Create a job before adding a shift.</p><Link href="/jobs/new" className={buttonVariants()}>Create a job</Link></div>}
   </ShiftEditorPage>;
 }

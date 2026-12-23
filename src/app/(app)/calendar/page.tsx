@@ -2,10 +2,12 @@ export const metadata = { title: "Calendar | ShiftSentry" };
 
 import { CalendarBoard } from "@/components/calendar/calendar-board";
 import { CalendarViewMemory } from "@/components/calendar/calendar-view-memory";
+import { SavedToast } from "@/components/saved-toast";
 import { requireUser } from "@/lib/auth";
 import { loadCalendarBase, loadCalendarGoogle } from "@/lib/calendar-page-data";
 import { resolveCalendarRange } from "@/lib/calendar-range";
 import { hasSyncingJob } from "@/lib/google/shift-sync";
+import { SHIFT_SAVED_FLAGS, shiftSavedMessage } from "@/lib/shift-log";
 
 export const dynamic = "force-dynamic";
 
@@ -28,17 +30,20 @@ export const dynamic = "force-dynamic";
  * or Add shift on the Shifts page).
  * The rail comes after the grid in the DOM, so the keyboard meets the grid first.
  */
-export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ view?: string | string[]; date?: string | string[] }> }) {
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [profile, params] = await Promise.all([requireUser(), searchParams]);
   const view = typeof params.view === "string" ? params.view : undefined;
   const date = typeof params.date === "string" ? params.date : undefined;
-  const range = resolveCalendarRange({ view, date }, new Date(), profile.time_zone, profile.week_starts_on);
+  const now = new Date();
+  const range = resolveCalendarRange({ view, date }, now, profile.time_zone, profile.week_starts_on);
+  const saved = shiftSavedMessage(params);
   const syncingRead = hasSyncingJob(profile.id);
   const google = loadCalendarGoogle(profile, range, syncingRead);
   const [base, syncing] = await Promise.all([loadCalendarBase(profile, range), syncingRead]);
 
   return <>
+    {saved && <SavedToast message={saved} clearParams={SHIFT_SAVED_FLAGS} />}
     <CalendarViewMemory view={range.view} explicit={view === "week" || view === "month"} date={date} />
-    <CalendarBoard range={range} base={base} google={google} timeZone={profile.time_zone} weekStartsOn={profile.week_starts_on} syncing={syncing} />
+    <CalendarBoard range={range} base={base} google={google} timeZone={profile.time_zone} weekStartsOn={profile.week_starts_on} syncing={syncing} serverNow={now.getTime()} />
   </>;
 }

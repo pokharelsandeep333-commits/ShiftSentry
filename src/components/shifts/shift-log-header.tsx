@@ -25,7 +25,7 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
  * lives here rather than in the shell header (owner's call, 2026-12-13), and
  * there is no Expand all (same day): each week opens on its own. Filters are links
  * that rewrite the address (`?show=`, `?job=`), so a filtered view survives a
- * refresh, a delete (which carries them back) and the back button. The job
+ * refresh, a save (which comes back to them) and the back button. The job
  * chips are the active jobs, in their colours.
  *
  * On a phone the sentence goes, so this week starts higher, and Add shift sits
@@ -33,15 +33,15 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
  * app-shell.tsx): 40px tall, then 12px of page padding, so a 44px button starts
  * 54px up.
  */
-export function ShiftLogHeader({ weeks, filters, jobs }: { weeks: number; filters: ShiftFilters; jobs: { id: string; name: string; color: string }[] }) {
+export function ShiftLogHeader({ weeks, filters, jobs, addHref }: { weeks: number; filters: ShiftFilters; jobs: { id: string; name: string; color: string }[]; addHref: string }) {
   return <>
     <div className="hidden sm:block">
       <PageIntro
         description="Everything you have worked or scheduled, week by week. Open a shift to change it."
-        actions={<Link href="/shifts/new" className={buttonVariants()}><Plus className="size-4" aria-hidden="true" />Add shift</Link>}
+        actions={<Link href={addHref} className={buttonVariants()}><Plus className="size-4" aria-hidden="true" />Add shift</Link>}
       />
     </div>
-    <Link href="/shifts/new" className={cn(buttonVariants(), "-mt-[54px] mb-2.5 ml-auto flex w-fit sm:hidden")}><Plus className="size-4" aria-hidden="true" />Add shift</Link>
+    <Link href={addHref} className={cn(buttonVariants(), "-mt-[54px] mb-2.5 ml-auto flex w-fit sm:hidden")}><Plus className="size-4" aria-hidden="true" />Add shift</Link>
     {/* Wraps at every width: the sideways scroller it used on phones hid
         every job past the first one or two (owner's call, 2026-11-22). The
         divider only shows from sm, where the row rarely wraps. */}

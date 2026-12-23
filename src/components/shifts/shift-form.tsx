@@ -14,6 +14,7 @@ import { ShiftScheduleFields } from "@/components/shifts/date-time-picker";
 import { applyEntries, instantOf, minutesBetween, scheduleProblem, skippedTimes, type Entries, type ScheduleProblem, type ShiftDateTimeParts, type ShiftSchedule } from "@/components/shifts/schedule-entry";
 import { useActionForm } from "@/components/ui/use-action-form";
 import { calculateEarnings, repeatPayEstimate, formatCents, type DeductionSnapshot, type PaySnapshot } from "@/lib/earnings";
+import { RETURN_PARAM } from "@/lib/return-path";
 import { combineShiftDateAndTime, parseShiftDateTimeInput } from "@/lib/shift-date-time";
 import { addLocalDays, minuteOf, scheduleOf, selectionOf, weekStartDate, type Selection } from "@/lib/day-track";
 
@@ -57,6 +58,8 @@ type ShiftFormProps = {
   weekStartsOn: number;
   /** Opened from a running timer (`timerEditorHref`): saving logs it (or, editing, updates the shift it adopted) and stops that timer. */
   timerStartedAt?: string;
+  /** The page the form was opened from (`returnTarget`): Save and Cancel go back to it. */
+  returnTo: string;
 };
 
 export type LastTimes = { start: string; end: string };
@@ -86,7 +89,7 @@ function nextDate(date: string) {
   return new Date(Date.UTC(year, month - 1, day + 1, 12)).toISOString().slice(0, 10);
 }
 
-export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, initialJobId, calendarCheck = false, lastTimes = {}, weekStartsOn, timerStartedAt }: ShiftFormProps) {
+export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, initialJobId, calendarCheck = false, lastTimes = {}, weekStartsOn, timerStartedAt, returnTo }: ShiftFormProps) {
   const { is24 } = useDisplay();
   // A new, blank shift starts on today: the track needs a day to draw.
   const initialStart = initialShift ? partsFromValue(initialShift.startsAt, initialShift.startsAtExact) : { date: initialDate ?? formatInTimeZone(new Date(), timeZone, "yyyy-MM-dd"), time: "" };
@@ -215,6 +218,7 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
   return <form action={formAction} onSubmit={handleSubmit} onInput={markEdited} className="shift-form shift-composer" data-mode={mode}>
     {mode === "edit" && <input type="hidden" name="id" value={initialShift?.id ?? ""} />}
     {timerStartedAt && <input type="hidden" name="timerStartedAt" value={timerStartedAt} />}
+    <input type="hidden" name={RETURN_PARAM} value={returnTo} />
     <input type="hidden" name="startsAt" value={typed.entries.start ? "" : combineShiftDateAndTime(typed.schedule.startsAt.date, typed.schedule.startsAt.time)} />
     <input type="hidden" name="endsAt" value={typed.entries.end || typed.entries.length ? "" : combineShiftDateAndTime(typed.schedule.endsAt.date, typed.schedule.endsAt.time)} />
     <input type="hidden" name="startsAtExact" value={typed.schedule.startsAt.exact ?? ""} />
@@ -267,7 +271,7 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
     <div className="composer-footer">
       <ShiftSum checkStatus={checkStatus} preview={preview} repeatWeeks={repeatWeeks} check={check} timeZone={timeZone} weekStartsOn={weekStartsOn} />
       <div className="composer-actions">
-        <Link href="/shifts" className={buttonVariants({ variant: "outline" })}>Cancel</Link>
+        <Link href={returnTo} className={buttonVariants({ variant: "outline" })}>Cancel</Link>
         {/* Taking focus on the press would settle a typed time there and then, and
           whatever that adds or removes above could move Save out from under the
           pointer before it is let go. handleSubmit ends the typing instead. */}

@@ -3,12 +3,15 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import { formatInTimeZone } from "date-fns-tz";
 import { itemClass, itemStyle, shortTime, timeRange } from "@/components/calendar/item-style";
+import { calendarHref } from "@/components/calendar/calendar-link";
 import { NowLine } from "@/components/calendar/now-line";
 import { ScrollToHour } from "@/components/calendar/scroll-to-hour";
+import { ItemLink } from "@/components/calendar/shift-card";
 import { SlotKeys } from "@/components/calendar/slot-keys";
 import { itemsOnDay, layoutDay, type CalendarItem } from "@/lib/calendar-layout";
 import { zoneOffsetLabel } from "@/lib/calendar-range";
 import { nearestFreeSlot, quickAddHref, slotIsFree, slotLabel, slotTime, SLOTS_PER_DAY } from "@/lib/calendar-quick-add";
+import { withReturn } from "@/lib/return-path";
 import { cn } from "@/lib/utils";
 
 /**
@@ -40,7 +43,9 @@ const COLUMNS = "grid grid-cols-[3rem_repeat(7,minmax(0,1fr))] [scrollbar-gutter
  * Quick add: every empty half hour is an Add shift link for that time
  * (`quickAddHref`, two hours long by default). The slots are one tab stop
  * (SlotKeys): Tab lands near 9 AM, the arrows move by half hour and by day,
- * Enter opens Add shift. Shift blocks sit above the slots and keep their links.
+ * Enter opens Add shift. Shift blocks sit above the slots and open their card
+ * (ItemLink). Every form opened from here comes back to this week, on the day
+ * that was pressed, so the links never depend on the selected day.
  */
 export function WeekGrid({ days, today, items, timeZone }: { days: string[]; today: string; items: CalendarItem[]; timeZone: string }) {
   const { is24, dayLabel } = useDisplay();
@@ -74,7 +79,9 @@ export function WeekGrid({ days, today, items, timeZone }: { days: string[]; tod
     <ScrollToHour hour={7} className="min-h-0 flex-1 overflow-y-auto [container-type:size] [scrollbar-gutter:stable]">
       <SlotKeys className={COLUMNS} style={{ "--hour": HOUR, height: "calc(var(--hour) * 24)" } as CSSProperties}>
         <div>{hours.map((hour) => <div key={hour} data-hour-row className="relative -top-1.5 pr-1.5 text-right text-[11px] font-medium tabular-nums text-[var(--muted-foreground)]" style={{ height: "var(--hour)" }}>{hour === 0 ? "" : is24 ? pad(hour) + ":00" : hourLabel(hour)}</div>)}</div>
-        {days.map((day, col) => <div key={day} role="group" aria-label={dayLabel(day, "EEEE, MMMM d")} className="relative min-w-0 border-l">
+        {days.map((day, col) => {
+          const from = calendarHref({ view: "week", date: day });
+          return <div key={day} role="group" aria-label={dayLabel(day, "EEEE, MMMM d")} className="relative min-w-0 border-l">
           {/* Half-hour slots under the blocks. An empty one opens Add shift
               at its time (tap or click; a drag still scrolls); one a block
               touches is plain, so it is skipped by the arrows too. */}
@@ -83,7 +90,7 @@ export function WeekGrid({ days, today, items, timeZone }: { days: string[]; tod
             const href = slotIsFree(slot, placed[col]) ? quickAddHref(day, slot) : null;
             if (!href) return <div key={slot} className={line} />;
             const isStop = tabStop?.col === col && tabStop.row === slot;
-            return <Link key={slot} href={href} prefetch={false} data-slot data-col={col} data-row={slot} tabIndex={isStop ? 0 : -1} aria-label={`Add shift, ${dayLabel(day, "EEEE, MMMM d")}, ${is24 ? slotTime(slot) : slotLabel(slot)}`} className={cn(line, "group flex items-center px-1.5 transition-colors hover:bg-[var(--surface-subtle)] focus-visible:relative focus-visible:z-20 focus-visible:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--primary)]")}>
+            return <Link key={slot} href={withReturn(href, from)} prefetch={false} data-slot data-col={col} data-row={slot} tabIndex={isStop ? 0 : -1} aria-label={`Add shift, ${dayLabel(day, "EEEE, MMMM d")}, ${is24 ? slotTime(slot) : slotLabel(slot)}`} className={cn(line, "group flex items-center px-1.5 transition-colors hover:bg-[var(--surface-subtle)] focus-visible:relative focus-visible:z-20 focus-visible:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--primary)]")}>
               <span aria-hidden="true" className="truncate text-[11px] font-semibold leading-none text-[var(--primary)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">+ {is24 ? slotTime(slot) : slotLabel(slot)}</span>
             </Link>;
           })}
@@ -96,13 +103,13 @@ export function WeekGrid({ days, today, items, timeZone }: { days: string[]; tod
               ? <><span className={cn("block break-words", height >= 105 ? "line-clamp-3" : height >= 70 ? "line-clamp-2" : "truncate")}>{item.title}</span><span className="block truncate font-normal opacity-90">{timeRange(item.startsAt, item.endsAt, timeZone, is24)}{note}</span>{item.importJob && height >= 70 && <span className="mt-0.5 block truncate text-[var(--primary)]">+ Add as {item.importJob}</span>}</>
               : <span className="block truncate">{item.title}<span className="font-normal opacity-90">, {shortTime(item.startsAt, timeZone, is24)}</span></span>;
             const label = `${item.title}, ${timeRange(item.startsAt, item.endsAt, timeZone, is24)}`;
-            const target = item.href ?? item.importHref;
-            return target
-              ? <Link key={item.key} href={target} prefetch={false} title={item.importJob ? `Add as a ${item.importJob} shift` : label} className={cn(itemClass(item), "absolute z-10 transition-[filter,box-shadow] hover:z-30 hover:shadow-md hover:brightness-[1.04]")} style={style}>{body}</Link>
+            return item.href || item.importHref
+              ? <ItemLink key={item.key} item={item} from={from} title={item.importJob ? `Add as a ${item.importJob} shift` : label} className={cn(itemClass(item), "absolute z-10 transition-[filter,box-shadow] hover:z-30 hover:shadow-md hover:brightness-[1.04]")} style={style}>{body}</ItemLink>
               : <div key={item.key} title={label} className={cn(itemClass(item), "absolute z-10")} style={style}>{body}</div>;
           })}
           {day === today && <NowLine today={today} timeZone={timeZone} />}
-        </div>)}
+        </div>;
+        })}
       </SlotKeys>
     </ScrollToHour>
   </div>;

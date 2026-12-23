@@ -11,6 +11,7 @@ import { greetingForDate } from "@/lib/greeting";
 import { createLocalPreference } from "@/lib/local-preference";
 import type { PayPeriodSummary } from "@/lib/pay-period";
 import { combineMonthTotals } from "@/lib/period-totals";
+import { withReturn } from "@/lib/return-path";
 import type { LiveTimer, RunningTimer } from "@/lib/shift-timer";
 import { weekEndFor, weekStartFor } from "@/lib/time";
 import type { DashboardData, DashboardTotals, MonthlyJobAllocation } from "@/lib/types";
@@ -319,7 +320,7 @@ export function weekRangeLabel({ timeZone, weekStartsOn }: DashboardData["viewer
 export const FIRST_RUN_STEPS = [
   { href: "/jobs/new", cta: "Create a job", title: "Add your first job", body: "Its pay rate, tax, and deductions are copied onto every shift you log against it, so a later raise never rewrites what you already earned." },
   { href: "/settings#week", cta: "Set your cap", title: "Set your weekly limit", body: "Confirm your time zone and the day your week starts, then set the weekly hour cap you need to stay under. Everything is measured in that zone." },
-  { href: "/shifts/new", cta: "Log a shift", title: "Log a shift", body: "Past and future both count. Scheduled shifts feed the projection, so you are warned before you go over rather than after." },
+  { href: withReturn("/shifts/new", "/"), cta: "Log a shift", title: "Log a shift", body: "Past and future both count. Scheduled shifts feed the projection, so you are warned before you go over rather than after." },
 ];
 
 /**

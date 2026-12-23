@@ -1184,6 +1184,16 @@ body:has(.settings-dialog[open]) { overflow: hidden; }
   .dialog-pop[open]::backdrop { background-color: rgb(0 0 0 / 0); }
 }
 
+/* The calendar's shift card (shift-card.tsx), a dialog like the one above. On
+   phones and tablets it is a sheet at the foot of the screen, within reach of
+   the thumb. On a computer it sits beside the shift it was opened from, and the
+   scrim is clear, so the calendar stays in view. */
+.shift-card { inset: auto 0.75rem max(0.75rem, env(safe-area-inset-bottom)); width: auto; max-width: 28rem; margin: 0 auto; }
+@media (min-width: 64rem) {
+  .shift-card { inset: var(--card-y, 0) auto auto var(--card-x, 0); width: 19rem; margin: 0; }
+  .shift-card[open]::backdrop { background-color: transparent; }
+}
+
 /* The phone navigation drawer (app-shell.tsx) slides in over a fading scrim.
    It is mounted on open, so `@starting-style` is its first frame. */
 .drawer-panel { transition: translate var(--dur-morph) var(--ease-out); }

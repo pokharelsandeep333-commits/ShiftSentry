@@ -17,6 +17,7 @@ import { SHIFT_NOTE_MAX, breakPeriodConfirmationSchema, breakPeriodImpactWeeksSc
 import { isWeekStart } from "@/lib/week-notes";
 import { parseShiftDateTimeInput } from "@/lib/shift-date-time";
 import { weeklyOccurrences, type PickedTime } from "@/lib/limit-check";
+import { RETURN_PARAM, returnTarget, savedHref, withReturn } from "@/lib/return-path";
 import { clampWeeks, readShiftFilters, shiftLogHref } from "@/lib/shift-log";
 import { emptyTimerState, type FieldErrors, type FormActionState, type SavedFormState, type TimerActionState } from "@/lib/form-state";
 import { readDeductionForm, readJobForm, readSettingsForm, readWeeklyLimit } from "@/lib/form-input";
@@ -237,8 +238,8 @@ export async function createShift(_previousState: ShiftActionState, formData: Fo
   // timer that has since been stopped and restarted leaves the new one alone.
   const timer = timerStartedAtSchema.safeParse(formData.get("timerStartedAt"));
   if (firstCreated && timer.success) await supabase.from("shift_timers").delete().eq("user_id", profile.id).eq("started_at", timer.data);
-  revalidatePath("/"); revalidatePath("/shifts");
-  redirect(`/shifts?created=${created}&skipped=${weeks - created}`);
+  revalidatePath("/"); revalidatePath("/shifts"); revalidatePath("/calendar");
+  redirect(savedHref(formData.get(RETURN_PARAM), { created: String(created), skipped: String(weeks - created) }));
 }
 
 export async function updateShift(_previousState: ShiftActionState, formData: FormData): Promise<ShiftActionState> {
@@ -270,7 +271,8 @@ export async function updateShift(_previousState: ShiftActionState, formData: Fo
   // on the exact start and this shift, so a stale link stops nothing else.
   const timer = timerStartedAtSchema.safeParse(formData.get("timerStartedAt"));
   if (timer.success) await supabase.from("shift_timers").delete().eq("user_id", profile.id).eq("started_at", timer.data).eq("shift_id", existing.id);
-  revalidatePath("/"); revalidatePath("/shifts"); revalidatePath(`/shifts/${existing.id}/edit`); redirect("/shifts");
+  revalidatePath("/"); revalidatePath("/shifts"); revalidatePath("/calendar"); revalidatePath(`/shifts/${existing.id}/edit`);
+  redirect(savedHref(formData.get(RETURN_PARAM), { saved: "shift" }));
 }
 
 function timerError(message: string, editHref: string | null = null): TimerActionState {
@@ -603,7 +605,7 @@ export async function updateShiftNotes(formData: FormData) {
   const { error } = await supabase.from("shifts").update({ notes }).eq("id", id).eq("user_id", profile.id);
   if (error) fail("Unable to save the notes. Please try again.");
   revalidatePath("/shifts"); revalidatePath(`/shifts/${id}/edit`); revalidatePath("/calendar");
-  redirect("/shifts?saved=shift-notes");
+  redirect(savedHref(formData.get(RETURN_PARAM), { saved: "shift-notes" }));
 }
 
 /**
@@ -687,7 +689,7 @@ export async function stopFollowingGoogle(formData: FormData) {
   const { error } = await supabase.from("shifts").update(UNLINKED_SHIFT).eq("id", id).eq("user_id", profile.id);
   if (error) fail("Unable to update the shift. Please try again.");
   revalidatePath("/shifts"); revalidatePath("/calendar");
-  redirect(`/shifts/${id}/edit`);
+  redirect(withReturn(`/shifts/${id}/edit`, returnTarget(formData.get(RETURN_PARAM)).href));
 }
 
 // ── Copy a week's shifts into the next week ──────────────────────────────────

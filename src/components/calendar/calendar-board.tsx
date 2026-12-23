@@ -9,6 +9,8 @@ import { CalendarLink, CalendarNavigateProvider, calendarHref, type CalendarTarg
 import { CalendarRail } from "@/components/calendar/calendar-rail";
 import { MobileCalendar } from "@/components/calendar/mobile-calendar";
 import { MonthGrid } from "@/components/calendar/month-grid";
+import { RangeTotals } from "@/components/calendar/range-totals";
+import { ShiftCard } from "@/components/calendar/shift-card";
 import { useToday } from "@/components/calendar/use-today";
 import { WeekGrid } from "@/components/calendar/week-grid";
 import { GoogleSyncTrigger, SyncNowButton } from "@/components/google-sync-trigger";
@@ -16,6 +18,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { buildCalendarItems, type CalendarShiftInput } from "@/lib/calendar-layout";
 import type { CalendarBase, CalendarGoogleData } from "@/lib/calendar-page-data";
 import { calendarRangeKey, localToday, resolveCalendarRange, validDate, type CalendarRange } from "@/lib/calendar-range";
+import { withReturn } from "@/lib/return-path";
 import { cn } from "@/lib/utils";
 
 const linkClass = "font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]";
@@ -65,7 +68,7 @@ function hasDate(range: CalendarRange, date: string) {
  *   read for. Google is never prefetched: every read counts against the
  *   per-user budget in `withCalendarAccess`.
  */
-export function CalendarBoard({ range, base, google, timeZone, weekStartsOn, syncing }: { range: CalendarRange; base: CalendarBase; google: Promise<CalendarGoogleData>; timeZone: string; weekStartsOn: number; syncing: boolean }) {
+export function CalendarBoard({ range, base, google, timeZone, weekStartsOn, syncing, serverNow }: { range: CalendarRange; base: CalendarBase; google: Promise<CalendarGoogleData>; timeZone: string; weekStartsOn: number; syncing: boolean; serverNow: number }) {
   const { stamp, dayLabel, date_format } = useDisplay();
   const router = useRouter();
   const params = useSearchParams();
@@ -153,8 +156,9 @@ export function CalendarBoard({ range, base, google, timeZone, weekStartsOn, syn
   const unknown = shifts === null;
   const googlePending = !googleData || (status === "ok" && googleData.rangeKey !== shownKey);
   const progress = isPending && <span aria-hidden="true" className="calendar-progress" />;
+  const totals = { shifts, range: shown, timeZone, serverNow };
 
-  return <CalendarNavigateProvider value={navigate}>
+  return <CalendarNavigateProvider value={navigate}><ShiftCard shifts={shifts ?? []} items={items} rangeKey={shownKey} from={calendarHref({ view: shown.view, date: shown.anchor })} timeZone={timeZone} serverNow={serverNow}>
     {showSync && <GoogleSyncTrigger />}
     <div className="flex flex-col gap-4 lg:-mb-8 lg:h-[calc(100dvh-5.5rem)] lg:min-h-[34rem] xl:grid xl:grid-cols-[13.5rem_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)] xl:gap-5">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 lg:gap-2 xl:col-start-2 xl:row-start-1">
@@ -164,7 +168,11 @@ export function CalendarBoard({ range, base, google, timeZone, weekStartsOn, syn
             <CalendarLink view={shown.view} date={today} dateOnClick={() => localToday(timeZone)} className={cn(buttonVariants({ variant: "outline" }), "mr-1 h-10 rounded-full px-5 lg:h-9 lg:px-4")}>Today</CalendarLink>
             <CalendarLink view={shown.view} date={shown.prev} aria-label={`Previous ${unit}`} className={stepper}><ChevronLeft className="size-5" /></CalendarLink>
             <CalendarLink view={shown.view} date={shown.next} aria-label={`Next ${unit}`} className={stepper}><ChevronRight className="size-5" /></CalendarLink>
-            <h2 className="ml-1 min-w-0 truncate font-display text-base font-semibold tabular-nums sm:text-lg">{shown.view === "week" && date_format !== "named" ? dayLabel(shown.days[0]) + " – " + dayLabel(shown.days[6]) : shown.label}</h2>
+            {/* One line where the bar has room for it, else the totals go under the dates. */}
+            <div className={cn("ml-1 flex min-w-0 flex-col", !issues.length && "min-[87.5rem]:flex-row min-[87.5rem]:items-center")}>
+              <h2 className="min-w-0 truncate font-display text-base font-semibold tabular-nums sm:text-lg sm:leading-6">{shown.view === "week" && date_format !== "named" ? dayLabel(shown.days[0]) + " – " + dayLabel(shown.days[6]) : shown.label}</h2>
+              <RangeTotals {...totals} className={cn("flex text-xs leading-4", !issues.length && "min-[87.5rem]:ml-4 min-[87.5rem]:shrink-0 min-[87.5rem]:border-l min-[87.5rem]:pl-4 min-[87.5rem]:text-sm min-[87.5rem]:leading-5")} />
+            </div>
           </div>
           <div className="contents lg:order-3 lg:ml-auto lg:flex lg:flex-wrap lg:items-center lg:justify-end lg:gap-2">
           {showSync && <div className="order-1 flex flex-wrap items-center gap-2">
@@ -177,6 +185,7 @@ export function CalendarBoard({ range, base, google, timeZone, weekStartsOn, syn
             </details>}
             <SyncNowButton />
           </div>}
+          <RangeTotals {...totals} className="order-1 flex min-w-0 flex-1 basis-0 pl-1 lg:hidden" />
           <nav aria-label="Calendar view" className="order-2 ml-auto inline-flex rounded-full bg-[var(--surface-subtle)] p-1 lg:ml-0">
             <CalendarLink view="week" date={shown.anchor} aria-current={shown.view === "week" ? "page" : undefined} className={segment(shown.view === "week")}>Week</CalendarLink>
             <CalendarLink view="month" date={shown.anchor} aria-current={shown.view === "month" ? "page" : undefined} className={segment(shown.view === "month")}>Month</CalendarLink>
@@ -197,8 +206,8 @@ export function CalendarBoard({ range, base, google, timeZone, weekStartsOn, syn
         </div>
       </div>
       <aside aria-label="Calendar tools" className="hidden min-h-0 xl:col-start-1 xl:row-start-1 xl:flex xl:flex-col">
-        <CalendarRail range={shown} weekStartsOn={weekStartsOn} jobs={jobs} calendars={googleData?.calendars ?? []} note={note} />
+        <CalendarRail range={shown} addHref={withReturn("/shifts/new", calendarHref({ view: shown.view, date: shown.anchor }))} weekStartsOn={weekStartsOn} jobs={jobs} calendars={googleData?.calendars ?? []} note={note} />
       </aside>
     </div>
-  </CalendarNavigateProvider>;
+  </ShiftCard></CalendarNavigateProvider>;
 }

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import type { RecentCompletedShift } from "@/lib/dashboard-insights";
 import { formatCents } from "@/lib/earnings";
+import { withReturn } from "@/lib/return-path";
 import styles from "./dashboard.module.css";
 
 /** The latest completed shifts, each one row: date, job and times, then what it paid. */
@@ -17,7 +18,7 @@ export function RecentShifts({ shifts, timeZone }: { shifts: RecentCompletedShif
       {shifts.map((shift) => {
         const overnight = stamp(shift.startsAt, timeZone, "yyyy-MM-dd") !== stamp(shift.endsAt, timeZone, "yyyy-MM-dd");
         return <li key={shift.id}>
-          <Link href={`/shifts/${shift.id}/edit`} className={styles.recentShift} aria-label={`Open ${shift.jobName}, completed ${stamp(shift.endsAt, timeZone, "MMMM d")}, ${formatMinutes(shift.minutes)}, ${formatCents(shift.netCents)} net`}>
+          <Link href={withReturn(`/shifts/${shift.id}/edit`, "/")} className={styles.recentShift} aria-label={`Open ${shift.jobName}, completed ${stamp(shift.endsAt, timeZone, "MMMM d")}, ${formatMinutes(shift.minutes)}, ${formatCents(shift.netCents)} net`}>
             <time dateTime={shift.endsAt} className={styles.recentDate}><span>{stamp(shift.endsAt, timeZone, "MMM")}</span><span>{stamp(shift.endsAt, timeZone, "d")}</span></time>
             <span className="min-w-0">
               <span className="flex min-w-0 items-center gap-2"><span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: shift.jobColor }} /><span className="truncate text-sm font-medium" title={shift.jobName}>{shift.jobName}</span></span>

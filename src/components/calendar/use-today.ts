@@ -3,8 +3,10 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { localToday } from "@/lib/calendar-range";
 
+const TICK_MS = 30_000;
+
 const subscribe = (tick: () => void) => {
-  const timer = window.setInterval(tick, 30_000);
+  const timer = window.setInterval(tick, TICK_MS);
   // A background tab's timers are held back, so look again when it returns.
   window.addEventListener("focus", tick);
   document.addEventListener("visibilitychange", tick);
@@ -23,4 +25,9 @@ const subscribe = (tick: () => void) => {
 export function useToday(serverToday: string, timeZone: string) {
   const read = useCallback(() => localToday(timeZone), [timeZone]);
   return useSyncExternalStore(subscribe, read, () => serverToday);
+}
+
+/** The time now in milliseconds, to the half minute. It starts as the server's, for the same reason. */
+export function useNow(serverNow: number) {
+  return useSyncExternalStore(subscribe, () => Math.floor(Date.now() / TICK_MS) * TICK_MS, () => serverNow);
 }

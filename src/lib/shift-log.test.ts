@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { displayFor } from "./display-preferences";
-import { WEEKS_PER_PAGE, arrangeWeeks, clampWeeks, groupByWeek, isFiltered, logWindow, readAllPages, readShiftFilters, shiftLogHref, weekLabel, weekPay } from "./shift-log";
+import { returnTarget, savedHref, withReturn } from "./return-path";
+import { WEEKS_PER_PAGE, arrangeWeeks, clampWeeks, groupByWeek, isFiltered, logWindow, readAllPages, readShiftFilters, shiftLogHref, shiftSavedMessage, weekLabel, weekPay } from "./shift-log";
 
 const job = "11111111-2222-4333-8444-555555555555";
 
@@ -97,4 +98,36 @@ test("a log longer than one answer is read to its end", async () => {
   // A full last page needs one more look, and a failure is reported rather than cut short.
   assert.equal((await readAllPages(async (from, to) => ({ data: all.slice(0, 20).slice(from, to + 1), error: null }), 10)).data.length, 20);
   assert.deepEqual(await readAllPages(async (from) => from ? { data: null, error: "down" } : { data: all.slice(0, 10), error: null }, 10), { data: [], error: "down" });
+});
+
+test("the shift form goes back to the page it was opened from", () => {
+  assert.deepEqual(returnTarget("/"), { href: "/", label: "Overview" });
+  assert.deepEqual(returnTarget("/calendar?view=month&date=2026-12-25"), { href: "/calendar?view=month&date=2026-12-25", label: "Calendar" });
+  assert.deepEqual(returnTarget(`/shifts?weeks=16&show=worked&job=${job}`), { href: `/shifts?weeks=16&show=worked&job=${job}`, label: "Shifts" });
+  // No page named, as on a bookmark, is the shift log.
+  for (const nothing of [undefined, null, "", ["/", "/calendar"]]) assert.deepEqual(returnTarget(nothing), { href: "/shifts", label: "Shifts" });
+});
+
+test("the way back never leaves those three pages, whatever the address says", () => {
+  for (const given of ["https://example.com/", "//example.com", "/\\example.com", "javascript:alert(1)", "/calendar/../admin", "/calendar@example.com", "/shifts/../admin", "/admin", "/shifts.example.com?weeks=16"]) assert.equal(returnTarget(given).href, "/shifts", given);
+  assert.equal(returnTarget("/calendar?view=year&date=2026-02-31&next=//example.com").href, "/calendar?view=week");
+  assert.equal(returnTarget("/shifts?weeks=99999&show=all&job=x%27&next=//example.com").href, "/shifts?weeks=260");
+});
+
+test("a link to the form carries its page, and a save adds what it did", () => {
+  const link = withReturn("/shifts/new?date=2026-12-25", "/calendar?view=month&date=2026-12-25");
+  const params = new URL(link, "http://localhost").searchParams;
+  assert.deepEqual([params.get("date"), params.get("from")], ["2026-12-25", "/calendar?view=month&date=2026-12-25"]);
+  assert.equal(savedHref(params.get("from"), { saved: "shift" }), "/calendar?view=month&date=2026-12-25&saved=shift");
+  assert.equal(savedHref("/", { created: "1" }), "/?created=1");
+  assert.equal(savedHref(undefined, { created: "3", skipped: "1" }), "/shifts?created=3&skipped=1");
+});
+
+test("the page a save goes back to says what it did", () => {
+  assert.equal(shiftSavedMessage({ saved: "shift" }), "Shift saved");
+  assert.equal(shiftSavedMessage({ saved: "shift-notes" }), "Notes saved");
+  assert.equal(shiftSavedMessage({ saved: "shift-deleted" }), "Shift deleted");
+  assert.equal(shiftSavedMessage({ created: "1" }), "Shift added");
+  assert.equal(shiftSavedMessage({ created: "3", skipped: "1" }), "3 shifts added. 1 skipped: they clash with an existing shift or a weekly cap.");
+  for (const nothing of [{}, { saved: "job" }, { created: "0" }, { created: "<b>" }]) assert.equal(shiftSavedMessage(nothing), "");
 });

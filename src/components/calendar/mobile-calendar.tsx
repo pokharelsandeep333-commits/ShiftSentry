@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { AgendaList } from "@/components/calendar/agenda-list";
-import { CalendarLink, type CalendarTarget } from "@/components/calendar/calendar-link";
+import { CalendarLink, calendarHref, type CalendarTarget } from "@/components/calendar/calendar-link";
 import { SlotKeys } from "@/components/calendar/slot-keys";
 import { useDisplay } from "@/components/display-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -74,7 +74,7 @@ export function MobileCalendar({ range, items, timeZone, weekStartsOn, navigate,
       </div>
     </section>
     <div id="mobile-calendar-agenda" aria-busy={rangePending || googlePending || undefined}>
-      <AgendaList days={agendaDays} today={today} itemsByDay={itemsByDay} timeZone={timeZone} rangePending={rangePending} googlePending={googlePending} />
+      <AgendaList days={agendaDays} today={today} itemsByDay={itemsByDay} timeZone={timeZone} from={calendarHref({ view, date: anchor })} rangePending={rangePending} googlePending={googlePending} />
     </div>
   </>;
 }
