@@ -4,12 +4,15 @@
 # GATES:
 #   1. Secrets  → Gitleaks scans the full Git history
 #   2. Quality  → Prisma, tests, types, lint, production build
-#   3. DB rules → Migrations + trigger/policy/grant suites on real Postgres
+#   3. DB rules → Migrations (also over existing rows) + trigger/policy/grant
+#                 suites on real Postgres
 #   4. Audit    → Blocks all high/critical production findings
-#   5. Image    → Docker build verification
+#   5. Image    → Docker build, the image started, the release's database
+#                 steps rehearsed
 #   6. CodeQL   → JavaScript and TypeScript security analysis
-#   7. Release  → Verified image, Trivy scan before push, migration,
-#                 immutable promotion
+#   7. Release  → Newest commit only: verified image, started and scanned
+#                 before push, migration, immutable promotion
+# The way back is rollback.yml ("Roll back").
 # ============================================================
 
 name: "🚀 ShiftSaaS CI/CD Pipeline"
@@ -120,7 +123,8 @@ jobs:
         run: bash scripts/run-sql-tests.sh
 
   # ================================================================
-  # JOB 4: IMAGE CHECK — Prove the production Dockerfile builds
+  # JOB 4: IMAGE CHECK. Prove the production Dockerfile builds and runs, and
+  #                     rehearse what the release does to the database
   # ================================================================
   docker-build:
     name: "🐳 Docker build verification"
@@ -130,12 +134,10 @@ jobs:
       - name: "📥 Check out repository"
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Exercise the release-only installer before it can reach production.
-      - name: "🗃️ Verify Supabase CLI setup"
-        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
-        with:
-          version: 2.84.2
-      - name: "🗃️ Check pinned release CLI version"
-        run: test "$(supabase --version)" = "2.84.2"
+      - name: "🗃️ Install the release's Supabase CLI"
+        run: bash scripts/install-supabase-cli.sh
+      - name: "🗃️ Rehearse the release's migrations over verified TLS"
+        run: bash scripts/rehearse-migrations.sh
       - name: "🐳 Build image with non-secret placeholders"
         run: >-
           docker build
@@ -143,6 +145,8 @@ jobs:
           --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_ci_placeholder
           --build-arg GIT_SHA=${{ github.sha }}
           --tag shiftsentry:ci .
+      - name: "🩺 Start the image and open the sign-in page"
+        run: bash scripts/check-image.sh shiftsentry:ci "$GITHUB_SHA"
 
   # ================================================================
   # JOB 5: DEPENDENCY REVIEW — Pull-request dependency changes
@@ -204,16 +208,31 @@ jobs:
       TRIVY_EXIT_CODE: "1"
       NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
-      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
       - name: "📥 Check out approved commit"
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # An older build must not replace a newer one, which re-running an old
+      # release would do. Checking once, here, is enough: the concurrency group
+      # above lets nothing else release or roll back until this job is done, so
+      # a commit merged from now on ships after this one.
+      - name: "🧭 Stop unless this is the newest commit on main"
+        run: |
+          NEWEST=$(git ls-remote origin refs/heads/main | cut -f1)
+          test -n "$NEWEST"
+          if [ "$NEWEST" != "$GITHUB_SHA" ]; then
+            echo "::error::main has moved on to $NEWEST, and that commit's own run releases it. This older build stops here and changes nothing. To go back to an older version on purpose, use the Roll back workflow."
+            exit 1
+          fi
+      # The database URL is given only to the steps that use it, never to the
+      # whole job. This one needs to know that it is set, not what it is.
       - name: "🔐 Validate release configuration"
+        env:
+          HAS_DB_URL: ${{ secrets.SUPABASE_DB_URL != '' }}
         run: |
           test -n "$IMAGE_NAME"
           test -n "$NEXT_PUBLIC_SUPABASE_URL"
           test -n "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
-          test -n "$SUPABASE_DB_URL"
+          test "$HAS_DB_URL" = "true"
       - name: "🔧 Set up Docker Buildx"
         uses: docker/setup-buildx-action@594f3bf4285d9ea8dc53c9a0c9c4092420091003 # v4
       - name: "🔐 Log in to Docker Hub"
@@ -249,6 +268,10 @@ jobs:
           cache-from: type=gha
           provenance: false
           sbom: false
+      # The candidate itself, with the real public values built in. It gets no
+      # secrets and no database.
+      - name: "🩺 Start the candidate and open the sign-in page"
+        run: bash scripts/check-image.sh "$IMAGE_NAME:sha-${GITHUB_SHA}" "$GITHUB_SHA"
       - name: "🛡️ Export candidate for Trivy"
         id: trivy-prep
         run: |
@@ -327,20 +350,29 @@ jobs:
             exit 1
           fi
           echo "RELEASE_DIGEST=$PUSHED_DIGEST" >> "$GITHUB_ENV"
-      - name: "🗃️ Set up Supabase CLI"
-        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
-        with:
-          version: 2.84.2
+      - name: "🗃️ Install the Supabase CLI"
+        run: bash scripts/install-supabase-cli.sh
+      # verify-ca accepts only a server whose certificate comes from Supabase's
+      # own certificate authority, the one the retention job trusts too.
       - name: "🗃️ Preflight migration history"
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PGSSLMODE: verify-ca
+          PGSSLROOTCERT: ${{ github.workspace }}/scripts/certs/supabase-prod-ca-2021.crt
         run: |
           supabase migration list --db-url "$SUPABASE_DB_URL"
           supabase db push --db-url "$SUPABASE_DB_URL" --dry-run
       - name: "🗃️ Apply verified pending migrations"
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PGSSLMODE: verify-ca
+          PGSSLROOTCERT: ${{ github.workspace }}/scripts/certs/supabase-prod-ca-2021.crt
         run: supabase db push --db-url "$SUPABASE_DB_URL"
+      # Also saves the image this one replaces as `previous`, for Roll back.
       - name: "🏷️ Promote tested candidate to stable"
         run: |
           test -n "$RELEASE_DIGEST"
-          docker buildx imagetools create --tag "$IMAGE_NAME:stable" "$IMAGE_NAME@$RELEASE_DIGEST"
+          bash scripts/stable-image.sh promote "$RELEASE_DIGEST" "$GITHUB_SHA"
       # GitHub-hosted runner health requests receive HTTP 403 at the public edge.
       # After this job succeeds, verify /api/health from an allowed external
       # network until it reports status ok and the exact released GITHUB_SHA.

@@ -43,13 +43,14 @@ jobs:
       # upload-sarif resolves the commit and ref from the checkout.
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The production repository on Docker Hub is private. login-action
-      # masks the token and logs out in its post step.
+      # The production repository on Docker Hub is private. This job only pulls,
+      # so it takes the read-only token when there is one. login-action masks
+      # the token and logs out in its post step.
       - name: Log in to Docker Hub
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN || secrets.DOCKERHUB_TOKEN }}
       - name: Pull and export the production image
         id: prep
         run: |
