@@ -2,11 +2,16 @@ import { z } from "zod";
 import { WEEK_NOTE_MAX } from "./week-notes";
 import { GAME_SETTINGS_BOUNDS, IMPOSTER_HINTS, WORD_DIFFICULTIES, normalizeGameCode } from "@/lib/game";
 import { PAY_FREQUENCIES, isCalendarDate } from "@/lib/pay-period";
+import { MAX_WEEKLY_HOURS, WEEKLY_LIMIT_MESSAGE } from "@/lib/weekly-limit";
 import { GOOGLE_KEYWORD_LIMIT, GOOGLE_KEYWORD_MAX_LENGTH } from "@/lib/shift-match";
 
 export const resourceIdSchema = z.string().uuid("Invalid resource identifier.");
 
-export const weekStartsOnSchema = z.coerce.number().int().min(0).max(6);
+const WEEK_START_MESSAGE = "Choose the day your week starts.";
+export const weekStartsOnSchema = z.coerce.number({ error: WEEK_START_MESSAGE }).int(WEEK_START_MESSAGE).min(0, WEEK_START_MESSAGE).max(6, WEEK_START_MESSAGE);
+
+/** A weekly limit in minutes. The forms ask for hours, so the message speaks of hours. */
+const weeklyLimit = z.coerce.number({ error: WEEKLY_LIMIT_MESSAGE }).int(WEEKLY_LIMIT_MESSAGE).min(1, WEEKLY_LIMIT_MESSAGE).max(MAX_WEEKLY_HOURS * 60, WEEKLY_LIMIT_MESSAGE).nullable().optional();
 
 function breakDate(message: string) {
   return z.string({ error: message }).refine((value) => !value.startsWith("0000-") && isCalendarDate(value), message);
@@ -15,7 +20,7 @@ function breakDate(message: string) {
 export const breakPeriodSchema = z.object({
   startDate: breakDate("Enter a valid start date."),
   endDate: breakDate("Enter a valid end date."),
-  weeklyLimitMinutes: z.number({ error: "Enter a weekly break limit." }).int().min(1, "The cap must be at least one minute.").max(10_080),
+  weeklyLimitMinutes: z.number({ error: "Enter a weekly break limit." }).int().min(1, "The cap must be at least one minute.").max(MAX_WEEKLY_HOURS * 60, `The cap can't be more than ${MAX_WEEKLY_HOURS} hours, a whole week.`),
   label: z.string().trim().max(100, "Use 100 characters or fewer for the label."),
 }).refine(({ startDate, endDate }) => startDate <= endDate, {
   message: "End date must be on or after the start date.",
@@ -29,27 +34,29 @@ export const breakPeriodImpactWeeksSchema = z.array(z.object({
   cap_minutes: z.number().int(),
 })).min(1);
 
+const TIME_ZONE_MESSAGE = "Choose a time zone from the list.";
+
 export const profileSettingsSchema = z.object({
-  displayName: z.string().trim().max(100).optional().or(z.literal("")),
-  timeZone: z.string().trim().min(1).max(100).refine((value) => {
+  displayName: z.string().trim().max(100, "Use 100 characters or fewer for your name.").optional(),
+  timeZone: z.string({ error: TIME_ZONE_MESSAGE }).trim().min(1, TIME_ZONE_MESSAGE).max(100, TIME_ZONE_MESSAGE).refine((value) => {
     try { Intl.DateTimeFormat(undefined, { timeZone: value }); return true; } catch { return false; }
-  }, "Choose a valid IANA time zone."),
+  }, TIME_ZONE_MESSAGE),
   weekStartsOn: weekStartsOnSchema,
-  globalWeeklyLimitMinutes: z.coerce.number().int().min(1).max(10_080).nullable().optional(),
+  globalWeeklyLimitMinutes: weeklyLimit,
 });
 
 export const jobSchema = z.object({
-  name: z.string().trim().min(1, "Job name is required.").max(80),
+  name: z.string().trim().min(1, "Job name is required.").max(80, "Use 80 characters or fewer for the job name."),
   color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Use a six-character hex color."),
-  weeklyLimitMinutes: z.coerce.number().int().min(1).max(10_080).nullable().optional(),
-  hourlyRateCents: z.coerce.number().int().min(0).max(1_000_000),
+  weeklyLimitMinutes: weeklyLimit,
+  hourlyRateCents: z.coerce.number().int().min(0).max(1_000_000, "The hourly rate can't be more than $10,000."),
   taxRateBasisPoints: z.coerce.number().int().min(0).max(10_000),
 });
 
 export const deductionSchema = z.object({
   jobId: z.string().uuid(),
-  name: z.string().trim().min(1, "Deduction name is required.").max(80),
-  rateBasisPoints: z.coerce.number().int().min(1).max(10_000),
+  name: z.string().trim().min(1, "Deduction name is required.").max(80, "Use 80 characters or fewer for the name."),
+  rateBasisPoints: z.coerce.number().int().min(1, "Enter a rate above 0%.").max(10_000),
 });
 
 /**
@@ -65,7 +72,7 @@ export function foldNewlines(text: string) {
 export const SHIFT_NOTE_MAX = 500;
 
 export const shiftSchema = z.object({
-  jobId: z.string().uuid(),
+  jobId: z.string({ error: "Choose one of your jobs." }).uuid("Choose one of your jobs."),
   startsAt: z.coerce.date(),
   endsAt: z.coerce.date(),
   notes: z.string().overwrite(foldNewlines).trim().max(SHIFT_NOTE_MAX, `Keep the note to ${SHIFT_NOTE_MAX} characters or fewer.`).optional(),
@@ -186,7 +193,8 @@ export const jobGoogleSettingsSchema = z.object({
 });
 
 const optionalWholeNumber = (min: number, max: number, message: string) => z.preprocess(
-  (value) => (typeof value === "string" && value.trim() ? Number(value.trim()) : null),
+  // Digits only: Number() would also read "1e1" and " ".
+  (value) => (typeof value === "string" && value.trim() ? (/^\d+$/.test(value.trim()) ? Number(value.trim()) : Number.NaN) : null),
   z.number({ message }).int(message).min(min, message).max(max, message).nullable(),
 );
 

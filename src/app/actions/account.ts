@@ -5,6 +5,7 @@ import { requireAccount } from "@/lib/auth";
 import { accountDeletionSchema, hasRecentAuthentication, legalAcceptanceSchema, legalDestination } from "@/lib/legal";
 import { createAdminSupabaseClient, createServerSupabaseClient } from "@/lib/supabase/server";
 import { createRateLimiter } from "@/lib/rate-limit";
+import { logFailure } from "@/lib/log-failure";
 import { deleteAccountSafely } from "@/lib/account-deletion";
 import { revokeStoredCalendarToken } from "@/lib/google/revoke-stored";
 import type { FormActionState } from "@/lib/form-state";
@@ -19,7 +20,10 @@ export async function acceptLegalTerms(_previous: FormActionState, form: FormDat
   if (!parsed.success) return { message: parsed.error.issues[0].message };
   if (!allowAccept(profile.id)) return { message: "Too many attempts. Wait a minute and try again." };
   const { error } = await (await createServerSupabaseClient()).rpc("accept_legal_terms", { p_version: parsed.data.version, p_agreed: true, p_eligible: true });
-  if (error) return { message: "We could not record acceptance. Reload to check for updated Terms, or contact support." };
+  if (error) {
+    logFailure("legal.accept", error);
+    return { message: "We could not record acceptance. Reload to check for updated Terms, or contact support." };
+  }
   forgetSession(profile.id);
   redirect(legalDestination(typeof form.get("next") === "string" ? String(form.get("next")) : null));
 }
@@ -42,16 +46,16 @@ export async function deleteOwnAccount(_previous: FormActionState, form: FormDat
     lock: async () => {
       const { error } = await admin.rpc("prepare_account_deletion", { p_user_id: user.id });
       forgetSession(user.id);
-      if (error) throw new Error("Deletion lock failed.");
+      if (error) throw error;
     },
     revokeSessions: async () => {
       const { error } = await admin.auth.admin.signOut(token, "global");
-      if (error) throw new Error("Session revocation failed.");
+      if (error) throw error;
     },
     revokeCalendar: () => revokeStoredCalendarToken(admin, user.id),
     deleteAccount: async () => {
       const { error } = await admin.auth.admin.deleteUser(user.id, false);
-      if (error) throw new Error("Auth deletion failed.");
+      if (error) throw error;
     },
   });
   if (result.status !== "deleted") return { message: result.message };

@@ -16,6 +16,13 @@
  */
 export const SESSION_HEADER = "x-shiftsentry-session";
 
+/**
+ * Set by the proxy when the sign-in service didn't answer, so nobody knows yet
+ * who this is. The page then shows its error page straight away, instead of
+ * waiting for the same answer again. The proxy deletes a client-sent copy too.
+ */
+export const SIGN_IN_UNREACHABLE_HEADER = "x-shiftsentry-sign-in-unreachable";
+
 export type SessionProfile = {
   id: string;
   email: string;

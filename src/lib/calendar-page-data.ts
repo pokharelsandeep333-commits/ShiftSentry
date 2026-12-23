@@ -6,6 +6,7 @@ import { calendarColorMap, listCalendars, listEvents } from "@/lib/google/client
 import { isGoogleCalendarEnabled } from "@/lib/google/config";
 import { withCalendarAccess } from "@/lib/google/connection";
 import { getSyncIssues } from "@/lib/google/shift-sync";
+import { must } from "@/lib/must";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export type CalendarGoogleState = "off" | "not_connected" | "needs_reconnect" | "unavailable" | "ok";
@@ -43,11 +44,11 @@ export async function readCalendarShifts(supabase: Client, userId: string, range
 /** Shifts and active jobs, run together. The page awaits only this before it draws. */
 export async function loadCalendarBase(profile: { id: string }, range: CalendarRange): Promise<CalendarBase> {
   const supabase = await createServerSupabaseClient();
-  const [shifts, { data: jobs }] = await Promise.all([
+  const [shifts, jobs] = await Promise.all([
     readCalendarShifts(supabase, profile.id, range),
     supabase.from("jobs").select("id,name,color,keyword:google_keyword,googleColor:google_color,calendarId:google_calendar_id,wholeCalendar:google_whole_calendar").eq("user_id", profile.id).is("archived_at", null).order("name"),
   ]);
-  return { shifts, jobs: jobs ?? [] };
+  return { shifts, jobs: must(jobs, "your jobs") };
 }
 
 /**

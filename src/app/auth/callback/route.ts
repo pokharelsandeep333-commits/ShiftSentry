@@ -4,6 +4,7 @@ import { createServerClient } from "@supabase/ssr";
 import type { Database } from "@/lib/supabase/database.types";
 import { NEXT_COOKIE, publicRequestOrigin, safeInternalRedirect } from "@/lib/request-origin";
 import { acceptancePath } from "@/lib/legal";
+import { limitedFetch } from "@/lib/limited-fetch";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -21,6 +22,7 @@ export async function GET(request: Request) {
   const response = NextResponse.redirect(new URL(next, origin));
   if (remembered) response.cookies.set(NEXT_COOKIE, "", { path: "/", maxAge: 0 });
   const supabase = createServerClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+    global: { fetch: limitedFetch() },
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (values) => values.forEach(({ name, value, options }) => response.cookies.set(name, value, options)),

@@ -29,7 +29,9 @@ export async function GET(request: Request) {
   // The job being entered, so a Google copy of this very shift reads as a match, not a clash.
   const jobId = url.searchParams.get("job");
   const supabase = await createServerSupabaseClient();
-  const { data: job } = jobId ? await supabase.from("jobs").select("name,google_keyword,google_color,google_calendar_id,google_whole_calendar").eq("id", jobId).eq("user_id", profile.id).maybeSingle() : { data: null };
+  const { data: job, error: jobError } = jobId ? await supabase.from("jobs").select("name,google_keyword,google_color,google_calendar_id,google_whole_calendar").eq("id", jobId).eq("user_id", profile.id).maybeSingle() : { data: null, error: null };
+  // Without the job, the Google copy of this very shift would read as a clash.
+  if (jobError) return json({ status: "unavailable" });
 
   const result = await withCalendarAccess(profile.id, (token, calendarIds) => listEvents(token, calendarIds, { timeMin: range.startsAt, timeMax: range.endsAt }, profile.time_zone));
   if (result.status !== "ok") return json({ status: result.status });

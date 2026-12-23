@@ -4,6 +4,7 @@ import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutE
 import { useRouter } from "next/navigation";
 import { CalendarClock, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Clock3, KeyRound, LayoutDashboard, Palette, ShieldCheck, X, type LucideIcon } from "lucide-react";
 import type { SETTINGS_SECTIONS, SettingsSectionId } from "@/components/settings/sections";
+import { confirmLeaving } from "@/components/settings/use-settings-form-dirty";
 import { cn } from "@/lib/utils";
 import { SETTINGS_HEADER_CLASS, SETTINGS_NAV_CLASS, SETTINGS_NAV_LIST_CLASS, SETTINGS_NAV_ROW_HEIGHT, SETTINGS_PANE_CLASS, SETTINGS_WINDOW_CLASS } from "@/components/settings/window-frame";
 
@@ -113,6 +114,7 @@ export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; init
   }, [paneIds]);
 
   const close = useCallback(() => {
+    if (!confirmLeaving()) return;
     // Came here from a page of the app: step back, so Back afterwards does not
     // reopen Settings. Otherwise (a fresh load, a link from outside, back from
     // Google) replace this entry with the last app page, again leaving no

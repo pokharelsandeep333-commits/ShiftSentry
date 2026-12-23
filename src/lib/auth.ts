@@ -1,14 +1,16 @@
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createAdminSupabaseClient, createServerSupabaseClient } from "@/lib/supabase/server";
 import { acceptancePath } from "./legal";
-import { SESSION_HEADER, decodeSessionProfile, type SessionProfile as Profile } from "./session-context";
+import { SESSION_HEADER, SIGN_IN_UNREACHABLE_HEADER, decodeSessionProfile, type SessionProfile as Profile } from "./session-context";
 import { hasCurrentLegalAcceptance } from "./legal-server";
 import { headers } from "next/headers";
 import { isAllowlisted, parseAdminAllowlist } from "./admin-allowlist";
 import { forgetSession, readCachedSession } from "./session-cache";
 import { missingDashboardOptionsColumn } from "./dashboard-options";
 
+const ACCOUNT_UNREADABLE = "We could not load your account. Please try again.";
 const LEGACY_PROFILE_COLUMNS = "id,email,display_name,role,time_zone,week_starts_on,date_format,time_format,hours_format,dashboard_cards,global_weekly_limit_minutes,disabled_at,deletion_pending_at";
 const PROFILE_COLUMNS = `${LEGACY_PROFILE_COLUMNS},dashboard_options` as const;
 
@@ -30,7 +32,11 @@ function allowlisted(email: string) {
  */
 export const getSignedInProfile = cache(async (): Promise<Profile | null> => {
   const supabase = await createServerSupabaseClient();
-  const { data: claimsResult } = await supabase.auth.getClaims();
+  // Not signed in and "couldn't check" are different answers: only the first
+  // may send someone to the sign-in page.
+  if ((await headers()).has(SIGN_IN_UNREACHABLE_HEADER)) throw new Error(ACCOUNT_UNREADABLE);
+  const { data: claimsResult, error: claimsError } = await supabase.auth.getClaims();
+  if (isAuthRetryableFetchError(claimsError)) throw claimsError;
   const user = claimsResult?.claims ? { id: claimsResult.claims.sub, email: claimsResult.claims.email } : null;
   if (!user?.email) return null;
   const userId = user.id;
@@ -52,19 +58,20 @@ export const getSignedInProfile = cache(async (): Promise<Profile | null> => {
   // on the very same request. Its forwarded header still predates the save.
   if (!profile || !readCachedSession(user.id)) {
     const { data: initialProfile, error: profileError } = await loadProfile();
-    if (profileError) throw new Error("We could not load your account. Please try again.");
+    if (profileError) throw new Error(ACCOUNT_UNREADABLE);
     profile = initialProfile as Profile | null;
   }
 
   if (!profile) {
     // Re-check with Auth before recreating a profile: a deleted account's JWT
     // can still verify cryptographically until its expiry.
-    const { data: { user: liveUser } } = await supabase.auth.getUser();
+    const { data: { user: liveUser }, error: liveUserError } = await supabase.auth.getUser();
+    if (isAuthRetryableFetchError(liveUserError)) throw liveUserError;
     if (!liveUser) return null;
     const { error } = await supabase.from("profiles").insert({ id: liveUser.id, email: liveUser.email! });
     if (error) throw error;
     const result = await loadProfile();
-    if (result.error || !result.data) throw new Error("We could not load your account. Please try again.");
+    if (result.error || !result.data) throw new Error(ACCOUNT_UNREADABLE);
     profile = result.data;
   }
 

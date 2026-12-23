@@ -6,6 +6,7 @@ import Link from "next/link";
 import { TimerReset } from "lucide-react";
 import { discardShiftTimer, startShiftTimer, stopShiftTimer } from "@/app/actions/work";
 import { Button, PendingLabel, buttonVariants } from "@/components/ui/button";
+import { ActionForm } from "@/components/ui/action-form";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useToast } from "@/components/ui/toast-provider";
@@ -13,6 +14,7 @@ import { useActionForm } from "@/components/ui/use-action-form";
 import { emptyTimerState, type TimerActionState } from "@/lib/form-state";
 import { createLocalPreference } from "@/lib/local-preference";
 import { withReturn } from "@/lib/return-path";
+import { keepForm, type SaveFailure } from "@/lib/save-failure";
 import { LONG_TIMER_MS, MAX_SHIFT_MS, formatElapsed, limitCheckQuery, startedLabel, timerEditorHref, timerOutlook, type LimitCheckReply, type RunningTimer, type TimerOutlook } from "@/lib/shift-timer";
 import { cn } from "@/lib/utils";
 
@@ -45,6 +47,11 @@ type ShiftClockProps = {
 
 const CHECK_EVERY_MS = 60_000;
 
+/** The clock runs on the server, so a Start or Stop that never arrived has lost nothing. */
+const lostClock = ({ message }: SaveFailure, form: FormData): TimerActionState => ({ ...emptyTimerState, message, about: form.get("startedAt")?.toString() ?? null });
+const startClock = keepForm(startShiftTimer, lostClock);
+const stopClock = keepForm(stopShiftTimer, lostClock);
+
 /**
  * Clock in / clock out: the day's main action on a phone. Idle, it is the
  * job chips and Start shift. Running, it is the clock, what stopping would meet
@@ -57,7 +64,7 @@ export function ShiftClock({ timer, jobs, timeZone, weekStartsOn, snapshotAt, in
   // Held here rather than in the running card: a successful stop revalidates
   // the page, the timer is gone and the running card unmounts in the same
   // render, so only a parent that stays mounted can confirm what was logged.
-  const [stopState, stopAction] = useActionState(stopShiftTimer, emptyTimerState);
+  const [stopState, stopAction] = useActionState(stopClock, emptyTimerState);
   const { toast } = useToast();
   const toasted = useRef<number | null>(null);
   useEffect(() => {
@@ -80,7 +87,7 @@ function RememberingIdleClock({ jobs, initialJobId, onJobChange }: { jobs: Clock
 function IdleClock({ jobs, initialJobId, onJobChange }: { jobs: ClockJob[]; initialJobId: string | null; onJobChange?: (jobId: string) => void }) {
   const headingId = useId();
   const hintId = useId();
-  const [state, action, pending] = useActionState(startShiftTimer, emptyTimerState);
+  const [state, action, pending] = useActionState(startClock, emptyTimerState);
   const onSubmit = useActionForm(action);
   // Null until the person taps a job, so the suggested or remembered one
   // (which may arrive after hydration) applies until then.
@@ -175,10 +182,10 @@ function RunningClock({ timer, timeZone, weekStartsOn, snapshotAt, stopState: st
       {!state.message && <ClockOutlook outlook={outlook} now={now} elapsed={elapsed} archived={archived} timeZone={timeZone} />}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         {!overDay && !archived && <Link href={editHref} className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] sm:min-h-9 transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Stopped earlier? Set end time</Link>}
-        <form action={discardShiftTimer} className="ml-auto">
+        <ActionForm action={discardShiftTimer} className="ml-auto">
           <input type="hidden" name="startedAt" value={timer.startedAt} />
           <ConfirmSubmit label="Discard" confirmLabel="Discard this timer?" detail="The clock stops and nothing is logged." />
-        </form>
+        </ActionForm>
       </div>
     </div>
     {state.message && <Problem message={state.message} href={state.editHref} linkLabel="Fix the times" />}

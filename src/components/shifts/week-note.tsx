@@ -6,7 +6,10 @@ import { saveWeekNote } from "@/app/actions/work";
 import { Button, PendingLabel } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast-provider";
 import { emptySavedFormState, type SavedFormState } from "@/lib/form-state";
+import { keepForm } from "@/lib/save-failure";
 import { WEEK_NOTE_MAX, type WeekNoteMatch } from "@/lib/week-notes";
+
+const saveNote = keepForm(saveWeekNote, ({ message }) => ({ message, savedAt: null }));
 
 /**
  * One week's note in the shift log: the text (or "Add a note") until clicked,
@@ -27,7 +30,7 @@ export function WeekNote({ weekStart, label, note }: { weekStart: string; label:
   const returnFocus = useRef(false);
 
   const [state, formAction, pending] = useActionState(async (previous: SavedFormState, formData: FormData) => {
-    const result = await saveWeekNote(previous, formData);
+    const result = await saveNote(previous, formData);
     if (result.savedAt && !result.message) {
       toast(String(formData.get("body") ?? "").trim() ? "Note saved" : "Note removed");
       returnFocus.current = true;

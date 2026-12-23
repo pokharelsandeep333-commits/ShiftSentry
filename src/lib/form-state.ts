@@ -26,7 +26,15 @@ export const emptyFormState: FormActionState = { message: "" };
  * success, which the client watches to confirm and to reset its idea of what
  * counts as unsaved.
  */
-export type SavedFormState = { message: string; savedAt: number | null; fieldErrors?: FieldErrors };
+export type SavedFormState = {
+  message: string;
+  savedAt: number | null;
+  fieldErrors?: FieldErrors;
+  /** The inputs that were saved, when an action can save some and refuse others. */
+  saved?: string[];
+  /** The save never got an answer, so the same one can simply be sent again. */
+  retry?: boolean;
+};
 
 export const emptySavedFormState: SavedFormState = { message: "", savedAt: null };
 

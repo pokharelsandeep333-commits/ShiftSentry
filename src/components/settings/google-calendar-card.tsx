@@ -2,6 +2,7 @@ import Link from "next/link";
 import { disconnectGoogleCalendar } from "@/app/actions/calendar";
 import { CalendarPickerForm } from "@/components/settings/calendar-picker-form";
 import { SettingsSection } from "@/components/settings/settings-section";
+import { ActionForm } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
@@ -43,7 +44,7 @@ export async function GoogleCalendarCard({ userId, plain = false, switched = fal
     </div> : <div className="grid gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--surface-subtle)] px-3.5 py-3">
         <p className="min-w-0 break-words text-sm">Connected as <b>{summary.googleEmail}</b></p>
-        <form action={disconnectGoogleCalendar}><ConfirmSubmit label="Disconnect" confirmLabel="Disconnect Google Calendar?" variant="outline" size="sm" /></form>
+        <ActionForm action={disconnectGoogleCalendar}><ConfirmSubmit label="Disconnect" confirmLabel="Disconnect Google Calendar?" variant="outline" size="sm" /></ActionForm>
       </div>
       {switched && !needsReconnect && <div role="note" className="grid gap-1 rounded-xl border px-3.5 py-3 text-sm leading-6">
         <p className="font-semibold">This is a different Google account than before</p>

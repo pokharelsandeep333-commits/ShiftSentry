@@ -4,16 +4,19 @@ import { useActionState, useId, useRef, useState, type CSSProperties } from "rea
 import Link from "next/link";
 import { Check, Plus } from "lucide-react";
 import { addJobDeduction, createJob, updateJobDetails } from "@/app/actions/work";
-import { emptyFormState, type FieldErrors } from "@/lib/form-state";
+import { emptyFormState, type FieldErrors, type FormActionState } from "@/lib/form-state";
 import { Button, PendingLabel } from "@/components/ui/button";
 import { FormError, fieldA11y } from "@/components/ui/field-error";
 import { useActionForm } from "@/components/ui/use-action-form";
-import { AutoSaveStatus, PICK_DELAY_MS, autoSaveDelayFor, useAutoSave } from "@/components/ui/use-auto-save";
+import { AutoSaveProblem, AutoSaveStatus, PICK_DELAY_MS, autoSaveDelayFor, useAutoSave } from "@/components/ui/use-auto-save";
 import { textOn } from "@/components/calendar/item-style";
 import { JOB_COLORS, JOB_COLOR_NAMES } from "@/components/jobs/job-colors";
 import { PayScheduleFields } from "@/components/jobs/pay-schedule-fields";
 import { FieldAffix, SettingRow } from "@/components/settings/setting-row";
-import type { PaySchedule } from "@/lib/pay-period";
+import { sendOnce } from "@/lib/add-once";
+import type { FormValues } from "@/lib/auto-saver";
+import { PAY_FIELDS, sameFieldValue } from "@/lib/form-values";
+import { keepForm, type SaveFailure } from "@/lib/save-failure";
 import { cn } from "@/lib/utils";
 
 const linkClass = "font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]";
@@ -71,57 +74,61 @@ function ColorField({ defaultValue, error, errorId }: { defaultValue: string; er
   </SettingRow>;
 }
 
-type JobFieldValues = { name: string; color: string; hourlyRate: string; taxRate: string; weeklyLimitHours: string; paySchedule: PaySchedule | null };
+/** Every input's value by name, as `jobFormValues` gives them. The pay inputs a schedule doesn't use are left out. */
+type JobFieldValues = FormValues;
 
 /**
- * The fields both job forms share, as setting rows. One form and one Save
- * either way: `createJob` and `updateJobDetails` validate these together (the
- * tax rate is checked against the deductions). The input names are the
- * actions' contract, and the keys of `errors`.
+ * The fields both job forms share, as setting rows. The input names are the
+ * contract of `createJob`, `updateJobDetails` and `/jobs/[id]/values`, and the
+ * keys of `errors`. `drawn` counts how often a field's value came in from
+ * elsewhere: the inputs keep their own value, so a new count draws one anew.
  */
-function JobFields({ prefix, values, today, isNew, errors, onEdit }: { prefix: string; values: JobFieldValues; today: string; isNew: boolean; errors: FieldErrors; onEdit?: () => void }) {
+function JobFields({ prefix, values, drawn = {}, today, isNew, errors, onEdit }: { prefix: string; values: JobFieldValues; drawn?: Record<string, number>; today: string; isNew: boolean; errors: FieldErrors; onEdit?: () => void }) {
   const fieldId = (field: string) => `${prefix}-${field}`;
   const errorId = (field: string) => `${prefix}-${field}-error`;
   const hintId = (field: string) => `${prefix}-${field}-hint`;
 
   return <div className="divide-y">
     <SettingRow label="Job name" labelFor={fieldId("name")} hint="How it shows on shifts, charts and the calendar." hintId={hintId("name")} error={errors.name} errorId={errorId("name")}>
-      <input id={fieldId("name")} name="name" defaultValue={values.name} required maxLength={80} className="field-control" placeholder="e.g. Campus desk" {...fieldA11y(errorId("name"), errors.name, hintId("name"))} />
+      <input key={drawn.name} id={fieldId("name")} name="name" defaultValue={values.name} required maxLength={80} className="field-control" placeholder="e.g. Campus desk" {...fieldA11y(errorId("name"), errors.name, hintId("name"))} />
     </SettingRow>
 
-    <ColorField defaultValue={values.color} error={errors.color} errorId={errorId("color")} />
+    <ColorField key={drawn.color} defaultValue={values.color} error={errors.color} errorId={errorId("color")} />
 
     <SettingRow label="Hourly rate" labelFor={fieldId("rate")} hint={isNew ? "Copied onto every shift you log for this job." : "Applies to shifts you add from now on; logged shifts keep their pay."} hintId={hintId("rate")} error={errors.hourlyRate} errorId={errorId("rate")}>
       <div className="relative">
         <FieldAffix side="left">$</FieldAffix>
-        <input id={fieldId("rate")} name="hourlyRate" required inputMode="decimal" defaultValue={values.hourlyRate} placeholder="18.50" className="field-control !pl-8" {...fieldA11y(errorId("rate"), errors.hourlyRate, hintId("rate"))} />
+        <input key={drawn.hourlyRate} id={fieldId("rate")} name="hourlyRate" required inputMode="decimal" defaultValue={values.hourlyRate} placeholder="18.50" className="field-control !pl-8" {...fieldA11y(errorId("rate"), errors.hourlyRate, hintId("rate"))} />
       </div>
     </SettingRow>
 
     <SettingRow label="Tax rate" labelFor={fieldId("tax")} hint="The share of gross pay withheld for tax." hintId={hintId("tax")} error={errors.taxRate} errorId={errorId("tax")}>
       <div className="relative">
-        <input id={fieldId("tax")} name="taxRate" required inputMode="decimal" defaultValue={values.taxRate} className="field-control !pr-10" {...fieldA11y(errorId("tax"), errors.taxRate, hintId("tax"))} />
+        <input key={drawn.taxRate} id={fieldId("tax")} name="taxRate" required inputMode="decimal" defaultValue={values.taxRate} className="field-control !pr-10" {...fieldA11y(errorId("tax"), errors.taxRate, hintId("tax"))} />
         <FieldAffix>%</FieldAffix>
       </div>
     </SettingRow>
 
     <SettingRow label="Weekly limit" labelFor={fieldId("limit")} hint={<>Most hours for this job in a week. Blank for none; your limit across all jobs is in <Link href="/settings#week" className={linkClass}>Settings</Link>.</>} hintId={hintId("limit")} error={errors.weeklyLimitHours} errorId={errorId("limit")}>
       <div className="relative">
-        <input id={fieldId("limit")} name="weeklyLimitHours" type="number" min={1} max={168} step="0.25" defaultValue={values.weeklyLimitHours} placeholder="No limit" className="field-control !pr-16" {...fieldA11y(errorId("limit"), errors.weeklyLimitHours, hintId("limit"))} />
+        <input key={drawn.weeklyLimitHours} id={fieldId("limit")} name="weeklyLimitHours" inputMode="decimal" autoComplete="off" defaultValue={values.weeklyLimitHours} placeholder="No limit" className="field-control !pr-16" {...fieldA11y(errorId("limit"), errors.weeklyLimitHours, hintId("limit"))} />
         <FieldAffix>hours</FieldAffix>
       </div>
     </SettingRow>
 
-    <PayScheduleFields schedule={values.paySchedule} today={today} errors={errors} onEdit={onEdit} />
+    <PayScheduleFields key={drawn.payFrequency} values={values} today={today} errors={errors} onEdit={onEdit} />
   </div>;
 }
 
+const lostForm = ({ message }: SaveFailure): FormActionState => ({ message });
+
 export function CreateJobForm({ today, defaultColor = JOB_COLORS[0] }: { today: string; defaultColor?: string }) {
-  const [state, formAction, pending] = useActionState(createJob, emptyFormState);
+  const [save] = useState(() => keepForm(sendOnce(createJob), lostForm));
+  const [state, formAction, pending] = useActionState(save, emptyFormState);
   const onSubmit = useActionForm(formAction, state);
 
   return <form action={formAction} onSubmit={onSubmit} className="grid gap-5">
-    <JobFields prefix="new-job" today={today} isNew errors={state.fieldErrors ?? {}} values={{ name: "", color: defaultColor, hourlyRate: "", taxRate: "0", weeklyLimitHours: "", paySchedule: null }} />
+    <JobFields prefix="new-job" today={today} isNew errors={state.fieldErrors ?? {}} values={{ name: "", color: defaultColor, hourlyRate: "", taxRate: "0", weeklyLimitHours: "", payFrequency: "none" }} />
     <FormError message={state.message} />
     <FormFooter note={<>Next, you can add deductions and calendar settings on the job&apos;s page.</>}>
       <Button type="submit" disabled={pending}><PendingLabel pending={pending} label="Create job" pendingLabel="Creating…" /></Button>
@@ -129,30 +136,41 @@ export function CreateJobForm({ today, defaultColor = JOB_COLORS[0] }: { today: 
   </form>;
 }
 
-type JobDetailsFormProps = { id: string; name: string; hourlyRateCents: number; taxRateBasisPoints: number; color: string; weeklyLimitMinutes: number | null; paySchedule: PaySchedule | null; today: string };
-
 /**
  * An existing job's details. No Save button: any change saves on its own
- * (`useAutoSave`), typing after a pause or when the field is left. Each save
- * sends the whole form, read from the page, because `updateJobDetails`
- * validates the fields together. The values are uncontrolled and the props
- * only seed them, so a save landing mid-edit never overwrites what is typed.
+ * (`useAutoSave`), typing after a pause or when the field is left. A save sends
+ * only the changed fields, read from the page. The values are uncontrolled and
+ * the props only seed them, so a save landing mid-edit never overwrites what is
+ * typed; a field changed elsewhere is drawn anew if nobody has touched it here.
  */
-export function JobDetailsForm({ id, name, hourlyRateCents, taxRateBasisPoints, color, weeklyLimitMinutes, paySchedule, today }: JobDetailsFormProps) {
+export function JobDetailsForm({ id, initial, today }: { id: string; initial: JobFieldValues; today: string }) {
   const formRef = useRef<HTMLFormElement>(null);
-  const { state, pending, queued, schedule, flush } = useAutoSave(updateJobDetails, () => (formRef.current ? new FormData(formRef.current) : null));
-  const [initialValues] = useState<JobFieldValues>(() => ({ name, color, hourlyRate: (hourlyRateCents / 100).toFixed(2), taxRate: (taxRateBasisPoints / 100).toFixed(2), weeklyLimitHours: weeklyLimitMinutes ? String(weeklyLimitMinutes / 60) : "", paySchedule }));
+  const [{ values, drawn }, setFields] = useState<{ values: JobFieldValues; drawn: Record<string, number> }>({ values: initial, drawn: {} });
+  const { state, pending, queued, schedule, flush, retry } = useAutoSave(updateJobDetails, () => (formRef.current ? new FormData(formRef.current) : null), {
+    always: ["id"],
+    groups: [PAY_FIELDS],
+    same: sameFieldValue,
+    latest: `/jobs/${id}/values`,
+    onLatest: (names, fresh) => setFields((before) => {
+      // Only the fields named: the rest may hold something typed since.
+      const redrawn = { ...before.drawn };
+      for (const name of names) redrawn[name] = (redrawn[name] ?? 0) + 1;
+      if (PAY_FIELDS.some((name) => names.includes(name))) redrawn.payFrequency = (before.drawn.payFrequency ?? 0) + 1;
+      return { values: fresh, drawn: redrawn };
+    }),
+  });
 
   return <form ref={formRef} onSubmit={(event) => { event.preventDefault(); flush(); }} onChange={(event) => schedule(autoSaveDelayFor(event.target))} onBlur={flush} className="grid gap-5">
     <input type="hidden" name="id" value={id} />
-    <JobFields prefix={`job-${id}`} today={today} isNew={false} errors={state.fieldErrors ?? {}} values={initialValues} onEdit={() => schedule(PICK_DELAY_MS)} />
-    <FormError message={state.message} />
+    <JobFields prefix={`job-${id}`} today={today} isNew={false} errors={state.fieldErrors ?? {}} values={values} drawn={drawn} onEdit={() => schedule(PICK_DELAY_MS)} />
+    <AutoSaveProblem state={state} pending={pending} retry={retry} />
     <AutoSaveStatus state={state} pending={pending} queued={queued} />
   </form>;
 }
 
 export function AddDeductionForm({ jobId }: { jobId: string }) {
-  const [state, formAction, pending] = useActionState(addJobDeduction, emptyFormState);
+  const [save] = useState(() => keepForm(sendOnce(addJobDeduction), lostForm));
+  const [state, formAction, pending] = useActionState(save, emptyFormState);
   const onSubmit = useActionForm(formAction, state);
   const errors = state.fieldErrors ?? {};
   const prefix = `deduction-${jobId}`;

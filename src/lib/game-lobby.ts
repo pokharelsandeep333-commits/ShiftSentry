@@ -1,3 +1,4 @@
+import { must } from "@/lib/must";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isImposterHint, isWordDifficulty, type GameSettings, type WordDifficulty } from "@/lib/game";
 
@@ -51,12 +52,12 @@ const ROOM_COLUMNS =
  */
 export async function fetchLobby(code: string, viewerId: string): Promise<Lobby | null> {
   const supabase = await createServerSupabaseClient();
-  const { data } = await supabase
+  const data = must(await supabase
     .from("game_rooms")
     .select(`${ROOM_COLUMNS},game_room_players(user_id,display_name,joined_at,last_seen_at)`)
     .eq("code", code)
     .neq("status", "ENDED")
-    .maybeSingle();
+    .maybeSingle(), "the game");
 
   if (!data) return null;
 
@@ -106,13 +107,13 @@ export async function fetchLobby(code: string, viewerId: string): Promise<Lobby 
  */
 export async function fetchActiveRoomCode(): Promise<string | null> {
   const supabase = await createServerSupabaseClient();
-  const { data } = await supabase
+  const data = must(await supabase
     .from("game_rooms")
     .select("code,created_at")
     .neq("status", "ENDED")
     .order("created_at", { ascending: false })
     .limit(1)
-    .maybeSingle();
+    .maybeSingle(), "your game");
 
   return data?.code ?? null;
 }
@@ -124,8 +125,7 @@ export async function fetchActiveRoomCode(): Promise<string | null> {
  */
 export async function fetchWordCategories(difficulty: WordDifficulty): Promise<{ category: string; wordCount: number }[]> {
   const supabase = await createServerSupabaseClient();
-  const { data } = await supabase.rpc("game_word_categories", { p_difficulty: difficulty });
-  return (data ?? []).map((row) => ({ category: row.category, wordCount: Number(row.word_count) }));
+  return must(await supabase.rpc("game_word_categories", { p_difficulty: difficulty }), "the word categories").map((row) => ({ category: row.category, wordCount: Number(row.word_count) }));
 }
 
 /**
@@ -143,13 +143,13 @@ export async function fetchWordCategories(difficulty: WordDifficulty): Promise<{
  */
 export async function fetchAbandonedRoundNo(roomId: string): Promise<number | null> {
   const supabase = await createServerSupabaseClient();
-  const { data } = await supabase
+  const data = must(await supabase
     .from("game_rounds")
     .select("round_no,abandoned_at")
     .eq("room_id", roomId)
     .order("round_no", { ascending: false })
     .limit(1)
-    .maybeSingle();
+    .maybeSingle(), "the last round");
 
   return data?.abandoned_at ? data.round_no : null;
 }
@@ -168,12 +168,15 @@ export async function fetchAbandonedRoundNo(roomId: string): Promise<number | nu
  */
 export async function fetchEndedRoom(code: string): Promise<{ code: string; endedAt: string | null } | null> {
   const supabase = await createServerSupabaseClient();
-  const { data } = await supabase
+  const data = must(await supabase
     .from("game_rooms")
     .select("code,ended_at")
     .eq("code", code)
     .eq("status", "ENDED")
-    .maybeSingle();
+    // A code is free again once its game ends, so two finished games can share it.
+    .order("ended_at", { ascending: false })
+    .limit(1)
+    .maybeSingle(), "the game");
 
   return data ? { code: data.code, endedAt: data.ended_at } : null;
 }

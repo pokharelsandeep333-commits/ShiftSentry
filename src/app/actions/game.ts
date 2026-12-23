@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { logFailure } from "@/lib/log-failure";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { gameClueSchema, gameCodeSchema, gameGuessSchema, gameRoomSettingsSchema, gameSeatNameSchema, resourceIdSchema } from "@/lib/validation";
 import type { FormActionState, SavedFormState } from "@/lib/form-state";
@@ -27,11 +28,13 @@ type PostgrestErrorish = { code?: string | null; message: string } | null;
  *
  * `P0001` is the SQLSTATE Postgres assigns to a bare `raise exception`, so it
  * separates the messages this codebase wrote from the ones Postgres generated,
- * without matching on message text.
+ * without matching on message text. Anything else is a real failure, so its
+ * code goes to the server log.
  */
-function readableError(error: PostgrestErrorish, fallback: string): string {
-  if (!error) return fallback;
-  return error.code === "P0001" && error.message ? error.message : fallback;
+function readableError(area: string, error: PostgrestErrorish, fallback: string): string {
+  if (error?.code === "P0001" && error.message) return error.message;
+  logFailure(`game.${area}`, error);
+  return fallback;
 }
 
 function checked(formData: FormData, name: string): boolean {
@@ -56,7 +59,7 @@ export async function createGameRoom(): Promise<FormActionState> {
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.rpc("create_game_room", { p_display_name: null });
 
-  if (error || !data) return { message: readableError(error, "We couldn't start a game. Please try again.") };
+  if (error || !data) return { message: readableError("create_game_room", error, "We couldn't start a game. Please try again.") };
 
   redirect(`/game/${data}?saved=room-created`);
 }
@@ -70,7 +73,7 @@ export async function joinGameRoom(_previous: FormActionState, formData: FormDat
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.rpc("join_game_room", { p_code: code.data, p_display_name: null });
 
-  if (error || !data) return { message: readableError(error, "We couldn't join that game. Please try again.") };
+  if (error || !data) return { message: readableError("join_game_room", error, "We couldn't join that game. Please try again.") };
 
   redirect(`/game/${data}?saved=room-joined`);
 }
@@ -112,7 +115,7 @@ export async function updateGameSettings(_previous: SavedFormState, formData: Fo
   });
 
   if (error) {
-    return { message: readableError(error, "We couldn't save those settings. Please try again."), savedAt: null };
+    return { message: readableError("update_game_room_settings", error, "We couldn't save those settings. Please try again."), savedAt: null };
   }
 
   revalidatePath("/game", "layout");
@@ -135,7 +138,7 @@ export async function renameGamePlayer(_previous: FormActionState, formData: For
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.rpc("rename_game_player", { p_room_id: roomId.data, p_display_name: name.data });
 
-  if (error) return { message: readableError(error, "We couldn't change your name. Please try again.") };
+  if (error) return { message: readableError("rename_game_player", error, "We couldn't change your name. Please try again.") };
 
   revalidatePath("/game", "layout");
   return { message: "" };
@@ -148,7 +151,8 @@ export async function leaveGameRoom(formData: FormData): Promise<void> {
   if (!roomId.success) redirect("/game");
 
   const supabase = await createServerSupabaseClient();
-  await supabase.rpc("leave_game_room", { p_room_id: roomId.data });
+  const { error } = await supabase.rpc("leave_game_room", { p_room_id: roomId.data });
+  if (error) logFailure("game.leave_game_room", error);
 
   revalidatePath("/game", "layout");
   redirect("/game?saved=room-left");
@@ -162,6 +166,7 @@ export async function endGameRoom(formData: FormData): Promise<void> {
 
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.rpc("end_game_room", { p_room_id: roomId.data });
+  if (error) logFailure("game.end_game_room", error);
 
   revalidatePath("/game", "layout");
   // Only the host is shown this button and the function re-checks that anyway,
@@ -192,7 +197,7 @@ export async function startGameRound(_previous: FormActionState, formData: FormD
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.rpc("start_game_round", { p_room_id: room.data });
 
-  if (error) return { message: readableError(error, "We couldn't start the round. Please try again.") };
+  if (error) return { message: readableError("start_game_round", error, "We couldn't start the round. Please try again.") };
 
   revalidatePath("/game", "layout");
   return { message: "" };
@@ -210,7 +215,7 @@ export async function submitGameClue(_previous: FormActionState, formData: FormD
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.rpc("submit_game_clue", { p_round_id: round.data, p_clue: clue.data });
 
-  if (error) return { message: readableError(error, "We couldn't record that clue. Please try again.") };
+  if (error) return { message: readableError("submit_game_clue", error, "We couldn't record that clue. Please try again.") };
 
   revalidatePath("/game", "layout");
   return { message: "" };
@@ -228,7 +233,7 @@ export async function submitGameVote(_previous: FormActionState, formData: FormD
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.rpc("submit_game_vote", { p_round_id: round.data, p_target_id: target.data });
 
-  if (error) return { message: readableError(error, "We couldn't record that vote. Please try again.") };
+  if (error) return { message: readableError("submit_game_vote", error, "We couldn't record that vote. Please try again.") };
 
   revalidatePath("/game", "layout");
   return { message: "" };
@@ -246,7 +251,7 @@ export async function submitGameFinalGuess(_previous: FormActionState, formData:
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.rpc("submit_game_final_guess", { p_round_id: round.data, p_guess: guess.data });
 
-  if (error) return { message: readableError(error, "We couldn't record that guess. Please try again.") };
+  if (error) return { message: readableError("submit_game_final_guess", error, "We couldn't record that guess. Please try again.") };
 
   revalidatePath("/game", "layout");
   return { message: "" };
@@ -261,7 +266,7 @@ export async function finishGameRound(_previous: FormActionState, formData: Form
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.rpc("finish_game_round", { p_round_id: round.data });
 
-  if (error) return { message: readableError(error, "We couldn't close the round. Please try again.") };
+  if (error) return { message: readableError("finish_game_round", error, "We couldn't close the round. Please try again.") };
 
   revalidatePath("/game", "layout");
   return { message: "" };
@@ -284,7 +289,7 @@ export async function abandonGameRound(_previous: FormActionState, formData: For
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.rpc("abandon_game_round", { p_round_id: round.data });
 
-  if (error) return { message: readableError(error, "We couldn't end the round. Please try again.") };
+  if (error) return { message: readableError("abandon_game_round", error, "We couldn't end the round. Please try again.") };
 
   revalidatePath("/game", "layout");
   return { message: "" };
@@ -304,7 +309,7 @@ export async function openGameRoundVote(_previous: FormActionState, formData: Fo
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.rpc("open_game_round_vote", { p_round_id: round.data });
 
-  if (error) return { message: readableError(error, "We couldn't open the vote. Please try again.") };
+  if (error) return { message: readableError("open_game_round_vote", error, "We couldn't open the vote. Please try again.") };
 
   revalidatePath("/game", "layout");
   return { message: "" };
@@ -319,7 +324,7 @@ export async function rerollGameWord(_previous: FormActionState, formData: FormD
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.rpc("reroll_game_word", { p_round_id: round.data });
 
-  if (error) return { message: readableError(error, "We couldn't swap the word. Please try again.") };
+  if (error) return { message: readableError("reroll_game_word", error, "We couldn't swap the word. Please try again.") };
 
   revalidatePath("/game", "layout");
   return { message: "" };
@@ -338,7 +343,7 @@ export async function kickGamePlayer(_previous: FormActionState, formData: FormD
     p_user_id: target.data,
   });
 
-  if (error) return { message: readableError(error, "We couldn't remove that player. Please try again.") };
+  if (error) return { message: readableError("kick_game_player", error, "We couldn't remove that player. Please try again.") };
 
   revalidatePath("/game", "layout");
   return { message: "" };
