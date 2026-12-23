@@ -89,6 +89,13 @@ test("a release saves the image it replaces, and releasing it again keeps that",
   assert.deepEqual([live(), live("previous")], [second, first]);
 });
 
+test("a release still goes out when the image it replaces cannot be read", linuxOnly, async () => {
+  const result = await run(["promote", second, second]);
+  assert.equal(result.code, 0, result.output);
+  assert.match(result.output, /::warning::.*type the commit/);
+  assert.equal(live(), second);
+});
+
 test("roll back without a commit goes to the version before, and only once", linuxOnly, async () => {
   setTag("stable", second);
   setTag("previous", first);

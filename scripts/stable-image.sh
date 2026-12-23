@@ -42,16 +42,21 @@ point() {
   docker buildx imagetools create --tag "$IMAGE_NAME:$1" "$IMAGE_NAME@$2"
 }
 
+# Releasing the same commit again must not make `previous` that commit too.
+save_live() {
+  local digest live
+  digest=$(digest_of "$IMAGE_NAME:stable") && live=$(commit_of "$IMAGE_NAME@$digest") || return 1
+  [ "$live" = "$1" ] || point previous "$digest"
+}
+
+# The migrations have run by now, so the new image has to follow them. Failing to
+# save the old one is worth a warning, not a stop.
 promote() {
-  local digest="$1" commit="$2" live_digest live_commit
-  live_digest=$(digest_of "$IMAGE_NAME:stable")
-  live_commit=$(commit_of "$IMAGE_NAME@$live_digest")
-  # Releasing the same commit again must not make `previous` that commit too.
-  if [ "$live_commit" != "$commit" ]; then
-    point previous "$live_digest"
-  fi
+  local digest="$1" commit="$2"
+  save_live "$commit" \
+    || echo "::warning::The live image was not saved as \`previous\`. To roll this release back, type the commit to go back to."
   point stable "$digest"
-  say "Released $commit. Before it: $live_commit."
+  say "Released $commit."
 }
 
 roll_back() {
