@@ -9,7 +9,6 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { formatInTimeZone } from "date-fns-tz";
 import { ArrowRight, ArrowUpRight, CalendarCheck, ChevronDown } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NextShiftCard } from "@/components/dashboard/classic/next-shift-card";
@@ -20,11 +19,10 @@ import { PayClimb } from "@/components/dashboard/classic/pay-climb";
 import { PaydaySummary } from "@/components/dashboard/classic/payday-summary";
 import { RecentShifts } from "@/components/dashboard/classic/recent-shifts";
 import { moneyText } from "@/components/dashboard/classic/money-tone";
-import { FIRST_RUN_STEPS, breakdownFor, payPeriodsPreference, useClockAnchor, useEarningsRange, useHistory, usePayPeriodsOpen, weekRangeLabel, withheld, type DashboardRange, type DashboardViewProps, type HistoryMetric, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
+import { DashboardHeading, FIRST_RUN_STEPS, breakdownFor, payPeriodsPreference, useClockAnchor, useEarningsRange, useHistory, usePayPeriodsOpen, weekRangeLabel, withheld, type DashboardRange, type DashboardViewProps, type HistoryMetric, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
 import { PremiumSelect } from "@/components/ui/premium-select";
 import { Reveal } from "@/components/ui/reveal";
 import { formatCents } from "@/lib/earnings";
-import { greetingForDate } from "@/lib/greeting";
 import { daysBetween, type PayPeriodSummary } from "@/lib/pay-period";
 import { cn } from "@/lib/utils";
 import type { DashboardData, DashboardTotals, MonthlyJobAllocation, PeriodJobTotal } from "@/lib/types";
@@ -347,30 +345,6 @@ function HistoryChart({ allocation }: { allocation: MonthlyJobAllocation }) {
       {coarsePointer && readout && <MonthBreakdown {...readout} isEarnings={isEarnings} className="mt-4 bg-[var(--surface-subtle)] shadow-none" />}
     </> : <p className="py-20 text-center text-sm text-[var(--muted-foreground)]">No worked shifts in this six-month period.</p>}</CardContent>
   </Card>;
-}
-
-/**
- * A greeting by first name in the viewer's own zone ("Good afternoon,
- * Sandeep."), then today's date there. The week's range moved into the week
- * card, beside the figures it bounds. With no name (the demo), the greeting
- * stands alone.
- */
-function DashboardHeading({ data }: { data: DashboardData }) {
-  const { stamp } = useDisplay();
-  const { timeZone } = data.viewer;
-  const now = new Date(data.snapshotAt);
-  const firstName = data.viewer.name?.trim().split(/\s+/)[0];
-  const greeting = greetingForDate(now, timeZone);
-
-  return <Reveal>
-    <div className="mb-5 flex flex-wrap items-start justify-between gap-3 sm:items-end">
-      <div className="min-w-0">
-        <h1 className="font-display text-2xl font-semibold tracking-[-0.025em] sm:text-[1.75rem]">{firstName ? `${greeting}, ${firstName}.` : `${greeting}.`}</h1>
-        <p className="mt-1 text-xs leading-6 text-[var(--muted-foreground)]" title={`Times shown in ${timeZone}`}>{stamp(now, timeZone, "EEEE, MMMM d")}</p>
-      </div>
-      {data.isDemo && <Badge variant="muted" className="mt-1.5 shrink-0 rounded-xl px-3 py-1.5 sm:mt-0">Sample data</Badge>}
-    </div>
-  </Reveal>;
 }
 
 function FirstRun() {

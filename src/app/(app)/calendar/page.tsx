@@ -20,8 +20,8 @@ export const dynamic = "force-dynamic";
  * or failing Google read never holds the grid back (`CalendarBoard`).
  *
  * Laid out after Google Calendar: on a desktop the page is exactly one screen
- * tall -- it pulls in half the shell's top padding and most of its bottom one,
- * leaving the header plus 2rem, 6rem in all -- and the grid takes
+ * tall -- it pulls in most of the shell's bottom padding, leaving the heading
+ * row above it and 1rem below, 5.5rem in all -- and the grid takes
  * whatever the toolbar leaves, scrolling its hours inside rather than the page.
  * From `xl` a rail on the left holds Add shift, a month picker and the colour
  * legend; narrower, the grid keeps the width (adding is by tapping a slot or day,

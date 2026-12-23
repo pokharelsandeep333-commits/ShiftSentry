@@ -3,7 +3,7 @@ export const metadata = { title: "Jobs | ShiftSentry" };
 import { displayFor } from "@/lib/display-preferences";
 import Link from "next/link";
 import { BriefcaseBusiness, ChevronRight, Plus } from "lucide-react";
-import { PageHeader } from "@/components/page-header";
+import { PageIntro } from "@/components/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
@@ -104,7 +104,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const savedMessage = jobSavedMessage(saved);
   const googleOn = isGoogleCalendarEnabled();
 
-  const header = <PageHeader title="Jobs" description="Each job holds the pay rate, tax, deductions and weekly limit that its shifts are measured against." actions={jobs.length ? addJobLink : undefined} />;
+  const header = <PageIntro description="Each job holds the pay rate, tax, deductions and weekly limit that its shifts are measured against." actions={jobs.length ? addJobLink : undefined} />;
   if (jobsError) return <>{header}<LoadError what="jobs" /></>;
 
   return <>

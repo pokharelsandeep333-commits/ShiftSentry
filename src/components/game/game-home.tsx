@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Crown, KeyRound, LogIn, MessageSquare, Scale, Vote, type LucideIcon } from "lucide-react";
-import { PageHeader } from "@/components/page-header";
+import { PageIntro } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { SavedToast } from "@/components/saved-toast";
@@ -22,8 +22,7 @@ const HOW_IT_WORKS: { icon: LucideIcon; title: string; body: string }[] = [
 export function GameHome({ activeCode, playingAs, initialCode, savedMessage }: { activeCode: string | null; playingAs: string; initialCode: string | null; savedMessage?: string }) {
   return <>
     {savedMessage && <SavedToast message={savedMessage} />}
-    <PageHeader
-      title="Imposter"
+    <PageIntro
       description={`A word game for ${MIN_PLAYERS_TO_START} or more. Everyone shares a secret word except one player, and the rest have to work out who.`}
     />
 
