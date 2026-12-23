@@ -13,11 +13,19 @@ export type SyncWork = { plan: SyncPlan; resolved: ResolvedCheck[]; unread: numb
  * removes none, and a missing event nobody asked about keeps its shift. The
  * next run picks up from there.
  */
-export async function readSyncWork(token: string, selected: string[], jobs: SyncJob[], shifts: LinkedShift[], range: { timeMin: string; timeMax: string }, timeZone: string, now: Date, budget = new SyncBudget()): Promise<SyncWork> {
+/** Shifts linked to these events that lie outside the weeks sync loads: an event moved in from far away, or out of the past. */
+export type FindLinked = (eventIds: string[]) => Promise<LinkedShift[]>;
+
+export async function readSyncWork(token: string, selected: string[], jobs: SyncJob[], shifts: LinkedShift[], range: { timeMin: string; timeMax: string }, timeZone: string, now: Date, budget = new SyncBudget(), findLinked: FindLinked = async () => []): Promise<SyncWork> {
   const { ids, left } = calendarsToRead(selected, jobs.flatMap((job) => job.sync && job.calendarId ? [job.calendarId] : []));
   const read = await listEventsForSync(token, ids, range, timeZone, budget);
   const failedCalendarIds = [...read.failedCalendarIds, ...left];
-  const plan = planShiftSync({ events: read.events, jobs, shifts, selectedCalendarIds: selected, failedCalendarIds, readUntil: read.readUntil, now });
+  const planWith = (known: LinkedShift[]) => planShiftSync({ events: read.events, jobs, shifts: known, selectedCalendarIds: selected, failedCalendarIds, readUntil: read.readUntil, timeZone, now });
+  const first = planWith(shifts);
+  // An event about to become a shift may have one further away than was loaded.
+  const loaded = new Set(shifts.map((shift) => shift.id));
+  const far = first.create.length ? (await findLinked(first.create.map((item) => item.eventId))).filter((shift) => !loaded.has(shift.id)) : [];
+  const plan = far.length ? planWith([...shifts, ...far]) : first;
 
   // Soonest first: a cancelled shift tomorrow matters more than one in a month.
   const unknown = plan.verify.filter((pending) => !pending.event).sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));

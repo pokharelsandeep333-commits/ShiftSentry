@@ -861,6 +861,8 @@ export type Database = {
           google_adopted: boolean;
           google_calendar_id: string | null;
           google_event_id: string | null;
+          google_former_event_id: string | null;
+          google_made: boolean;
           gross_cents: number;
           hourly_rate_cents: number;
           id: string;
@@ -881,6 +883,8 @@ export type Database = {
           google_adopted?: boolean;
           google_calendar_id?: string | null;
           google_event_id?: string | null;
+          google_former_event_id?: string | null;
+          google_made?: boolean;
           gross_cents?: number;
           hourly_rate_cents?: number;
           id?: string;
@@ -901,6 +905,8 @@ export type Database = {
           google_adopted?: boolean;
           google_calendar_id?: string | null;
           google_event_id?: string | null;
+          google_former_event_id?: string | null;
+          google_made?: boolean;
           gross_cents?: number;
           hourly_rate_cents?: number;
           id?: string;

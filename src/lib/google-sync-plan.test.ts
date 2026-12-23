@@ -173,7 +173,7 @@ test("a linked shift whose series was stopped is removed when Google still has t
 test("an invite the user has not accepted makes no shift and links no typed one, until they accept it", () => {
   const invite = event("inv", "Campus desk", future.startsAt, future.endsAt, { unaccepted: true });
   const typed = shift("manual", future.startsAt, future.endsAt);
-  const empty = { create: [], adopt: [], relink: [], update: [], verify: [], issues: [] };
+  const empty = { release: [], create: [], adopt: [], relink: [], update: [], verify: [], issues: [] };
   assert.deepEqual(plan({ events: [invite] }), empty);
   assert.deepEqual(plan({ events: [invite], shifts: [typed] }), empty);
   assert.deepEqual(plan({ events: [{ ...invite, endsAt: "2026-10-03T14:00:00.000Z" }] }).issues, [], "nor is it reported");
@@ -250,4 +250,61 @@ test("work for a job that changed while Google was read is dropped, the rest goe
   assert.deepEqual(kept([cafe, campus]), [["campus", "cafe"], ["campus", "cafe"], false]);
   for (const changed of [{ sync: false }, { keyword: "Desk" }, { calendarId: "work" }, { ignored: ["primary:e1"] }]) assert.deepEqual(kept([{ ...campus, ...changed }, cafe]), [["cafe"], ["cafe"], true], JSON.stringify(changed));
   assert.deepEqual(kept([cafe]), [["cafe"], ["cafe"], true], "archived or deleted meanwhile");
+});
+
+test("an event moved on after its shift was worked becomes a new shift, and the worked one only lets go of it", () => {
+  const worked = (extra: Partial<LinkedShift> = {}) => shift("s1", "2026-09-26T14:00:00.000Z", "2026-09-26T18:00:00.000Z", { calendarId: "primary", eventId: "e1", ...extra });
+  const moved = event("e1", "Campus desk", future.startsAt, future.endsAt);
+  for (const adopted of [false, true]) {
+    const result = plan({ events: [moved], shifts: [worked({ adopted })] });
+    assert.deepEqual([result.release, result.create], [[{ shiftId: "s1", jobId: "campus" }], [{ jobId: "campus", ...future, calendarId: "primary", eventId: "e1" }]]);
+    assert.deepEqual([result.update, result.adopt, result.verify, result.issues], [[], [], [], []]);
+  }
+  // Let go of already, by this run or an earlier one: still a new shift, not the worked one again.
+  const released = plan({ events: [moved], shifts: [worked({ calendarId: null, eventId: null, formerEventId: "e1", made: true })] });
+  assert.deepEqual([released.create.length, released.adopt.length, released.relink.length], [1, 0, 0]);
+  // Corrected in the past, or stretched while under way: the worked shift stands.
+  for (const [startsAt, endsAt] of [["2026-09-26T15:00:00.000Z", "2026-09-26T19:00:00.000Z"], ["2026-09-27T14:00:00.000Z", "2026-09-27T18:00:00.000Z"]]) {
+    const past = plan({ events: [event("e1", "Campus desk", startsAt, endsAt)], shifts: [worked()] });
+    assert.deepEqual([past.release, past.create, past.update], [[], [], []]);
+  }
+  const underWay = shift("now", "2026-09-28T10:00:00.000Z", "2026-09-28T16:00:00.000Z", { calendarId: "primary", eventId: "e2" });
+  const later = plan({ events: [event("e2", "Campus desk", "2026-09-28T13:00:00.000Z", "2026-09-28T17:00:00.000Z")], shifts: [underWay] });
+  assert.deepEqual([later.release, later.create], [[], []]);
+  assert.deepEqual(plan({ events: [{ ...moved, unaccepted: true }], shifts: [worked()] }).release, [], "not before the new time is accepted");
+});
+
+test("an event a typed shift of its job already covers is neither added nor reported", () => {
+  const covered = (startsAt: string, endsAt: string, extra: Partial<LinkedShift> = {}) => {
+    const result = plan({ jobs: [job(), job({ id: "cafe", name: "River café" })], events: [event("e1", "Campus desk", future.startsAt, future.endsAt)], shifts: [shift("typed", startsAt, endsAt, extra)] });
+    return [result.create.length, result.adopt.length, result.issues.length];
+  };
+  assert.deepEqual(covered("2026-10-01T14:25:00.000Z", future.endsAt), [0, 0, 0], "typed at the times really worked");
+  assert.deepEqual(covered("2026-10-01T13:00:00.000Z", "2026-10-01T22:00:00.000Z"), [0, 0, 0], "typed as one long shift");
+  assert.deepEqual(covered("2026-10-01T10:00:00.000Z", "2026-10-01T14:30:00.000Z"), [1, 0, 0], "a morning that runs into it is another shift");
+  assert.deepEqual(covered("2026-10-01T14:25:00.000Z", future.endsAt, { jobId: "cafe" }), [1, 0, 0], "so is another job's");
+});
+
+test("a repeating event moved to another hour keeps its shifts, and the weeks deleted here stay deleted", () => {
+  const zone = "America/Chicago";
+  // 5 PM in Chicago is 22:00Z the same day; 7:30 PM is already the next day there.
+  const before = "weekly_20261001T220000Z", after = "weekly_20261002T003000Z";
+  const moved = event(after, "Campus desk", "2026-10-02T00:30:00.000Z", "2026-10-02T03:00:00.000Z", { seriesId: "weekly" });
+  const old = (extra: Partial<LinkedShift> = {}) => shift("s1", "2026-10-01T22:00:00.000Z", "2026-10-02T00:30:00.000Z", { calendarId: "primary", eventId: before, ...extra });
+  const result = plan({ events: [moved], shifts: [old()], timeZone: zone });
+  assert.deepEqual(result.relink, [{ shiftId: "s1", calendarId: "primary", eventId: after, jobId: "campus", startsAt: moved.startsAt, endsAt: moved.endsAt }]);
+  assert.deepEqual([result.create, result.verify], [[], []]);
+
+  const typed = plan({ events: [moved], shifts: [old({ adopted: true })], timeZone: zone });
+  assert.deepEqual([typed.adopt.map((item) => [item.from, item.eventId, item.startsAt]), typed.create.length], [[[before, after, "2026-10-01T22:00:00.000Z"]], 0]);
+  assert.deepEqual(typed.issues.map((issue) => issue.reason), ["already logged at the time you typed"]);
+
+  const deleted = job({ ignored: withEventIgnored([], "primary", before) });
+  assert.equal(plan({ jobs: [deleted], events: [moved], timeZone: zone }).create.length, 0);
+  assert.equal(plan({ jobs: [deleted], events: [moved] }).create.length, 1, "the day is the user's, not UTC's");
+  assert.equal(plan({ jobs: [deleted], events: [{ ...moved, id: "weekly_20261009T003000Z" }], timeZone: zone }).create.length, 1, "other weeks are not affected");
+  // Twice a day: the occurrence deleted here is still in Google, so the evening one is its own.
+  const morning = event(before, "Campus desk", "2026-10-01T22:00:00.000Z", "2026-10-02T00:30:00.000Z", { seriesId: "weekly" });
+  assert.deepEqual(plan({ jobs: [deleted], events: [morning, moved], timeZone: zone }).create.map((item) => item.eventId), [after]);
+  assert.equal(plan({ events: [morning, moved], shifts: [old()], timeZone: zone }).create.length, 1);
 });
