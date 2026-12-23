@@ -2,13 +2,12 @@ import type React from "react";
 import Link from "next/link";
 import { CalendarDays, ChevronRight, RefreshCw } from "lucide-react";
 import { JobAvatar, formatPercent, takeHomePerHourCents, withheldBasisPoints } from "@/components/jobs/job-summary";
+import { JobWeekLine, Meter, type JobClock } from "@/components/jobs/job-week-line";
 import { Card } from "@/components/ui/card";
 import { formatCents } from "@/lib/earnings";
 import { describePaySchedule, payScheduleFromColumns, type JobPayColumns } from "@/lib/pay-period";
 import type { Display } from "@/lib/display-preferences";
 import { paydayLabel, sparklinePoints, SPARKLINE_WEEKS, type JobCardStats } from "@/lib/job-card-stats";
-import type { JobLimitRow } from "@/lib/week-meter";
-import { cn } from "@/lib/utils";
 
 export type CardJob = JobPayColumns & {
   id: string;
@@ -29,17 +28,6 @@ function Figure({ label, value }: { label: string; value: string }) {
   </div>;
 }
 
-/** The header meter's ladder: amber from 80% of the cap, coral at it. */
-const TONE_TEXT = { calm: "text-[var(--foreground)]", warning: "text-[var(--warning-ink)]", danger: "text-[var(--danger-ink)]" } as const;
-const TONE_FILL = { calm: "var(--job)", warning: "var(--warning)", danger: "var(--danger)" } as const;
-
-/** A thin track with the job's colour (or the cap's warning tone) filled in. */
-function Meter({ parts, label }: { parts: { width: number; fill: string; planned?: boolean }[]; label?: string }) {
-  return <div className="flex h-1.5 overflow-hidden rounded-full bg-[var(--muted)]" role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
-    {parts.filter((part) => part.width > 0).map((part, index) => <span key={index} className="h-full transition-[width] duration-500" style={{ width: `${Math.min(100, part.width)}%`, background: part.fill, opacity: part.planned ? 0.4 : 1 }} />)}
-  </div>;
-}
-
 function Sparkline({ minutes, display }: { minutes: number[]; display: Display }) {
   const width = 72;
   const height = 22;
@@ -56,34 +44,18 @@ function Sparkline({ minutes, display }: { minutes: number[]; display: Display }
   </svg>;
 }
 
-function WeekLine({ week, display }: { week: JobLimitRow; display: Display }) {
-  const capped = week.limitMinutes !== null;
-  return <div className="grid gap-1.5">
-    <p className="flex items-baseline justify-between gap-2 text-xs">
-      <span className="text-[var(--muted-foreground)]">This week</span>
-      <span className="tabular-nums">
-        <span className={cn("font-semibold", TONE_TEXT[week.tone])}>{display.formatMinutes(week.plannedMinutes)}</span>
-        <span className="text-[var(--muted-foreground)]">{capped ? ` / ${display.formatMinutes(week.limitMinutes!)} cap` : " planned"}</span>
-      </span>
-    </p>
-    {capped && <Meter
-      label={`${week.percent}% of this job's weekly cap`}
-      parts={[{ width: week.loggedWidth, fill: TONE_FILL[week.tone] }, { width: week.scheduledWidth, fill: TONE_FILL[week.tone], planned: true }]}
-    />}
-  </div>;
-}
-
 /**
  * One active job on the jobs list, as a single link to its page (nothing
  * inside is interactive). Bands, the same height on every card so a row of
  * cards lines up: the name (two lines at most, room for two kept), three
  * figures, what is happening now (this pay period and this week, when the
  * page could read them), and the pay schedule with the shift count and the
- * last weeks of hours. `shifts` is PostgREST's embedded count, a one-row array.
+ * last weeks of hours. `clock` is the running timer, on the one card whose job
+ * it is for. `shifts` is PostgREST's embedded count, a one-row array.
  * The job's colour runs along the top edge and tints the hover, so the cards
  * are told apart the way the charts tell the jobs apart.
  */
-export function JobCard({ display, job, googleOn, stats }: { display: Display; job: CardJob; googleOn: boolean; stats?: JobCardStats }) {
+export function JobCard({ display, job, googleOn, stats, clock = null }: { display: Display; job: CardJob; googleOn: boolean; stats?: JobCardStats; clock?: JobClock | null }) {
   const schedule = payScheduleFromColumns(job);
   const deductions = job.job_deductions.length;
   const shifts = job.shifts[0]?.count ?? 0;
@@ -115,7 +87,7 @@ export function JobCard({ display, job, googleOn, stats }: { display: Display; j
         {period && <div className="grid gap-1.5">
           <p className="flex items-baseline justify-between gap-2 text-xs">
             <span className="text-[var(--muted-foreground)]">This period</span>
-            <span className="font-medium text-[var(--foreground)]">{paydayLabel(period)}</span>
+            <span className="font-medium tabular-nums text-[var(--foreground)]">{paydayLabel(period)}{period.paydayNetCents !== null && <span title="For an earlier pay period">, <span className="text-[var(--success-ink)]">{formatCents(period.paydayNetCents)}</span></span>}</span>
           </p>
           <p className="flex min-w-0 items-baseline gap-2 tabular-nums">
             <span className="text-[15px] font-semibold tracking-tight">{display.formatMinutes(period.workedMinutes)}</span>
@@ -123,7 +95,7 @@ export function JobCard({ display, job, googleOn, stats }: { display: Display; j
           </p>
           <Meter label={`Day ${Math.min(period.lengthDays, period.lengthDays - period.daysLeft + 1)} of ${period.lengthDays} in this pay period`} parts={[{ width: period.progressPercent, fill: "var(--job)" }]} />
         </div>}
-        <WeekLine week={stats.week} display={display} />
+        <JobWeekLine week={stats.week} clock={clock} />
       </div>}
 
       <div className="mt-3.5 grid flex-1 content-end gap-2 text-sm">

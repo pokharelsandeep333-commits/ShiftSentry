@@ -1,3 +1,4 @@
+import { formatInTimeZone } from "date-fns-tz";
 import { percentage, weekEndFor, weekStartFor } from "@/lib/time";
 import type { LiveTimer } from "@/lib/shift-timer";
 
@@ -32,6 +33,20 @@ export type WeekMeterShift = { jobId: string; startsAt: Date; endsAt: Date };
  * folds in as it ticks (`liveWeekJobs` in shift-timer.ts) before `buildWeekMeter`.
  */
 export type WeekMeterSource = { jobs: WeekMeterJob[]; limitMinutes: number | null; countedAt: string; timer: LiveTimer | null; timeZone: string; weekStartsOn: number };
+
+/**
+ * Whether the week as counted later says anything the one on screen does not:
+ * hours added, moved or started elsewhere, a clock started or stopped on
+ * another device, a new limit, or simply a new day.
+ */
+export function weekMeterChanged(shown: WeekMeterSource, latest: WeekMeterSource) {
+  const says = ({ jobs, limitMinutes, countedAt, timer, timeZone, weekStartsOn }: WeekMeterSource) => JSON.stringify([
+    formatInTimeZone(countedAt, timeZone, "yyyy-MM-dd"), timeZone, weekStartsOn, limitMinutes,
+    timer && [timer.jobId, timer.startedAt, timer.adopted?.shiftId, timer.adopted?.startsAt, timer.adopted?.endsAt],
+    jobs.filter((job) => job.usedMinutes + job.scheduledMinutes > 0).map((job) => [job.id, job.name, job.color, job.usedMinutes, job.scheduledMinutes]).sort(),
+  ]);
+  return says(shown) !== says(latest);
+}
 
 /**
  * Minutes per job inside the week that contains `now`, rounded per shift

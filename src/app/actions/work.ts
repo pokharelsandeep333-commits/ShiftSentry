@@ -359,7 +359,7 @@ async function stopTimer(shown: string | null): Promise<TimerActionState> {
 
   // The adopted shift, if it still exists (deleting it sets shift_id to null).
   const { data: adopted } = timer.shift_id
-    ? await supabase.from("shifts").select("id,job_id,starts_at,ends_at,notes,hourly_rate_cents,tax_rate_basis_points,deductions_snapshot,google_event_id").eq("id", timer.shift_id).eq("user_id", profile.id).maybeSingle()
+    ? await supabase.from("shifts").select("id,job_id,starts_at,ends_at,notes,hourly_rate_cents,tax_rate_basis_points,deductions_snapshot,google_event_id,jobs(name)").eq("id", timer.shift_id).eq("user_id", profile.id).maybeSingle()
     : { data: null };
 
   const now = new Date();
@@ -372,7 +372,8 @@ async function stopTimer(shown: string | null): Promise<TimerActionState> {
   }
   if (shift.status === "too-long") return timerError("This timer has run for more than 24 hours, longer than one shift can be. Set the time you actually stopped.", editHref);
 
-  const jobName = timer.jobs?.name;
+  // An adopted shift may have moved to another job since: it is saved under its own.
+  const jobName = (adopted ?? timer).jobs?.name;
   if (adopted) {
     const parsed = shiftSchema.safeParse({ jobId: adopted.job_id, startsAt: shift.startsAt, endsAt: shift.endsAt, notes: adopted.notes ?? "" });
     if (!parsed.success) return timerError(parsed.error.issues[0]?.message ?? "Invalid shift.", editHref);

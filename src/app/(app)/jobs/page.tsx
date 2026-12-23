@@ -20,6 +20,7 @@ import { JOB_PAY_COLUMNS, payScheduleFromColumns, type JobPayColumns } from "@/l
 import { jobCardStatsWindow, summarizeJobCards, type JobCardStats, type JobCardStatsJob } from "@/lib/job-card-stats";
 import type { WorkedShift } from "@/lib/period-totals";
 import type { DeductionSnapshot } from "@/lib/earnings";
+import { getRunningTimer } from "@/lib/shift-timer-server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -45,9 +46,8 @@ type StatsShiftRow = { id: string; job_id: string; starts_at: string; ends_at: s
  * are left out by id. A failed read gives no figures: the cards still show
  * what each job is set to, and the page never fails because of them.
  */
-async function loadJobCardStats(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, profile: { id: string; time_zone: string; week_starts_on: number }, jobs: (JobPayColumns & { id: string; name: string; color: string; weekly_limit_minutes: number | null })[]): Promise<Map<string, JobCardStats> | null> {
+async function loadJobCardStats(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, profile: { id: string; time_zone: string; week_starts_on: number }, jobs: (JobPayColumns & { id: string; name: string; color: string; weekly_limit_minutes: number | null })[], now: Date): Promise<Map<string, JobCardStats> | null> {
   if (!jobs.length) return new Map();
-  const now = new Date();
   const statsJobs: JobCardStatsJob[] = jobs.map((job) => ({ id: job.id, name: job.name, color: job.color, weeklyLimitMinutes: job.weekly_limit_minutes, schedule: payScheduleFromColumns(job) }));
   const window = jobCardStatsWindow(statsJobs, now, profile.time_zone, profile.week_starts_on);
   const byId = new Map(statsJobs.map((job) => [job.id, job]));
@@ -100,7 +100,9 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const jobs = (allJobs ?? []).filter((job) => !job.archived_at);
   const display = displayFor(profile);
   const archivedJobs = (allJobs ?? []).filter((job) => job.archived_at);
-  const stats = jobsError ? null : await loadJobCardStats(supabase, profile, jobs);
+  const now = new Date();
+  const [stats, timer] = jobsError ? [null, null] : await Promise.all([loadJobCardStats(supabase, profile, jobs, now), getRunningTimer(profile.id)]);
+  const clock = timer && { timer, countedAt: now.toISOString(), timeZone: profile.time_zone, weekStartsOn: profile.week_starts_on };
   const savedMessage = jobSavedMessage(saved);
   const googleOn = isGoogleCalendarEnabled();
 
@@ -112,7 +114,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     {header}
 
     {jobs.length ? <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {jobs.map((job) => <li key={job.id}><JobCard display={display} job={job} googleOn={googleOn} stats={stats?.get(job.id)} /></li>)}
+      {jobs.map((job) => <li key={job.id}><JobCard display={display} job={job} googleOn={googleOn} stats={stats?.get(job.id)} clock={clock?.timer.jobId === job.id ? clock : null} /></li>)}
     </ul> : <Card className="grid justify-items-center gap-4 px-6 py-12 text-center">
       <span className="grid size-12 place-items-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]"><BriefcaseBusiness className="size-6" aria-hidden="true" /></span>
       <div>

@@ -12,6 +12,7 @@ import { createLocalPreference } from "@/lib/local-preference";
 import { cn } from "@/lib/utils";
 import { formatElapsed } from "@/lib/shift-timer";
 import { buildWeekMeter, type WeekMeter, type WeekMeterSource } from "@/lib/week-meter";
+import { useLatestWeek } from "@/components/use-latest-week";
 import { useLiveWeekJobs } from "@/components/use-live-week";
 import { Button } from "@/components/ui/button";
 import { AccountMenu } from "@/components/account-menu";
@@ -448,19 +449,24 @@ function meterNote(meter: WeekMeter, formatMinutes: (minutes: number) => string)
   return over > 0 ? `${formatMinutes(over)} over` : `${formatMinutes(-over)} left`;
 }
 
+/** The week's hours and any running clock, brought up to date when someone comes back to the tab. */
+function HeaderWeek({ weekMeter, showHours, live }: { weekMeter: Promise<WeekMeterSource | null>; showHours: boolean; live: boolean }) {
+  const source = useLatestWeek(use(weekMeter), live);
+  if (!source) return null;
+  return <>
+    {showHours && <div className="hidden md:block"><WeekHours source={source} /></div>}
+    <TimerChip source={source} />
+  </>;
+}
+
 /**
  * The week against its limit, in words, beside the header's controls. Overview
  * leaves it out while its cap card is shown, since the card says the same thing
  * just below. The figure turns amber from 80% and coral at the limit, the
- * dashboard's ladder, from the same total.
+ * dashboard's ladder, from the same total, with a running timer's minutes
+ * counted as they tick (`useLiveWeekJobs`).
  */
-function WeekHours({ weekMeter }: { weekMeter: Promise<WeekMeterSource | null> }) {
-  const source = use(weekMeter);
-  return source ? <LiveWeekHours source={source} /> : null;
-}
-
-/** The figure, with a running timer's minutes counted as they tick (`useLiveWeekJobs`). */
-function LiveWeekHours({ source }: { source: WeekMeterSource }) {
+function WeekHours({ source }: { source: WeekMeterSource }) {
   const { formatMinutes } = useDisplay();
   const { jobs } = useLiveWeekJobs(source.jobs, source.timer, source.countedAt, source.timeZone, source.weekStartsOn);
   const meter = buildWeekMeter(jobs, source.limitMinutes);
@@ -479,18 +485,19 @@ function LiveWeekHours({ source }: { source: WeekMeterSource }) {
  * is running and the way back to Stop. Ticks from the meter's `countedAt` so
  * the server and first client render agree.
  */
-function TimerChip({ weekMeter }: { weekMeter: Promise<WeekMeterSource | null> }) {
+function TimerChip({ source }: { source: WeekMeterSource }) {
   const { formatMinutes } = useDisplay();
-  const source = use(weekMeter);
-  const timer = source?.timer ?? null;
-  const [now, setNow] = useState(() => (source ? Date.parse(source.countedAt) : 0));
+  const { timer } = source;
+  const [now, setNow] = useState(() => Date.parse(source.countedAt));
+  const running = timer?.startedAt ?? null;
   useEffect(() => {
-    if (!timer) return;
+    if (!running) return;
     const tick = () => setNow(Date.now());
+    const first = window.setTimeout(tick, 0);
     const id = window.setInterval(tick, 1000);
-    return () => window.clearInterval(id);
-  }, [timer]);
-  if (!source || !timer) return null;
+    return () => { window.clearTimeout(first); window.clearInterval(id); };
+  }, [running]);
+  if (!timer) return null;
   const job = source.jobs.find((candidate) => candidate.id === timer.jobId);
   const elapsed = now - Date.parse(timer.startedAt);
   return <Link href="/#clock" aria-label={`On the clock${job ? ` for ${job.name}` : ""}, ${formatMinutes(Math.floor(Math.max(0, elapsed) / 60_000))}. Open the clock.`} className="press flex h-9 min-w-0 shrink-0 items-center gap-2 rounded-full border bg-[var(--card)] px-3 text-xs font-semibold outline-none transition-colors hover:bg-[var(--surface-subtle)] focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]" style={{ "--clock-job": job?.color ?? "var(--primary)" } as React.CSSProperties}>
@@ -558,8 +565,7 @@ export function AppShell({ children, isAdmin = false, isDemo = false, userEmail,
         </div>
         <div className="order-last min-w-0 basis-full max-lg:[&>h1]:mt-1.5 lg:order-none lg:flex-1 lg:basis-0">{section && <PageTitle section={section} pathname={pathname} />}</div>
         <div className="flex h-10 flex-none items-center justify-end gap-1 sm:gap-2 print:hidden">
-          {weekMeter && showWeekHours && <div className="hidden md:block"><Suspense fallback={null}><WeekHours weekMeter={weekMeter} /></Suspense></div>}
-          {weekMeter && <Suspense fallback={null}><TimerChip weekMeter={weekMeter} /></Suspense>}
+          {weekMeter && <Suspense fallback={null}><HeaderWeek weekMeter={weekMeter} showHours={showWeekHours} live={!isDemo} /></Suspense>}
           <ThemeToggle />
           {!isDemo && <AccountMenu email={userEmail} name={userName} photo={userPhoto} />}
         </div>

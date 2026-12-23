@@ -13,12 +13,13 @@ import { buttonVariants } from "@/components/ui/button";
 import { NextShiftCard } from "@/components/dashboard/next-shift-card";
 import { WeekCard } from "@/components/dashboard/week-card";
 import { useLiveWeekJobs } from "@/components/use-live-week";
+import { liveWeekDays, withLiveMinutes } from "@/lib/shift-timer";
 import { ShiftClock } from "@/components/shifts/shift-clock";
 import { PayClimb } from "@/components/dashboard/pay-climb";
 import { PaydaySummary } from "@/components/dashboard/payday-summary";
 import { RecentShifts } from "@/components/dashboard/recent-shifts";
 import { Amount, earnedTone } from "@/components/dashboard/money-tone";
-import { DashboardHeading, FIRST_RUN_STEPS, breakdownFor, payPeriodsPreference, useClockAnchor, useEarningsRange, useHistory, usePayPeriodsOpen, weekRangeLabel, withheld, type DashboardRange, type DashboardViewProps, type HistoryMetric, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
+import { DashboardHeading, FIRST_RUN_STEPS, breakdownFor, isClockOnly, payPeriodsPreference, useClockAnchor, useEarningsRange, useHistory, usePayPeriodsOpen, weekRangeLabel, withheld, type DashboardRange, type DashboardViewProps, type HistoryMetric, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
 import { PremiumSelect } from "@/components/ui/premium-select";
 import { formatCents } from "@/lib/earnings";
 import { daysBetween, type PayPeriodSummary } from "@/lib/pay-period";
@@ -47,19 +48,21 @@ export function CurrentDashboardView({ data, timer = null, clock, preview, bold 
   // without saying what to do about it.
   if (!timer && !data.isDemo && data.jobs.length === 0 && !live.jobs.some((job) => job.usedMinutes + job.scheduledMinutes > 0)) return <div className={root}><DashboardHeading data={data} /><FirstRun /></div>;
 
-  const upcomingShifts = data.weekDays.flatMap((day) => day.shifts)
-    .filter((shift) => Date.parse(shift.startsAt) > Date.parse(data.snapshotAt));
+  const jobs = withLiveMinutes(data.jobs, live.jobs);
+  const days = liveWeekDays(data.weekDays, timer, live.jobs.find((job) => job.id === timer?.jobId), new Date(data.snapshotAt), live.now, data.viewer.timeZone);
+  // A shift under way still has hours scheduled, so it is one of these too.
+  const shiftsAhead = data.weekDays.flatMap((day) => day.shifts).filter((shift) => Date.parse(shift.endsAt) > live.now.getTime());
   const rangeLabel = weekRangeLabel(data.viewer, data.snapshotAt, display);
   const capCard = <WeekCard
     jobs={live.jobs}
-    days={data.weekDays}
-    limits={data.jobs}
+    days={days}
+    limits={jobs}
     snapshotAt={data.snapshotAt}
     workedMinutes={data.weekCap.workedMinutes + live.workedDelta}
     limitMinutes={data.globalLimitMinutes}
     activeBreakLabel={data.activeBreakLabel}
     rangeLabel={rangeLabel}
-    upcomingCount={new Set(upcomingShifts.map((shift) => shift.id)).size}
+    shiftsAhead={new Set(shiftsAhead.map((shift) => shift.id)).size}
     detail={options.capDetail}
   />;
   const clockCard = clock && <div id="clock" className={cn("scroll-mt-24", styles.clock)}>
@@ -84,11 +87,11 @@ export function CurrentDashboardView({ data, timer = null, clock, preview, bold 
   const rows = dashboardRows(cards, data.payPeriods.length > 0, !!clock && (!!timer || data.jobs.length > 0), !!timer, widths, "clean");
   const content = {
     cap: capCard,
-    climb: <PayClimb steps={data.payClimb} days={data.weekDays} jobs={cards.includes("cap") && options.capDetail !== "compact" ? [] : data.jobs} weekStartsAt={data.weekStartsAt} weekEndsAt={data.weekEndsAt} snapshotAt={data.snapshotAt} timeZone={data.viewer.timeZone} rangeLabel={rangeLabel} remainingShiftCount={data.weekForecast.remainingShiftCount} />,
+    climb: <PayClimb steps={data.payClimb} days={data.weekDays} jobs={cards.includes("cap") && options.capDetail !== "compact" ? [] : jobs} weekStartsAt={data.weekStartsAt} weekEndsAt={data.weekEndsAt} snapshotAt={data.snapshotAt} timeZone={data.viewer.timeZone} rangeLabel={rangeLabel} remainingShiftCount={data.weekForecast.remainingShiftCount} />,
     next: <NextShiftCard current={data.currentShift} upcoming={data.upcomingShifts} timeZone={data.viewer.timeZone} snapshotAt={data.snapshotAt} count={options.nextCount} />,
     payday: <PaydaySummary periods={data.payPeriods} snapshotAt={data.snapshotAt} timeZone={data.viewer.timeZone}
       onShowDetails={cards.includes("periods") ? () => payPeriodsPreference.write("open") : undefined} />,
-    earnings: <EarningsCard key={options.earningsDefault} totals={data.totals} periods={data.payPeriods} openingRange={options.earningsDefault} preview={previewing} comparison={{ ...data.weekComparison, throughLabel: display.stamp(data.snapshotAt, data.viewer.timeZone, "EEEE, h:mm a") }} />,
+    earnings: <EarningsCard key={options.earningsDefault} totals={data.totals} periods={data.payPeriods} openingRange={options.earningsDefault} preview={previewing} clockRunning={isClockOnly(timer)} comparison={{ ...data.weekComparison, throughLabel: display.stamp(data.snapshotAt, data.viewer.timeZone, "EEEE, h:mm a") }} />,
     history: <HistoryChart allocation={data.monthlyJobAllocation} />,
     periods: <PayPeriodsCard periods={data.payPeriods} today={formatInTimeZone(data.snapshotAt, data.viewer.timeZone, "yyyy-MM-dd")} />,
     recent: <RecentShifts shifts={data.recentShifts.slice(0, options.recentCount ?? 5)} timeZone={data.viewer.timeZone} />,
@@ -102,10 +105,10 @@ export function CurrentDashboardView({ data, timer = null, clock, preview, bold 
   </div>;
 }
 
-function EarningsCard({ totals, comparison, periods, openingRange = "remember", preview }: { totals: DashboardTotals; comparison: DashboardData["weekComparison"]; periods: PayPeriodSummary[]; openingRange?: DashboardOptions["earningsDefault"]; preview: boolean }) {
+function EarningsCard({ totals, comparison, periods, openingRange = "remember", preview, clockRunning }: { totals: DashboardTotals; comparison: DashboardData["weekComparison"]; periods: PayPeriodSummary[]; openingRange?: DashboardOptions["earningsDefault"]; preview: boolean; clockRunning: boolean }) {
   const { formatMinutes } = useDisplay();
   const pickerId = useId();
-  const { monthOptions, period, preset, worked, custom, summary, description, rangeOptions, pickerKey, netCents, choosePreset, changeRange, setPeriodJob } = useEarningsRange({ totals, periods, openingRange, preview });
+  const { monthOptions, period, preset, worked, custom, summary, description, rangeOptions, pickerKey, netCents, choosePreset, changeRange, setPeriodJob } = useEarningsRange({ totals, periods, openingRange, preview, clockRunning });
 
   const minutes = worked?.minutes ?? summary.minutes;
   const showComparison = preset === "week";
