@@ -1,5 +1,6 @@
 import type { CalendarEvent } from "./calendar-clash";
 import { isSameSpan, jobForEvent as claimingJob, spanOf } from "./shift-match";
+import { breakThatFits } from "./time";
 
 /**
  * What one sync run should change, decided without touching the network or
@@ -35,8 +36,8 @@ import { isSameSpan, jobForEvent as claimingJob, spanOf } from "./shift-match";
  *
  * Refusals by the database (caps, overlaps) happen when the plan is applied.
  */
-/** `googleColor`: events with that Google colour are this job's; `wholeCalendar`: every timed event of `calendarId` is (shift-match.ts). */
-export type SyncJob = { id: string; name: string; keyword: string | null; googleColor: number | null; calendarId: string | null; wholeCalendar: boolean; sync: boolean; ignored: string[] };
+/** `usualUnpaidBreakMinutes`: taken off the shifts sync makes for this job, and only those. `googleColor`: events with that Google colour are this job's; `wholeCalendar`: every timed event of `calendarId` is (shift-match.ts). */
+export type SyncJob = { id: string; name: string; keyword: string | null; googleColor: number | null; calendarId: string | null; wholeCalendar: boolean; sync: boolean; ignored: string[]; usualUnpaidBreakMinutes: number };
 /**
  * `adopted`: a hand-typed shift that sync linked to an event. Sync writes nothing to it but that link.
  * For a shift with no link, `formerEventId` is the event it last followed, and `made` says that sync
@@ -50,7 +51,7 @@ export type PendingCheck = { shiftId: string; calendarId: string; eventId: strin
 export type SyncPlan = {
   /** Worked shifts whose event moved on to a later time: only the link goes, so that the event can become a shift of its own. */
   release: { shiftId: string; jobId: string }[];
-  create: { jobId: string; startsAt: string; endsAt: string; calendarId: string; eventId: string }[];
+  create: { jobId: string; startsAt: string; endsAt: string; unpaidBreakMinutes: number; calendarId: string; eventId: string }[];
   /** Links a typed shift, `from` the event it was linked to when that one was replaced. The times are the shift's own, for the report. `made`: one that sync made and let go of; it is linked the same way. */
   adopt: { shiftId: string; calendarId: string; eventId: string; jobId: string; startsAt: string; endsAt: string; from?: string; made?: true }[];
   /** Links a synced shift to the event it follows from now on, and moves it there. `made`: it has no link at the moment. */
@@ -279,7 +280,7 @@ export function planShiftSync({ events, jobs, shifts, selectedCalendarIds, faile
     // page calls those one shift too. Half of the event is the line, so an
     // afternoon that a long morning shift runs into is still reported.
     if (typed.some((shift) => coverage(span, spans.get(shift.id)!) >= 0.5)) continue;
-    plan.create.push({ jobId: job.id, startsAt: event.startsAt, endsAt: event.endsAt, calendarId: event.calendarId, eventId: event.id });
+    plan.create.push({ jobId: job.id, startsAt: event.startsAt, endsAt: event.endsAt, unpaidBreakMinutes: breakThatFits(job.usualUnpaidBreakMinutes, (span.end - span.start) / 60_000), calendarId: event.calendarId, eventId: event.id });
   }
 
   // Nothing but the end of its event changes a typed shift, so on a calendar no

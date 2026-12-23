@@ -8,6 +8,7 @@ import { createShift, updateShift, type ShiftActionState } from "@/app/actions/w
 import Link from "next/link";
 import { Button, PendingLabel, buttonVariants } from "@/components/ui/button";
 import { CalendarClashNotice } from "@/components/shifts/calendar-clash-notice";
+import { UnpaidBreakField } from "@/components/shifts/unpaid-break-field";
 import { DayTrack } from "@/components/shifts/day-track";
 import { LimitCheckNotice, isNearLimit, useLimitCheck, type LimitCheck } from "@/components/shifts/limit-check-notice";
 import { ShiftScheduleFields } from "@/components/shifts/date-time-picker";
@@ -17,6 +18,8 @@ import { calculateEarnings, repeatPayEstimate, formatCents, type DeductionSnapsh
 import { RETURN_PARAM } from "@/lib/return-path";
 import { keepForm, type SaveFailure } from "@/lib/save-failure";
 import { combineShiftDateAndTime, parseShiftDateTimeInput } from "@/lib/shift-date-time";
+import { breakThatFits } from "@/lib/time";
+import { UNPAID_BREAK_TOO_LONG, unpaidBreakLabel } from "@/lib/unpaid-break";
 import { addLocalDays, minuteOf, scheduleOf, selectionOf, weekStartDate, type Selection } from "@/lib/day-track";
 
 type ShiftField = "startsAt" | "endsAt";
@@ -29,6 +32,7 @@ export type ShiftFormJob = {
   hourlyRateCents: number;
   taxRateBasisPoints: number;
   deductions: DeductionSnapshot[];
+  usualUnpaidBreakMinutes: number;
 };
 
 type ShiftFormProps = {
@@ -45,6 +49,8 @@ type ShiftFormProps = {
     /** The instants behind those times, when the times alone could mean others (`exactInstant`). */
     startsAtExact?: string;
     endsAtExact?: string;
+    /** The unpaid break it has. Left out when nothing says, and the job's usual one is filled in. */
+    unpaidBreakMinutes?: number;
     notes: string | null;
     /** When editing, the shift's `updated_at` as opened, so Save notices that it changed since. */
     version?: string;
@@ -55,7 +61,7 @@ type ShiftFormProps = {
   calendarCheck?: boolean;
   initialDate?: string;
   initialJobId?: string;
-  /** The local start and end ("HH:mm") of each job's most recent shift, for "Same as last time". */
+  /** The local start and end ("HH:mm") of each job's most recent shift, and its unpaid break, for "Same as last time". */
   lastTimes?: Record<string, LastTimes>;
   /** The profile's week-start day (0 = Sunday), so the day tiles show the weeks the caps count. */
   weekStartsOn: number;
@@ -65,7 +71,7 @@ type ShiftFormProps = {
   returnTo: string;
 };
 
-export type LastTimes = { start: string; end: string };
+export type LastTimes = { start: string; end: string; unpaidBreakMinutes: number };
 
 const emptyShiftActionState: ShiftActionState = { message: "", field: null };
 const lostShift = ({ message }: SaveFailure): ShiftActionState => ({ message, field: null });
@@ -110,6 +116,10 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
   const [entries, setEntries] = useState<Entries>({});
   const [endDatePicked, setEndDatePicked] = useState(false);
   const [jobId, setJobId] = useState(initialShift?.jobId ?? initialJobId ?? jobs[0]?.id ?? "");
+  // The break picked for this shift, by hand or because it had one already.
+  // Until then it is the job's usual one, on a shift long enough for it.
+  const [pickedBreak, setPickedBreak] = useState(initialShift?.unpaidBreakMinutes ?? null);
+  const [breakFromLast, setBreakFromLast] = useState(false);
   const [repeatWeeks, setRepeatWeeks] = useState(1);
   const [submissionProblem, setSubmissionProblem] = useState<ScheduleProblem | null>(null);
   const [dismissedState, setDismissedState] = useState<ShiftActionState | null>(null);
@@ -145,10 +155,14 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
   // The picker's wall-clock times, which the limit check turns into repeats the way createShift does.
   const localSpan = span ? { start: combineShiftDateAndTime(startsAt.date, startsAt.time), end: combineShiftDateAndTime(endsAt.date, endsAt.time) } : null;
 
+  const usualBreak = jobs.find((job) => job.id === jobId)?.usualUnpaidBreakMinutes ?? 0;
+  const unpaidBreakMinutes = pickedBreak ?? (pickedMinutes !== null && pickedMinutes > 0 ? breakThatFits(usualBreak, pickedMinutes) : usualBreak);
+  const breakTooLong = pickedMinutes !== null && pickedMinutes > 0 && unpaidBreakMinutes > 0 && pickedMinutes <= unpaidBreakMinutes;
+
   const preview = useMemo(() => {
-    const minutes = pickedMinutes;
+    const minutes = pickedMinutes === null ? 0 : pickedMinutes - unpaidBreakMinutes;
     const job = jobs.find((candidate) => candidate.id === jobId);
-    if (minutes === null || minutes <= 0 || !job) return null;
+    if (minutes <= 0 || !job) return null;
     // An existing shift keeps the rate it was worked at, so quoting the job's
     // current rate here would preview a figure the server is not going to save.
     // Moving the shift to another job is the case that does re-read the job.
@@ -157,7 +171,7 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
       : { hourlyRateCents: job.hourlyRateCents, taxRateBasisPoints: job.taxRateBasisPoints, deductions: job.deductions };
     const pay = calculateEarnings(minutes, snapshot);
     return { minutes, pay, snapshot };
-  }, [jobId, jobs, pickedMinutes, storedJobId, storedSnapshot]);
+  }, [jobId, jobs, pickedMinutes, storedJobId, storedSnapshot, unpaidBreakMinutes]);
 
   function markEdited() {
     setSubmissionProblem(null);
@@ -185,6 +199,20 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
     if (!last) return;
     const date = startsAt.date || formatInTimeZone(new Date(), timeZone, "yyyy-MM-dd");
     updateSchedule({ startsAt: { date, time: last.start }, endsAt: { date: last.end <= last.start ? nextDate(date) : date, time: last.end } });
+    if (last.unpaidBreakMinutes) { setPickedBreak(last.unpaidBreakMinutes); setBreakFromLast(true); }
+  }
+
+  function pickJob(id: string) {
+    markEdited();
+    setJobId(id);
+    // The other job's last break says nothing about this one.
+    if (breakFromLast) { setPickedBreak(null); setBreakFromLast(false); }
+  }
+
+  function pickBreak(minutes: number) {
+    markEdited();
+    setPickedBreak(minutes);
+    setBreakFromLast(false);
   }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -194,7 +222,7 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
     if (focused instanceof HTMLElement && focused !== (event.nativeEvent as SubmitEvent).submitter && event.currentTarget.contains(focused)) focused.blur();
     updateSchedule(typed.schedule, typed.entries);
     const problem = scheduleProblem(typed, timeZone);
-    if (!problem) return submit(event);
+    if (!problem && !breakTooLong) return submit(event);
     event.preventDefault();
     setSubmissionProblem(problem);
   }
@@ -203,6 +231,8 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
   const startError = fieldMessage(activeProblem, state, dismissServerMessage, "startsAt");
   const endError = fieldMessage(activeProblem, state, dismissServerMessage, "endsAt");
 
+  const breakError = breakTooLong ? UNPAID_BREAK_TOO_LONG : !dismissServerMessage && state.field === "unpaidBreak" ? state.message : undefined;
+
   const skipped = skippedTimes({ startsAt, endsAt }, timeZone);
   const selectedJob = jobs.find((job) => job.id === jobId);
   const selection = selectionOf(startsAt, endsAt);
@@ -210,7 +240,7 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
   // a correction, not a pattern, so it falls back to two hours.
   const lastLength = last ? lengthOf(last) : null;
   const defaultLength = lastLength && lastLength >= 60 ? lastLength : selection ? selection.end - selection.start : 120;
-  const { check, status: checkStatus } = useLimitCheck({ start: localSpan?.start ?? null, end: localSpan?.end ?? null, startExact: startsAt.exact, endExact: endsAt.exact, jobId, repeatWeeks, excludeId: initialShift?.id });
+  const { check, status: checkStatus } = useLimitCheck({ start: localSpan?.start ?? null, end: localSpan?.end ?? null, startExact: startsAt.exact, endExact: endsAt.exact, jobId, unpaidBreakMinutes, repeatWeeks, excludeId: initialShift?.id });
 
   // A tile keeps the times and moves the whole shift, overnight end included.
   function pickDate(date: string) {
@@ -237,7 +267,7 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
       <legend className="composer-label">Job</legend>
       <div className="job-chips">
         {jobs.map((job) => <label key={job.id} className="job-chip" style={jobColor(job.color)}>
-          <input type="radio" name="jobId" value={job.id} checked={jobId === job.id} onChange={() => { markEdited(); setJobId(job.id); }} required className="sr-only" />
+          <input type="radio" name="jobId" value={job.id} checked={jobId === job.id} onChange={() => pickJob(job.id)} required className="sr-only" />
           <i aria-hidden="true" /><span>{job.name}{job.archived && <span className="job-chip-note"> · archived</span>}</span>
         </label>)}
       </div>
@@ -252,6 +282,7 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
       <div className="composer-exact">
         <ShiftScheduleFields startsAt={startsAt} endsAt={endsAt} timeZone={timeZone} entries={entries} onEntries={setEntries} endDatePicked={endDatePicked} onEndDatePicked={() => setEndDatePicked(true)} onChange={updateSchedule} startError={startError} endError={endError} />
       </div>
+      <UnpaidBreakField value={unpaidBreakMinutes} onChange={pickBreak} error={breakError} />
     </section>
 
     {mode === "create" && <fieldset className="composer-section composer-repeat">
@@ -274,12 +305,12 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
       {generalMessage && <p role="alert" className="shift-check shift-check-bad">{generalMessage}</p>}
       {timerStartedAt && <p className="shift-check shift-check-quiet"><Timer aria-hidden="true" /><span>{mode === "edit" ? "These are your clocked times. Saving updates this shift and stops its timer." : "Saving logs your running shift and stops its timer."}</span></p>}
       {skipped.length > 0 && <p className="shift-check shift-check-quiet" role="status"><ClockArrowUp aria-hidden="true" /><span>The clocks go forward that night, so {skipped.map(({ time, becomes }) => `${is24 ? time : clockLabel(time)} is saved as ${is24 ? becomes : clockLabel(becomes)}`).join(" and ")}.</span></p>}
-      <LimitCheckNotice check={check} jobId={jobId} timeZone={timeZone} />
+      <LimitCheckNotice check={breakTooLong ? null : check} jobId={jobId} timeZone={timeZone} />
       {calendarCheck && <CalendarClashNotice startsAt={span?.startsAt ?? null} endsAt={span?.endsAt ?? null} jobId={jobId} timeZone={timeZone} repeatWeeks={repeatWeeks} />}
     </div>
 
     <div className="composer-footer">
-      <ShiftSum checkStatus={checkStatus} preview={preview} repeatWeeks={repeatWeeks} check={check} timeZone={timeZone} weekStartsOn={weekStartsOn} />
+      <ShiftSum checkStatus={checkStatus} preview={preview} unpaidBreakMinutes={unpaidBreakMinutes} repeatWeeks={repeatWeeks} check={check} timeZone={timeZone} weekStartsOn={weekStartsOn} />
       <div className="composer-actions">
         <Link href={returnTo} className={buttonVariants({ variant: "outline" })}>Cancel</Link>
         {/* Taking focus on the press would settle a typed time there and then, and
@@ -298,7 +329,7 @@ function jobColor(color: string | undefined): CSSProperties {
 }
 
 /** A remembered start and end as a length, an end at or before the start being the next morning. */
-function lengthOf(times: LastTimes) {
+function lengthOf(times: Pick<LastTimes, "start" | "end">) {
   const start = minuteOf(times.start);
   const end = minuteOf(times.end);
   if (start === null || end === null) return null;
@@ -311,16 +342,16 @@ function lengthOf(times: LastTimes) {
  * week line comes from the same limit check as the notices above; a shift
  * that would be refused leaves it to them.
  */
-function ShiftSum({ preview, repeatWeeks, check, checkStatus, timeZone, weekStartsOn }: { checkStatus: ReturnType<typeof useLimitCheck>["status"]; preview: { minutes: number; pay: ReturnType<typeof calculateEarnings>; snapshot: PaySnapshot } | null; repeatWeeks: number; check: LimitCheck | null; timeZone: string; weekStartsOn: number }) {
+function ShiftSum({ preview, unpaidBreakMinutes, repeatWeeks, check, checkStatus, timeZone, weekStartsOn }: { unpaidBreakMinutes: number; checkStatus: ReturnType<typeof useLimitCheck>["status"]; preview: { minutes: number; pay: ReturnType<typeof calculateEarnings>; snapshot: PaySnapshot } | null; repeatWeeks: number; check: LimitCheck | null; timeZone: string; weekStartsOn: number }) {
   const { formatMinutes, stamp } = useDisplay();
   if (repeatWeeks > 1) {
-    const estimate = check && preview ? repeatPayEstimate(check.occurrences, preview.snapshot) : null;
+    const estimate = check && preview ? repeatPayEstimate(check.occurrences, preview.snapshot, unpaidBreakMinutes) : null;
     const hint = checkStatus === "incomplete" ? "Set start and end times." : checkStatus === "unavailable" ? "Preview unavailable. Saving will check each shift." : "Checking weekly limits and overlaps…";
     return <div className="composer-sum" role="status">
       {estimate
         ? <p className="sum-net" data-empty={estimate.count === 0 || undefined}><strong>{formatCents(estimate.netCents)}</strong><span>estimated take-home</span></p>
         : <p className="sum-label">Estimated take-home</p>}
-      <p className="sum-detail">{estimate ? <><b>{estimate.count} of {repeatWeeks} shifts fit</b> · {formatMinutes(estimate.minutes)}</> : hint}</p>
+      <p className="sum-detail">{estimate ? <><b>{estimate.count} of {repeatWeeks} shifts fit</b> · {formatMinutes(estimate.minutes)}{unpaidBreakMinutes > 0 && " paid"}</> : hint}</p>
     </div>;
   }
   const first = check?.occurrences[0];
@@ -332,7 +363,7 @@ function ShiftSum({ preview, repeatWeeks, check, checkStatus, timeZone, weekStar
       ? <p className="sum-net"><strong>{formatCents(preview.pay.netCents)}</strong><span>estimated take-home</span></p>
       : <p className="sum-label">Estimated take-home</p>}
     <p className="sum-detail">{preview
-      ? <>{formatMinutes(preview.minutes)} · {formatCents(preview.pay.grossCents)} gross − {formatCents(preview.pay.taxCents + preview.pay.deductionCents)} tax and deductions</>
+      ? <>{formatMinutes(preview.minutes)}{unpaidBreakMinutes > 0 && ` paid, ${unpaidBreakLabel(unpaidBreakMinutes)} unpaid`} · {formatCents(preview.pay.grossCents)} gross − {formatCents(preview.pay.taxCents + preview.pay.deductionCents)} tax and deductions</>
       : "Set start and end times."}</p>
     {check && week && <p className="sum-week" data-near={isNearLimit(check, week) || undefined}>
       <span>{weekName} with it</span>

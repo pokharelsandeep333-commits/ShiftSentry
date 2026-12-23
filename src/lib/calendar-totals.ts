@@ -15,7 +15,7 @@ export function calendarTotals(shifts: CalendarShiftInput[], range: Pick<Calenda
   const inside = shifts.filter((shift) => {
     const day = formatInTimeZone(shift.startsAt, timeZone, "yyyy-MM-dd");
     return range.view === "week" ? range.days.includes(day) : day.startsWith(range.month);
-  }).map((shift) => ({ starts_at: shift.startsAt, ends_at: shift.endsAt, net_cents: shift.netCents ?? null }));
+  }).map((shift) => ({ starts_at: shift.startsAt, ends_at: shift.endsAt, unpaid_break_minutes: shift.unpaidBreakMinutes, net_cents: shift.netCents ?? null }));
   if (!inside.length) return null;
   return { minutes: inside.reduce((sum, shift) => sum + shiftMinutes(shift), 0), ...weekPay(inside, now) };
 }

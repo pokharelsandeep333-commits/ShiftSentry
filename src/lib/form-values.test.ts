@@ -4,7 +4,7 @@ import { formValues } from "./auto-saver";
 import { readJobChanges } from "./form-input";
 import { jobFormValues, sameFieldValue, settingsFormValues } from "./form-values";
 
-const job = { name: "Desk", color: "#3b82f6", hourly_rate_cents: 1850, tax_rate_basis_points: 700, weekly_limit_minutes: 1230, pay_schedule: "none", pay_interval_weeks: null, pay_anchor_date: null, pay_month_day: null, payday_offset_days: null };
+const job = { name: "Desk", color: "#3b82f6", hourly_rate_cents: 1850, tax_rate_basis_points: 700, weekly_limit_minutes: 1230, usual_unpaid_break_minutes: 30, pay_schedule: "none", pay_interval_weeks: null, pay_anchor_date: null, pay_month_day: null, payday_offset_days: null };
 
 function posted(values: Record<string, string>) {
   const form = new FormData();
@@ -24,8 +24,8 @@ test("a job reads back from its form values as it was saved", () => {
     const values = jobFormValues(row);
     const { data, fieldErrors } = readJobChanges(posted(values));
     assert.deepEqual(fieldErrors, {});
-    const { name, color, hourly_rate_cents, tax_rate_basis_points, weekly_limit_minutes, ...columns } = row;
-    assert.deepEqual(data, { name, color, hourlyRateCents: hourly_rate_cents, taxRateBasisPoints: tax_rate_basis_points, weeklyLimitMinutes: weekly_limit_minutes, schedule: columns });
+    const { name, color, hourly_rate_cents, tax_rate_basis_points, weekly_limit_minutes, usual_unpaid_break_minutes, ...columns } = row;
+    assert.deepEqual(data, { name, color, hourlyRateCents: hourly_rate_cents, taxRateBasisPoints: tax_rate_basis_points, weeklyLimitMinutes: weekly_limit_minutes, usualUnpaidBreakMinutes: usual_unpaid_break_minutes, schedule: columns });
     assert.deepEqual(formValues(posted(values)), values);
   }
 });

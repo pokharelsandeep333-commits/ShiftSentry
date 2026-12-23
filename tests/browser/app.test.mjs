@@ -160,6 +160,20 @@ test("a shift typed on a phone and saved at once is stored and paid as typed", a
   await page.until("the shift on the page", (address) => document.querySelector(`a[href^="${address}"]`) !== null, `/shifts/${id}/edit`);
 });
 
+test("a job's usual unpaid break is filled in on a new shift, can be changed there, and leaves saved ones alone", async () => {
+  const user = await person();
+  const desk = await job(user, "Campus desk", 2000, 0);
+  await shift(user, desk, `${nextWeek(1)} 09:00`, `${nextWeek(1)} 17:00`);
+  await db.query("update public.jobs set usual_unpaid_break_minutes = 30 where id = $1", [desk]);
+  const page = await signIn(user, PHONE, `/shifts/new?jobId=${desk}&startsAt=${nextWeek(2)}T09:00&endsAt=${nextWeek(2)}T17:00`);
+  assert.equal(await page.value("[name=unpaidBreak]:checked"), "30");
+  await page.press("label:has([name=unpaidBreak][value='45'])");
+  await page.press(SAVE);
+  await page.arrives("/shifts");
+  // 7 h 15 min at $20 is $145, and the shift saved before the job had a break is still paid for 8 h.
+  assert.deepEqual((await shiftsOf(user)).map((row) => row.net), [16000, 14500]);
+});
+
 test("a shift past the weekly limit is refused, keeps what was typed, and fits once shorter", async () => {
   const user = await person(10);
   const desk = await job(user, "Campus desk");

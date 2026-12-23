@@ -37,7 +37,7 @@ test("the figure turns amber from 80% used and coral at the limit, never below z
 });
 
 test("a shift under way or about to start is what clocking in would pick up", () => {
-  const shift = (jobId: string, startsAt: string, endsAt: string) => ({ id: `${jobId}-${startsAt}`, jobId, startsAt, endsAt });
+  const shift = (jobId: string, startsAt: string, endsAt: string) => ({ id: `${jobId}-${startsAt}`, jobId, startsAt, endsAt, unpaidBreakMinutes: 0 });
   const clockJobs = [{ ...desk, limitMinutes: 60 }, { ...cafe, limitMinutes: null }];
   const jobs = [week("desk", 0, 240)];
   const soon = rows({ clockJobs, jobs, openShifts: [shift("desk", "2026-12-23T18:20:00Z", "2026-12-23T22:20:00Z")] });

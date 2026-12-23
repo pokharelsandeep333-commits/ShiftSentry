@@ -11,13 +11,13 @@ function totalMinutes(startsAt: Date, endsAt: Date) {
 test("a shift inside one local day produces a single allocation", () => {
   const startsAt = new Date("2026-06-15T14:00:00Z"); // 09:00 CDT
   const endsAt = new Date("2026-06-15T22:00:00Z"); // 17:00 CDT
-  assert.deepEqual(allocateShiftMinutes(startsAt, endsAt, CHICAGO), [{ date: "2026-06-15", minutes: 480 }]);
+  assert.deepEqual(allocateShiftMinutes({ startsAt, endsAt, unpaidBreakMinutes: 0 }, CHICAGO), [{ date: "2026-06-15", minutes: 480 }]);
 });
 
 test("an overnight shift splits at local midnight", () => {
   const startsAt = new Date("2026-06-16T03:00:00Z"); // 22:00 CDT on the 15th
   const endsAt = new Date("2026-06-16T11:00:00Z"); // 06:00 CDT on the 16th
-  assert.deepEqual(allocateShiftMinutes(startsAt, endsAt, CHICAGO), [
+  assert.deepEqual(allocateShiftMinutes({ startsAt, endsAt, unpaidBreakMinutes: 0 }, CHICAGO), [
     { date: "2026-06-15", minutes: 120 },
     { date: "2026-06-16", minutes: 360 },
   ]);
@@ -30,7 +30,7 @@ test("an overnight shift splits at local midnight", () => {
 test("a shift across spring forward loses the skipped hour", () => {
   const startsAt = new Date("2026-03-08T04:00:00Z"); // 22:00 CST on the 7th
   const endsAt = new Date("2026-03-08T11:00:00Z"); // 06:00 CDT on the 8th
-  const allocations = allocateShiftMinutes(startsAt, endsAt, CHICAGO);
+  const allocations = allocateShiftMinutes({ startsAt, endsAt, unpaidBreakMinutes: 0 }, CHICAGO);
   assert.deepEqual(allocations, [
     { date: "2026-03-07", minutes: 120 },
     { date: "2026-03-08", minutes: 300 },
@@ -43,7 +43,7 @@ test("a shift across spring forward loses the skipped hour", () => {
 test("a shift across fall back gains the repeated hour", () => {
   const startsAt = new Date("2026-11-01T03:00:00Z"); // 22:00 CDT on Oct 31
   const endsAt = new Date("2026-11-01T12:00:00Z"); // 06:00 CST on Nov 1
-  const allocations = allocateShiftMinutes(startsAt, endsAt, CHICAGO);
+  const allocations = allocateShiftMinutes({ startsAt, endsAt, unpaidBreakMinutes: 0 }, CHICAGO);
   assert.deepEqual(allocations, [
     { date: "2026-10-31", minutes: 120 },
     { date: "2026-11-01", minutes: 420 },
@@ -54,7 +54,7 @@ test("a shift across fall back gains the repeated hour", () => {
 test("allocation preserves the exact duration of a multi-day shift", () => {
   const startsAt = new Date("2026-06-15T20:00:00Z");
   const endsAt = new Date("2026-06-17T05:30:00Z");
-  const allocations = allocateShiftMinutes(startsAt, endsAt, CHICAGO);
+  const allocations = allocateShiftMinutes({ startsAt, endsAt, unpaidBreakMinutes: 0 }, CHICAGO);
   assert.equal(allocations.reduce((sum, a) => sum + a.minutes, 0), totalMinutes(startsAt, endsAt));
   assert.deepEqual(allocations.map((a) => a.date), ["2026-06-15", "2026-06-16", "2026-06-17"]);
 });
@@ -177,7 +177,7 @@ test("a day split counts every minute on the date the clock showed, where midnig
       expected.set(date, (expected.get(date) ?? 0) + 1);
     }
     assert.equal(expected.size, 2, `${zone} ${day} runs overnight`);
-    assert.deepEqual(allocateShiftMinutes(startsAt, endsAt, zone), Array.from(expected, ([date, minutes]) => ({ date, minutes })), `${zone} ${day}`);
+    assert.deepEqual(allocateShiftMinutes({ startsAt, endsAt, unpaidBreakMinutes: 0 }, zone), Array.from(expected, ([date, minutes]) => ({ date, minutes })), `${zone} ${day}`);
   }
   assert.equal(localReading(startOfLocalDay("2026-09-06", "America/Santiago"), "America/Santiago"), "2026-09-06T01:00");
 });

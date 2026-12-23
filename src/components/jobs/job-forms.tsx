@@ -8,6 +8,7 @@ import { emptyFormState, type FieldErrors, type FormActionState } from "@/lib/fo
 import { Button, PendingLabel } from "@/components/ui/button";
 import { FormError, fieldA11y } from "@/components/ui/field-error";
 import { useActionForm } from "@/components/ui/use-action-form";
+import { PremiumSelect } from "@/components/ui/premium-select";
 import { AutoSaveProblem, AutoSaveStatus, PICK_DELAY_MS, autoSaveDelayFor, useAutoSave } from "@/components/ui/use-auto-save";
 import { textOn } from "@/components/calendar/item-style";
 import { JOB_COLORS, JOB_COLOR_NAMES } from "@/components/jobs/job-colors";
@@ -17,6 +18,7 @@ import { sendOnce } from "@/lib/add-once";
 import type { FormValues } from "@/lib/auto-saver";
 import { PAY_FIELDS, sameFieldValue } from "@/lib/form-values";
 import { keepForm, type SaveFailure } from "@/lib/save-failure";
+import { UNPAID_BREAK_CHOICES, unpaidBreakLabel } from "@/lib/unpaid-break";
 import { cn } from "@/lib/utils";
 
 const linkClass = "font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]";
@@ -74,6 +76,8 @@ function ColorField({ defaultValue, error, errorId }: { defaultValue: string; er
   </SettingRow>;
 }
 
+const UNPAID_BREAK_OPTIONS = UNPAID_BREAK_CHOICES.map((minutes) => ({ value: String(minutes), label: minutes ? unpaidBreakLabel(minutes) : "None" }));
+
 /** Every input's value by name, as `jobFormValues` gives them. The pay inputs a schedule doesn't use are left out. */
 type JobFieldValues = FormValues;
 
@@ -116,6 +120,10 @@ function JobFields({ prefix, values, drawn = {}, today, isNew, errors, onEdit }:
       </div>
     </SettingRow>
 
+    <SettingRow label="Usual unpaid break" labelId={fieldId("unpaid-break")} hint={isNew ? "Filled in on each shift you add for this job. You can change it on any shift." : "Filled in on shifts you add from now on; saved shifts stay as they are."} error={errors.usualUnpaidBreak} errorId={errorId("unpaid-break")}>
+      <PremiumSelect key={drawn.usualUnpaidBreak} name="usualUnpaidBreak" labelledBy={fieldId("unpaid-break")} defaultValue={values.usualUnpaidBreak ?? "0"} options={UNPAID_BREAK_OPTIONS} onValueChange={onEdit} invalid={Boolean(errors.usualUnpaidBreak)} describedBy={errors.usualUnpaidBreak ? errorId("unpaid-break") : undefined} />
+    </SettingRow>
+
     <PayScheduleFields key={drawn.payFrequency} values={values} today={today} errors={errors} onEdit={onEdit} />
   </div>;
 }
@@ -128,7 +136,7 @@ export function CreateJobForm({ today, defaultColor = JOB_COLORS[0] }: { today: 
   const onSubmit = useActionForm(formAction, state);
 
   return <form action={formAction} onSubmit={onSubmit} className="grid gap-5">
-    <JobFields prefix="new-job" today={today} isNew errors={state.fieldErrors ?? {}} values={{ name: "", color: defaultColor, hourlyRate: "", taxRate: "0", weeklyLimitHours: "", payFrequency: "none" }} />
+    <JobFields prefix="new-job" today={today} isNew errors={state.fieldErrors ?? {}} values={{ name: "", color: defaultColor, hourlyRate: "", taxRate: "0", weeklyLimitHours: "", usualUnpaidBreak: "0", payFrequency: "none" }} />
     <FormError message={state.message} />
     <FormFooter note={<>Next, you can add deductions and calendar settings on the job&apos;s page.</>}>
       <Button type="submit" disabled={pending}><PendingLabel pending={pending} label="Create job" pendingLabel="Creating…" /></Button>

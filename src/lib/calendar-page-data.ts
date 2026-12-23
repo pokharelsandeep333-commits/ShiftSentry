@@ -36,9 +36,9 @@ type Client = Awaited<ReturnType<typeof createServerSupabaseClient>>;
  * scheduled".
  */
 export async function readCalendarShifts(supabase: Client, userId: string, range: Pick<CalendarRange, "timeMin" | "timeMax">): Promise<CalendarShiftInput[]> {
-  const { data, error } = await supabase.from("shifts").select("id,job_id,net_cents,starts_at,ends_at,google_event_id,jobs!inner(name,color,archived_at,google_keyword,google_color,google_calendar_id,google_whole_calendar)").eq("user_id", userId).is("jobs.archived_at", null).lt("starts_at", range.timeMax).gt("ends_at", range.timeMin).order("starts_at").limit(1000);
+  const { data, error } = await supabase.from("shifts").select("id,job_id,net_cents,starts_at,ends_at,unpaid_break_minutes,google_event_id,jobs!inner(name,color,archived_at,google_keyword,google_color,google_calendar_id,google_whole_calendar)").eq("user_id", userId).is("jobs.archived_at", null).lt("starts_at", range.timeMax).gt("ends_at", range.timeMin).order("starts_at").limit(1000);
   if (error) throw new Error("Could not load your shifts.");
-  return data.map((row) => ({ id: row.id, jobId: row.job_id, netCents: row.net_cents, jobName: row.jobs.name, keyword: row.jobs.google_keyword, googleColor: row.jobs.google_color, calendarId: row.jobs.google_calendar_id, wholeCalendar: row.jobs.google_whole_calendar, color: row.jobs.color, startsAt: row.starts_at, endsAt: row.ends_at, linked: row.google_event_id !== null }));
+  return data.map((row) => ({ id: row.id, jobId: row.job_id, netCents: row.net_cents, jobName: row.jobs.name, keyword: row.jobs.google_keyword, googleColor: row.jobs.google_color, calendarId: row.jobs.google_calendar_id, wholeCalendar: row.jobs.google_whole_calendar, color: row.jobs.color, startsAt: row.starts_at, endsAt: row.ends_at, unpaidBreakMinutes: row.unpaid_break_minutes, linked: row.google_event_id !== null }));
 }
 
 /** Shifts and active jobs, run together. The page awaits only this before it draws. */

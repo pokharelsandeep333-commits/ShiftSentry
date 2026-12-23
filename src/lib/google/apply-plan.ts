@@ -17,7 +17,7 @@ export type ShiftWrites = {
   relink(item: { shiftId: string; jobId: string; made?: true } & Times & EventLink, signal: AbortSignal): Promise<WriteOutcome>;
   /** Only the link: `from` is the event a typed shift is linked to now, if any, and `made` marks a shift that is sync's own. */
   adopt(item: { shiftId: string; from?: string; made?: true } & EventLink, signal: AbortSignal): Promise<WriteOutcome>;
-  create(item: { jobId: string } & Times & EventLink, signal: AbortSignal): Promise<WriteOutcome>;
+  create(item: { jobId: string; unpaidBreakMinutes: number } & Times & EventLink, signal: AbortSignal): Promise<WriteOutcome>;
 };
 
 /** A database that stops answering ends the run after this many tries, rather than using up its time on each. */
@@ -30,6 +30,7 @@ const REASONS: Partial<Record<Refusal, string>> = {
   overlap: "overlaps another shift",
   duplicate: "already logged",
   "bad-span": "longer than 24 hours",
+  "bad-break": "no longer than its unpaid break",
 };
 
 function reasonFor(refusal: Refusal | null) {

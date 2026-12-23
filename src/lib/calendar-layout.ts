@@ -12,7 +12,7 @@ import { startOfLocalDay } from "./time";
  * are not overlapping (half-open, like the clash rule).
  */
 /** `linked`: the shift was added by Google sync and follows its event. `netCents`: its stored take-home estimate. */
-export type CalendarShiftInput = { id: string; jobId?: string; netCents?: number | null; jobName: string; keyword?: string | null; googleColor?: number | null; calendarId?: string | null; wholeCalendar?: boolean; color: string; startsAt: string; endsAt: string; linked?: boolean };
+export type CalendarShiftInput = { id: string; jobId?: string; netCents?: number | null; jobName: string; keyword?: string | null; googleColor?: number | null; calendarId?: string | null; wholeCalendar?: boolean; color: string; startsAt: string; endsAt: string; unpaidBreakMinutes: number; linked?: boolean };
 export type CalendarItem = {
   key: string; kind: "shift" | "event"; title: string; startsAt: string; endsAt: string; allDay: boolean; color: string; href: string | null; overlap: boolean;
   /** A shift that also sits in Google Calendar; its copy is merged in rather than drawn twice. */

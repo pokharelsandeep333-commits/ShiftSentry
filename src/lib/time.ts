@@ -8,6 +8,7 @@ function localDate(date: Date, timeZone: string) {
 }
 
 const DAY_MS = 86_400_000;
+const MINUTE_MS = 60_000;
 const clocks = new Map<string, Intl.DateTimeFormat>();
 
 /** The clock on the wall in `timeZone`, to the second, as if its reading were UTC. */
@@ -110,16 +111,45 @@ function daysIntoWeek(localDay: string, weekStartsOn: number) {
   return (new Date(`${localDay}T12:00:00Z`).getUTCDay() - weekStartsOn + 7) % 7;
 }
 
-/** Split a UTC shift at user-local midnights, preserving its exact duration. */
-export function allocateShiftMinutes(startsAt: Date, endsAt: Date, timeZone: string): MinuteAllocation[] {
-  const allocations: MinuteAllocation[] = [];
-  let cursor = startsAt;
+/** When a shift is, and how many minutes of it are an unpaid break. */
+export type ShiftSpan = { startsAt: Date; endsAt: Date; unpaidBreakMinutes: number };
 
-  while (cursor < endsAt) {
+/**
+ * A shift's paid minutes between two moments, rounded once. Without a break
+ * that is simply the time in between.
+ *
+ * Nobody notes when a break was, so it counts as the middle of the shift. One
+ * rule for where it lies means that a shift cut in two, at midnight, at a
+ * week's end or at the present moment, still adds up to its own hours. Always
+ * pass the whole shift and the part wanted, never a shift already cut: the
+ * middle would move. `paid_minutes_within` in the database is the same rule
+ * (20261223210000), and `46_shared_rules.sql` holds both to one list of cases.
+ */
+export function paidMinutesWithin({ startsAt, endsAt, unpaidBreakMinutes }: ShiftSpan, from: Date, to: Date) {
+  const first = Math.max(startsAt.getTime(), from.getTime());
+  const last = Math.min(endsAt.getTime(), to.getTime());
+  if (last <= first) return 0;
+  const length = Math.floor((endsAt.getTime() - startsAt.getTime()) / MINUTE_MS);
+  const breakStart = startsAt.getTime() + Math.floor((length - unpaidBreakMinutes) / 2) * MINUTE_MS;
+  const unpaid = Math.max(0, Math.min(last, breakStart + unpaidBreakMinutes * MINUTE_MS) - Math.max(first, breakStart));
+  return Math.round((last - first - unpaid) / MINUTE_MS);
+}
+
+/** A break as it can be taken off `minutes`: a shift no longer than its break has none. For the usual break of a job, which nobody picked for this shift. */
+export function breakThatFits(unpaidBreakMinutes: number, minutes: number) {
+  return unpaidBreakMinutes < minutes ? unpaidBreakMinutes : 0;
+}
+
+/** Split the paid minutes of a shift, or of the part between `from` and `to`, at user-local midnights. They add up to exactly what is paid. */
+export function allocateShiftMinutes(shift: ShiftSpan, timeZone: string, from: Date = shift.startsAt, to: Date = shift.endsAt): MinuteAllocation[] {
+  const allocations: MinuteAllocation[] = [];
+  let cursor = from;
+
+  while (cursor < to) {
     const cursorDay = localDate(cursor, timeZone);
     const boundary = startOfLocalDay(addLocalDays(cursorDay, 1), timeZone);
-    const segmentEnd = boundary > cursor && boundary < endsAt ? boundary : endsAt;
-    allocations.push({ date: cursorDay, minutes: Math.round((segmentEnd.getTime() - cursor.getTime()) / 60_000) });
+    const segmentEnd = boundary > cursor && boundary < to ? boundary : to;
+    allocations.push({ date: cursorDay, minutes: paidMinutesWithin(shift, cursor, segmentEnd) });
     cursor = segmentEnd;
   }
   return allocations;

@@ -87,6 +87,7 @@ model Job {
   payAnchorDate            DateTime? @map("pay_anchor_date") @db.Date
   payMonthDay              Int?     @map("pay_month_day") @db.SmallInt
   paydayOffsetDays         Int?     @map("payday_offset_days") @db.SmallInt
+  usualUnpaidBreakMinutes  Int      @default(0) @map("usual_unpaid_break_minutes") @db.SmallInt
   createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   user                     Profile  @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -104,6 +105,7 @@ model Shift {
   jobId     String   @map("job_id") @db.Uuid
   startsAt  DateTime @map("starts_at") @db.Timestamptz(6)
   endsAt    DateTime @map("ends_at") @db.Timestamptz(6)
+  unpaidBreakMinutes     Int      @default(0) @map("unpaid_break_minutes") @db.SmallInt
   notes     String?
   hourlyRateCents        Int      @default(0) @map("hourly_rate_cents")
   taxRateBasisPoints     Int      @default(0) @map("tax_rate_basis_points")

@@ -2,7 +2,7 @@ import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { upcomingPaychecks } from "@/lib/dashboard-insights";
 import { addDays, daysBetween, payPeriodFor, summarizePayPeriods, unpaidPayPeriods, type PaySchedule } from "@/lib/pay-period";
 import type { WorkedShift } from "@/lib/period-totals";
-import { allocateShiftMinutes, weekEndFor, weekStartDateFor } from "@/lib/time";
+import { allocateShiftMinutes, weekEndFor, weekStartDateFor, type ShiftSpan } from "@/lib/time";
 import { allocateWeekMinutes, buildJobLimitRows, type JobLimitRow } from "@/lib/week-meter";
 
 /**
@@ -71,13 +71,13 @@ function sparklineStart(now: Date, timeZone: string, weekStartsOn: number) {
 }
 
 /** Worked minutes per week, split at local midnights and clipped at `now`. */
-export function weeklyWorkedMinutes(shifts: Pick<WorkedShift, "startsAt" | "endsAt">[], now: Date, timeZone: string, weekStartsOn: number) {
+export function weeklyWorkedMinutes(shifts: ShiftSpan[], now: Date, timeZone: string, weekStartsOn: number) {
   const first = sparklineStart(now, timeZone, weekStartsOn);
   const weeks = Array.from({ length: SPARKLINE_WEEKS }, () => 0);
   for (const shift of shifts) {
     if (shift.startsAt >= now) continue;
     const workedEnd = shift.endsAt < now ? shift.endsAt : now;
-    for (const slice of allocateShiftMinutes(shift.startsAt, workedEnd, timeZone)) {
+    for (const slice of allocateShiftMinutes(shift, timeZone, shift.startsAt, workedEnd)) {
       const index = Math.floor(daysBetween(first, slice.date) / 7);
       if (index >= 0 && index < SPARKLINE_WEEKS) weeks[index] += slice.minutes;
     }

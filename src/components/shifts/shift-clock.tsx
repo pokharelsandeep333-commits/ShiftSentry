@@ -15,6 +15,8 @@ import { useActionForm } from "@/components/ui/use-action-form";
 import { emptyTimerState, type TimerActionState } from "@/lib/form-state";
 import { withReturn } from "@/lib/return-path";
 import { LONG_TIMER_MS, MAX_SHIFT_MS, formatElapsed, limitCheckQuery, startedLabel, timerEditorHref, timerOutlook, type LimitCheckReply, type RunningTimer, type TimerOutlook } from "@/lib/shift-timer";
+import { breakThatFits } from "@/lib/time";
+import { unpaidBreakLabel } from "@/lib/unpaid-break";
 import { cn } from "@/lib/utils";
 
 type ClockJob = { id: string; name: string; color: string };
@@ -135,6 +137,7 @@ function RunningClock({ timer, timeZone, weekStartsOn, snapshotAt, stopState: st
   // the way on is to restore it. A shift it adopted is already logged there.
   const archived = timer.jobArchived && !timer.adopted;
   const editHref = withReturn(timerEditorHref(timer, new Date(Math.floor(now.getTime() / 60_000) * 60_000), timeZone), "/");
+  const unpaidBreak = breakThatFits(timer.unpaidBreakMinutes, Math.floor(elapsed / 60_000));
   const cardRef = useRef<HTMLElement>(null);
   const scrolledPast = useScrolledPast(cardRef);
 
@@ -168,6 +171,7 @@ function RunningClock({ timer, timeZone, weekStartsOn, snapshotAt, stopState: st
     <div className="relative mt-4 border-t pt-3">
       {/* A refused Stop says why below; the live line would only repeat it. */}
       {!state.message && <ClockOutlook outlook={outlook} now={now} elapsed={elapsed} archived={archived} timeZone={timeZone} />}
+      {unpaidBreak > 0 && !overDay && !archived && !state.message && outlook?.kind !== "refused" && <p className="text-sm leading-6 text-[var(--muted-foreground)]">A {unpaidBreakLabel(unpaidBreak)} unpaid break comes off when you stop.</p>}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         {!overDay && !archived && <Link href={editHref} className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] sm:min-h-9 transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Stopped earlier? Set end time</Link>}
         <ActionForm action={discardShiftTimer} className="ml-auto">
@@ -276,13 +280,13 @@ function useNow(snapshotAt: string) {
  */
 function useTimerOutlook(timer: RunningTimer, timeZone: string, weekStartsOn: number) {
   const [outlook, setOutlook] = useState<TimerOutlook | null>(null);
-  const { jobId, startedAt, adopted } = timer;
+  const { jobId, startedAt, adopted, unpaidBreakMinutes } = timer;
   const adoptedId = adopted?.shiftId ?? null;
   useEffect(() => {
     let controller: AbortController | null = null;
     async function check() {
       const checkedAt = new Date();
-      const query = limitCheckQuery({ jobId, startedAt, adopted: adoptedId ? { shiftId: adoptedId } : null }, checkedAt, timeZone);
+      const query = limitCheckQuery({ jobId, startedAt, unpaidBreakMinutes, adopted: adoptedId ? { shiftId: adoptedId } : null }, checkedAt, timeZone);
       if (!query) return;
       controller?.abort();
       controller = new AbortController();
@@ -300,6 +304,6 @@ function useTimerOutlook(timer: RunningTimer, timeZone: string, weekStartsOn: nu
     const onVisible = () => { if (document.visibilityState === "visible") void check(); };
     document.addEventListener("visibilitychange", onVisible);
     return () => { window.clearInterval(interval); document.removeEventListener("visibilitychange", onVisible); controller?.abort(); };
-  }, [jobId, startedAt, adoptedId, timeZone, weekStartsOn]);
+  }, [jobId, startedAt, adoptedId, unpaidBreakMinutes, timeZone, weekStartsOn]);
   return outlook;
 }

@@ -139,7 +139,7 @@ function shift(overrides: Partial<WorkedShift>): WorkedShift {
     jobName: "Sodexo",
     jobColor: "#0ea5e9",
     startsAt: new Date("2026-10-16T14:00:00Z"),
-    endsAt: new Date("2026-10-16T18:00:00Z"),
+    endsAt: new Date("2026-10-16T18:00:00Z"), unpaidBreakMinutes: 0,
     hourlyRateCents: 1_500,
     taxRateBasisPoints: 1_000,
     deductions: [],

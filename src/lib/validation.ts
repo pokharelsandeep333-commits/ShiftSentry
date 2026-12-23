@@ -1,3 +1,4 @@
+import { UNPAID_BREAK_CHOICES, UNPAID_BREAK_TOO_LONG } from "@/lib/unpaid-break";
 import { z } from "zod";
 import { WEEK_NOTE_MAX } from "./week-notes";
 import { GAME_SETTINGS_BOUNDS, IMPOSTER_HINTS, WORD_DIFFICULTIES, normalizeGameCode } from "@/lib/game";
@@ -45,12 +46,15 @@ export const profileSettingsSchema = z.object({
   globalWeeklyLimitMinutes: weeklyLimit,
 });
 
+const unpaidBreak = z.literal(UNPAID_BREAK_CHOICES, "Choose one of the unpaid breaks.");
+
 export const jobSchema = z.object({
   name: z.string().trim().min(1, "Job name is required.").max(80, "Use 80 characters or fewer for the job name."),
   color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Use a six-character hex color."),
   weeklyLimitMinutes: weeklyLimit,
   hourlyRateCents: z.coerce.number().int().min(0).max(1_000_000, "The hourly rate can't be more than $10,000."),
   taxRateBasisPoints: z.coerce.number().int().min(0).max(10_000),
+  usualUnpaidBreakMinutes: unpaidBreak,
 });
 
 export const deductionSchema = z.object({
@@ -78,6 +82,7 @@ export const shiftSchema = z.object({
   jobId: z.string({ error: "Choose one of your jobs." }).uuid("Choose one of your jobs."),
   startsAt: z.coerce.date(),
   endsAt: z.coerce.date(),
+  unpaidBreakMinutes: unpaidBreak,
   notes: z.string().overwrite(foldNewlines).trim().max(SHIFT_NOTE_MAX, `Keep the note to ${SHIFT_NOTE_MAX} characters or fewer.`).optional(),
 }).refine((shift) => shift.endsAt > shift.startsAt, {
   message: "End time must be after start time.",
@@ -88,6 +93,9 @@ export const shiftSchema = z.object({
 }).refine((shift) => shift.startsAt >= SHIFT_DATE_RANGE[0] && shift.endsAt < SHIFT_DATE_RANGE[1], {
   message: "Enter a date between 1900 and 2199.",
   path: ["startsAt"],
+}).refine((shift) => shift.unpaidBreakMinutes === 0 || shift.endsAt.getTime() - shift.startsAt.getTime() > shift.unpaidBreakMinutes * 60_000, {
+  message: UNPAID_BREAK_TOO_LONG,
+  path: ["unpaidBreakMinutes"],
 });
 
 /**

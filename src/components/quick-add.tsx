@@ -13,6 +13,8 @@ import { emptyTimerState, type TimerActionState } from "@/lib/form-state";
 import { quickAddRows, type QuickAddRow } from "@/lib/quick-add";
 import { withReturn } from "@/lib/return-path";
 import { LONG_TIMER_MS, formatElapsed } from "@/lib/shift-timer";
+import { breakThatFits } from "@/lib/time";
+import { unpaidBreakLabel } from "@/lib/unpaid-break";
 import { cn } from "@/lib/utils";
 import type { WeekMeterSource } from "@/lib/week-meter";
 
@@ -139,6 +141,7 @@ function Running({ titleId, week, timer, openedAt, from, close }: { titleId: str
   const active = week.clockJobs.find((job) => job.id === timer.jobId);
   const job = active ?? week.jobs.find((candidate) => candidate.id === timer.jobId);
   const elapsed = now - Date.parse(timer.startedAt);
+  const unpaidBreak = breakThatFits(timer.unpaidBreakMinutes, Math.floor(elapsed / 60_000));
   const needsCard = elapsed > LONG_TIMER_MS || (!active && !timer.adopted);
 
   return <>
@@ -149,6 +152,7 @@ function Running({ titleId, week, timer, openedAt, from, close }: { titleId: str
           <span className="min-w-0 wrap-anywhere"><span className="sr-only">On the clock at </span>{job?.name ?? "On the clock"}</span>
         </h2>
         <p className="mt-1 font-display text-2xl font-semibold leading-none tracking-[-0.02em] tabular-nums">{formatElapsed(elapsed)}</p>
+        {unpaidBreak > 0 && !needsCard && <p className="mt-1.5 text-[13px] leading-snug text-[var(--muted-foreground)]">{unpaidBreakLabel(unpaidBreak)} unpaid break comes off</p>}
       </div>
       {needsCard
         ? <Link href="/#clock" onClick={close} className={cn(buttonVariants(), "shrink-0 rounded-full")}>Open the clock</Link>

@@ -17,7 +17,7 @@ const CAFE = { id: "job-cafe", name: "Cafe", color: "#8b5cf6", weeklyLimitMinute
 const DESK = { id: "job-desk", name: "Desk", color: "#12b76a", weeklyLimitMinutes: null, schedule: null };
 
 function shift(job: { id: string; name: string; color: string }, start: string, end: string, hourlyRateCents = 1525): WorkedShift {
-  return { jobId: job.id, jobName: job.name, jobColor: job.color, startsAt: fromZonedTime(start, ZONE), endsAt: fromZonedTime(end, ZONE), hourlyRateCents, taxRateBasisPoints: 1000, deductions: [] };
+  return { jobId: job.id, jobName: job.name, jobColor: job.color, startsAt: fromZonedTime(start, ZONE), endsAt: fromZonedTime(end, ZONE), unpaidBreakMinutes: 0, hourlyRateCents, taxRateBasisPoints: 1000, deductions: [] };
 }
 
 test("the window reaches back to the earliest of the sparkline and every current pay period, and on to the week's end", () => {

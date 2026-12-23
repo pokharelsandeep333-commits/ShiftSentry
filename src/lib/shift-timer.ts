@@ -1,7 +1,7 @@
 import { formatInTimeZone } from "date-fns-tz";
 import type { WorkDay } from "@/lib/dashboard-insights";
 import { allocateWeekMinutes } from "@/lib/week-meter";
-import { allocateShiftMinutes, exactInstant, localReading, weekEndFor, weekStartFor } from "@/lib/time";
+import { allocateShiftMinutes, breakThatFits, exactInstant, localReading, paidMinutesWithin, weekEndFor, weekStartFor, type ShiftSpan } from "@/lib/time";
 
 /**
  * Clock in / clock out. A running timer is a `shift_timers` row
@@ -18,7 +18,11 @@ import { allocateShiftMinutes, exactInstant, localReading, weekEndFor, weekStart
 /** The logged shift a timer adopted: Stop rewrites its start and end to the real ones. */
 export type AdoptedShift = { shiftId: string; startsAt: string; endsAt: string };
 
-export type RunningTimer = { jobId: string; jobName: string; jobColor: string; jobArchived: boolean; startedAt: string; adopted: AdoptedShift | null };
+/**
+ * `unpaidBreakMinutes`: the break that comes off when it stops, the adopted
+ * shift's own or else the job's usual one (`breakThatFits`).
+ */
+export type RunningTimer = { unpaidBreakMinutes: number; jobId: string; jobName: string; jobColor: string; jobArchived: boolean; startedAt: string; adopted: AdoptedShift | null };
 
 const MINUTE_MS = 60_000;
 export const MAX_SHIFT_MS = 24 * 60 * MINUTE_MS;
@@ -130,20 +134,22 @@ export function suggestedClockJob(shifts: AdoptionCandidate[], now: Date): strin
   return soon?.jobId ?? null;
 }
 
-export type LiveTimer = { jobId: string; startedAt: string; adopted: AdoptedShift | null };
+export type LiveTimer = { jobId: string; startedAt: string; adopted: AdoptedShift | null; unpaidBreakMinutes: number };
 
 /**
  * What a timer comes to at `now`: the whole minutes a Stop would log, and what
  * is left of the shift it adopted. The rest starts at the minute the run ends,
- * so the two tile with no minute lost.
+ * so the two tile with no minute lost. `whole` is the shift both belong to, for
+ * its unpaid break: up to now, or to the planned end while that lies ahead.
  */
-function timerSpans(timer: LiveTimer, now: Date): { ran: TimerShift | null; rest: { startsAt: Date; endsAt: Date } | null } {
+function timerSpans(timer: LiveTimer, now: Date): { whole: ShiftSpan; ran: TimerShift | null; rest: { startsAt: Date; endsAt: Date } | null } {
   const span = timerShift(new Date(timer.startedAt), now);
   const ran = span.status === "too-short" ? null : span;
-  if (!timer.adopted) return { ran, rest: null };
+  const wholeUntil = (endsAt: Date): ShiftSpan => ({ startsAt: span.startsAt, endsAt, unpaidBreakMinutes: breakThatFits(timer.unpaidBreakMinutes, (endsAt.getTime() - span.startsAt.getTime()) / MINUTE_MS) });
+  if (!timer.adopted) return { whole: wholeUntil(span.endsAt), ran, rest: null };
   const planned = { startsAt: new Date(timer.adopted.startsAt), endsAt: new Date(timer.adopted.endsAt) };
   const startsAt = planned.startsAt > span.endsAt ? planned.startsAt : span.endsAt;
-  return { ran, rest: planned.endsAt > startsAt ? { startsAt, endsAt: planned.endsAt } : null };
+  return { whole: wholeUntil(planned.endsAt > span.endsAt ? planned.endsAt : span.endsAt), ran, rest: planned.endsAt > startsAt ? { startsAt, endsAt: planned.endsAt } : null };
 }
 
 type MeterJob = { id: string; usedMinutes: number; scheduledMinutes: number };
@@ -153,8 +159,8 @@ type MeterJob = { id: string; usedMinutes: number; scheduledMinutes: number };
  * header meter and the dashboard's cap card. `jobs` were totalled by the
  * server at `countedAt`, where a started shift counts as logged and a later
  * one as scheduled (`allocateWeekMinutes`); this adds what the timer has run
- * since, the same whole minutes a Stop now would log (`timerShift`), so the
- * meters agree with the limit check.
+ * since, the same whole minutes a Stop now would log (`timerShift`, without the
+ * unpaid break), so the meters agree with the limit check.
  *
  * An adopted shift is already in those totals as planned, so it is taken back
  * out exactly as it was counted and replaced by the timer's span as logged plus
@@ -169,30 +175,26 @@ export function liveWeekJobs<J extends MeterJob>(jobs: J[], timer: LiveTimer | n
   if (!timer || !jobs.some((job) => job.id === timer.jobId)) return { jobs, workedDelta: 0 };
   const weekStart = weekStartFor(countedAt, timeZone, weekStartsOn);
   const weekEnd = weekEndFor(countedAt, timeZone, weekStartsOn);
-  const inWeek = (from: Date, to: Date) => {
-    const start = Math.max(from.getTime(), weekStart.getTime());
-    const end = Math.min(to.getTime(), weekEnd.getTime());
-    return end > start ? Math.round((end - start) / MINUTE_MS) : 0;
-  };
+  const inWeek = (shift: ShiftSpan, from: Date, to: Date) => paidMinutesWithin(shift, from > weekStart ? from : weekStart, to < weekEnd ? to : weekEnd);
   const one = [{ id: timer.jobId }];
-  const { ran, rest } = timerSpans(timer, now);
+  const { whole, ran, rest } = timerSpans(timer, now);
   let used = 0;
   let scheduled = 0;
   let workedDelta = 0;
 
   if (timer.adopted) {
-    const shift = { jobId: timer.jobId, startsAt: new Date(timer.adopted.startsAt), endsAt: new Date(timer.adopted.endsAt) };
+    const shift = { jobId: timer.jobId, startsAt: new Date(timer.adopted.startsAt), endsAt: new Date(timer.adopted.endsAt), unpaidBreakMinutes: timer.unpaidBreakMinutes };
     const [counted] = allocateWeekMinutes(one, [shift], countedAt, timeZone, weekStartsOn);
     used -= counted.usedMinutes;
     scheduled -= counted.scheduledMinutes;
-    if (shift.startsAt < countedAt) workedDelta -= inWeek(shift.startsAt, shift.endsAt < countedAt ? shift.endsAt : countedAt);
-    if (rest) scheduled += inWeek(rest.startsAt, rest.endsAt);
+    if (shift.startsAt < countedAt) workedDelta -= inWeek(shift, shift.startsAt, countedAt);
+    if (rest) scheduled += inWeek(whole, rest.startsAt, rest.endsAt);
   }
 
   if (ran) {
     // It is running, so all of it counts as logged.
-    used += inWeek(ran.startsAt, ran.endsAt);
-    workedDelta += inWeek(ran.startsAt, ran.endsAt);
+    used += inWeek(whole, ran.startsAt, ran.endsAt);
+    workedDelta += inWeek(whole, ran.startsAt, ran.endsAt);
   }
 
   return {
@@ -209,14 +211,14 @@ export function liveWeekJobs<J extends MeterJob>(jobs: J[], timer: LiveTimer | n
  */
 export function liveWeekDays(days: WorkDay[], timer: LiveTimer | null, job: { name: string; color: string } | undefined, countedAt: Date, now: Date, timeZone: string): WorkDay[] {
   if (!timer || !job) return days;
-  const byDay = (startsAt: Date, endsAt: Date) => new Map(allocateShiftMinutes(startsAt, endsAt, timeZone).map((slice) => [slice.date, slice.minutes]));
-  const { ran, rest } = timerSpans(timer, now);
-  const worked = ran ? byDay(ran.startsAt, ran.endsAt) : new Map<string, number>();
-  const scheduled = rest ? byDay(rest.startsAt, rest.endsAt) : new Map<string, number>();
+  const byDay = (shift: ShiftSpan, from: Date, to: Date) => new Map(allocateShiftMinutes(shift, timeZone, from, to).map((slice) => [slice.date, slice.minutes]));
+  const { whole, ran, rest } = timerSpans(timer, now);
+  const worked = ran ? byDay(whole, ran.startsAt, ran.endsAt) : new Map<string, number>();
+  const scheduled = rest ? byDay(whole, rest.startsAt, rest.endsAt) : new Map<string, number>();
   const { adopted } = timer;
   // How much of the adopted shift `days` holds as worked: up to `countedAt`.
   const countedEnd = adopted && new Date(adopted.endsAt) < countedAt ? new Date(adopted.endsAt) : countedAt;
-  const counted = adopted ? byDay(new Date(adopted.startsAt), countedEnd) : new Map<string, number>();
+  const counted = adopted ? byDay({ startsAt: new Date(adopted.startsAt), endsAt: new Date(adopted.endsAt), unpaidBreakMinutes: timer.unpaidBreakMinutes }, new Date(adopted.startsAt), countedEnd) : new Map<string, number>();
 
   return days.map((day) => {
     const ranMinutes = worked.get(day.date) ?? 0;
@@ -248,10 +250,10 @@ export function withLiveMinutes<J extends MeterJob>(jobs: J[], live: MeterJob[])
  * wall-clock times. An adopted shift is the one being rewritten, so it is left
  * out of the check exactly as the editor leaves out the shift it edits.
  */
-export function limitCheckQuery(timer: Pick<RunningTimer, "jobId" | "startedAt"> & { adopted?: Pick<AdoptedShift, "shiftId"> | null }, now: Date, timeZone: string) {
+export function limitCheckQuery(timer: Pick<RunningTimer, "jobId" | "startedAt" | "unpaidBreakMinutes"> & { adopted?: Pick<AdoptedShift, "shiftId"> | null }, now: Date, timeZone: string) {
   const shift = timerShift(new Date(timer.startedAt), now);
   if (shift.status !== "ok") return null;
-  const params = new URLSearchParams({ job: timer.jobId, repeat: "1" });
+  const params = new URLSearchParams({ job: timer.jobId, repeat: "1", unpaidBreak: String(breakThatFits(timer.unpaidBreakMinutes, shift.minutes)) });
   clocked(params, "start", "startExact", shift.startsAt, timeZone);
   clocked(params, "end", "endExact", shift.endsAt, timeZone);
   if (timer.adopted) params.set("exclude", timer.adopted.shiftId);

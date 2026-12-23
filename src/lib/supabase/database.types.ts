@@ -662,6 +662,7 @@ export type Database = {
           tax_rate_basis_points: number;
           updated_at: string;
           user_id: string;
+          usual_unpaid_break_minutes: number;
           weekly_limit_minutes: number | null;
         };
         Insert: {
@@ -685,6 +686,7 @@ export type Database = {
           tax_rate_basis_points?: number;
           updated_at?: string;
           user_id: string;
+          usual_unpaid_break_minutes?: number;
           weekly_limit_minutes?: number | null;
         };
         Update: {
@@ -708,6 +710,7 @@ export type Database = {
           tax_rate_basis_points?: number;
           updated_at?: string;
           user_id?: string;
+          usual_unpaid_break_minutes?: number;
           weekly_limit_minutes?: number | null;
         };
         Relationships: [
@@ -872,6 +875,7 @@ export type Database = {
           starts_at: string;
           tax_cents: number;
           tax_rate_basis_points: number;
+          unpaid_break_minutes: number;
           updated_at: string;
           user_id: string;
         };
@@ -894,6 +898,7 @@ export type Database = {
           starts_at: string;
           tax_cents?: number;
           tax_rate_basis_points?: number;
+          unpaid_break_minutes?: number;
           updated_at?: string;
           user_id: string;
         };
@@ -916,6 +921,7 @@ export type Database = {
           starts_at?: string;
           tax_cents?: number;
           tax_rate_basis_points?: number;
+          unpaid_break_minutes?: number;
           updated_at?: string;
           user_id?: string;
         };

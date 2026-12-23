@@ -6,6 +6,7 @@ import { createRateLimiter } from "@/lib/rate-limit";
 import { parseShiftDateTimeInput } from "@/lib/shift-date-time";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { weekEndFor, weekStartDateFor, weekStartFor } from "@/lib/time";
+import { readUnpaidBreak } from "@/lib/unpaid-break";
 import { resourceIdSchema } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -39,13 +40,15 @@ export async function GET(request: Request) {
   const exclude = url.searchParams.get("exclude");
   const excludeId = exclude ? resourceIdSchema.safeParse(exclude) : null;
   const repeat = Number(url.searchParams.get("repeat") ?? 1);
-  if (!start || !end || !job.success || (excludeId && !excludeId.success) || !REPEATS.has(repeat)) return json({ status: "unavailable" }, 400);
+  // A page from before unpaid breaks sends none.
+  const unpaidBreak = readUnpaidBreak(url.searchParams.get("unpaidBreak") ?? "0");
+  if (unpaidBreak === null || !start || !end || !job.success || (excludeId && !excludeId.success) || !REPEATS.has(repeat)) return json({ status: "unavailable" }, 400);
 
   const timeZone = profile.time_zone;
   const occurrences = weeklyOccurrences(
     { value: start.value, exact: url.searchParams.get("startExact") },
     { value: end.value, exact: url.searchParams.get("endExact") },
-    repeat, timeZone,
+    repeat, timeZone, unpaidBreak,
   ).filter((occurrence) => occurrence !== null);
   if (occurrences.length !== repeat) return json({ status: "unavailable" }, 400);
   const last = occurrences[occurrences.length - 1];
@@ -87,6 +90,7 @@ export async function GET(request: Request) {
       fits: result.fits,
       over: result.over,
       badSpan: result.badSpan,
+      badBreak: result.badBreak,
       overlap: result.overlap ? { jobName: jobNames.get(result.overlap.jobId) ?? "Another job", startsAt: result.overlap.startsAt.toISOString(), endsAt: result.overlap.endsAt.toISOString() } : null,
       weeks: result.weeks.map((week) => ({ weekStart: week.weekStart.toISOString(), globalAfter: week.globalAfter, jobAfter: week.jobAfter, globalLimit: week.globalLimit, globalRoom: week.globalRoom, jobRoom: week.jobRoom })),
     })),
