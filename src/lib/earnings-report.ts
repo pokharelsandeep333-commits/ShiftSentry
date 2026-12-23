@@ -88,6 +88,18 @@ export function monthName(key: string) {
   return formatInTimeZone(new Date(`${key}-01T12:00:00Z`), "UTC", "MMMM");
 }
 
+/**
+ * The month that stands out: the best paid one, or the one with the most hours
+ * when no month paid anything, as with a volunteer job. Null with no work.
+ */
+export function bestMonth(months: ReportMonth[]): { month: ReportMonth; by: "pay" | "hours" } | null {
+  const most = (value: (month: ReportMonth) => number) => months.reduce<ReportMonth | null>((best, month) => value(month) > (best ? value(best) : 0) ? month : best, null);
+  const paid = most((month) => month.earnings.netCents);
+  if (paid) return { month: paid, by: "pay" };
+  const busiest = most((month) => month.minutes);
+  return busiest && { month: busiest, by: "hours" };
+}
+
 export function buildEarningsReport({ year, shifts, now, timeZone }: { year: number; shifts: WorkedShift[]; now: Date; timeZone: string }): EarningsReport {
   const current = formatInTimeZone(now, timeZone, "yyyy-MM");
   const lastMonth = Number(current.slice(0, 4)) === year ? Number(current.slice(5)) : 12;

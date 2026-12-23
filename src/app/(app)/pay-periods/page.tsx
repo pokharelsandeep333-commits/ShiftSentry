@@ -1,10 +1,10 @@
 import { displayFor } from "@/lib/display-preferences";
-import { formatInTimeZone } from "date-fns-tz";
 import { EarningsReportView } from "@/components/pay-periods/earnings-report-view";
-import { PayHistoryView } from "@/components/pay-periods/pay-history-view";
+import { PayOverviewView } from "@/components/pay-periods/pay-overview";
 import { requireUser } from "@/lib/auth";
 import { getEarningsReport } from "@/lib/earnings-report-data";
-import { clampPeriodCount, getPayHistory } from "@/lib/pay-history";
+import { getPayOverview } from "@/lib/pay-history";
+import { clampPayWeeks } from "@/lib/pay-overview";
 
 export const metadata = { title: "Pay periods | ShiftSentry" };
 export const dynamic = "force-dynamic";
@@ -19,7 +19,6 @@ export default async function PayPeriodsPage({ searchParams }: { searchParams: P
     const data = await getEarningsReport(profile, single(params.year), generatedAt);
     return <EarningsReportView display={displayFor(profile)} data={data} viewerName={profile.display_name || profile.email} timeZone={profile.time_zone} generatedAt={generatedAt} />;
   }
-  const count = clampPeriodCount(single(params.periods));
-  const history = await getPayHistory(profile, single(params.job), count);
-  return <PayHistoryView display={displayFor(profile)} history={history} count={count} today={formatInTimeZone(new Date(), profile.time_zone, "yyyy-MM-dd")} />;
+  const data = await getPayOverview(profile, single(params.job), clampPayWeeks(single(params.weeks)));
+  return <PayOverviewView display={displayFor(profile)} data={data} />;
 }
