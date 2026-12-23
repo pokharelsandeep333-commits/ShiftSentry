@@ -1,5 +1,4 @@
-import { displayFor } from "@/lib/display-preferences";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { formatInTimeZone } from "date-fns-tz";
 import { JobEditor } from "@/components/jobs/job-editor";
 import { jobSavedMessage } from "@/components/jobs/saved-messages";
@@ -12,11 +11,12 @@ import { must } from "@/lib/must";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { resourceIdSchema } from "@/lib/validation";
 
-export const metadata = { title: "Job | ShiftSentry" };
+export const metadata = { title: "Job settings | ShiftSentry" };
 
 export const dynamic = "force-dynamic";
 
-export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string | string[] }> }) {
+/** What a job is set to: pay, deductions, Google Calendar and archiving. */
+export default async function JobSettingsPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string | string[] }> }) {
   const [profile, { id }, { saved }] = await Promise.all([requireUser(), params, searchParams]);
   // Not a uuid: no such job, and no reason to send it to Postgres.
   if (!resourceIdSchema.safeParse(id).success) notFound();
@@ -33,8 +33,10 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   ]);
   const job = must(jobRead, "the job");
   if (!job) notFound();
+  // Restored first: until then there is nothing here to change.
+  if (job.archived_at) redirect(`/jobs/${id}`);
 
   const googleCalendars = googleConnection ? (googleAccess?.status === "ok" ? googleAccess.value : []) : null;
   const today = formatInTimeZone(new Date(), profile.time_zone, "yyyy-MM-dd");
-  return <JobEditor archivedOn={job.archived_at ? displayFor(profile).stamp(job.archived_at, profile.time_zone, "MMM d, yyyy") : null} job={job} googleOn={googleOn} googleCalendars={googleCalendars} otherJobs={otherJobs ?? []} today={today} savedMessage={jobSavedMessage(saved)} />;
+  return <JobEditor archivedOn={null} job={job} googleOn={googleOn} googleCalendars={googleCalendars} otherJobs={otherJobs ?? []} today={today} savedMessage={jobSavedMessage(saved)} />;
 }

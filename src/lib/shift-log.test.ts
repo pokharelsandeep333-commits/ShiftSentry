@@ -104,12 +104,13 @@ test("the shift form goes back to the page it was opened from", () => {
   assert.deepEqual(returnTarget("/"), { href: "/", label: "Overview" });
   assert.deepEqual(returnTarget("/calendar?view=month&date=2026-12-25"), { href: "/calendar?view=month&date=2026-12-25", label: "Calendar" });
   assert.deepEqual(returnTarget(`/shifts?weeks=16&show=worked&job=${job}`), { href: `/shifts?weeks=16&show=worked&job=${job}`, label: "Shifts" });
+  assert.deepEqual(returnTarget(`/jobs/${job}?saved=shift`), { href: `/jobs/${job}`, label: "Job" });
   // No page named, as on a bookmark, is the shift log.
   for (const nothing of [undefined, null, "", ["/", "/calendar"]]) assert.deepEqual(returnTarget(nothing), { href: "/shifts", label: "Shifts" });
 });
 
-test("the way back never leaves those three pages, whatever the address says", () => {
-  for (const given of ["https://example.com/", "//example.com", "/\\example.com", "javascript:alert(1)", "/calendar/../admin", "/calendar@example.com", "/shifts/../admin", "/admin", "/shifts.example.com?weeks=16"]) assert.equal(returnTarget(given).href, "/shifts", given);
+test("the way back never leaves those four pages, whatever the address says", () => {
+  for (const given of ["https://example.com/", "//example.com", "/\\example.com", "javascript:alert(1)", "/calendar/../admin", "/calendar@example.com", "/shifts/../admin", "/jobs", "/jobs/new", `/jobs/${job}/settings`, `/jobs/${job}/../../admin`, `//jobs/${job}`, "/admin", "/shifts.example.com?weeks=16"]) assert.equal(returnTarget(given).href, "/shifts", given);
   assert.equal(returnTarget("/calendar?view=year&date=2026-02-31&next=//example.com").href, "/calendar?view=week");
   assert.equal(returnTarget("/shifts?weeks=99999&show=all&job=x%27&next=//example.com").href, "/shifts?weeks=260");
 });

@@ -81,3 +81,20 @@ export async function readNextShifts(client: Client, userId: string, now: Date, 
     upcoming: shifts.filter((shift) => new Date(shift.startsAt) > now).slice(0, count),
   };
 }
+
+/** One job's shift under way, the next few after it and the last few finished, each however far from now. */
+export async function readJobShifts(client: Client, userId: string, jobId: string, now: Date, count: { ahead: number; worked: number }): Promise<{ underway: PaidShift | null; ahead: PaidShift[]; worked: PaidShift[] }> {
+  const jobShifts = () => client.from("shifts").select(PAID_COLUMNS).eq("user_id", userId).eq("job_id", jobId);
+  const [unfinished, finished] = await Promise.all([
+    jobShifts().gt("starts_at", dayBefore(now)).gt("ends_at", now.toISOString()).order("starts_at").limit(count.ahead + 1),
+    jobShifts().lte("ends_at", now.toISOString()).order("starts_at", { ascending: false }).limit(count.worked),
+  ]);
+  if (unfinished.error) throw unfinished.error;
+  if (finished.error) throw finished.error;
+  const next = unfinished.data.map(paidShift);
+  return {
+    underway: next.find((shift) => shift.startsAt <= now) ?? null,
+    ahead: next.filter((shift) => shift.startsAt > now).slice(0, count.ahead),
+    worked: finished.data.map(paidShift),
+  };
+}

@@ -3,6 +3,7 @@ import { archiveJob, deleteJob, deleteJobDeduction, unarchiveJob } from "@/app/a
 import { BackToJobs } from "@/components/jobs/back-to-jobs";
 import { AddDeductionForm, JobDetailsForm } from "@/components/jobs/job-forms";
 import { JobGoogleForm } from "@/components/jobs/job-google-form";
+import { JobTabs } from "@/components/jobs/job-tabs";
 import { JobAvatar, formatPercent, takeHomePerHourCents, withheldBasisPoints } from "@/components/jobs/job-summary";
 import { SavedToast } from "@/components/saved-toast";
 import { SettingRow } from "@/components/settings/setting-row";
@@ -20,9 +21,9 @@ import type { JobClaim } from "@/lib/shift-match";
 const linkClass = "font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]";
 
 function Stat({ label, value }: { label: string; value: string }) {
-  return <div className="min-w-0 px-4 py-3.5 sm:px-5">
-    <dt className="truncate text-xs text-[var(--muted-foreground)]">{label}</dt>
-    <dd className="mt-1 truncate text-lg font-semibold tabular-nums tracking-tight">{value}</dd>
+  return <div className="min-w-0 px-3 py-3.5 sm:px-5">
+    <dt className="text-xs text-[var(--muted-foreground)]">{label}</dt>
+    <dd className="mt-1 text-lg font-semibold tabular-nums tracking-tight wrap-anywhere">{value}</dd>
   </div>;
 }
 
@@ -46,11 +47,11 @@ export type EditorJob = JobPayColumns & {
 /**
  * One job, edited in sections: details and pay (one form, because the action
  * validates the tax rate against the deductions), deductions, Google Calendar,
- * and archiving. Each mutation redirects back to the job's page with its
+ * and archiving. Each mutation redirects back to this tab with its
  * `?saved=` slug, except archiving, which returns to the list the job just left.
  * An archived job shows only Restore and, when it has no shifts, Delete.
  *
- * The page (`/jobs/[id]`) loads the data; this only draws it.
+ * The page (`/jobs/[id]/settings`) loads the data; this only draws it.
  * `googleCalendars` is null when Google is off or not connected, and an empty
  * list when connected but unreachable, or when neither could be read.
  * `otherJobs` are the other active jobs.
@@ -63,7 +64,7 @@ export function JobEditor({ archivedOn, job, googleOn, googleCalendars, otherJob
   // job's colour tile, its name, and (until it has shifts) the one next step.
   const header = <div className="max-w-3xl">
     <BackToJobs />
-    <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3">
+    <div className="mb-5 flex min-h-13 flex-wrap items-center gap-x-4 gap-y-3 sm:min-h-14">
       <div className="flex min-w-0 flex-1 items-center gap-3.5">
         <JobAvatar name={job.name} color={job.color} muted={Boolean(job.archived_at)} />
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
@@ -91,8 +92,9 @@ export function JobEditor({ archivedOn, job, googleOn, googleCalendars, otherJob
   return <>
     {savedMessage && <SavedToast message={savedMessage} />}
     {header}
+    <JobTabs id={job.id} current="settings" />
 
-    <dl className="mb-6 grid max-w-3xl grid-cols-3 divide-x rounded-2xl border bg-[var(--card)]">
+    <dl className="mb-6 grid max-w-3xl grid-cols-[1fr_1.3fr_0.8fr] divide-x sm:grid-cols-3 rounded-2xl border bg-[var(--card)]">
       <Stat label="Hourly rate" value={formatCents(job.hourly_rate_cents)} />
       <Stat label="Take-home/hr" value={`≈ ${formatCents(takeHomePerHourCents(job))}`} />
       <Stat label="Shifts" value={String(shifts)} />

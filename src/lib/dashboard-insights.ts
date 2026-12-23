@@ -19,7 +19,7 @@ export type WorkDay = {
 export type PayClimbStep = ShiftSummary & { earnedNetCents: number; plannedNetCents: number };
 
 /** Uses the same per-local-day rounding as every existing earnings total. */
-function workedWithin(shifts: WorkedShift[], start: Date, end: Date, timeZone: string) {
+export function workedWithin(shifts: WorkedShift[], start: Date, end: Date, timeZone: string) {
   const total = createTotals();
   for (const shift of shifts) {
     const first = shift.startsAt > start ? shift.startsAt : start;

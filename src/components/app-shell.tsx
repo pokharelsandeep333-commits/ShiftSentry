@@ -60,6 +60,7 @@ function pageLabel(section: NavigationItem, pathname: string) {
   if (pathname === "/pay-periods/timesheet") return "Timesheet";
   if (pathname.endsWith("/new")) return "New";
   if (pathname.endsWith("/edit")) return "Edit";
+  if (section.href === "/jobs" && pathname.endsWith("/settings")) return "Pay and settings";
   if (section.href === "/game") return "Room";
   if (section.href === "/admin") {
     const segment = pathname.split("/")[2] ?? "";
