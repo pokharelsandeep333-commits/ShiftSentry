@@ -105,12 +105,12 @@ declare
   alice constant uuid := '11111111-1111-1111-1111-111111111111';
   deal record; before_id bigint; after_id bigint; before_version text; pool integer; kept integer; attempt integer; refused boolean := false; hints integer;
 begin
+  -- Dealt before the words below exist, so the first word is never one of them.
+  select * into deal from test_deal('NONE', false, true, 1, 1, 4, true, false, 'EASY');
   insert into public.game_words (word, decoy_word, category, difficulty) values
     ('zz one', 'zz a', 'ZZ pair', 'EASY'), ('zz two', 'zz b', 'ZZ pair', 'EASY'),
     ('zz alone', 'zz c', 'ZZ single', 'EASY'),
     ('zz-shirt', 'zz d', 'ZZ hints', 'EASY'), ('zz hard hint', 'zz e', 'ZZ hints', 'HARD');
-
-  select * into deal from test_deal('NONE', false, true, 1, 1, 4, true, false, 'EASY');
   update public.game_rooms set category_filter = 'ZZ pair' where id = deal.room_id;
   execute 'set local role authenticated';
   perform set_config('request.jwt.claim.sub', alice::text, true);
