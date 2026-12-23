@@ -1,8 +1,9 @@
 "use client";
 
 import { Suspense, use, useTransition } from "react";
+import Link from "next/link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { LogOut } from "lucide-react";
+import { LogOut, Settings } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { accountInitials } from "@/lib/initials";
@@ -44,6 +45,10 @@ export function AccountMenu({ email = "", name, photo }: { email?: string; name?
           <p className="mt-1 truncate text-sm font-semibold text-[var(--foreground)]">{accountLabel}</p>
         </DropdownMenu.Label>
         <DropdownMenu.Separator className="my-1 h-px bg-[var(--border)]" />
+        {/* Below lg there is no sidebar, and the tab bar has no room for Settings. */}
+        <DropdownMenu.Item asChild className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold outline-none transition-colors hover:bg-[var(--surface-subtle)] focus:bg-[var(--surface-subtle)] lg:hidden">
+          <Link href="/settings"><Settings className="size-4 text-[var(--muted-foreground)]" />Settings</Link>
+        </DropdownMenu.Item>
         <DropdownMenu.Item disabled={isSigningOut} onSelect={handleSignOut} className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[var(--danger)] outline-none transition-colors hover:bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] focus:bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] data-[disabled]:cursor-wait data-[disabled]:opacity-60">
           <LogOut className="size-4" />{isSigningOut ? "Logging out…" : "Log out"}
         </DropdownMenu.Item>

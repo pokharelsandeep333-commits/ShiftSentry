@@ -209,6 +209,9 @@
   background: var(--card); color: var(--foreground);
 }
 :global(.dark) .bold .cardGrid:not([data-preview]) .heroGrid, :global(.dark) .bold [data-ink] { --card: #1a2438; --border: #2f3c57; --surface-subtle: #243049; }
+/* The phone's tab bar is light glass, and over this panel its labels all but
+   vanish, so there its wash is nearly solid. */
+:global(html:not(.dark)) body:has(.bold) :global(.app-tab-bar) { background: color-mix(in srgb, var(--card) 88%, transparent); }
 .bold .cardGrid:not([data-preview]) .heroGrid { gap: 0; overflow: hidden; border-radius: 14px; }
 .bold .cardGrid:not([data-preview]) .heroGrid [data-ink] { border: 0; border-radius: 0; background: transparent; }
 .bold .cardGrid:not([data-preview]) .heroGrid > * + * { border-top: 1px solid var(--border); }

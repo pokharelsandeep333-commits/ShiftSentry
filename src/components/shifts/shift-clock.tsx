@@ -4,7 +4,8 @@ import { useDisplay } from "@/components/display-provider";
 import { useActionState, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from "react";
 import Link from "next/link";
 import { TimerReset } from "lucide-react";
-import { discardShiftTimer, startShiftTimer, stopShiftTimer } from "@/app/actions/work";
+import { discardShiftTimer } from "@/app/actions/work";
+import { clockJobPreference, startClock, stopClock } from "@/components/shifts/clock-actions";
 import { Button, PendingLabel, buttonVariants } from "@/components/ui/button";
 import { ActionForm } from "@/components/ui/action-form";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
@@ -12,19 +13,11 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { useToast } from "@/components/ui/toast-provider";
 import { useActionForm } from "@/components/ui/use-action-form";
 import { emptyTimerState, type TimerActionState } from "@/lib/form-state";
-import { createLocalPreference } from "@/lib/local-preference";
 import { withReturn } from "@/lib/return-path";
-import { keepForm, type SaveFailure } from "@/lib/save-failure";
 import { LONG_TIMER_MS, MAX_SHIFT_MS, formatElapsed, limitCheckQuery, startedLabel, timerEditorHref, timerOutlook, type LimitCheckReply, type RunningTimer, type TimerOutlook } from "@/lib/shift-timer";
 import { cn } from "@/lib/utils";
 
 type ClockJob = { id: string; name: string; color: string };
-
-/**
- * The job last picked on the idle card, per device. Only an id: a job that was
- * archived or deleted since simply fails `isJob` below and the card falls back.
- */
-const clockJobPreference = createLocalPreference<string | null>("shiftsentry:clock-job", null, (value) => (typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value) ? value : null));
 
 type ShiftClockProps = {
   timer: RunningTimer | null;
@@ -46,11 +39,6 @@ type ShiftClockProps = {
 };
 
 const CHECK_EVERY_MS = 60_000;
-
-/** The clock runs on the server, so a Start or Stop that never arrived has lost nothing. */
-const lostClock = ({ message }: SaveFailure, form: FormData): TimerActionState => ({ ...emptyTimerState, message, about: form.get("startedAt")?.toString() ?? null });
-const startClock = keepForm(startShiftTimer, lostClock);
-const stopClock = keepForm(stopShiftTimer, lostClock);
 
 /**
  * Clock in / clock out: the day's main action on a phone. Idle, it is the

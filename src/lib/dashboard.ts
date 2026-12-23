@@ -6,7 +6,7 @@ import type { DashboardData } from "@/lib/types";
 import { dashboardOptionsFor } from "@/lib/dashboard-options";
 import { addWorkedMinutes, createTotals, finalizeTotals } from "@/lib/period-totals";
 import { buildMonthlyJobAllocation, monthlyAllocationWindow } from "@/lib/job-allocation";
-import { allocateWeekMinutes, summarizeCapWeek, type WeekMeterSource } from "@/lib/week-meter";
+import { allocateWeekMinutes, summarizeCapWeek, type ClockJob, type WeekMeterSource } from "@/lib/week-meter";
 import { readCapShifts } from "@/lib/cap-shifts";
 import { getRunningTimer } from "@/lib/shift-timer-server";
 import { JOB_PAY_COLUMNS, payPeriodQueryWindow, payScheduleFromColumns, summarizePayPeriods, type JobPayColumns } from "@/lib/pay-period";
@@ -27,9 +27,9 @@ export async function getWeekMeter(profile: WeekProfile): Promise<WeekMeterSourc
   const countedAt = renderTime();
   try {
     const date = weekStartDateFor(countedAt, profile.time_zone, profile.week_starts_on);
-    const [cap, period, timer] = await Promise.all([loadCapWeek(profile.id, profile.time_zone, profile.week_starts_on), loadWeekBreak(profile.id, date), getRunningTimer(profile.id).catch(() => null)]);
+    const [cap, period, timer, clockJobs] = await Promise.all([loadCapWeek(profile.id, profile.time_zone, profile.week_starts_on), loadWeekBreak(profile.id, date), getRunningTimer(profile.id).catch(() => null), loadClockJobs(profile.id)]);
     const limitMinutes = period?.weekly_limit_minutes ?? profile.global_weekly_limit_minutes;
-    return { jobs: cap.jobs, limitMinutes, countedAt: countedAt.toISOString(), timer, timeZone: profile.time_zone, weekStartsOn: profile.week_starts_on };
+    return { jobs: cap.jobs, limitMinutes, countedAt: countedAt.toISOString(), timer, timeZone: profile.time_zone, weekStartsOn: profile.week_starts_on, clockJobs, openShifts: cap.openShifts };
   } catch {
     return null;
   }
@@ -46,6 +46,14 @@ const loadWeekBreak = cache(async (userId: string, date: string) => {
   return breakPeriodForWeek(data, date);
 });
 
+/** The jobs the phone's plus button offers, in the order the Overview lists them. */
+async function loadClockJobs(userId: string): Promise<ClockJob[]> {
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.from("jobs").select("id,name,color,weekly_limit_minutes").eq("user_id", userId).is("archived_at", null).order("created_at");
+  if (error) throw error;
+  return data.map((job) => ({ id: job.id, name: job.name, color: job.color, limitMinutes: job.weekly_limit_minutes }));
+}
+
 // The shell and overview use one snapshot, including when a request crosses midnight.
 const renderTime = cache(() => new Date());
 const loadCapWeek = cache(async (userId: string, timeZone: string, weekStartsOn: number) => {
@@ -55,7 +63,8 @@ const loadCapWeek = cache(async (userId: string, timeZone: string, weekStartsOn:
   const supabase = await createServerSupabaseClient();
   const [shifts, timer] = await Promise.all([readCapShifts(supabase, userId, start, end), getRunningTimer(userId)]);
   const timerJob = timer ? { id: timer.jobId, name: timer.jobName, color: timer.jobColor, archived: timer.jobArchived } : undefined;
-  return summarizeCapWeek(shifts, now, timeZone, weekStartsOn, timerJob);
+  const openShifts = shifts.filter((shift) => shift.endsAt > now).map((shift) => ({ id: shift.id, jobId: shift.jobId, startsAt: shift.startsAt.toISOString(), endsAt: shift.endsAt.toISOString() }));
+  return { ...summarizeCapWeek(shifts, now, timeZone, weekStartsOn, timerJob), openShifts };
 });
 
 export async function getDashboardData(profile: { id: string; email: string; display_name: string | null; time_zone: string; week_starts_on: number; global_weekly_limit_minutes: number | null; dashboard_options?: unknown }): Promise<DashboardData> {

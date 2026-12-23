@@ -75,7 +75,7 @@ test("a job past its limit draws against its total", () => {
 });
 
 test("a later count is news only when the week on screen would read differently", () => {
-  const shown: WeekMeterSource = { jobs: [{ ...CAMPUS, usedMinutes: 60, scheduledMinutes: 30 }, { ...CAFE, usedMinutes: 0, scheduledMinutes: 0 }], limitMinutes: 600, countedAt: "2026-10-14T17:00:00.000Z", timer: null, timeZone: "America/Chicago", weekStartsOn: 0 };
+  const shown: WeekMeterSource = { jobs: [{ ...CAMPUS, usedMinutes: 60, scheduledMinutes: 30 }, { ...CAFE, usedMinutes: 0, scheduledMinutes: 0 }], limitMinutes: 600, countedAt: "2026-10-14T17:00:00.000Z", timer: null, timeZone: "America/Chicago", weekStartsOn: 0, clockJobs: [], openShifts: [] };
   const later = { ...shown, countedAt: "2026-10-14T19:30:00.000Z" };
   assert.equal(weekMeterChanged(shown, later), false, "the same hours counted later in the day");
   assert.equal(weekMeterChanged(shown, { ...later, jobs: [shown.jobs[0]] }), false, "a job with no time this week");
