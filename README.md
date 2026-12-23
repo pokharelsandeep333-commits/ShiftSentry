@@ -199,6 +199,7 @@ flowchart LR
 **How the pipeline is locked down**
 
 - 📌 Every third-party action is pinned to a **full commit SHA**.
+- 📦 Every package in the lockfile has a checksum, so `npm ci` notices if one changed. A package that wants to run a script while installing has to be named in `allowScripts`, version included, and a new version waits seven days (`.npmrc`, Dependabot's `cooldown`). A security fix doesn't have to wait: `npm install name@version --min-release-age=0`.
 - 🔑 Every workflow starts at `contents: read`. Only the CodeQL jobs and the jobs that upload Trivy results get `security-events: write`.
 - 🧹 The runtime image has no npm, npx, corepack or yarn: production only runs `node server.js`, and the base image's npm was where its vulnerability findings came from.
 - 🔍 Trivy runs from its image pinned by digest, reading a `docker save` tarball with no Docker socket mounted. The Trivy GitHub Actions are not used.
@@ -208,7 +209,7 @@ flowchart LR
 - 🧱 Migrations run **before** `stable` moves, so a new schema never waits on an old image for long.
 - 🩺 `/api/health` returns `{ status, commit }`, with the commit baked into the image. A release counts as live only when that commit matches the merge.
 - 🚨 `/api/ready` answers 200 while the database answers and 503 when it doesn't, for an outside uptime check. It reads one public row at most every 15 seconds, however often it is called. Releases don't wait on it.
-- 🗓️ Scheduled jobs: CodeQL weekly, the dependency audit weekly, a weekly Trivy scan of the `stable` image production runs, and a daily purge of security audit rows older than 30 days. Dependabot proposes npm, Docker and Actions updates weekly.
+- 🗓️ Scheduled jobs: a secret scan of the full Git history weekly, CodeQL weekly, the dependency audit weekly, a weekly Trivy scan of the `stable` image production runs, and a daily purge of security audit rows older than 30 days. Dependabot proposes npm, Docker and Actions updates weekly.
 
 ## 🛡️ Security controls in the code
 
@@ -225,7 +226,11 @@ flowchart LR
 | 🎲 Every game write goes through a security-definer RPC. The game's Server Actions never call `.insert()` or `.update()` | `src/app/actions/game.ts`, `supabase/migrations/` |
 | 🗑️ Deletion locks the account first, revokes sessions, then deletes. A failed step never unlocks automatically | `src/app/actions/account.ts` |
 | 📜 Published legal texts are immutable: a snapshot in a migration, checked in CI | `scripts/snapshot-legal.mjs` |
-| 🐳 Image runs as a non-root user with a health check | `Dockerfile` |
+| 🍪 In production the session cookies travel over HTTPS only | `src/lib/supabase/session-cookie.ts` |
+| 🚪 Every address passes the proxy's checks, except build output, the health checks and the image files the app ships, which are named one by one | `src/proxy.ts` |
+| 🧱 Files that hold keys or tokens can't end up in a browser bundle: `server-only` stops the build, or a test stops CI | `src/lib/server-files.test.ts` |
+| 🐳 Image runs as a non-root user that can read the app's files and not change them, with a health check | `Dockerfile` |
+| 📮 Where to report a security problem | `SECURITY.md`, `/.well-known/security.txt` |
 
 ## 📁 Repository layout
 

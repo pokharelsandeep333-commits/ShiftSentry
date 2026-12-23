@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NextRequest } from "next/server";
-import { proxy } from "./proxy";
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
+import { config, proxy } from "./proxy";
 import { SESSION_HEADER, SIGN_IN_UNREACHABLE_HEADER } from "./lib/session-context";
 
 /** The request headers the proxy forwards to the page, as Next encodes them on the response. */
@@ -27,4 +28,10 @@ test("a client-sent agreement header never reaches the page", async () => {
     if (saved.url) process.env.NEXT_PUBLIC_SUPABASE_URL = saved.url;
     if (saved.key) process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = saved.key;
   }
+});
+
+test("the proxy skips the app's own files and nothing a visitor makes up", () => {
+  const runs = (url: string) => unstable_doesMiddlewareMatch({ config, nextConfig: {}, url });
+  for (const url of ["/", "/welcome", "/login", "/shifts", "/jobs/x.png", "/shifts/11111111-1111-1111-1111-111111111111.webp", "/calendar.svg", "/settings/values.jpeg", "/admin/users.gif", "/icon-1.png", "/sw.js", "/account/export"]) assert.equal(runs(url), true, `${url} goes through the proxy`);
+  for (const url of ["/_next/static/chunks/main.js", "/_next/image?url=x", "/favicon.ico", "/api/health", "/api/ready", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png", "/welcome/dashboard-desktop-blue-light.avif", "/welcome/dashboard-desktop-blue-light.webp"]) assert.equal(runs(url), false, `${url} is served as it is`);
 });

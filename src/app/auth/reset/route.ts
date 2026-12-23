@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import type { Database } from "@/lib/supabase/database.types";
+import { SESSION_COOKIE } from "@/lib/supabase/session-cookie";
 import { publicRequestOrigin } from "@/lib/request-origin";
 import { limitedFetch } from "@/lib/limited-fetch";
 import { confirmPagePath, emailLinkFailurePath, isRecovery, readEmailLink } from "@/lib/email-link";
@@ -43,6 +44,7 @@ export async function GET(request: Request) {
   const response = NextResponse.redirect(new URL("/reset-password", origin));
   const supabase = createServerClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
     global: { fetch: limitedFetch() },
+    cookieOptions: SESSION_COOKIE,
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (values) => values.forEach(({ name, value, options }) => response.cookies.set(name, value, options)),

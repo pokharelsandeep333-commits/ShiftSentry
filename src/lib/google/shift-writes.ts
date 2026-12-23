@@ -1,3 +1,4 @@
+import "server-only";
 import type { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { ShiftWrites, WriteOutcome } from "./apply-plan";
 import { UNLINKED_SHIFT } from "./unlink";

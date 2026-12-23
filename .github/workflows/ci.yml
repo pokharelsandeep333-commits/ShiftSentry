@@ -2,7 +2,8 @@
 # 🚀 ShiftSaaS — Production CI/CD Pipeline
 # ============================================================
 # GATES:
-#   1. Secrets  → Gitleaks scans the full Git history
+#   1. Secrets  → Gitleaks scans the new commits (secret-scan.yml scans the
+#                 full history every week)
 #   2. Quality  → Prisma, tests, types, lint, production build
 #   3. DB rules → Migrations (also over existing rows) + trigger/policy/grant
 #                 suites on real Postgres
@@ -29,7 +30,7 @@ permissions:
 
 jobs:
   # ================================================================
-  # JOB 1: SECRET SCANNING — Full Git history with Gitleaks
+  # JOB 1: SECRET SCANNING. The new commits, with Gitleaks
   # ================================================================
   gitleaks:
     name: "🔐 Secret scanning"
@@ -254,7 +255,7 @@ jobs:
       # Trivy reads a `docker save` tarball. Its work dir is runner.temp, not
       # the checkout, so the tarball can never land in the build context.
       - name: "🐳 Build candidate locally for scanning"
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.0.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           load: true
@@ -316,7 +317,7 @@ jobs:
           --exit-code "$TRIVY_EXIT_CODE" --format table
       - name: "🐳 Push immutable candidate"
         id: push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.0.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: true

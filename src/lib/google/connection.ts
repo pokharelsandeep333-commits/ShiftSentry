@@ -1,3 +1,4 @@
+import "server-only";
 import { logFailure } from "@/lib/log-failure";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { readGoogleCalendarConfig, type GoogleCalendarConfig } from "./config";
