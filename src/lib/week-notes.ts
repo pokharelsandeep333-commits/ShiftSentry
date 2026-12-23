@@ -6,16 +6,22 @@ import { weekStartFor } from "./time";
  * week_start`), the same week `weekStartFor` draws in the shift log.
  *
  * Changing the profile's week-start day moves every boundary, so a note saved
- * under the old start date no longer sits on one. It still sits inside exactly
- * one of the new weeks, so it is shown there and marked `legacy`; saving it
- * writes the new key and deletes the old row (saveWeekNote), which merges it
- * into the new grid instead of leaving a hidden duplicate behind.
+ * under the old start date no longer sits on one. It is shown in the new week
+ * that holds the middle of its old one, which is the week it shares the most
+ * days with. That also brings a note back to where it was when the day is
+ * changed back. Two notes can end up in one week after several changes, so the
+ * week shows both; saving writes the new key and deletes the old rows
+ * (saveWeekNote), which leaves one note on the new grid.
  */
 export type WeekNote = { id: string; week_start: string; body: string };
 
 /** Matches `week_notes.body`'s check. Lives here, not in validation.ts, so the client editor can count against it without bundling Zod. */
 export const WEEK_NOTE_MAX = 2000;
-export type WeekNoteMatch = { id: string; body: string; legacy: boolean };
+/** What a week shows. `legacyIds` are the rows saved under another week-start day, which saving replaces. */
+export type WeekNoteMatch = { body: string; legacyIds: string[] };
+
+/** Days from a week's first to its middle one. */
+const MIDDLE = 3;
 
 /** `YYYY-MM-DD` of the local day the week holding `instant` starts on. */
 export function weekStartDate(instant: Date, timeZone: string, weekStartsOn: number) {
@@ -37,13 +43,28 @@ function addDays(date: string, days: number) {
   return value.toISOString().slice(0, 10);
 }
 
-/** The note for the week starting `weekStart`: the one saved on that date, else one saved inside the week. */
+/** The local date starting the week a note is shown in, under the week-start day in use now. */
+export function weekStartOfNote(note: Pick<WeekNote, "week_start">, weekStartsOn: number) {
+  const middle = addDays(note.week_start, MIDDLE);
+  const weekday = new Date(`${middle}T12:00:00.000Z`).getUTCDay();
+  return addDays(middle, -((weekday - weekStartsOn + 7) % 7));
+}
+
+/** The earliest `week_start` that can still be shown in the week starting `weekStart`. */
+export function earliestNoteDate(weekStart: string) {
+  return addDays(weekStart, -MIDDLE);
+}
+
+/** The note for the week starting `weekStart`: the one saved on that date first, then any whose week has its middle there. */
 export function noteForWeek(notes: WeekNote[], weekStart: string): WeekNoteMatch | null {
-  const exact = notes.find((note) => note.week_start === weekStart);
-  if (exact) return { id: exact.id, body: exact.body, legacy: false };
-  const end = addDays(weekStart, 7);
-  const inside = notes.filter((note) => note.week_start > weekStart && note.week_start < end).sort((a, b) => a.week_start.localeCompare(b.week_start))[0];
-  return inside ? { id: inside.id, body: inside.body, legacy: true } : null;
+  const last = addDays(weekStart, 6 - MIDDLE);
+  const held = notes.filter((note) => note.week_start >= earliestNoteDate(weekStart) && note.week_start <= last)
+    .sort((a, b) => Number(b.week_start === weekStart) - Number(a.week_start === weekStart) || a.week_start.localeCompare(b.week_start));
+  if (!held.length) return null;
+  return {
+    body: [...new Set(held.map((note) => note.body))].join("\n\n"),
+    legacyIds: held.filter((note) => note.week_start !== weekStart).map((note) => note.id),
+  };
 }
 
 /** Whether a `YYYY-MM-DD` is a real date that starts a week under `weekStartsOn`. */

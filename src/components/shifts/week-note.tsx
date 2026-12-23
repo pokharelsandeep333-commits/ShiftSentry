@@ -69,7 +69,7 @@ export function WeekNote({ weekStart, label, note }: { weekStart: string; label:
   const over = draft.length > WEEK_NOTE_MAX;
   return <form action={formAction} className="week-note-editor">
     <input type="hidden" name="weekStart" value={weekStart} />
-    {note?.legacy && <input type="hidden" name="legacyId" value={note.id} />}
+    {note?.legacyIds.map((id) => <input key={id} type="hidden" name="legacyId" value={id} />)}
     <label htmlFor={textareaId} className="sr-only">Note for {label}</label>
     <textarea ref={textarea} id={textareaId} name="body" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onKeyDown} maxLength={WEEK_NOTE_MAX} rows={3} placeholder="Anything to remember about this week: time off asked for, a short paycheck, a swap…" className="field-textarea min-h-[5.5rem] resize-y text-sm" />
     <div className="flex flex-wrap items-center gap-2">
