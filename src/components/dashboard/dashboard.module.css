@@ -64,7 +64,7 @@
 .dayToday, .dayToday b { color: var(--primary); font-weight: 600; }
 
 .limits { display: grid; gap: 0; margin-top: 16px; border-top: 1px solid var(--line-soft); }
-.limitRow { display: flex; min-width: 0; align-items: center; gap: 8px; padding-top: 12px; font-size: 0.8125rem; }
+.limitRow { display: flex; flex-wrap: wrap; min-width: 0; align-items: center; gap: 8px; padding-top: 12px; font-size: 0.8125rem; }
 
 /* Pay this week: a step line, earned solid and planned dashed. Coordinates are
    percentages of the plot, shared by the stretched SVG and the HTML over it. */
@@ -116,15 +116,12 @@
 .feature:focus-visible, .laterRow:focus-visible, .recentRow:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .featureTime { margin-top: 8px; font-family: var(--font-display); font-size: 1.625rem; font-weight: 500; line-height: 1.1; letter-spacing: -0.03em; transition: color 160ms var(--ease-out); }
 .feature:hover .featureTime { color: var(--primary); }
-.laterRow { display: grid; min-height: 44px; min-width: 0; grid-template-columns: 8px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding-block: 8px; font-size: 0.8125rem; font-variant-numeric: tabular-nums; border-radius: 6px; }
+/* Name over date, so a long job name has the row's width; the length sits right. */
+.laterRow { display: grid; min-height: 52px; min-width: 0; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 1px 12px; padding-block: 8px; font-size: 0.8125rem; line-height: 1.4; font-variant-numeric: tabular-nums; border-radius: 6px; }
+.laterWhen { grid-column: 2; grid-row: 2; font-size: 0.75rem; color: var(--muted-foreground); }
 .later li + li { border-top: 1px solid var(--line-soft); }
 .laterRow:hover .laterName { color: var(--primary); }
-.laterLen { min-width: 44px; text-align: right; color: var(--muted-foreground); }
-@container rail (max-width: 21rem) {
-  .laterRow { grid-template-columns: 8px minmax(0, 1fr) auto; row-gap: 0; }
-  .laterRow > :nth-child(3) { grid-column: 2; grid-row: 2; text-align: left; }
-  .laterRow > :nth-child(4) { grid-column: 3; grid-row: 1; }
-}
+.laterLen { grid-column: 3; grid-row: 1 / 3; text-align: right; color: var(--muted-foreground); }
 @container rail (min-width: 46rem) {
   .railBody:has(> :nth-child(2)) { grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr); }
   .railBody > * + * { border-top: 0; border-left: 1px solid var(--line); }
@@ -171,26 +168,19 @@
 .stubNote { margin-top: 10px; margin-bottom: 18px; font-size: 0.75rem; line-height: 1.5; color: var(--muted-foreground); }
 .stubFoot { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line-soft); }
 
-/* Lists read as tables: a header line, then hairline rows. */
-.listHead, .recentRow { display: grid; align-items: center; column-gap: 20px; font-variant-numeric: tabular-nums; }
-.listHead { display: none; padding-bottom: 8px; font-size: 0.75rem; font-weight: 500; color: var(--muted-foreground); border-bottom: 1px solid var(--line); }
-.recentRow { min-height: 64px; grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 14px; row-gap: 2px; padding-block: 10px; font-size: 0.8125rem; border-radius: 6px; }
-/* The day it ended, as a calendar tile; it spans both lines of a phone row. */
-.dateTile { grid-row: span 2; display: flex; width: 44px; height: 44px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 12px; background: var(--surface-subtle); line-height: 1; }
+/* Recent shifts: a date tile, the job over its times, then hours and pay. */
+.recentRow { display: grid; min-height: 64px; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; column-gap: 14px; padding-block: 10px; font-size: 0.8125rem; font-variant-numeric: tabular-nums; border-radius: 6px; }
+.dateTile { display: flex; width: 44px; height: 44px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 12px; background: var(--surface-subtle); line-height: 1; }
 .dateTile > span:first-child { font-size: 0.625rem; font-weight: 600; color: var(--muted-foreground); }
 .dateTile > span:last-child { font-family: var(--font-display); font-size: 1.0625rem; font-weight: 600; }
-.rows > li + li { border-top: 1px solid var(--line-soft); }
-.recentRow:hover .rowName { color: var(--primary); }
-.rowName { font-weight: 500; transition: color 160ms var(--ease-out); }
-.end { text-align: right; }
-.wide { display: none; }
-.list { container: list / inline-size; }
-@container list (min-width: 50rem) {
-  .listHead { display: grid; }
-  .wide { display: block; }
-  .narrow { display: none; }
-  .recentRow, .recentHead { grid-template-columns: 44px minmax(0, 1.2fr) minmax(0, 1.2fr) 72px 80px 88px; column-gap: 20px; }
-  .dateTile { grid-row: auto; }
+.recentRows > li + li { border-top: 1px solid var(--line-soft); }
+.recentName { min-width: 0; font-weight: 500; overflow-wrap: anywhere; transition: color 160ms var(--ease-out); }
+.recentRow:hover .recentName { color: var(--primary); }
+.recentHours { display: none; text-align: right; white-space: nowrap; color: var(--muted-foreground); }
+.recentNet { font-size: 0.875rem; font-weight: 600; text-align: right; white-space: nowrap; }
+@media (min-width: 40rem) {
+  .recentRow { grid-template-columns: 44px minmax(0, 1fr) 72px 96px; column-gap: 16px; }
+  .recentHours { display: block; }
 }
 .periodsToggle { display: flex; width: 100%; min-height: 60px; align-items: center; justify-content: space-between; gap: 12px; padding: 16px var(--gutter); text-align: left; outline: none; }
 .periodsToggle:focus-visible { box-shadow: inset 0 0 0 2px var(--primary); border-radius: 14px; }
