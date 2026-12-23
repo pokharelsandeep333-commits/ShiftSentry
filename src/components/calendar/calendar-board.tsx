@@ -152,11 +152,10 @@ export function CalendarBoard({ range, base, google, timeZone, weekStartsOn, syn
 
   return <CalendarNavigateProvider value={navigate}>
     {showSync && <GoogleSyncTrigger />}
-    <div className="flex flex-col gap-4 lg:-mb-8 lg:-mt-4 lg:h-[calc(100dvh-6rem)] lg:min-h-[34rem] xl:grid xl:grid-cols-[13.5rem_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)] xl:gap-5">
-      <div className="flex min-h-0 min-w-0 flex-col gap-3 lg:gap-2 xl:col-start-2 xl:row-start-1">
+    <div className="flex flex-col gap-4 lg:-mb-8 lg:h-[calc(100dvh-5.5rem)] lg:min-h-[34rem] xl:grid xl:grid-cols-[13.5rem_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)] xl:gap-5">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 lg:gap-2 xl:col-start-2 xl:row-start-1">
         {/* Phones keep their range controls next to the dates. */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-2.5">
-          <h1 className="order-1 mr-1 font-display text-2xl font-semibold lg:text-xl">Calendar</h1>
           <div className="order-2 hidden min-w-0 items-center gap-1 lg:flex">
             <CalendarLink view={shown.view} date={shown.today} className={cn(buttonVariants({ variant: "outline" }), "mr-1 h-10 rounded-full px-5 lg:h-9 lg:px-4")}>Today</CalendarLink>
             <CalendarLink view={shown.view} date={shown.prev} aria-label={`Previous ${unit}`} className={stepper}><ChevronLeft className="size-5" /></CalendarLink>
@@ -164,7 +163,7 @@ export function CalendarBoard({ range, base, google, timeZone, weekStartsOn, syn
             <h2 className="ml-1 min-w-0 truncate font-display text-base font-semibold tabular-nums sm:text-lg">{shown.view === "week" && date_format !== "named" ? dayLabel(shown.days[0]) + " – " + dayLabel(shown.days[6]) : shown.label}</h2>
           </div>
           <div className="contents lg:order-3 lg:ml-auto lg:flex lg:flex-wrap lg:items-center lg:justify-end lg:gap-2">
-          {showSync && <div className="order-4 flex w-full flex-wrap items-center gap-2 lg:order-1 lg:w-auto">
+          {showSync && <div className="order-1 flex flex-wrap items-center gap-2">
             {issues.length > 0 && <details className="relative">
               <summary className="inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-full bg-[color-mix(in_srgb,var(--warning)_14%,transparent)] px-3.5 text-sm font-semibold text-[color-mix(in_srgb,var(--warning)_62%,var(--foreground))] [&::-webkit-details-marker]:hidden"><TriangleAlert className="size-4" />{issues.length} not added</summary>
               <div className="absolute left-0 z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border bg-[var(--card)] p-4 text-sm shadow-[0_18px_40px_-20px_rgb(16_24_40/0.35)] sm:left-auto sm:right-0">

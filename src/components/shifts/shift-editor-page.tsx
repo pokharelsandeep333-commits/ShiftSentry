@@ -11,7 +11,8 @@ import { PageHeader } from "@/components/page-header";
  */
 export function ShiftEditorPage({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return <div className="shift-page">
-    <Link href="/shifts" className="shift-page-back"><ArrowLeft aria-hidden="true" />Shifts</Link>
+    {/* From lg the shell's header row has this way back. */}
+    <div className="lg:hidden"><Link href="/shifts" className="shift-page-back"><ArrowLeft aria-hidden="true" />Shifts</Link></div>
     <PageHeader title={title} description={description} />
     <div className="shift-log shift-page-card">{children}</div>
   </div>;

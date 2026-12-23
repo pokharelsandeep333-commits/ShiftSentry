@@ -1,7 +1,7 @@
 import type { Display } from "@/lib/display-preferences";
 import Link from "next/link";
 import { Plus, TriangleAlert } from "lucide-react";
-import { PageHeader } from "@/components/page-header";
+import { PageIntro } from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { isFiltered, shiftLogHref, type ShiftFilters, type ShiftShow } from "@/lib/shift-log";
 import type { SyncIssue } from "@/lib/google-sync-plan";
@@ -30,8 +30,7 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
  */
 export function ShiftLogHeader({ weeks, filters, jobs }: { weeks: number; filters: ShiftFilters; jobs: { id: string; name: string; color: string }[] }) {
   return <>
-    <PageHeader
-      title="Shifts"
+    <PageIntro
       description="Everything you have worked or scheduled, week by week. Open a shift to change it."
       actions={<Link href="/shifts/new" className={buttonVariants()}><Plus className="size-4" aria-hidden="true" />Add shift</Link>}
     />

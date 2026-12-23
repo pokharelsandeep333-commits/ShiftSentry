@@ -45,6 +45,10 @@
   transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
 }
 
+/* The collapse button: at the panel's end beside the name, or under the logo
+   when the rail stands alone. */
+.toggle { position: absolute; right: 12px; }
+
 .identity { min-width: 0; margin: 0 14px 0 8px; padding: 0 12px; }
 
 .navigation {
@@ -67,6 +71,7 @@
   :global(:root[data-sidebar="collapsed"]) .label,
   :global(:root[data-sidebar="collapsed"]) .identity { display: none; }
   :global(:root[data-sidebar="collapsed"]) .row { grid-template-columns: 64px; }
+  :global(:root[data-sidebar="collapsed"]) .toggle { position: static; margin-top: 8px; justify-self: center; }
 }
 
 @media (max-height: 36rem) {

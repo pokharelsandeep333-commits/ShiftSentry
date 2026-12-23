@@ -4,14 +4,14 @@ import { useDisplay } from "@/components/display-provider";
 import { Suspense, use, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { BriefcaseBusiness, CalendarDays, ChartNoAxesCombined, ChevronRight, CircleHelp, ClipboardClock, Drama, FileText, Lock, Mail, Menu, Moon, PanelLeftClose, PanelLeftOpen, Scale, Settings, ShieldCheck, Sun, Wallet, X } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { createLocalPreference } from "@/lib/local-preference";
 import { cn } from "@/lib/utils";
 import { formatElapsed } from "@/lib/shift-timer";
-import { buildWeekMeter, limitPosition, type WeekMeter, type WeekMeterSource } from "@/lib/week-meter";
+import { buildWeekMeter, type WeekMeter, type WeekMeterSource } from "@/lib/week-meter";
 import { useLiveWeekJobs } from "@/components/use-live-week";
 import { Button } from "@/components/ui/button";
 import { AccountMenu } from "@/components/account-menu";
@@ -58,21 +58,17 @@ const railSettings = navigation.filter((item) => item.href === "/settings");
 
 type NavigationItem = typeof navigation[number];
 
-/**
- * The page within a section, for the header's breadcrumb: a shift-log filter,
- * a form, or an admin sub-page. Null on a section's own page.
- */
-const SHOW_LABELS: Record<string, string> = { upcoming: "Upcoming", worked: "Worked" };
-function pageLabel(section: NavigationItem, pathname: string, show: string | null) {
+/** The page within a section, for the header's way back: a form, a timesheet, a game room or an admin sub-page. */
+function pageLabel(section: NavigationItem, pathname: string) {
   if (pathname === "/pay-periods/timesheet") return "Timesheet";
   if (pathname.endsWith("/new")) return "New";
   if (pathname.endsWith("/edit")) return "Edit";
-  if (pathname === "/shifts" && show) return SHOW_LABELS[show] ?? null;
-  if (section.href === "/admin" && pathname !== "/admin") {
+  if (section.href === "/game") return "Room";
+  if (section.href === "/admin") {
     const segment = pathname.split("/")[2] ?? "";
     return segment.charAt(0).toUpperCase() + segment.slice(1);
   }
-  return null;
+  return "Details";
 }
 
 /**
@@ -133,7 +129,7 @@ function SidebarToggle() {
     else delete document.documentElement.dataset.sidebar;
     sidebarPreference.write(next);
   }
-  return <Button variant="ghost" size="icon" className={cn(headerIconButton, "hidden lg:inline-flex")} onClick={toggle} title="Toggle sidebar" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} aria-controls="desktop-sidebar">
+  return <Button variant="ghost" size="icon" className={headerIconButton} onClick={toggle} title="Toggle sidebar" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} aria-controls="desktop-sidebar">
     {collapsed ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
   </Button>;
 }
@@ -266,12 +262,22 @@ function RailHelp() {
   </DropdownMenu.Root>;
 }
 
-/** Where you are, from lg: the section, then the page within it when there is one. */
-function Breadcrumb({ section, pathname }: { section: NavigationItem; pathname: string }) {
-  const leaf = pageLabel(section, pathname, useSearchParams().get("show"));
-  return <p className="hidden min-w-0 items-center gap-1.5 font-display text-[15px] font-semibold leading-6 tracking-[-0.02em] lg:flex">
-    {leaf ? <Link href={section.href} className="truncate py-0.5 pr-0.5 text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)]">{section.label}</Link> : <span className="truncate py-0.5 pr-0.5">{section.label}</span>}
-    {leaf && <><ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[var(--muted-foreground)]" /><span className="truncate py-0.5 pr-0.5">{leaf}</span></>}
+/**
+ * Where you are. A section's own page shows its name as the page's heading,
+ * here rather than in the page, so it is in place before the page has loaded.
+ * A page within a section carries its own heading, so this is only the small
+ * way back to the section, from lg. Settings is a window with its own heading
+ * over this one, hence the plain paragraph.
+ */
+function PageTitle({ section, pathname }: { section: NavigationItem; pathname: string }) {
+  if (pathname === section.href) {
+    const Heading = section.href === "/settings" ? "p" : "h1";
+    return <Heading className="truncate py-0.5 font-display text-[1.75rem] font-semibold leading-9 tracking-[-0.03em]">{section.label}</Heading>;
+  }
+  return <p className="hidden min-w-0 items-center gap-1.5 text-sm font-medium lg:flex print:hidden">
+    <Link href={section.href} className="truncate rounded-md py-1 text-[var(--muted-foreground)] outline-none transition-colors hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-[var(--primary)]">{section.label}</Link>
+    <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[var(--muted-foreground)]" />
+    <span className="truncate">{pageLabel(section, pathname)}</span>
   </p>;
 }
 
@@ -443,37 +449,27 @@ function meterNote(meter: WeekMeter, formatMinutes: (minutes: number) => string)
 }
 
 /**
- * The week against its limit, on every page: the product's one number, kept
- * where the eye starts. Job colours fill both worked and planned time,
- * and the figure turns amber from 80% and coral at the
- * limit -- the dashboard's ladder, from the same total.
+ * The week against its limit, in words, beside the header's controls. Overview
+ * leaves it out while its cap card is shown, since the card says the same thing
+ * just below. The figure turns amber from 80% and coral at the limit, the
+ * dashboard's ladder, from the same total.
  */
-function WeekMeterLink({ weekMeter }: { weekMeter: Promise<WeekMeterSource | null> }) {
+function WeekHours({ weekMeter }: { weekMeter: Promise<WeekMeterSource | null> }) {
   const source = use(weekMeter);
-  return source ? <LiveWeekMeter source={source} /> : null;
+  return source ? <LiveWeekHours source={source} /> : null;
 }
 
-/** The meter, with a running timer's minutes counted as they tick (`useLiveWeekJobs`). */
-function LiveWeekMeter({ source }: { source: WeekMeterSource }) {
+/** The figure, with a running timer's minutes counted as they tick (`useLiveWeekJobs`). */
+function LiveWeekHours({ source }: { source: WeekMeterSource }) {
   const { formatMinutes } = useDisplay();
   const { jobs } = useLiveWeekJobs(source.jobs, source.timer, source.countedAt, source.timeZone, source.weekStartsOn);
   const meter = buildWeekMeter(jobs, source.limitMinutes);
-  const tick = limitPosition(meter);
   const summary = meter.limitMinutes === null
     ? `This week: ${formatMinutes(meter.plannedMinutes)} planned, no weekly limit set. Open overview.`
     : `This week: ${formatMinutes(meter.plannedMinutes)} of ${formatMinutes(meter.limitMinutes)} planned, ${meterNote(meter, formatMinutes)}. Open overview.`;
 
-  return <Link href="/" aria-label={summary} className="group flex h-9 min-w-0 items-center gap-3 rounded-full px-3.5 transition-colors hover:bg-[var(--surface-subtle)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]">
-    <span aria-hidden="true" className="whitespace-nowrap text-xs font-medium text-[var(--muted-foreground)]">This week</span>
-    <span aria-hidden="true" className="relative flex h-2 w-24 shrink-0 gap-0.5 rounded-full bg-[color-mix(in_srgb,var(--foreground)_8%,transparent)] lg:w-32 xl:w-44 2xl:w-56">
-      {meter.segments.map((segment) => <span key={`${segment.jobId}-${segment.scheduled}`} title={`${segment.name}: ${formatMinutes(segment.minutes)} ${segment.scheduled ? "planned" : "worked"}`} className="h-full rounded-full" style={{ width: `${segment.widthPercent}%`, background: segment.color }} />)}
-      {tick !== null && tick < 100 && <span className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-[var(--foreground)]" style={{ left: `${tick}%` }} />}
-    </span>
-    <span aria-hidden="true" className="whitespace-nowrap font-display text-sm font-semibold tabular-nums">
-      <span className={METER_TONE[meter.tone]}>{formatMinutes(meter.plannedMinutes)}</span>
-      {meter.limitMinutes !== null && <span className="font-medium text-[var(--muted-foreground)]"> / {formatMinutes(meter.limitMinutes)}</span>}
-    </span>
-    <span aria-hidden="true" className={cn("hidden whitespace-nowrap text-xs font-medium xl:inline", meter.tone === "calm" ? "text-[var(--muted-foreground)]" : METER_TONE[meter.tone])}>{meterNote(meter, formatMinutes)}</span>
+  return <Link href="/" aria-label={summary} title={meterNote(meter, formatMinutes)} className="flex h-9 items-center whitespace-nowrap rounded-lg px-2.5 text-[13px] tabular-nums text-[var(--muted-foreground)] outline-none transition-colors hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-[var(--primary)]">
+    <span aria-hidden="true"><span className={cn("font-semibold", METER_TONE[meter.tone])}>{formatMinutes(meter.plannedMinutes)}</span>{meter.limitMinutes !== null && ` of ${formatMinutes(meter.limitMinutes)}`} this week</span>
   </Link>;
 }
 
@@ -507,13 +503,6 @@ function TimerChip({ weekMeter }: { weekMeter: Promise<WeekMeterSource | null> }
   </Link>;
 }
 
-function WeekMeterPlaceholder() {
-  return <span aria-hidden="true" className="flex h-9 items-center gap-3 px-3.5">
-    <span className="text-xs font-medium text-[var(--muted-foreground)]">This week</span>
-    <span className="h-2 w-24 rounded-full bg-[color-mix(in_srgb,var(--foreground)_8%,transparent)] lg:w-32 xl:w-44 2xl:w-56" />
-  </span>;
-}
-
 export function AppShell({ children, isAdmin = false, isDemo = false, userEmail, userName, userPhoto, weekMeter }: { children: React.ReactNode; isAdmin?: boolean; isDemo?: boolean; userEmail?: string; userName?: string | null; userPhoto?: Promise<string | null>; weekMeter?: Promise<WeekMeterSource | null> }) {
   const pathname = usePathname();
   /* Settings opens as a window over the app; its Close returns to the last
@@ -525,15 +514,18 @@ export function AppShell({ children, isAdmin = false, isDemo = false, userEmail,
   const railExtras = isAdmin ? [...railExtraNavigation, ADMIN_ITEM] : railExtraNavigation;
   const railItems = [...railMainNavigation, ...railExtras, ...railSettings];
   const section = railItems.find((item) => isNavigationActive(pathname, item.href));
+  // Overview's cap card already says it; any other page, or an Overview without
+  // that card, shows the week's hours in the header.
+  const { cards } = useDisplay();
+  const showWeekHours = pathname !== "/" || !cards.includes("cap");
   const sidebarLink = (item: NavigationItem, iconOnly = false) => <SidebarLink key={item.href} item={item} iconOnly={iconOnly} active={isNavigationActive(pathname, item.href)} />;
 
   return <div className="app-canvas app-frame min-h-screen lg:grid lg:grid-cols-[296px_minmax(0,1fr)]">
     <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-xl focus:bg-[var(--primary)] focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-[var(--primary-foreground)] focus:shadow-2xl focus:shadow-[var(--primary-glow)]">Skip to content</a>
-    {/* No `backdrop-blur` on the sidebar or the header bar: neither overlays
-        scrolling content (the sidebar has its own grid column, the header is
-        static), so a blur would sample only the flat canvas while costing a
-        filter on every scroll frame. The bottom bar keeps its blur, being the
-        one layer that genuinely sits over the page. */}
+    {/* No `backdrop-blur` on the sidebar: it has its own grid column and never
+        overlays scrolling content, so a blur would sample only the flat canvas
+        while costing a filter on every scroll frame. The bottom bar keeps its
+        blur, being the one layer that genuinely sits over the page. */}
     <aside id="desktop-sidebar" className={cn("app-sidebar hidden p-2 lg:flex", dashboardShell.sidebar)}>
       {/* Two tiers in one floating card: icons on a white rail, their names on
           an inset grey panel that collapsing hides. Each row is one link. */}
@@ -542,6 +534,7 @@ export function AppShell({ children, isAdmin = false, isDemo = false, userEmail,
         <div className={cn(dashboardShell.row, "mb-4")}>
           <Link href="/" aria-label="Go to ShiftSentry overview" className="justify-self-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"><BrandMark /></Link>
           <p className={cn(dashboardShell.identity, "font-display text-[17px] font-semibold tracking-[-0.02em]")}>ShiftSentry</p>
+          <span className={dashboardShell.toggle}><SidebarToggle /></span>
         </div>
         <nav aria-label="Main navigation" className={dashboardShell.navigation}>
           <div className={dashboardShell.group}>{railMainNavigation.map((item) => sidebarLink(item))}</div>
@@ -551,26 +544,26 @@ export function AppShell({ children, isAdmin = false, isDemo = false, userEmail,
       </div>
     </aside>
     <div className="min-w-0">
-      {/* Left and right groups both flex from zero, so the week meter sits on
-          the bar's true centre. 56px tall and, from lg, 8px down so its top
-          lines up with the sidebar card's. The calendar page's
-          `100dvh - 6rem` counts this: change both together. The account
-          avatar sits at the bar's right end at every width. */}
-      <header className="px-3 pt-3 sm:px-5 lg:px-6 lg:pt-2 print:hidden"><div className="mx-auto flex h-14 max-w-[96rem] items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--card)] px-2.5">
-        <div className="flex min-w-0 flex-auto items-center gap-1 sm:gap-2 md:flex-1 md:basis-0">
-          <SidebarToggle />
+      {/* No bar: the section's name as the page's heading, with the controls
+          at the end of its row (Sandy's call, 2026-12-23). From lg the row is
+          40px tall and 20px down, level with the sidebar's logo, and `main`
+          starts 72px down. The calendar page's `100dvh - 5.5rem` counts this:
+          change both together. Below lg the menu, logo and controls take a row
+          of their own above the heading. */}
+      <header className="mx-auto flex max-w-[96rem] flex-wrap items-center gap-x-2 px-4 pt-2 sm:px-6 lg:flex-nowrap lg:px-8 lg:pt-5">
+        <div className="-ml-2.5 flex h-14 min-w-0 flex-1 items-center gap-1 sm:gap-2 lg:hidden print:hidden">
           <MobileNavigation pathname={pathname} isAdmin={isAdmin} />
-          <Link href="/" className="flex h-11 min-w-0 items-center lg:hidden" aria-label="Go to ShiftSentry overview"><Brand size="compact" className="gap-2 max-[379px]:[&>span:last-child]:hidden" /></Link>
-          {section && <Suspense fallback={<p className="hidden truncate py-0.5 pr-0.5 font-display text-[15px] font-semibold leading-6 tracking-[-0.02em] lg:block">{section.label}</p>}><Breadcrumb section={section} pathname={pathname} /></Suspense>}
+          <Link href="/" className="flex h-11 min-w-0 items-center" aria-label="Go to ShiftSentry overview"><Brand size="compact" className="gap-2 max-[379px]:[&>span:last-child]:hidden" /></Link>
         </div>
-        {weekMeter && <div className="hidden min-w-0 md:block"><Suspense fallback={<WeekMeterPlaceholder />}><WeekMeterLink weekMeter={weekMeter} /></Suspense></div>}
-        <div className="flex min-w-0 flex-none items-center justify-end gap-1 sm:gap-2 md:flex-1 md:basis-0">
+        <div className="order-last min-w-0 basis-full max-lg:[&>h1]:mt-1.5 lg:order-none lg:flex-1 lg:basis-0">{section && <PageTitle section={section} pathname={pathname} />}</div>
+        <div className="flex h-10 flex-none items-center justify-end gap-1 sm:gap-2 print:hidden">
+          {weekMeter && showWeekHours && <div className="hidden md:block"><Suspense fallback={null}><WeekHours weekMeter={weekMeter} /></Suspense></div>}
           {weekMeter && <Suspense fallback={null}><TimerChip weekMeter={weekMeter} /></Suspense>}
           <ThemeToggle />
           {!isDemo && <AccountMenu email={userEmail} name={userName} photo={userPhoto} />}
         </div>
-      </div></header>
-      <main id="main-content" tabIndex={-1} className="mx-auto max-w-[96rem] p-4 pb-[calc(var(--tab-bar-top)+1.5rem)] outline-none sm:p-6 lg:p-8 lg:pb-12 print:max-w-none print:p-0">{children}</main>
+      </header>
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-[96rem] px-4 pb-[calc(var(--tab-bar-top)+1.5rem)] pt-3 outline-none sm:px-6 lg:px-8 lg:pb-12 print:max-w-none print:p-0">{children}</main>
       <BottomNavigation pathname={pathname} />
     </div>
   </div>;
