@@ -6,6 +6,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import { z } from "zod";
 import { dashboardOptionsSchema, missingDashboardOptionsColumn } from "@/lib/dashboard-options";
 import { CARDS, DATE_FORMATS, TIME_FORMATS, HOURS_FORMATS, displayFor, type Display } from "@/lib/display-preferences";
+import { NEW_ID, storeOnce } from "@/lib/add-once";
 import { requireUser } from "@/lib/auth";
 import type { BreakPeriodActionState } from "@/lib/break-periods";
 import { logFailure } from "@/lib/log-failure";
@@ -40,6 +41,9 @@ function weeklyLimitMinutes(value: FormDataEntryValue | null) { const limit = re
 /** A form reader's rejection as the form's state: messages under their fields, a top message only for the rest. */
 function rejected(read: { message: string; fieldErrors: FieldErrors }): FormActionState { return { message: read.message, fieldErrors: read.fieldErrors }; }
 function resourceId(formData: FormData, name = "id") { const parsed = resourceIdSchema.safeParse(formData.get(name)); return parsed.success ? parsed.data : fail("Invalid resource identifier."); }
+
+/** The id the form gave the row it adds (`sendOnce`), so sending the form again finds that row. */
+function newIdFrom(formData: FormData) { const parsed = resourceIdSchema.safeParse(formData.get(NEW_ID)); return parsed.success ? parsed.data : undefined; }
 
 /** `version` is set when the shift had changed since the form was opened: the one the message describes, which a second Save replaces. */
 export type ShiftActionState = { message: string; field: "startsAt" | "endsAt" | null; version?: string };
@@ -95,8 +99,12 @@ export async function saveBreakPeriod(id: string | null, formData: FormData): Pr
       }, formData);
       return;
     }
-    const { data, error } = await supabase.from("break_periods").insert({ ...values, user_id: profile.id }).select("id").single();
-    if (error?.code === "23P01") fail("These dates overlap another break period.");
+    const newId = newIdFrom(formData);
+    const { data, error } = await storeOnce(
+      () => supabase.from("break_periods").insert({ id: newId, ...values, user_id: profile.id }).select("id").single(),
+      newId ? () => supabase.from("break_periods").update(values).eq("id", newId).eq("user_id", profile.id).select("id").maybeSingle() : null,
+    );
+    if ((error as { code?: string } | null)?.code === "23P01") fail("These dates overlap another break period.");
     if (error || !data) failed("break-period.save", error, "Couldn't save the break period. Please try again.");
   });
   if (problem) return { message: problem, savedAt: null };
@@ -487,7 +495,12 @@ export async function createJob(_previousState: FormActionState, formData: FormD
   let createdId = "";
   const problem = await attempt(async () => {
     const supabase = await createServerSupabaseClient();
-    const { data: created, error } = await supabase.from("jobs").insert({ user_id: profile.id, name: job.name, color: job.color, weekly_limit_minutes: job.weeklyLimitMinutes, hourly_rate_cents: job.hourlyRateCents, tax_rate_basis_points: job.taxRateBasisPoints, ...job.schedule }).select("id").single();
+    const newId = newIdFrom(formData);
+    const values = { name: job.name, color: job.color, weekly_limit_minutes: job.weeklyLimitMinutes, hourly_rate_cents: job.hourlyRateCents, tax_rate_basis_points: job.taxRateBasisPoints, ...job.schedule };
+    const { data: created, error } = await storeOnce(
+      () => supabase.from("jobs").insert({ id: newId, user_id: profile.id, ...values }).select("id").single(),
+      newId ? () => supabase.from("jobs").update(values).eq("id", newId).eq("user_id", profile.id).select("id").maybeSingle() : null,
+    );
     if (error || !created) failed("job.create", error, "Unable to create the job. Please try again.");
     createdId = created.id;
   });
@@ -554,12 +567,20 @@ export async function addJobDeduction(_previousState: FormActionState, formData:
   let rateTooHigh = false;
   const problem = await attempt(async () => {
     const supabase = await createServerSupabaseClient();
-    const { data: job, error: jobError } = await supabase.from("jobs").select("tax_rate_basis_points,job_deductions(name,rate_basis_points)").eq("id", jobId).eq("user_id", profile.id).maybeSingle();
+    const { data: job, error: jobError } = await supabase.from("jobs").select("tax_rate_basis_points,job_deductions(id,name,rate_basis_points)").eq("id", jobId).eq("user_id", profile.id).maybeSingle();
     if (jobError) failed("deduction.add", jobError, "Unable to add the deduction. Please try again.");
     if (!job) fail("Job not found.");
-    rateTooHigh = combinedRateTooHigh(job.tax_rate_basis_points, [...(job.job_deductions ?? []).map((item) => ({ name: item.name, rateBasisPoints: item.rate_basis_points })), { name: deduction.name, rateBasisPoints: deduction.rateBasisPoints }]);
+    // Sent again after a lost answer, this deduction may be stored already: count it once.
+    const newId = newIdFrom(formData);
+    const others = (job.job_deductions ?? []).filter((item) => item.id !== newId);
+    rateTooHigh = combinedRateTooHigh(job.tax_rate_basis_points, [...others.map((item) => ({ name: item.name, rateBasisPoints: item.rate_basis_points })), { name: deduction.name, rateBasisPoints: deduction.rateBasisPoints }]);
     if (rateTooHigh) return;
-    const { error } = await supabase.from("job_deductions").insert({ job_id: jobId, name: deduction.name, rate_basis_points: deduction.rateBasisPoints });
+    // Its job was just read as this person's own, which is what scopes both writes.
+    const values = { name: deduction.name, rate_basis_points: deduction.rateBasisPoints };
+    const { error } = await storeOnce(
+      () => supabase.from("job_deductions").insert({ id: newId, job_id: jobId, ...values }).select("id").single(),
+      newId ? () => supabase.from("job_deductions").update(values).eq("id", newId).eq("job_id", jobId).select("id").maybeSingle() : null,
+    );
     if (error) failed("deduction.add", error, "Unable to add the deduction. Please try again.");
   });
   if (problem) return { message: problem };

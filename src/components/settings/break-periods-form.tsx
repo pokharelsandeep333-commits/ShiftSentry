@@ -9,6 +9,7 @@ import { SettingsGroup } from "@/components/settings/settings-section";
 import { useSettingsFormDirty } from "@/components/settings/use-settings-form-dirty";
 import type { BreakPeriod, BreakPeriodActionState, BreakPeriodImpact } from "@/lib/break-periods";
 import { emptySavedFormState } from "@/lib/form-state";
+import { sendOnce } from "@/lib/add-once";
 import { keepForm, type SaveFailure } from "@/lib/save-failure";
 
 const lostPeriod = ({ message }: SaveFailure): BreakPeriodActionState => ({ message, savedAt: null });
@@ -54,8 +55,9 @@ function PeriodEditor({ period, today, onClose, onSaved }: {
     fields.weeklyLimitHours !== initial.weeklyLimitHours ||
     fields.label !== initial.label,
   );
-  const [state, action, pending] = useActionState<BreakPeriodActionState, FormData>(keepForm<BreakPeriodActionState>(async (_previous, formData) => {
-    const result = await saveBreakPeriod(period?.id ?? null, formData);
+  const [save] = useState(() => sendOnce<BreakPeriodActionState>((_previous, formData) => saveBreakPeriod(period?.id ?? null, formData), (result) => result.savedAt !== null));
+  const [state, action, pending] = useActionState<BreakPeriodActionState, FormData>(keepForm<BreakPeriodActionState>(async (previous, formData) => {
+    const result = await save(previous, formData);
     if (result.savedAt !== null) onSaved();
     setShowImpact(Boolean(result.impact));
     return result;

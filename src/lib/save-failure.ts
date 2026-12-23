@@ -3,9 +3,10 @@ import { unstable_isUnrecognizedActionError, unstable_rethrow } from "next/navig
 /**
  * What to say when a Server Action never answered. The call throws, and left
  * alone that replaces the page, and everything typed on it, with the error
- * page. None of these can say whether the save arrived; sending it again is
- * safe either way, because the database refuses a second copy of a shift and
- * every other save writes the same values over themselves.
+ * page. None of these can say whether the save arrived, so sending it again
+ * has to be safe either way. A change writes the same values over themselves,
+ * the database refuses a second copy of a shift, and a form that adds anything
+ * else wraps its action in `sendOnce` (add-once.ts).
  */
 export const NO_CONNECTION = "Couldn't save. Check your connection and try again.";
 export const SERVER_TROUBLE = "Couldn't save because of a problem on our side. Try again in a moment.";

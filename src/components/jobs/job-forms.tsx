@@ -13,6 +13,7 @@ import { textOn } from "@/components/calendar/item-style";
 import { JOB_COLORS, JOB_COLOR_NAMES } from "@/components/jobs/job-colors";
 import { PayScheduleFields } from "@/components/jobs/pay-schedule-fields";
 import { FieldAffix, SettingRow } from "@/components/settings/setting-row";
+import { sendOnce } from "@/lib/add-once";
 import type { FormValues } from "@/lib/auto-saver";
 import { PAY_FIELDS, sameFieldValue } from "@/lib/form-values";
 import { keepForm, type SaveFailure } from "@/lib/save-failure";
@@ -120,11 +121,10 @@ function JobFields({ prefix, values, drawn = {}, today, isNew, errors, onEdit }:
 }
 
 const lostForm = ({ message }: SaveFailure): FormActionState => ({ message });
-const saveNewJob = keepForm(createJob, lostForm);
-const saveNewDeduction = keepForm(addJobDeduction, lostForm);
 
 export function CreateJobForm({ today, defaultColor = JOB_COLORS[0] }: { today: string; defaultColor?: string }) {
-  const [state, formAction, pending] = useActionState(saveNewJob, emptyFormState);
+  const [save] = useState(() => keepForm(sendOnce(createJob), lostForm));
+  const [state, formAction, pending] = useActionState(save, emptyFormState);
   const onSubmit = useActionForm(formAction, state);
 
   return <form action={formAction} onSubmit={onSubmit} className="grid gap-5">
@@ -169,7 +169,8 @@ export function JobDetailsForm({ id, initial, today }: { id: string; initial: Jo
 }
 
 export function AddDeductionForm({ jobId }: { jobId: string }) {
-  const [state, formAction, pending] = useActionState(saveNewDeduction, emptyFormState);
+  const [save] = useState(() => keepForm(sendOnce(addJobDeduction), lostForm));
+  const [state, formAction, pending] = useActionState(save, emptyFormState);
   const onSubmit = useActionForm(formAction, state);
   const errors = state.fieldErrors ?? {};
   const prefix = `deduction-${jobId}`;
