@@ -1020,12 +1020,15 @@ export type Database = {
     Functions: {
       change_break_period: {
         Args: {
-          p_id: string;
+          /** Null adds a new period. */
+          p_id: string | null;
           p_start_date?: string;
           p_end_date?: string;
           p_weekly_limit_minutes?: number;
           p_label?: string;
           p_confirmation?: string;
+          /** The id a new period gets. Sending the same one again corrects that period. */
+          p_new_id?: string;
         };
         Returns: { confirmation: string | null; weeks: Json }[];
       };

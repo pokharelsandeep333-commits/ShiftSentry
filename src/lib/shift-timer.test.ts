@@ -14,15 +14,15 @@ const at = (iso: string) => new Date(iso);
 const shift = (id: string, jobId: string, start: string, end: string): ExistingShift => ({ id, jobId, startsAt: at(start), endsAt: at(end) });
 
 /** What `GET /shifts/limit-check` answers for a timer stopped at `now`, built the way the route builds it. */
-function reply(startedAt: string, now: string, existing: ExistingShift[], globalLimit: number | null, jobLimit: number | null, weekStartsOn = 0): LimitCheckReply {
+function reply(startedAt: string, now: string, existing: ExistingShift[], globalLimit: number | null, jobLimit: number | null, weekStartsOn = 0, excludeId?: string): LimitCheckReply {
   const span = timerShift(at(startedAt), at(now));
-  const [result] = checkOccurrences({ occurrences: [{ startsAt: span.startsAt, endsAt: span.endsAt }], jobId: desk, existing, timeZone: tz, weekStartsOn, globalLimit, jobLimit });
+  const [result] = checkOccurrences({ occurrences: [{ startsAt: span.startsAt, endsAt: span.endsAt }], jobId: desk, existing, excludeId, timeZone: tz, weekStartsOn, globalLimit, jobLimit });
   return {
-    status: "ok", jobLimit,
+    status: "ok",
     occurrences: [{
       fits: result.fits, over: result.over, badSpan: result.badSpan,
       overlap: result.overlap ? { jobName: "Café", startsAt: result.overlap.startsAt.toISOString(), endsAt: result.overlap.endsAt.toISOString() } : null,
-      weeks: result.weeks.map((week) => ({ weekStart: week.weekStart.toISOString(), globalLimit: week.globalLimit, globalAfter: week.globalAfter, jobAfter: week.jobAfter })),
+      weeks: result.weeks.map((week) => ({ weekStart: week.weekStart.toISOString(), globalRoom: week.globalRoom, jobRoom: week.jobRoom })),
     }],
   };
 }
@@ -108,6 +108,15 @@ test("reaching a limit exactly still fits; one minute past is refused, as in the
   assert.deepEqual(exactly && exactly.kind === "fits" && exactly.remainingMinutes, 0);
   const over = timerOutlook(reply("2026-10-22T14:00:00Z", "2026-10-22T16:01:00Z", existing, 720, null), at("2026-10-22T16:01:00Z"), tz, 0);
   assert.deepEqual(over, { kind: "refused", reason: "global", overlap: null });
+});
+
+test("a planned shift on the clock in a week over its limit has room up to its planned length", () => {
+  // 10h logged and 4h planned against a 12h limit; two of the planned hours are worked.
+  const existing = [shift("a", cafe, "2026-10-19T14:00:00Z", "2026-10-20T00:00:00Z"), shift("planned", desk, "2026-10-22T14:00:00Z", "2026-10-22T18:00:00Z")];
+  const stopped = (now: string) => timerOutlook(reply("2026-10-22T14:00:00Z", now, existing, 720, null, 0, "planned"), at(now), tz, 0);
+  const early = stopped("2026-10-22T16:30:00Z");
+  assert.deepEqual(early?.kind === "fits" && { limit: early.limit, remaining: early.remainingMinutes }, { limit: "global", remaining: 90 });
+  assert.equal(stopped("2026-10-22T18:01:00Z")?.kind, "refused");
 });
 
 test("a timer running into a logged shift says it overlaps", () => {

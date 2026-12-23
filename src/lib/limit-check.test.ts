@@ -96,3 +96,24 @@ test("a weekly repeat over the night the clocks go back counts the extra hour on
   // The second 1:30 AM belongs to the night it was read on, never to a repeat.
   assert.deepEqual(hoursOf("2027-11-06T18:00", "2027-11-07T01:30", 2, "2027-11-07T07:30:00.000Z"), [8.5, 7.5]);
 });
+
+test("an edit that adds no time to a week over its limit still fits", () => {
+  // 16h saved, limits of 12h overall and 8h for the desk: both already passed.
+  const over = { ...base, excludeId: "a", globalLimit: 720, jobLimit: 480 };
+  const edit = (start: string, end: string, jobId = desk) => checkOccurrences({ ...over, jobId, occurrences: [{ startsAt: at(start), endsAt: at(end) }] })[0];
+  assert.equal(edit("2026-10-19T14:00:00Z", "2026-10-20T00:00:00Z").fits, true); // the same times
+  assert.equal(edit("2026-10-19T14:00:00Z", "2026-10-19T23:00:00Z").fits, true); // shorter
+  assert.equal(edit("2026-10-22T14:00:00Z", "2026-10-23T00:00:00Z").fits, true); // another day
+  assert.equal(edit("2026-10-19T14:00:00Z", "2026-10-20T00:01:00Z").over, "global"); // a minute longer
+  assert.equal(edit("2026-10-26T14:00:00Z", "2026-10-26T23:00:00Z").over, "job"); // all of it is new to the next week
+});
+
+test("an edit that moves a shift to another job counts it as new for that job", () => {
+  const [result] = checkOccurrences({ ...base, jobId: cafe, excludeId: "a", globalLimit: 720, jobLimit: 900, occurrences: [{ startsAt: at("2026-10-19T14:00:00Z"), endsAt: at("2026-10-20T00:00:00Z") }] });
+  assert.equal(result.over, "job");
+});
+
+test("a new shift in a week over its limit is still refused", () => {
+  const [result] = checkOccurrences({ ...base, globalLimit: 720, jobLimit: null, occurrences: [{ startsAt: at("2026-10-22T14:00:00Z"), endsAt: at("2026-10-22T14:01:00Z") }] });
+  assert.equal(result.over, "global");
+});

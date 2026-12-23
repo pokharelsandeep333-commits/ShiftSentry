@@ -20,7 +20,7 @@ declare
   refreshed_token text;
   affected jsonb;
 begin
-  if has_function_privilege('anon', 'public.change_break_period(uuid,date,date,integer,text,text)', 'execute')
+  if has_function_privilege('anon', 'public.change_break_period(uuid,date,date,integer,text,text,uuid)', 'execute')
     then raise exception 'anonymous callers can invoke break confirmation'; end if;
   set local role authenticated;
   perform set_config('request.jwt.claim.sub', owner_id::text, true);

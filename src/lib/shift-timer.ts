@@ -261,13 +261,12 @@ export function limitCheckQuery(timer: Pick<RunningTimer, "jobId" | "startedAt">
 /** The parts of the limit-check response the timer reads. */
 export type LimitCheckReply = {
   status: "ok";
-  jobLimit: number | null;
   occurrences: {
     fits: boolean;
     over: "global" | "job" | null;
     badSpan: boolean;
     overlap: { jobName: string; startsAt: string; endsAt: string } | null;
-    weeks: { weekStart: string; globalAfter: number; jobAfter: number; globalLimit: number | null }[];
+    weeks: { weekStart: string; globalRoom: number | null; jobRoom: number | null }[];
   }[];
 };
 
@@ -296,8 +295,8 @@ export function timerOutlook(reply: LimitCheckReply, checkedAt: Date, timeZone: 
   const week = occurrence.weeks[occurrence.weeks.length - 1];
   if (!week) return { kind: "fits", limit: null, remainingMinutes: null, capAt: null };
   const rooms = [
-    week.globalLimit === null ? null : { limit: "global" as const, room: week.globalLimit - week.globalAfter },
-    reply.jobLimit === null ? null : { limit: "job" as const, room: reply.jobLimit - week.jobAfter },
+    week.globalRoom === null ? null : { limit: "global" as const, room: week.globalRoom },
+    week.jobRoom === null ? null : { limit: "job" as const, room: week.jobRoom },
   ].filter((entry) => entry !== null);
   if (!rooms.length) return { kind: "fits", limit: null, remainingMinutes: null, capAt: null };
   // The overall limit wins a tie, as the trigger checks it first.

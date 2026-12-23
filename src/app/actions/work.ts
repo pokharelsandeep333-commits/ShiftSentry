@@ -77,7 +77,7 @@ async function changeBreakPeriod(
 }
 
 export async function saveBreakPeriod(id: string | null, formData: FormData): Promise<BreakPeriodActionState> {
-  const profile = await requireUser();
+  await requireUser();
   let result: BreakPeriodActionState | undefined;
   const problem = await attempt(async () => {
     const periodId = id === null ? null : resourceIdSchema.safeParse(id);
@@ -90,22 +90,13 @@ export async function saveBreakPeriod(id: string | null, formData: FormData): Pr
     });
     if (!parsed.success) fail(parsed.error.issues[0]?.message ?? "Check the break period details.");
     const { startDate, endDate, weeklyLimitMinutes: minutes, label } = parsed.data;
-    const values = { start_date: startDate, end_date: endDate, weekly_limit_minutes: minutes, label: label || null };
-    const supabase = await createServerSupabaseClient();
-    if (periodId) {
-      result = await changeBreakPeriod(supabase, {
-        p_id: periodId.data, p_start_date: startDate, p_end_date: endDate, p_weekly_limit_minutes: minutes,
-        p_label: label || undefined,
-      }, formData);
-      return;
-    }
-    const newId = newIdFrom(formData);
-    const { data, error } = await storeOnce(
-      () => supabase.from("break_periods").insert({ id: newId, ...values, user_id: profile.id }).select("id").single(),
-      newId ? () => supabase.from("break_periods").update(values).eq("id", newId).eq("user_id", profile.id).select("id").maybeSingle() : null,
-    );
-    if ((error as { code?: string } | null)?.code === "23P01") fail("These dates overlap another break period.");
-    if (error || !data) failed("break-period.save", error, "Couldn't save the break period. Please try again.");
+    // Without an id this adds a period, under the id the form chose for it, so
+    // sending the form again finds that one. Either way the weeks it would put
+    // over the new cap come back first, to be confirmed.
+    result = await changeBreakPeriod(await createServerSupabaseClient(), {
+      p_id: periodId?.data ?? null, p_start_date: startDate, p_end_date: endDate, p_weekly_limit_minutes: minutes,
+      p_label: label || undefined, p_new_id: periodId ? undefined : newIdFrom(formData),
+    }, formData);
   });
   if (problem) return { message: problem, savedAt: null };
   return result ?? breakPeriodSaved();
