@@ -55,7 +55,7 @@ function Feature({ shift, live, now, timeZone }: { shift: ShiftSummary; live: bo
     <p className={styles.featureTime}><span className="whitespace-nowrap">{time(shift.startsAt, timeZone)}</span> <span className="text-[var(--muted-foreground)]">–</span> <span className="whitespace-nowrap">{time(shift.endsAt, timeZone)}</span></p>
     <p className="mt-3 flex min-w-0 items-center gap-2 text-[0.8125rem]">
       <span aria-hidden="true" className={styles.dot} style={{ background: shift.jobColor }} />
-      <span className="min-w-0 truncate font-medium" title={shift.jobName}>{shift.jobName}</span>
+      <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{shift.jobName}</span>
       <span className={cn(styles.featureQuiet, "shrink-0")}>{length(shift)}</span>
     </p>
     {live && <span aria-hidden="true" className="mt-4 flex h-1 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--foreground)_8%,transparent)]"><span className="h-full rounded-full" style={{ width: `${elapsed}%`, background: shift.jobColor }} /></span>}
@@ -88,8 +88,8 @@ export function NextShiftCard({ current, upcoming, timeZone, snapshotAt, count =
       {later.length > 0 && <ul className={styles.later}>
         {later.map((shift) => <li key={shift.id}><Link href={`/shifts/${shift.id}/edit`} className={styles.laterRow}>
           <span aria-hidden="true" className={styles.dot} style={{ background: shift.jobColor }} />
-          <span className={cn(styles.laterName, "min-w-0 truncate font-medium transition-colors")} title={shift.jobName}>{shift.jobName}</span>
-          <span className="whitespace-nowrap text-right text-[var(--muted-foreground)]" suppressHydrationWarning>{dayLabel(shift.startsAt, now, timeZone, true)}, {time(shift.startsAt, timeZone)}</span>
+          <span className={cn(styles.laterName, "min-w-0 font-medium transition-colors [overflow-wrap:anywhere]")}>{shift.jobName}</span>
+          <span className={styles.laterWhen} suppressHydrationWarning>{dayLabel(shift.startsAt, now, timeZone, true)}, {time(shift.startsAt, timeZone)}</span>
           <span className={styles.laterLen}>{length(shift)}</span>
         </Link></li>)}
       </ul>}

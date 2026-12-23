@@ -303,7 +303,7 @@ export function useHistory(allocation: MonthlyJobAllocation, finerTicks = false)
     setPinnedMonthKey((current) => current === monthKey ? null : monthKey);
   }
 
-  return { metric, setMetric: historyMetric.write, isEarnings, coarsePointer, months, monthTotal, chartData, ticks, readout, pinnedMonthKey, pinMonthAt };
+  return { metric, setMetric: historyMetric.write, isEarnings, coarsePointer, months, chartData, ticks, readout, pinnedMonthKey, pinMonthAt };
 }
 
 /** The week every figure is measured in: the viewer's zone and week-start day,
