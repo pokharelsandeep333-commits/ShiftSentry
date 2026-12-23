@@ -74,7 +74,7 @@
 | 🔗 | **Google Calendar** *(optional)* | Read-only. Shows your events beside your shifts, warns when a new shift clashes, and can turn matching events into shifts for jobs that opt in. Nothing is ever written to Google |
 | 📝 | **Shift log** | Paged by week, filterable by job and by worked or upcoming, with a note per week. **Copy to next week** previews which shifts fit before copying them |
 | 🕒 | **Date and time** | Choose named dates, MM/DD/YYYY, DD/MM/YYYY or ISO dates, a 12- or 24-hour clock, and hours with minutes or decimal hours. These display choices sync across devices and leave calculations and CSV values unchanged. |
-| 🎛️ | **Dashboard** | Preview and arrange nine Overview cards in Settings. Change desktop widths and card details, filter monthly history by job, and undo the latest edit. A running shift clock stays accessible. |
+| 🎛️ | **Dashboard** | Pick the Classic, Clean or Bold Overview design, then preview and arrange its nine cards in Settings. Change desktop widths and card details, filter monthly history by job, and undo the latest edit. A running shift clock stays accessible. |
 | 📋 | **Timesheets** | One pay period day by day, with per-job totals, a weekly-cap check and a CSV download |
 | 📊 | **Earnings report** | The Report tab on **Pay periods**: hours and estimated take-home by month for every active job, with year totals, a CSV download and a print layout |
 | 🔑 | **Password reset** | **Forgot password?** on the sign-in box emails a reset link that opens a page to choose a new password; **Settings → Password** changes it after checking the current one. Passwords go from the browser straight to Supabase Auth, and other devices are signed out afterwards |
