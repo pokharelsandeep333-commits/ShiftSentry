@@ -12,11 +12,11 @@ export const metadata = { title: "Choose a new password | ShiftSentry", robots: 
 
 export const dynamic = "force-dynamic";
 
-async function recoveryState(): Promise<"recovery" | "signed-in" | "none"> {
-  if (!isSupabaseConfigured()) return "none";
+async function recoveryState(): Promise<{ state: "recovery" | "signed-in" | "none"; email?: string }> {
+  if (!isSupabaseConfigured()) return { state: "none" };
   const { data, error } = await (await createServerSupabaseClient()).auth.getClaims();
-  if (error || !data?.claims) return "none";
-  return hasFreshRecovery(data.claims) ? "recovery" : "signed-in";
+  if (error || !data?.claims) return { state: "none" };
+  return { state: hasFreshRecovery(data.claims) ? "recovery" : "signed-in", email: data.claims.email };
 }
 
 /**
@@ -28,8 +28,8 @@ async function recoveryState(): Promise<"recovery" | "signed-in" | "none"> {
  * password is an account right and must not wait on the agreement.
  */
 export default async function ResetPasswordPage() {
-  const state = await recoveryState();
-  if (state === "recovery") return <AuthCard icon={KeyRound} title="Choose a new password" description="This replaces your old password. You'll stay signed in here.">
+  const { state, email } = await recoveryState();
+  if (state === "recovery") return <AuthCard icon={KeyRound} title="Choose a new password" description={<>This replaces the old password{email ? <> of <span className="break-words font-semibold text-[var(--foreground)]">{email}</span></> : null}. You&apos;ll stay signed in here.</>}>
     <ResetPasswordForm />
   </AuthCard>;
 

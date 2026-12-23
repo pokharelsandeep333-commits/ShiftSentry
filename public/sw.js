@@ -16,7 +16,7 @@
  * outright, so auth calls and Server Action posts always hit the network.
  */
 
-const CACHE = "shiftsentry-shell-v2";
+const CACHE = "shiftsentry-shell-v3";
 const OFFLINE_URL = "/offline";
 const PRECACHE = [OFFLINE_URL, "/icon-192.png", "/icon-512.png"];
 

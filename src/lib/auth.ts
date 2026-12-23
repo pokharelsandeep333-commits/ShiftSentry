@@ -2,7 +2,7 @@ import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createAdminSupabaseClient, createServerSupabaseClient } from "@/lib/supabase/server";
-import { acceptancePath } from "./legal";
+import { acceptancePath, signInPath } from "./legal";
 import { SESSION_HEADER, SIGN_IN_UNREACHABLE_HEADER, decodeSessionProfile, type SessionProfile as Profile } from "./session-context";
 import { hasCurrentLegalAcceptance } from "./legal-server";
 import { headers } from "next/headers";
@@ -68,7 +68,7 @@ export const getSignedInProfile = cache(async (): Promise<Profile | null> => {
     const { data: { user: liveUser }, error: liveUserError } = await supabase.auth.getUser();
     if (isAuthRetryableFetchError(liveUserError)) throw liveUserError;
     if (!liveUser) return null;
-    const { error } = await supabase.from("profiles").insert({ id: liveUser.id, email: liveUser.email! });
+    const { error } = await supabase.rpc("restore_own_profile");
     if (error) throw error;
     const result = await loadProfile();
     if (result.error || !result.data) throw new Error(ACCOUNT_UNREADABLE);
@@ -96,7 +96,8 @@ export const getSignedInProfile = cache(async (): Promise<Profile | null> => {
 /** Account rights deliberately do not require Terms acceptance or an enabled workspace. */
 export async function requireAccount() {
   const profile = await getSignedInProfile();
-  if (!profile) redirect("/login");
+  // Back to this page once signed in: a session can end while someone is reading it.
+  if (!profile) redirect(signInPath((await headers()).get("x-shiftsentry-path")));
   return profile;
 }
 

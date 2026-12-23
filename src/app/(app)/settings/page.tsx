@@ -70,12 +70,18 @@ async function loadDashboardJobs(userId: string): Promise<PreviewJob[] | null> {
   }
 }
 
+/** Whether a new time zone would change how saved shifts read. When in doubt, it says so. */
+async function hasAnyShift(userId: string) {
+  const { data, error } = await (await createServerSupabaseClient()).from("shifts").select("id").eq("user_id", userId).limit(1);
+  return Boolean(error) || data!.length > 0;
+}
+
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string | string[]; google?: string | string[] }> }) {
   const [profile, { saved, google }] = await Promise.all([requireUser(), searchParams]);
   const savedMessage = typeof saved === "string" ? SAVED_MESSAGES[saved] : undefined;
   const googleProblem = typeof google === "string" ? GOOGLE_PROBLEMS[google] : undefined;
   const googleOn = isGoogleCalendarEnabled();
-  const [periods, photoVersion, dashboardJobs, hasPassword] = await Promise.all([loadBreakPeriods(profile.id), getProfilePhotoVersion(), loadDashboardJobs(profile.id), signsInWithPassword()]);
+  const [periods, photoVersion, dashboardJobs, hasPassword, hasShifts] = await Promise.all([loadBreakPeriods(profile.id), getProfilePhotoVersion(), loadDashboardJobs(profile.id), signsInWithPassword(), hasAnyShift(profile.id)]);
   /* Return to the relevant pane after saving or coming back from Google. */
   const initial: SettingsSectionId | null = googleOn && (googleProblem || (typeof saved === "string" && saved.startsWith("google")))
     ? "google-calendar"
@@ -91,6 +97,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         weekStartsOn={profile.week_starts_on}
         globalWeeklyLimitMinutes={profile.global_weekly_limit_minutes}
         photoVersion={photoVersion}
+        hasShifts={hasShifts}
       />
     </SettingsSection>,
     "break-periods": <SettingsSection plain id="break-periods" title="Break periods" description="When the first day of your workweek falls within these dates, the break limit applies for the whole week. Both dates count. Limits on single jobs still apply.">

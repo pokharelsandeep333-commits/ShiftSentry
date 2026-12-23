@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDismissable } from "@/components/ui/use-dismissable";
 
-export type SelectOption = { value: string; label: string };
+/** `search`: other words this option is found by, never shown. */
+export type SelectOption = { value: string; label: string; search?: string };
 
 type PremiumSelectProps = {
   name: string;
@@ -20,12 +21,29 @@ type PremiumSelectProps = {
   invalid?: boolean;
   /** Ids of the hint and message that describe the field. */
   describedBy?: string;
+  /** For a long list: a search box above the options, which also gives phones a way to type. Its placeholder. */
+  searchLabel?: string;
 };
 
 /** How long consecutive keystrokes keep building one typeahead query. */
 const TYPEAHEAD_RESET_MS = 500;
 /** Panel height cap, matched to `max-h-64`, used to decide whether to drop upwards. */
 const PANEL_MAX_HEIGHT = 256;
+
+const plainWords = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}+-]+/gu, " ").trim();
+
+/** The options that hold every word typed, those where each one starts a word first. */
+export function searchOptions<Option extends SelectOption>(options: Option[], query: string): Option[] {
+  const words = plainWords(query).split(" ").filter(Boolean);
+  if (words.length === 0) return options;
+  const starting: Option[] = [], holding: Option[] = [];
+  for (const option of options) {
+    const text = ` ${plainWords(`${option.label} ${option.search ?? ""}`)}`;
+    if (!words.every((word) => text.includes(word))) continue;
+    (words.every((word) => text.includes(` ${word}`)) ? starting : holding).push(option);
+  }
+  return [...starting, ...holding];
+}
 
 /**
  * An ARIA listbox rather than Radix Select, and deliberately so.
@@ -43,7 +61,7 @@ const PANEL_MAX_HEIGHT = 256;
  * The value reaches the form through a hidden input, exactly as Radix's own
  * hidden control did.
  */
-export function PremiumSelect({ name, defaultValue, options, labelledBy, required = false, className, onValueChange, invalid = false, describedBy }: PremiumSelectProps) {
+export function PremiumSelect({ name, defaultValue, options, labelledBy, required = false, className, onValueChange, invalid = false, describedBy, searchLabel }: PremiumSelectProps) {
   const reactId = useId();
   const triggerId = `${reactId}-trigger`;
   const listboxId = `${reactId}-listbox`;
@@ -58,6 +76,8 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [dropUp, setDropUp] = useState(false);
+  const [query, setQuery] = useState("");
+  const shown = searchLabel ? searchOptions(options, query) : options;
 
   const selectedIndex = options.findIndex((option) => option.value === value);
   const selectedLabel = options[selectedIndex]?.label ?? "";
@@ -77,6 +97,7 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
   useEffect(() => () => window.clearTimeout(typeaheadRef.current.timer), []);
 
   function openList() {
+    setQuery("");
     setActiveIndex(selectedIndex === -1 ? 0 : selectedIndex);
     // Flip upwards only when below genuinely cannot hold the panel and above can
     // hold more, so the common case stays anchored under the trigger.
@@ -89,7 +110,7 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
   }
 
   function commit(index: number) {
-    const option = options[index];
+    const option = shown[index];
     if (!option) return;
     setValue(option.value);
     onValueChange?.(option.value);
@@ -97,7 +118,7 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
   }
 
   function moveActive(next: number) {
-    setActiveIndex(Math.max(0, Math.min(next, options.length - 1)));
+    setActiveIndex(Math.max(0, Math.min(next, shown.length - 1)));
   }
 
   function runTypeahead(key: string) {
@@ -109,10 +130,13 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
     // "Asia/Katmandu" is otherwise unreachable by typing the part a user knows.
     const prefix = options.findIndex((option) => option.label.toLowerCase().startsWith(state.query));
     const match = prefix !== -1 ? prefix : options.findIndex((option) => option.label.toLowerCase().includes(state.query));
-    if (match !== -1) setActiveIndex(match);
+    // Nothing like it: no option stays marked, or Enter would pick one nobody asked for.
+    setActiveIndex(match);
   }
 
-  function handleKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
+  function handleKeyDown(event: React.KeyboardEvent<HTMLButtonElement | HTMLInputElement>) {
+    // In the search box these keys belong to the text.
+    const typing = event.currentTarget instanceof HTMLInputElement;
     if (!open) {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
       event.preventDefault();
@@ -126,17 +150,20 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
       moveActive(activeIndex + steps[event.key]);
       return;
     }
-    if (event.key === "Home" || event.key === "End") {
+    if (!typing && (event.key === "Home" || event.key === "End")) {
       event.preventDefault();
-      moveActive(event.key === "Home" ? 0 : options.length - 1);
+      moveActive(event.key === "Home" ? 0 : shown.length - 1);
       return;
     }
-    if (event.key === "Enter" || event.key === " ") {
+    // A space inside a word being typed ("new york") is part of it, not a choice.
+    if (event.key === "Enter" || (event.key === " " && !typing && !typeaheadRef.current.query)) {
       event.preventDefault();
       commit(activeIndex);
       return;
     }
     if (event.key === "Tab") {
+      // The search box goes away with the list: move on from the trigger.
+      if (typing) triggerRef.current?.focus();
       setOpen(false);
       return;
     }
@@ -145,7 +172,7 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
       dismiss(true);
       return;
     }
-    if (event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    if (!typing && event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey) {
       event.preventDefault();
       runTypeahead(event.key);
     }
@@ -161,7 +188,7 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
       aria-haspopup="listbox"
       aria-expanded={open}
       aria-controls={open ? listboxId : undefined}
-      aria-activedescendant={open ? optionId(activeIndex) : undefined}
+      aria-activedescendant={open && !searchLabel && shown[activeIndex] ? optionId(activeIndex) : undefined}
       aria-labelledby={`${labelledBy} ${triggerId}`}
       aria-required={required || undefined}
       aria-invalid={invalid || undefined}
@@ -176,17 +203,38 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
       </span>
     </button>
     {open && <div
-      ref={listRef}
-      id={listboxId}
-      role="listbox"
-      aria-labelledby={labelledBy}
       className={cn(
-        "absolute inset-x-0 z-50 max-h-64 overflow-y-auto overscroll-contain rounded-[1.15rem] border border-[color-mix(in_srgb,var(--primary)_24%,var(--border))] bg-[var(--card)] p-1.5 text-[var(--foreground)] shadow-2xl shadow-black/20 outline-none",
+        "absolute inset-x-0 z-50 flex max-h-64 flex-col overflow-hidden rounded-[1.15rem] border border-[color-mix(in_srgb,var(--primary)_24%,var(--border))] bg-[var(--card)] text-[var(--foreground)] shadow-2xl shadow-black/20 outline-none",
         "animate-[select-in_220ms_cubic-bezier(0.16,1,0.3,1)]",
+        searchLabel && "max-h-80",
         dropUp ? "bottom-full mb-2" : "top-full mt-2",
       )}
     >
-      {options.map((option, index) => {
+      {searchLabel && <div className="flex shrink-0 items-center gap-2.5 border-b px-3.5">
+        <Search aria-hidden="true" className="size-4 shrink-0 text-[var(--muted-foreground)]" />
+        <input
+          autoFocus
+          type="text"
+          role="combobox"
+          aria-expanded="true"
+          aria-autocomplete="list"
+          aria-controls={listboxId}
+          aria-activedescendant={shown[activeIndex] ? optionId(activeIndex) : undefined}
+          aria-label={searchLabel}
+          placeholder={searchLabel}
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          value={query}
+          // The list is part of a form that saves on change. What is typed here is not a value of it.
+          onChange={(event) => { event.stopPropagation(); setQuery(event.target.value); setActiveIndex(0); }}
+          onKeyDown={handleKeyDown}
+          className="h-11 w-full min-w-0 bg-transparent text-base outline-none placeholder:text-[var(--muted-foreground)] sm:text-sm"
+        />
+      </div>}
+      <div ref={listRef} id={listboxId} role="listbox" aria-labelledby={labelledBy} className="min-h-0 overflow-y-auto overscroll-contain p-1.5">
+      {shown.length === 0 && <p role="status" className="px-3 py-2.5 text-sm text-[var(--muted-foreground)]">Nothing found. Try a large city near you.</p>}
+      {shown.map((option, index) => {
         const isSelected = option.value === value;
         const isActive = index === activeIndex;
         return <div
@@ -208,6 +256,7 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
           {isSelected && <span className="absolute right-3 inline-flex items-center text-[var(--primary)]"><Check className="size-4" strokeWidth={2.5} /></span>}
         </div>;
       })}
+      </div>
     </div>}
   </div>;
 }

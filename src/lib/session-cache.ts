@@ -32,15 +32,30 @@ import type { SessionProfile } from "@/lib/session-context";
 export const SESSION_CACHE_TTL_MS = 60_000;
 const MAX_ENTRIES = 5_000;
 
+/** When each of these users was last forgotten, for `cacheSession`. Counted, not timed. */
+const FORGOTTEN_KEY = "__shiftsentrySessionForgotten";
 type Entry = { profile: SessionProfile; expiresAt: number };
 const STORE_KEY = "__shiftsentrySessionCache";
-type Holder = typeof globalThis & { [STORE_KEY]?: Map<string, Entry> };
+type Holder = typeof globalThis & { [STORE_KEY]?: Map<string, Entry>; [FORGOTTEN_KEY]?: { count: number; of: Map<string, number> } };
 
 function store() {
   const holder = globalThis as Holder;
   holder[STORE_KEY] ??= new Map();
   return holder[STORE_KEY];
 }
+
+function forgotten() {
+  const holder = globalThis as Holder;
+  holder[FORGOTTEN_KEY] ??= { count: 0, of: new Map() };
+  return holder[FORGOTTEN_KEY];
+}
+
+/**
+ * Taken before asking the database and handed to `cacheSession` with the
+ * answer. An account disabled in between was already forgotten, so an answer
+ * from before that must not be kept.
+ */
+export const sessionMark = () => forgotten().count;
 
 /** The cached profile for this verified user, or null when there is none or it has expired. */
 export function readCachedSession(userId: string, now = Date.now()): SessionProfile | null {
@@ -55,8 +70,9 @@ export function readCachedSession(userId: string, now = Date.now()): SessionProf
 }
 
 /** Keeps a profile that was just let in. Ignores one that is disabled or pending deletion. */
-export function cacheSession(profile: SessionProfile, now = Date.now()) {
+export function cacheSession(profile: SessionProfile, now = Date.now(), mark = sessionMark()) {
   if (profile.disabled_at || profile.deletion_pending_at) return;
+  if ((forgotten().of.get(profile.id) ?? 0) > mark) return;
   const entries = store();
   entries.delete(profile.id);
   entries.set(profile.id, { profile, expiresAt: now + SESSION_CACHE_TTL_MS });
@@ -72,5 +88,15 @@ export function cacheSession(profile: SessionProfile, now = Date.now()) {
 /** Drops these users' entries, so their next request asks the database. Call it after any change to a profile or agreement. */
 export function forgetSession(...userIds: string[]) {
   const entries = store();
-  for (const id of userIds) entries.delete(id);
+  const { of } = forgotten();
+  for (const id of userIds) {
+    entries.delete(id);
+    of.delete(id);
+    of.set(id, ++forgotten().count);
+  }
+  // Only the latest matter: an answer is on its way for seconds, not for longer.
+  for (const id of of.keys()) {
+    if (of.size <= MAX_ENTRIES) break;
+    of.delete(id);
+  }
 }

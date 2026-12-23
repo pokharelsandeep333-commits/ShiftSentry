@@ -25,6 +25,20 @@ function targetUserId(formData: FormData) {
   return parsed.success ? parsed.data : null;
 }
 
+/**
+ * Writes the audit row that a limit is counted over, unless the limit is
+ * reached, and returns its id. Count and row go under one lock, so requests sent
+ * at the same moment are counted one after the other.
+ */
+async function recordWithinLimit(event: { actorId: string; targetUserId: string; action: string }, { most, minutes, perTarget = false }: { most: number; minutes: number; perTarget?: boolean }) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`select pg_advisory_xact_lock(hashtextextended(${`admin_limit:${event.actorId}:${event.action}`}, 0))`;
+    const recent = await tx.auditEvent.count({ where: { actorId: event.actorId, action: event.action, ...(perTarget ? { targetUserId: event.targetUserId } : {}), createdAt: { gte: new Date(Date.now() - minutes * 60_000) } } });
+    if (recent >= most) return null;
+    return (await tx.auditEvent.create({ data: event, select: { id: true } })).id;
+  });
+}
+
 // The profile flag goes first because it is what the database enforces: RLS and
 // the game functions read disabled_at, so the account is locked out the moment
 // it commits, including through access tokens the ban below cannot recall. The
@@ -64,11 +78,13 @@ export async function sendPasswordReset(_previous: SavedFormState, formData: For
   if (!userId) return fail("Invalid user identifier.");
   const user = await prisma.profile.findUnique({ where: { id: userId }, select: { email: true } });
   if (!user) return fail("User not found.");
-  const recentRequests = await prisma.auditEvent.count({ where: { actorId: actor.id, targetUserId: userId, action: "account.password_reset_requested", createdAt: { gte: new Date(Date.now() - 15 * 60 * 1000) } } });
-  if (recentRequests >= 3) return fail("Password reset requests are temporarily limited for this account. Try again in 15 minutes.");
+  const request = await recordWithinLimit({ actorId: actor.id, targetUserId: userId, action: "account.password_reset_requested" }, { most: 3, minutes: 15, perTarget: true });
+  if (!request) return fail("Password reset requests are temporarily limited for this account. Try again in 15 minutes.");
   const { error } = await createAdminSupabaseClient().auth.resetPasswordForEmail(user.email);
-  if (error) return fail("Unable to request a password reset.");
-  await prisma.auditEvent.create({ data: { actorId: actor.id, targetUserId: userId, action: "account.password_reset_requested" } });
+  if (error) {
+    await prisma.auditEvent.update({ where: { id: request }, data: { metadata: { sent: false } } });
+    return fail("Unable to request a password reset.");
+  }
   revalidatePath(`/admin/users/${userId}`);
   return done();
 }
@@ -208,7 +224,8 @@ export async function removeGamePlayerAsAdmin(_previous: SavedFormState, formDat
   if (!room.success || !userId) return fail("Invalid room or player.");
   const code = String(formData.get("code") ?? "").slice(0, 12);
   try {
-    await prisma.$queryRaw`select public.admin_remove_game_player(${room.data}::uuid, ${userId}::uuid)`;
+    // It returns nothing, which a query would fail to read after the player is gone.
+    await prisma.$executeRaw`select public.admin_remove_game_player(${room.data}::uuid, ${userId}::uuid)`;
   } catch (error) {
     return fail(moderationProblem(error));
   }
@@ -263,10 +280,8 @@ export async function deleteAccountAsAdmin(_previous: SavedFormState, formData: 
   if (claimsError || verified?.claims.sub !== actor.id) return fail("Sign in again before deleting an account.");
   if (!hasRecentAuthentication(verified.claims)) return fail("For safety, sign out and sign in again, then come back within 10 minutes.");
 
-  const recent = await prisma.auditEvent.count({ where: { actorId: actor.id, action: "account.deleted_by_admin", createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } } });
-  if (recent >= 5) return fail("You've deleted 5 accounts in the last hour. Wait before deleting more.");
-
-  await prisma.auditEvent.create({ data: { actorId: actor.id, targetUserId: userId, action: "account.deleted_by_admin" } });
+  const recorded = await recordWithinLimit({ actorId: actor.id, targetUserId: userId, action: "account.deleted_by_admin" }, { most: 5, minutes: 60 });
+  if (!recorded) return fail("You've deleted 5 accounts in the last hour. Wait before deleting more.");
   const admin = createAdminSupabaseClient();
   const result = await deleteAccountSafely({
     lock: async () => {

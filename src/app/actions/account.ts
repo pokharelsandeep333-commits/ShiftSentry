@@ -9,21 +9,43 @@ import { logFailure } from "@/lib/log-failure";
 import { deleteAccountSafely } from "@/lib/account-deletion";
 import { revokeStoredCalendarToken } from "@/lib/google/revoke-stored";
 import type { FormActionState } from "@/lib/form-state";
+import { profileSettingsSchema } from "@/lib/validation";
 import { forgetSession } from "@/lib/session-cache";
 
 const allowAccept = createRateLimiter({ limit: 10, windowMs: 60_000 });
 const allowDelete = createRateLimiter({ limit: 3, windowMs: 15 * 60_000 });
+
+/** The zone the database gives every new account (202608200001). */
+const STARTING_TIME_ZONE = "America/Chicago";
+
+/**
+ * A new account starts in its device's time zone. Every new account passes
+ * through the agreement, so this is where the browser says which one that is.
+ * Only while there is nothing yet that a different zone would move: an account
+ * with a job, or with a zone of its own, keeps what it has. Best effort, since
+ * Settings has the same choice.
+ */
+async function startInDeviceZone(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, profile: { id: string; time_zone: string }, value: FormDataEntryValue | null) {
+  const zone = profileSettingsSchema.shape.timeZone.safeParse(value);
+  if (!zone.success || zone.data === profile.time_zone || profile.time_zone !== STARTING_TIME_ZONE) return;
+  const { count, error: jobsError } = await supabase.from("jobs").select("id", { count: "exact", head: true }).eq("user_id", profile.id);
+  if (jobsError || count !== 0) return;
+  const { error } = await supabase.from("profiles").update({ time_zone: zone.data }).eq("id", profile.id).eq("time_zone", STARTING_TIME_ZONE);
+  if (error) logFailure("account.time-zone", error);
+}
 
 export async function acceptLegalTerms(_previous: FormActionState, form: FormData): Promise<FormActionState> {
   const profile = await requireAccount();
   const parsed = legalAcceptanceSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { message: parsed.error.issues[0].message };
   if (!allowAccept(profile.id)) return { message: "Too many attempts. Wait a minute and try again." };
-  const { error } = await (await createServerSupabaseClient()).rpc("accept_legal_terms", { p_version: parsed.data.version, p_agreed: true, p_eligible: true });
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase.rpc("accept_legal_terms", { p_version: parsed.data.version, p_agreed: true, p_eligible: true });
   if (error) {
     logFailure("legal.accept", error);
     return { message: "We could not record acceptance. Reload to check for updated Terms, or contact support." };
   }
+  await startInDeviceZone(supabase, profile, form.get("timeZone"));
   forgetSession(profile.id);
   redirect(legalDestination(typeof form.get("next") === "string" ? String(form.get("next")) : null));
 }

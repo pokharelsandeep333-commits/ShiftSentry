@@ -13,6 +13,12 @@ export function legalDestination(value: string | null) {
   return ["/accept-terms", "/login", "/auth/callback"].includes(pathname) ? "/" : next;
 }
 
+/** The sign-in page, which goes on to `next` afterwards. Without a page worth returning to it is plain /login. */
+export function signInPath(next: string | null) {
+  const destination = legalDestination(next);
+  return destination === "/" ? "/login" : `/login?next=${encodeURIComponent(destination)}`;
+}
+
 export function acceptancePath(next: string | null) {
   return `/accept-terms?next=${encodeURIComponent(legalDestination(next))}`;
 }

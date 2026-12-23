@@ -10,6 +10,10 @@ import { FieldAffix, SettingRow } from "@/components/settings/setting-row";
 import { ProfilePhotoField } from "@/components/settings/profile-photo-field";
 import { accountInitials } from "@/lib/initials";
 import { AutoSaveProblem, AutoSaveStatus, TYPING_PAUSE_MS, useAutoSave } from "@/components/ui/use-auto-save";
+import { formatInTimeZone } from "date-fns-tz";
+import { useDisplay } from "@/components/display-provider";
+import { Button } from "@/components/ui/button";
+import { localToInstant } from "@/lib/time";
 import { sameFieldValue, settingsFormValues } from "@/lib/form-values";
 
 const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -23,7 +27,25 @@ type SettingsFormProps = {
   globalWeeklyLimitMinutes: number | null;
   /** The stored photo's version (`getProfilePhotoVersion`), or null for none. */
   photoVersion?: string | null;
+  /** Saved shifts keep their moment in time, so another zone changes how every one of them reads. */
+  hasShifts?: boolean;
 };
+
+/** What the change does to the shifts already saved, with one of today's hours as the example. */
+function TimeZoneWarning({ from, to, options, onKeep, onChange }: { from: string; to: string; options: SelectOption[]; onKeep: () => void; onChange: () => void }) {
+  const { stamp } = useDisplay();
+  const nine = localToInstant(`${formatInTimeZone(new Date(), from, "yyyy-MM-dd")}T09:00`, from);
+  const before = stamp(nine, from, "h:mm a"), after = stamp(nine, to, "h:mm a");
+  // The city as the list shows it: a runtime can still call Kathmandu "Katmandu".
+  const nameOf = (zone: string) => (options.find((option) => option.value === zone)?.label ?? zone).split(" · ")[0].split("/").at(-1);
+  return <div role="alert" className="mt-3 rounded-xl border border-[color-mix(in_srgb,var(--warning)_45%,var(--border))] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)] p-3.5 text-[13px] leading-5">
+    <p>{before === after ? "Your saved shifts can read differently in this zone at other times of the year." : <>Your saved shifts move with it: one that reads <b className="font-semibold">{before}</b> will read <b className="font-semibold">{after}</b>, and some can land on another day or week.</>}</p>
+    <div className="mt-3 flex flex-wrap gap-2">
+      <Button type="button" size="sm" onClick={onChange}>Change to {nameOf(to)}</Button>
+      <Button type="button" size="sm" variant="outline" onClick={onKeep}>Keep {nameOf(from)}</Button>
+    </div>
+  </div>;
+}
 
 /**
  * Profile and work week, as setting rows (label and hint left, control right).
@@ -32,7 +54,7 @@ type SettingsFormProps = {
  * changed, and `updateSettings` writes only that. The field names are the
  * contract of the action and of `/settings/values`, so keep them.
  */
-export function SettingsForm({ email, displayName, timeZone, timeZones, weekStartsOn, globalWeeklyLimitMinutes, photoVersion = null }: SettingsFormProps) {
+export function SettingsForm({ email, displayName, timeZone, timeZones, weekStartsOn, globalWeeklyLimitMinutes, photoVersion = null, hasShifts = false }: SettingsFormProps) {
   const [fields, setFields] = useState(() => settingsFormValues({ display_name: displayName, time_zone: timeZone, week_starts_on: weekStartsOn, global_weekly_limit_minutes: globalWeeklyLimitMinutes }));
   const latest = useRef(fields);
   // The selects keep their own value, so one that changed elsewhere is drawn anew.
@@ -50,6 +72,8 @@ export function SettingsForm({ email, displayName, timeZone, timeZones, weekStar
       if (names.includes("timeZone") || names.includes("weekStartsOn")) setDrawn((count) => count + 1);
     },
   });
+  // A zone picked while there are shifts waits for a second yes.
+  const [proposedZone, setProposedZone] = useState<string | null>(null);
   const weekStart = Number(fields.weekStartsOn);
   const errors = state.fieldErrors ?? {};
 
@@ -71,7 +95,14 @@ export function SettingsForm({ email, displayName, timeZone, timeZones, weekStar
         <p className="field-static gap-2 text-sm" title={email}><Lock className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{email}</span></p>
       </SettingRow>}
       <SettingRow label="Time zone" labelId="time-zone-label" hint="Every total, limit and pay period is worked out here." error={errors.timeZone} errorId="settings-time-zone-error">
-        <PremiumSelect key={drawn} name="timeZone" defaultValue={fields.timeZone} options={timeZones} labelledBy="time-zone-label" onValueChange={(value) => change("timeZone", value, 0)} invalid={Boolean(errors.timeZone)} describedBy={errors.timeZone ? "settings-time-zone-error" : undefined} />
+        <PremiumSelect key={drawn} name="timeZone" defaultValue={fields.timeZone} options={timeZones} labelledBy="time-zone-label" searchLabel="Search by city or region" onValueChange={(value) => {
+          if (hasShifts && value !== fields.timeZone) { setProposedZone(value); return; }
+          setProposedZone(null);
+          if (value !== fields.timeZone) change("timeZone", value, 0);
+        }} invalid={Boolean(errors.timeZone)} describedBy={errors.timeZone ? "settings-time-zone-error" : undefined} />
+        {proposedZone && <TimeZoneWarning from={fields.timeZone} to={proposedZone} options={timeZones}
+          onKeep={() => { setProposedZone(null); setDrawn((count) => count + 1); }}
+          onChange={() => { setProposedZone(null); change("timeZone", proposedZone, 0); }} />}
       </SettingRow>
       <SettingRow label="Week starts on" labelId="week-start-label" hint={<span aria-live="polite">Your week runs {weekdays[weekStart]} to {weekdays[(weekStart + 6) % 7]}.</span>} error={errors.weekStartsOn} errorId="settings-week-start-error">
         <PremiumSelect key={drawn} name="weekStartsOn" defaultValue={fields.weekStartsOn} options={weekdays.map((day, value) => ({ value: String(value), label: day }))} labelledBy="week-start-label" onValueChange={(value) => change("weekStartsOn", value, 0)} invalid={Boolean(errors.weekStartsOn)} describedBy={errors.weekStartsOn ? "settings-week-start-error" : undefined} />

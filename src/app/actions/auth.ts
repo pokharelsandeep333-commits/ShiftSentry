@@ -56,5 +56,6 @@ export async function confirmEmailLink(formData: FormData) {
   if (remembered) cookieStore.set(NEXT_COOKIE, "", { path: "/", maxAge: 0 });
   const next = safeInternalRedirect(decoded);
   const { data: accepted, error: agreementError } = await supabase.rpc("has_current_legal_acceptance");
-  redirect(agreementError || accepted !== true ? acceptancePath(next) : next);
+  // Both pages say which account this is: a link can come from someone else.
+  redirect(agreementError || accepted !== true ? acceptancePath(next) : `/auth/signed-in?next=${encodeURIComponent(next)}`);
 }
