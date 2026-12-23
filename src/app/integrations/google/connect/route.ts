@@ -26,7 +26,7 @@ export async function GET(request: Request) {
   const state = createState();
   const { verifier, challenge } = createPkcePair();
   const connection = await getConnectionSummary(profile.id);
-  const response = NextResponse.redirect(buildAuthorizationUrl({ clientId: config.clientId, redirectUri: googleRedirectUri(origin), state, challenge, loginHint: connection?.googleEmail }));
+  const response = NextResponse.redirect(buildAuthorizationUrl({ clientId: config.clientId, redirectUri: googleRedirectUri(origin), state, challenge, loginHint: connection && connection.status !== "unread" ? connection.googleEmail : null }));
   response.cookies.set(OAUTH_COOKIE, encodeOAuthCookie({ state, verifier, userId: profile.id }), { httpOnly: true, sameSite: "lax", secure: origin.startsWith("https:"), path: OAUTH_COOKIE_PATH, maxAge: 600 });
   return response;
 }

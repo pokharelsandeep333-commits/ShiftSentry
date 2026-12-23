@@ -101,6 +101,12 @@ export async function saveJobGoogleSettings(_previous: SavedFormState, formData:
   }
   const { error } = await supabase.from("jobs").update({ google_keyword: keyword, google_color: googleColor, google_calendar_id: calendarId, google_whole_calendar: wholeCalendar, google_sync: sync, ...(turningOff ? { google_sync_ignored: [] } : {}) }).eq("id", jobId).eq("user_id", profile.id);
   if (error) return failed("calendar.job", error, "Couldn't save the Google Calendar settings. Try again.");
+  // Again now that the job is off: a sync run under way may have linked a shift
+  // since the first time. After this it no longer can (shift-sync.ts).
+  if (!sync) {
+    const { error: lateError } = await supabase.from("shifts").update(UNLINKED_SHIFT).eq("job_id", jobId).eq("user_id", profile.id).not("google_event_id", "is", null);
+    if (lateError) return failed("calendar.detach", lateError, "Couldn't turn off sync completely. Try again.");
+  }
   revalidatePath("/"); revalidatePath("/jobs"); revalidatePath(`/jobs/${jobId}`); revalidatePath("/calendar"); revalidatePath("/shifts");
   return { message: "", savedAt: Date.now() };
 }

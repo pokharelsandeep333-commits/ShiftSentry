@@ -10,9 +10,11 @@ import { startOfLocalDay } from "@/lib/time";
  * `seriesId` is Google's `recurringEventId`: set on every occurrence of a
  * repeating event, absent otherwise. `colorId` is the event colour chosen on
  * the event itself (1-11, Google's fixed palette); an event left in its
- * calendar's colour has none.
+ * calendar's colour has none. `unaccepted` marks an invite the viewer has not
+ * said yes to (no answer, or maybe). It still shows on the calendar, but Google
+ * sync makes no shift from it.
  */
-export type CalendarEvent = { id: string; calendarId: string; title: string; startsAt: string; endsAt: string; allDay: boolean; free: boolean; declined: boolean; seriesId?: string | null; colorId?: number | null };
+export type CalendarEvent = { id: string; calendarId: string; title: string; startsAt: string; endsAt: string; allDay: boolean; free: boolean; declined: boolean; seriesId?: string | null; colorId?: number | null; unaccepted?: true };
 
 export type GoogleEventResource = {
   id?: string;
@@ -42,6 +44,15 @@ export function googleColorId(value: string | undefined) {
   return id >= 1 && id <= 11 ? id : null;
 }
 
+/**
+ * An invite waiting for the viewer's own yes. Google's `self` marks the calendar
+ * the copy sits on, so only the primary calendar's answer is the viewer's: on a
+ * shared work calendar it would be that calendar's, which nobody answers for.
+ */
+function isUnaccepted(event: GoogleEventResource, calendarId: string) {
+  return calendarId === "primary" && (event.attendees?.some((attendee) => attendee.self && (attendee.responseStatus === "needsAction" || attendee.responseStatus === "tentative")) ?? false);
+}
+
 export function normalizeGoogleEvent(event: GoogleEventResource, calendarId: string, timeZone: string): CalendarEvent | null {
   if (!event.id || event.status === "cancelled") return null;
   const startsAt = instant(event.start, timeZone);
@@ -58,6 +69,7 @@ export function normalizeGoogleEvent(event: GoogleEventResource, calendarId: str
     declined: event.attendees?.some((attendee) => attendee.self && attendee.responseStatus === "declined") ?? false,
     seriesId: event.recurringEventId ?? null,
     colorId: googleColorId(event.colorId),
+    ...(isUnaccepted(event, calendarId) ? { unaccepted: true } : {}),
   };
 }
 

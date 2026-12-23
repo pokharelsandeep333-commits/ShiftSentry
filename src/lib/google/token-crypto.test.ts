@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import test from "node:test";
-import { TokenDecryptError, decryptToken, encryptToken, parseEncryptionKey } from "./token-crypto";
+import { TokenDecryptError, decryptToken, encryptToken, parseEncryptionKey, readStoredToken } from "./token-crypto";
 
 const key = randomBytes(32);
 const alice = "11111111-1111-1111-1111-111111111111";
@@ -39,4 +39,13 @@ test("accepts only a 32-byte base64 key", () => {
   assert.equal(parseEncryptionKey(randomBytes(32).toString("base64")).length, 32);
   assert.throws(() => parseEncryptionKey(randomBytes(16).toString("base64")));
   assert.throws(() => parseEncryptionKey(""));
+});
+
+test("a call starts from the access token while it has a minute left, then from the refresh token", () => {
+  const now = Date.parse("2026-12-23T12:00:00Z");
+  const row = { refresh_token_ciphertext: encryptToken("refresh", alice, key), access_token_ciphertext: encryptToken("access", alice, key), access_token_expires_at: "2026-12-23T12:02:00Z" };
+  assert.deepEqual(readStoredToken(row, alice, key, now), { kind: "access", token: "access" });
+  assert.deepEqual(readStoredToken(row, alice, key, now + 61_000), { kind: "refresh", token: "refresh" });
+  assert.deepEqual(readStoredToken({ ...row, access_token_ciphertext: null }, alice, key, now), { kind: "refresh", token: "refresh" });
+  assert.throws(() => readStoredToken({ ...row, access_token_ciphertext: "v1:made-up" }, alice, key, now), TokenDecryptError);
 });

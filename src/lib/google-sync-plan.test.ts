@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { CalendarEvent } from "./calendar-clash";
-import { isIgnored, jobForEvent, planShiftSync, resolveMissing, seriesIdOf, withEventIgnored, withSeriesIgnored, type LinkedShift, type SyncJob } from "./google-sync-plan";
+import { isIgnored, jobForEvent, planShiftSync, resolveMissing, seriesIdOf, withEventIgnored, withSeriesIgnored, workForUnchangedJobs, type LinkedShift, type SyncJob } from "./google-sync-plan";
 
 const now = new Date("2026-09-28T12:00:00.000Z");
 const job = (extra: Partial<SyncJob> = {}): SyncJob => ({ id: "campus", name: "Campus desk", keyword: null, googleColor: null, calendarId: null, wholeCalendar: false, sync: true, ignored: [], ...extra });
@@ -168,4 +168,86 @@ test("a linked shift whose series was stopped is removed when Google still has t
   const alive = event("weekly_20261001T140000Z", "Campus desk", future.startsAt, future.endsAt, { seriesId: "weekly" });
   assert.deepEqual(resolveMissing(pending, alive, jobs, ["primary"]), { action: "delete" });
   assert.deepEqual(resolveMissing({ ...pending, adopted: true }, alive, jobs, ["primary"]), { action: "detach" });
+});
+
+test("an invite the user has not accepted makes no shift and links no typed one, until they accept it", () => {
+  const invite = event("inv", "Campus desk", future.startsAt, future.endsAt, { unaccepted: true });
+  const typed = shift("manual", future.startsAt, future.endsAt);
+  const empty = { create: [], adopt: [], relink: [], update: [], verify: [], issues: [] };
+  assert.deepEqual(plan({ events: [invite] }), empty);
+  assert.deepEqual(plan({ events: [invite], shifts: [typed] }), empty);
+  assert.deepEqual(plan({ events: [{ ...invite, endsAt: "2026-10-03T14:00:00.000Z" }] }).issues, [], "nor is it reported");
+  const accepted = { ...invite, unaccepted: undefined };
+  assert.equal(plan({ events: [accepted] }).create.length, 1);
+});
+
+test("a shift that already follows an unanswered invite is kept, moved with it, and survives the invite being sent again", () => {
+  const later = { startsAt: "2026-10-01T15:00:00.000Z", endsAt: "2026-10-01T19:00:00.000Z" };
+  const same = plan({ events: [event("inv", "Campus desk", future.startsAt, future.endsAt, { unaccepted: true })], shifts: [linked("s1", "inv")] });
+  assert.deepEqual([same.update, same.verify], [[], []]);
+  const moved = plan({ events: [event("inv", "Campus desk", later.startsAt, later.endsAt, { unaccepted: true })], shifts: [linked("s1", "inv")] });
+  assert.deepEqual(moved.update, [{ shiftId: "s1", jobId: "campus", ...later }]);
+  const resent = plan({ events: [event("again", "Campus desk", future.startsAt, future.endsAt, { unaccepted: true })], shifts: [linked("s1", "inv")] });
+  assert.deepEqual([resent.relink.map((item) => [item.shiftId, item.eventId]), resent.verify], [[["s1", "again"]], []]);
+  const pending = { shiftId: "s1", calendarId: "primary", eventId: "inv", jobId: "campus", adopted: false, ...future };
+  assert.deepEqual(resolveMissing(pending, event("inv", "Campus desk", future.startsAt, future.endsAt, { unaccepted: true }), [job()], ["primary"]), { action: "keep" });
+});
+
+test("an invite on two calendars counts once, by the copy a job claims, whichever was read first", () => {
+  const work = job({ id: "work", name: "Work app", calendarId: "work", wholeCalendar: true });
+  const mine = event("inv", "Front desk", future.startsAt, future.endsAt);
+  const theirs = { ...mine, calendarId: "work" };
+  for (const events of [[mine, theirs], [theirs, mine]]) {
+    assert.deepEqual(plan({ jobs: [work], events, selectedCalendarIds: ["primary", "work"] }).create, [{ jobId: "work", ...future, calendarId: "work", eventId: "inv" }]);
+    // The unanswered copy is the user's own; the work calendar's needs no answer from them.
+    assert.equal(plan({ jobs: [work], events: events.map((copy) => copy.calendarId === "primary" ? { ...copy, unaccepted: true as const } : copy) }).create.length, 1);
+    // Said no on their own calendar: no shift, though the work calendar still lists it.
+    assert.equal(plan({ jobs: [work], events: events.map((copy) => copy.calendarId === "primary" ? { ...copy, declined: true } : copy) }).create.length, 0);
+  }
+});
+
+test("a declined invite removes the shift that follows that copy, and leaves one that follows another copy", () => {
+  const declined = event("inv", "Campus desk", future.startsAt, future.endsAt, { declined: true });
+  const onWork = { ...declined, calendarId: "work", declined: false };
+  const both = { events: [declined, onWork], selectedCalendarIds: ["primary", "work"] };
+  const own = plan({ ...both, shifts: [linked("s1", "inv")] });
+  assert.deepEqual(own.verify.map((item) => item.event && resolveMissing(item, item.event, [job()], ["primary", "work"])), [{ action: "delete" }]);
+  const other = plan({ ...both, shifts: [linked("s1", "inv", { calendarId: "work" })] });
+  assert.deepEqual([other.verify, other.update, other.create], [[], [], []]);
+});
+
+test("two jobs with the same keyword never swap a shift, and a new one goes to the same job every time", () => {
+  const cheap = job({ id: "a", name: "Tutor" });
+  const dear = job({ id: "b", name: "Tutor" });
+  const events = [event("e1", "Tutor", future.startsAt, future.endsAt)];
+  for (const jobs of [[cheap, dear], [dear, cheap]]) {
+    for (const jobId of ["a", "b"]) {
+      assert.deepEqual(plan({ jobs, events, shifts: [linked("s1", "e1", { jobId })] }).update, [], `stays with ${jobId}`);
+      const pending = { shiftId: "s1", calendarId: "primary", eventId: "e1", jobId, adopted: false, ...future };
+      assert.deepEqual(resolveMissing(pending, events[0], jobs, ["primary"]), { action: "keep" });
+    }
+    assert.equal(plan({ jobs, events }).create[0].jobId, "a");
+  }
+  const better = job({ id: "c", name: "Evening tutor" });
+  assert.equal(plan({ jobs: [cheap, better], events: [event("e1", "Evening tutor", future.startsAt, future.endsAt)], shifts: [linked("s1", "e1", { jobId: "a" })] }).update[0]?.jobId, "c", "a better match still moves it");
+});
+
+test("in a calendar read only in part, a missing event counts only before the point it was read to", () => {
+  const shifts = [linked("early", "gone-1"), shift("late", "2026-11-01T14:00:00.000Z", "2026-11-01T18:00:00.000Z", { calendarId: "primary", eventId: "gone-2" })];
+  const upTo = (readUntil?: Record<string, string>) => plan({ shifts, failedCalendarIds: ["primary"], readUntil }).verify.map((item) => item.shiftId);
+  assert.deepEqual(upTo(), []);
+  assert.deepEqual(upTo({ primary: "2026-10-15T00:00:00.000Z" }), ["early"]);
+  assert.deepEqual(upTo({ primary: future.startsAt }), [], "events starting at that very moment may be on the next page");
+});
+
+test("work for a job that changed while Google was read is dropped, the rest goes ahead", () => {
+  const campus = job(), cafe = job({ id: "cafe", name: "River café" });
+  const work = {
+    plan: plan({ jobs: [campus, cafe], events: [event("e1", "Campus desk", future.startsAt, future.endsAt), event("e2", "River café", "2026-10-02T14:00:00.000Z", "2026-10-02T18:00:00.000Z")] }),
+    resolved: ["campus", "cafe"].map((jobId) => ({ pending: { shiftId: jobId, calendarId: "primary", eventId: jobId, jobId, adopted: false, ...future }, resolution: { action: "delete" as const } })),
+  };
+  const kept = (current: SyncJob[]) => { const left = workForUnchangedJobs(work, [campus, cafe], current); return [left.plan.create.map((item) => item.jobId), left.resolved.map((item) => item.pending.shiftId), left.dropped]; };
+  assert.deepEqual(kept([cafe, campus]), [["campus", "cafe"], ["campus", "cafe"], false]);
+  for (const changed of [{ sync: false }, { keyword: "Desk" }, { calendarId: "work" }, { ignored: ["primary:e1"] }]) assert.deepEqual(kept([{ ...campus, ...changed }, cafe]), [["cafe"], ["cafe"], true], JSON.stringify(changed));
+  assert.deepEqual(kept([cafe]), [["cafe"], ["cafe"], true], "archived or deleted meanwhile");
 });

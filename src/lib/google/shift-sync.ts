@@ -1,7 +1,10 @@
-import { type LinkedShift, type MissingResolution, type PendingCheck, type SyncIssue, type SyncJob, type SyncPlan } from "@/lib/google-sync-plan";
+import { workForUnchangedJobs, type LinkedShift, type SyncIssue, type SyncJob } from "@/lib/google-sync-plan";
+import { logFailure } from "@/lib/log-failure";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { applyPlan } from "./apply-plan";
+import { supabaseShiftWrites } from "./shift-writes";
 import { readSyncWork } from "./sync-work";
-import { SyncBudget, SyncBudgetExceeded } from "./sync-budget";
+import { SYNC_LIMITS, SyncBudget } from "./sync-budget";
 import { isGoogleCalendarEnabled } from "./config";
 import { withCalendarAccess, type CalendarAccess } from "./connection";
 import { UNLINKED_SHIFT } from "./unlink";
@@ -10,12 +13,12 @@ import { UNLINKED_SHIFT } from "./unlink";
  * One sync run for one user: load the jobs that sync and their shifts in the
  * window, read Google, plan (google-sync-plan.ts), confirm with Google each
  * upcoming synced shift whose event went missing, then apply everything one
- * shift at a time through the RLS client, so the 24-hour limit, weekly caps,
- * overlaps and the pay snapshot are enforced by the same triggers as any shift.
+ * shift at a time (apply-plan.ts). A write the database refuses becomes an
+ * issue for the Calendar page.
  *
- * Order matters: removals and moves go before additions, so a republished
- * schedule does not collide with the shifts it replaces. A write the database
- * refuses becomes an issue for the Calendar page.
+ * A run does what fits its budget (sync-budget.ts) and leaves the rest to the
+ * next one, which starts from the shifts as they are then. So a run may stop
+ * anywhere: nothing it leaves behind has to be put right by hand.
  *
  * The run is claimed through `claim_google_shift_sync`, which admits one run
  * per five minutes (thirty seconds for "Sync now") from a table the user cannot
@@ -24,109 +27,97 @@ import { UNLINKED_SHIFT } from "./unlink";
 const WINDOW_BACK_MS = 14 * 24 * 60 * 60_000;
 const WINDOW_AHEAD_MS = 56 * 24 * 60 * 60_000;
 
-export type SyncResult = { status: "ok" | "skipped" | Exclude<CalendarAccess<unknown>["status"], "ok">; changed: number };
+/**
+ * `changed`: shifts added, moved, linked, unlinked or removed. `issuesChanged`:
+ * the list of events that could not be added is not what it was, so a page that
+ * shows it is out of date. `unread`: calendars Google did not give in full.
+ * `more`: some work is left for the next run.
+ */
+export type SyncResult = { status: "ok" | "skipped" | Exclude<CalendarAccess<unknown>["status"], "ok">; changed: number; issuesChanged: boolean; unread: number; more: boolean };
 
-function reasonFor(message: string) {
-  const normalized = message.toLowerCase();
-  if (normalized.includes("global weekly limit")) return "over your weekly limit";
-  if (normalized.includes("job weekly limit")) return "over this job's weekly limit";
-  if (normalized.includes("shifts_no_overlap") || normalized.includes("exclusion constraint")) return "overlaps another shift";
-  if (normalized.includes("shifts_no_duplicate_span") || normalized.includes("duplicate key")) return "already logged";
-  if (normalized.includes("24 hours")) return "longer than 24 hours";
-  return "couldn't be saved";
+const nothing = (status: SyncResult["status"]): SyncResult => ({ status, changed: 0, issuesChanged: false, unread: 0, more: false });
+
+type Client = Awaited<ReturnType<typeof createServerSupabaseClient>>;
+
+/** The active jobs by name, so a run is the same whatever order the database keeps them in. Null when they could not be read. */
+async function readJobs(supabase: Client, userId: string): Promise<SyncJob[] | null> {
+  const { data, error } = await supabase.from("jobs").select("id,name,google_keyword,google_color,google_calendar_id,google_whole_calendar,google_sync,google_sync_ignored").eq("user_id", userId).is("archived_at", null).order("name").order("id").abortSignal(AbortSignal.timeout(3_000));
+  if (error) return null;
+  return data.map((job) => ({ id: job.id, name: job.name, keyword: job.google_keyword, googleColor: job.google_color, calendarId: job.google_calendar_id, wholeCalendar: job.google_whole_calendar, sync: job.google_sync, ignored: job.google_sync_ignored }));
 }
 
+/**
+ * Lets go of shifts linked for a job that no longer syncs. Turning sync off
+ * unlinks them itself, but a run under way at that moment can still add one,
+ * and it would say it follows Google for good. Every run ends with this, so it
+ * also clears what a run that was cut off left behind.
+ */
+async function unlinkJobsNotSyncing(supabase: Client, userId: string) {
+  const off = (await readJobs(supabase, userId))?.filter((job) => !job.sync).map((job) => job.id) ?? [];
+  if (off.length === 0) return 0;
+  const { data } = await supabase.from("shifts").update(UNLINKED_SHIFT).eq("user_id", userId).in("job_id", off).not("google_event_id", "is", null).select("id").abortSignal(AbortSignal.timeout(3_000));
+  return data?.length ?? 0;
+}
+
+const issueList = (value: unknown): SyncIssue[] => (Array.isArray(value) ? value : []).filter((issue): issue is SyncIssue => typeof issue === "object" && issue !== null && typeof (issue as SyncIssue).reason === "string" && typeof (issue as SyncIssue).startsAt === "string");
+/** Field by field, because the database gives the fields back in its own order. */
+const issuesKey = (issues: SyncIssue[]) => JSON.stringify(issues.map((issue) => [issue.jobName, issue.startsAt, issue.endsAt, issue.reason]));
+
 export async function syncGoogleShifts(profile: { id: string; time_zone: string }, { force = false } = {}): Promise<SyncResult> {
-  if (!isGoogleCalendarEnabled()) return { status: "disabled", changed: 0 };
+  if (!isGoogleCalendarEnabled()) return nothing("disabled");
   const supabase = await createServerSupabaseClient();
-  const { data: connection } = await supabase.from("google_calendar_connections").select("status,selected_calendar_ids").eq("user_id", profile.id).maybeSingle();
-  if (!connection) return { status: "not_connected", changed: 0 };
-  if (connection.status === "needs_reconnect") return { status: "needs_reconnect", changed: 0 };
+  const { data: connection, error: readError } = await supabase.from("google_calendar_connections").select("status,selected_calendar_ids,sync_issues").eq("user_id", profile.id).maybeSingle();
+  if (readError) {
+    logFailure("google.sync", readError);
+    return nothing("unavailable");
+  }
+  if (!connection) return nothing("not_connected");
+  if (connection.status === "needs_reconnect") return nothing("needs_reconnect");
 
   const { data: claimed } = await supabase.rpc("claim_google_shift_sync", { p_force: force });
-  if (!claimed) return { status: "skipped", changed: 0 };
+  if (!claimed) return nothing("skipped");
   const now = new Date();
   const selected = connection.selected_calendar_ids;
+  const shownIssues = issueList(connection.sync_issues);
+  const saveIssues = async (issues: SyncIssue[]) => {
+    await supabase.from("google_calendar_connections").update({ sync_issues: issues }).eq("user_id", profile.id).abortSignal(AbortSignal.timeout(3_000));
+    return issuesKey(issues) !== issuesKey(shownIssues);
+  };
 
-  const { data: jobRows } = await supabase.from("jobs").select("id,name,google_keyword,google_color,google_calendar_id,google_whole_calendar,google_sync,google_sync_ignored").eq("user_id", profile.id).is("archived_at", null);
-  const jobs: SyncJob[] = (jobRows ?? []).map((job) => ({ id: job.id, name: job.name, keyword: job.google_keyword, googleColor: job.google_color, calendarId: job.google_calendar_id, wholeCalendar: job.google_whole_calendar, sync: job.google_sync, ignored: job.google_sync_ignored }));
-  const syncJobs = jobs.filter((job) => job.sync);
-  if (syncJobs.length === 0) {
-    await supabase.from("google_calendar_connections").update({ sync_issues: [] }).eq("user_id", profile.id);
-    return { status: "ok", changed: 0 };
-  }
+  const allJobs = await readJobs(supabase, profile.id);
+  if (!allJobs) return nothing("unavailable");
+  const jobs = allJobs.filter((job) => job.sync).slice(0, SYNC_LIMITS.jobs);
+  if (jobs.length === 0) return { ...nothing("ok"), issuesChanged: await saveIssues([]) };
 
   const range = { timeMin: new Date(now.getTime() - WINDOW_BACK_MS).toISOString(), timeMax: new Date(now.getTime() + WINDOW_AHEAD_MS).toISOString() };
-  const { data: shiftRows, error: shiftError } = await supabase.from("shifts").select("id,job_id,starts_at,ends_at,google_calendar_id,google_event_id,google_adopted").eq("user_id", profile.id).in("job_id", syncJobs.map((job) => job.id)).gt("ends_at", range.timeMin).lt("starts_at", range.timeMax);
-  if (shiftError) return { status: "unavailable", changed: 0 };
-  const shifts: LinkedShift[] = (shiftRows ?? []).map((row) => ({ id: row.id, jobId: row.job_id, startsAt: row.starts_at, endsAt: row.ends_at, calendarId: row.google_calendar_id, eventId: row.google_event_id, adopted: row.google_adopted }));
+  const { data: shiftRows, error: shiftError } = await supabase.from("shifts").select("id,job_id,starts_at,ends_at,google_calendar_id,google_event_id,google_adopted").eq("user_id", profile.id).in("job_id", jobs.map((job) => job.id)).gt("ends_at", range.timeMin).lt("starts_at", range.timeMax).order("starts_at");
+  if (shiftError) return nothing("unavailable");
+  const shifts: LinkedShift[] = shiftRows.map((row) => ({ id: row.id, jobId: row.job_id, startsAt: row.starts_at, endsAt: row.ends_at, calendarId: row.google_calendar_id, eventId: row.google_event_id, adopted: row.google_adopted }));
 
   const budget = new SyncBudget();
   const access = await withCalendarAccess(profile.id, (token) => readSyncWork(token, selected, jobs, shifts, range, profile.time_zone, now, budget));
-  if (access.status !== "ok") return { status: access.status, changed: 0 };
+  if (access.status !== "ok") return nothing(access.status);
 
-  const issues = await applyPlan(supabase, profile.id, jobs, access.value.plan, access.value.resolved, now, budget);
-  await supabase.from("google_calendar_connections").update({ sync_issues: issues.list.slice(0, 20) }).eq("user_id", profile.id).abortSignal(AbortSignal.timeout(3_000));
-  return { status: issues.exhausted ? "unavailable" : "ok", changed: issues.changed };
-}
-
-async function applyPlan(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, userId: string, jobs: SyncJob[], plan: SyncPlan, resolved: { pending: PendingCheck; resolution: MissingResolution }[], now: Date, budget: SyncBudget) {
-  const jobName = new Map(jobs.map((job) => [job.id, job.name]));
-  const list: SyncIssue[] = [...plan.issues];
-  const nowIso = now.toISOString();
-  let changed = 0;
-  const report = (jobId: string, startsAt: string, endsAt: string, message: string) => list.push({ jobName: jobName.get(jobId) ?? "Shift", startsAt, endsAt, reason: reasonFor(message) });
-  // Every write re-checks in SQL what the plan assumed: this user's shift,
-  // linked (or, for an adoption, not yet linked), and -- for anything that
-  // moves or removes it -- not started.
-  try {
-    for (const { pending, resolution } of resolved) {
-      if (resolution.action === "delete") {
-        const { data } = await supabase.from("shifts").delete().eq("id", pending.shiftId).eq("user_id", userId).not("google_event_id", "is", null).eq("google_adopted", false).gt("starts_at", nowIso).select("id").abortSignal(budget.operationSignal());
-        changed += data?.length ?? 0;
-      } else if (resolution.action === "detach") {
-        const { data } = await supabase.from("shifts").update(UNLINKED_SHIFT).eq("id", pending.shiftId).eq("user_id", userId).not("google_event_id", "is", null).select("id").abortSignal(budget.operationSignal());
-        changed += data?.length ?? 0;
-      } else if (resolution.action === "update") {
-        const { data, error } = await supabase.from("shifts").update({ job_id: resolution.jobId, starts_at: resolution.startsAt, ends_at: resolution.endsAt }).eq("id", pending.shiftId).eq("user_id", userId).not("google_event_id", "is", null).gt("starts_at", nowIso).select("id").abortSignal(budget.operationSignal());
-        if (error) report(resolution.jobId, resolution.startsAt, resolution.endsAt, error.message);
-        else changed += data?.length ?? 0;
-      }
-    }
-    for (const item of plan.update) {
-      const { data, error } = await supabase.from("shifts").update({ job_id: item.jobId, starts_at: item.startsAt, ends_at: item.endsAt }).eq("id", item.shiftId).eq("user_id", userId).not("google_event_id", "is", null).gt("starts_at", nowIso).select("id").abortSignal(budget.operationSignal());
-      if (error) report(item.jobId, item.startsAt, item.endsAt, error.message);
-      else changed += data?.length ?? 0;
-    }
-    for (const item of plan.relink) {
-      const { data, error } = await supabase.from("shifts").update({ google_calendar_id: item.calendarId, google_event_id: item.eventId, starts_at: item.startsAt, ends_at: item.endsAt }).eq("id", item.shiftId).eq("user_id", userId).not("google_event_id", "is", null).gt("starts_at", nowIso).select("id").abortSignal(budget.operationSignal());
-      if (error) report(item.jobId, item.startsAt, item.endsAt, error.message);
-      else changed += data?.length ?? 0;
-    }
-    for (const item of plan.adopt) {
-      const { data, error } = await supabase.from("shifts").update({ google_calendar_id: item.calendarId, google_event_id: item.eventId, google_adopted: true }).eq("id", item.shiftId).eq("user_id", userId).is("google_event_id", null).select("id").abortSignal(budget.operationSignal());
-      if (error || !data?.length) list.push({ jobName: jobName.get(item.jobId) ?? "Shift", startsAt: item.startsAt, endsAt: item.endsAt, reason: "couldn't be linked to its Google event" });
-      else changed += 1;
-    }
-    for (const item of plan.create) {
-      const { error } = await supabase.from("shifts").insert({ user_id: userId, job_id: item.jobId, starts_at: item.startsAt, ends_at: item.endsAt, google_calendar_id: item.calendarId, google_event_id: item.eventId }).abortSignal(budget.operationSignal());
-      if (error) report(item.jobId, item.startsAt, item.endsAt, error.message);
-      else changed += 1;
-    }
-    budget.check();
-  } catch (error) {
-    if (!(error instanceof SyncBudgetExceeded)) throw error;
-    return { list, changed, exhausted: true };
-  }
-  return { list, changed, exhausted: false };
+  // Google took its time. Whatever changed here meanwhile wins.
+  const current = await readJobs(supabase, profile.id);
+  if (!current) return nothing("unavailable");
+  const work = workForUnchangedJobs(access.value, jobs, current);
+  const applied = await applyPlan(supabaseShiftWrites(supabase, profile.id, new Date()), budget, jobs, work, now);
+  const unlinked = await unlinkJobsNotSyncing(supabase, profile.id);
+  return {
+    status: "ok",
+    changed: applied.changed + unlinked,
+    issuesChanged: await saveIssues(applied.issues.slice(0, 20)),
+    unread: access.value.unread,
+    more: applied.more || access.value.more || work.dropped,
+  };
 }
 
 /** The last sync's refused shifts, for the Calendar page. */
 export async function getSyncIssues(userId: string): Promise<SyncIssue[]> {
   const supabase = await createServerSupabaseClient();
   const { data } = await supabase.from("google_calendar_connections").select("sync_issues").eq("user_id", userId).maybeSingle();
-  const issues = Array.isArray(data?.sync_issues) ? data.sync_issues : [];
-  return issues.filter((issue): issue is SyncIssue => typeof issue === "object" && issue !== null && typeof (issue as SyncIssue).reason === "string" && typeof (issue as SyncIssue).startsAt === "string");
+  return issueList(data?.sync_issues);
 }
 
 /** Whether any active job syncs, so pages only start a sync that can do something. */

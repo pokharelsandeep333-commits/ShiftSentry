@@ -36,7 +36,7 @@ export default async function EditShiftPage({ params, searchParams }: { params: 
   if (!resourceIdSchema.safeParse(id).success) notFound();
   const supabase = await createServerSupabaseClient();
   const [shiftRead, jobsRead] = await Promise.all([
-    supabase.from("shifts").select("id,job_id,starts_at,ends_at,notes,hourly_rate_cents,tax_rate_basis_points,deductions_snapshot,google_event_id,updated_at").eq("id", id).eq("user_id", profile.id).maybeSingle(),
+    supabase.from("shifts").select("id,job_id,starts_at,ends_at,notes,hourly_rate_cents,tax_rate_basis_points,deductions_snapshot,google_event_id,google_adopted,updated_at").eq("id", id).eq("user_id", profile.id).maybeSingle(),
     supabase.from("jobs").select("id,name,color,hourly_rate_cents,tax_rate_basis_points,job_deductions(name,rate_basis_points),archived_at").eq("user_id", profile.id).order("name"),
   ]);
   const shift = must(shiftRead, "the shift");
@@ -50,14 +50,19 @@ export default async function EditShiftPage({ params, searchParams }: { params: 
 
   const selectableJobs = jobs.filter((job) => !job.archived_at || job.id === shift.job_id).map((job) => ({ id: job.id, name: job.name, color: job.color, archived: Boolean(job.archived_at), hourlyRateCents: job.hourly_rate_cents, taxRateBasisPoints: job.tax_rate_basis_points, deductions: (job.job_deductions ?? []).map((deduction) => ({ name: deduction.name, rateBasisPoints: deduction.rate_basis_points })) }));
 
-  // A synced shift follows its Google event, so here it is read-only apart from its notes.
+  // A synced shift follows its Google event, so here it is read-only apart from
+  // its notes. One the user typed only shares the event: sync never changes it,
+  // and unlinking it first keeps the event from coming back as a second shift.
   if (shift.google_event_id) {
     const job = jobs.find((candidate) => candidate.id === shift.job_id);
     const started = hasStarted(shift.starts_at);
-    const description = started
+    const typed = shift.google_adopted;
+    const description = typed
+      ? "You typed this shift, so it keeps this job and these times even when its event in Google Calendar changes."
+      : started
       ? "This shift has started, so changes in Google Calendar no longer move it. To correct it, stop following Google and edit it here."
       : "This shift follows its event in Google Calendar: change the time there and it updates here on the next sync. Or stop following Google and edit it here.";
-    return <ShiftEditorPage back={back} title="Shift from Google Calendar"><div className="shift-google-editor grid content-start gap-5">
+    return <ShiftEditorPage back={back} title={typed ? "Edit shift" : "Shift from Google Calendar"}><div className="shift-google-editor grid content-start gap-5">
           <p className="text-sm leading-6 text-[var(--muted-foreground)]">{description}</p><h2 className="font-semibold">{job?.name ?? "Shift"}</h2>
           <p className="text-sm text-[var(--muted-foreground)]">{stamp(shift.starts_at, profile.time_zone, "EEEE, MMM d · h:mm a")} – {stamp(shift.ends_at, profile.time_zone, "h:mm a")}</p>
           <ActionForm action={updateShiftNotes} className="grid gap-3">
@@ -69,8 +74,8 @@ export default async function EditShiftPage({ params, searchParams }: { params: 
           <ActionForm action={stopFollowingGoogle} className="border-t pt-5">
             <input type="hidden" name="id" value={shift.id} />
             <input type="hidden" name={RETURN_PARAM} value={back.href} />
-            <p className="mb-3 text-sm text-[var(--muted-foreground)]">Stop following Google to change the job or times here. Google Calendar will no longer update this shift, and its event won&apos;t be added again.</p>
-            <SubmitButton label="Stop following Google and edit here" pendingLabel="Updating…" variant="outline" />
+            <p className="mb-3 text-sm text-[var(--muted-foreground)]">{typed ? "To change the job or times, unlink it from Google first. Its event won't be added as another shift." : "Stop following Google to change the job or times here. Google Calendar will no longer update this shift, and its event won't be added again."}</p>
+            <SubmitButton label={typed ? "Unlink from Google and edit here" : "Stop following Google and edit here"} pendingLabel="Updating…" variant="outline" />
           </ActionForm>
         </div></ShiftEditorPage>;
   }

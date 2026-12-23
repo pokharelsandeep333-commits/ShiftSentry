@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { CalendarEvent } from "./calendar-clash";
-import { isSameShift, keywordsOf, matchEventsToShifts, suggestJob } from "./shift-match";
+import { isSameShift, jobForEvent, keywordsOf, matchEventsToShifts, sharedKeyword, suggestJob } from "./shift-match";
 
 const event = (id: string, title: string, startsAt: string, endsAt: string, extra: Partial<CalendarEvent> = {}): CalendarEvent => ({ id, calendarId: "primary", title, startsAt, endsAt, allDay: false, free: false, declined: false, ...extra });
 const shift = { id: "s1", jobName: "Campus desk", startsAt: "2026-09-28T19:00:00.000Z", endsAt: "2026-09-28T23:00:00.000Z" }; // 2–6 PM Chicago
@@ -102,4 +102,42 @@ test("a keyword claim beats a colour claim, which beats a whole-calendar claim",
   assert.equal(suggestJob(event("h", "[Sodexo] Grill", shift.startsAt, shift.endsAt, { colorId: 10 }), [its, sodexo])?.id, "sodexo");
   assert.equal(suggestJob(event("i", "Basketball", shift.startsAt, shift.endsAt, { calendarId: "sling", colorId: 10 }), [sling, its])?.id, "its");
   assert.equal(suggestJob(event("j", "Basketball", shift.startsAt, shift.endsAt, { calendarId: "sling" }), [sling, its])?.id, "sling");
+});
+
+test("jobs that claim an event equally: the one that has it, then the name, then the id, whatever their order", () => {
+  const tutor = [{ id: "b", name: "Tutor" }, { id: "a", name: "Tutor" }, { id: "z", name: "Aide", keyword: "Tutor" }];
+  const lesson = event("t", "Tutor", shift.startsAt, shift.endsAt);
+  for (const jobs of [tutor, [...tutor].reverse()]) {
+    assert.equal(jobForEvent(lesson, jobs)?.id, "z");
+    assert.equal(jobForEvent(lesson, jobs.filter((job) => job.name === "Tutor"))?.id, "a");
+    assert.equal(jobForEvent(lesson, jobs, undefined, "b")?.id, "b");
+    assert.equal(jobForEvent(lesson, jobs, undefined, "gone")?.id, "z");
+  }
+});
+
+test("a keyword next to an event's own punctuation, or far into a long title, still counts once per word", () => {
+  const jobs = [{ id: "teams", name: "Work", keyword: "[Teams], C++ lab, help  desk" }];
+  for (const title of ["[Teams] Front desk", "Late c++ LAB", "Help desk (cover)", `${"x".repeat(400)} help desk`]) assert.equal(suggestJob(event("p", title, shift.startsAt, shift.endsAt), jobs)?.id, "teams", title.slice(-20));
+  for (const title of ["Teams", "C lab", "Helpdesk", "help deskside"]) assert.equal(suggestJob(event("q", title, shift.startsAt, shift.endsAt), jobs), null, title);
+});
+
+test("a full calendar is matched quickly, and at most ten keywords count", () => {
+  const keyword = Array.from({ length: 60 }, (_, index) => `k${index}`).join(",");
+  assert.equal(keywordsOf({ name: "Desk", keyword }).length, 10);
+  const minute = (count: number) => new Date(Date.parse(shift.startsAt) + count * 60_000).toISOString();
+  const shifts = Array.from({ length: 1_000 }, (_, index) => ({ id: String(index), jobName: "Desk", keyword, startsAt: minute(index * 2), endsAt: minute(index * 2 + 1) }));
+  const events = Array.from({ length: 200 }, (_, index) => event(`e${index}`, "Nothing here ".repeat(80), minute(index), minute(index + 2_000)));
+  const started = performance.now();
+  assert.equal(matchEventsToShifts(events, shifts).size, 0);
+  // Took over four seconds when each pair built its own patterns; this leaves a slow machine room.
+  assert.ok(performance.now() - started < 1_500);
+});
+
+test("the job page names another job that looks for the same events", () => {
+  const desk = { name: "Desk", keyword: "[Teams], Help  Desk" };
+  assert.deepEqual(sharedKeyword(desk, [{ name: "Library" }, { name: "Lab", keyword: "Lab, help desk" }]), { keyword: "Help  Desk", jobName: "Lab" });
+  assert.deepEqual(sharedKeyword({ name: "Tutor" }, [{ name: "tutor" }]), { keyword: "Tutor", jobName: "tutor" }, "no keyword means the name");
+  assert.equal(sharedKeyword({ ...desk, calendarId: "a" }, [{ ...desk, calendarId: "b" }]), null, "two calendars never share an event");
+  assert.equal(sharedKeyword({ ...desk, calendarId: "a" }, [{ ...desk, name: "Any" }])?.jobName, "Any");
+  assert.equal(sharedKeyword(desk, []), null);
 });
