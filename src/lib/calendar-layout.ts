@@ -56,9 +56,9 @@ export function buildCalendarItems(shifts: CalendarShiftInput[], events: Calenda
   return [...shiftItems, ...eventItems];
 }
 
-/** The gap between a month cell's items (`space-y-0.5`) and the height of its "+N more" line (`leading-4`). */
+/** The gap between a month cell's items (`space-y-0.5`) and the height of its "+N more" line (`leading-5`). */
 const ITEM_GAP = 2;
-const MORE_LINE = 16;
+const MORE_LINE = 20;
 
 /**
  * How many of a day's items its month cell shows; "+N more" stands for the

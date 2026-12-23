@@ -31,7 +31,7 @@ export function AccountMenu({ email = "", name, photo }: { email?: string; name?
   // only ever shoved the page 15px left for as long as the menu was open.
   return <DropdownMenu.Root modal={false}>
     <DropdownMenu.Trigger asChild>
-      <button type="button" aria-label="Open account menu" className="grid size-11 shrink-0 place-items-center rounded-full transition-[filter,box-shadow] duration-200 hover:brightness-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] data-[state=open]:shadow-[0_0_0_2px_var(--card),0_0_0_4px_var(--primary)] md:size-9">
+      <button type="button" aria-label={`Open account menu, ${initial}`} className="grid size-11 shrink-0 place-items-center rounded-full transition-[filter,box-shadow] duration-200 hover:brightness-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] data-[state=open]:shadow-[0_0_0_2px_var(--card),0_0_0_4px_var(--primary)] md:size-9">
         {photo
           ? <Suspense fallback={<ProfileAvatar version={null} initials={initial} className="size-full text-[13px]" />}><StreamedAvatar photo={photo} initials={initial} /></Suspense>
           : <ProfileAvatar version={null} initials={initial} className="size-full text-[13px]" />}

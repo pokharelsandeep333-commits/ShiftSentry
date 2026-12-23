@@ -181,7 +181,7 @@ export function DateField({ id, value, onChange, today, ariaLabel, describedBy, 
       ref={triggerRef}
       id={id}
       type="button"
-      aria-label={ariaLabel}
+      aria-label={`${ariaLabel}, ${rangeLabel ?? (label || "Select a date")}`}
       aria-expanded={open}
       aria-haspopup="dialog"
       aria-describedby={describedBy}
@@ -233,7 +233,7 @@ export function DateField({ id, value, onChange, today, ariaLabel, describedBy, 
               "grid aspect-square place-items-center rounded-lg text-sm font-medium outline-none sm:text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
               outsideMonth && !selected && "text-[var(--muted-foreground)] opacity-55",
               dayValue === today && !selected && "ring-1 ring-inset ring-[color-mix(in_srgb,var(--primary)_45%,transparent)]",
-              unavailable ? "cursor-not-allowed text-[var(--muted-foreground)] line-through opacity-40" : selected ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "hover:bg-[var(--primary-soft)] hover:text-[var(--primary)]",
+              unavailable ? "cursor-not-allowed text-[var(--muted-foreground)] line-through opacity-40" : selected ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "hover:bg-[var(--primary-soft)] hover:text-[var(--primary-ink)]",
             )}
             onClick={() => select(dayValue)}
           >

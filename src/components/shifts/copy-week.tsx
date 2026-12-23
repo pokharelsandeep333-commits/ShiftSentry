@@ -76,7 +76,7 @@ export function CopyWeekButton({ weekStart, label }: { weekStart: string; label:
   const copyable = view.step === "preview" ? view.items.filter((item) => !item.skip).length : 0;
 
   return <>
-    <Button type="button" variant="outline" size="sm" onClick={openPreview} aria-label={`Copy the shifts of ${label} to next week`}>
+    <Button type="button" variant="outline" size="sm" onClick={openPreview} aria-label={`Copy to next week, the shifts of ${label}`}>
       <CopyPlus className="size-4" aria-hidden="true" />Copy to next week
     </Button>
 

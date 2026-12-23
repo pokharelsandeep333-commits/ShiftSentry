@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import styles from "./dashboard-layout-editor.module.css";
 
 const CARD_NAMES: Record<CardId, string> = {
-  cap: "Global weekly cap", climb: "Weekly pay forecast", next: "Next shift", payday: "Payday",
+  cap: "Weekly limit", climb: "Weekly pay forecast", next: "Next shift", payday: "Payday",
   earnings: "Earnings", history: "Monthly history", periods: "Pay periods", recent: "Recent shifts", clock: "Shift clock",
 };
 

@@ -106,6 +106,10 @@ test("percentage rounds and treats a missing limit as zero", () => {
   assert.equal(percentage(600, 1200), 50);
   assert.equal(percentage(719, 1200), 60);
   assert.equal(percentage(600, null), 0);
+  assert.equal(percentage(1199, 1200), 99); // a minute left is not the limit
+  assert.equal(percentage(1200, 1200), 100);
+  assert.equal(percentage(1201, 1200), 100);
+  assert.equal(percentage(1240, 1200), 103);
 });
 test("week boundaries match PostgreSQL when midnight is skipped or repeated", () => {
   const zone = "America/Havana";

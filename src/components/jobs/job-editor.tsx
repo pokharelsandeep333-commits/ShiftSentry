@@ -67,7 +67,7 @@ export function JobEditor({ archivedOn, job, googleOn, googleCalendars, otherJob
       <div className="flex min-w-0 flex-1 items-center gap-3.5">
         <JobAvatar name={job.name} color={job.color} muted={Boolean(job.archived_at)} />
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="break-words font-display text-2xl font-semibold tracking-tight sm:text-[1.75rem]">{job.name}</h1>
+          <h1 className="font-display [overflow-wrap:anywhere] text-2xl font-semibold tracking-tight sm:text-[1.75rem]">{job.name}</h1>
           {job.archived_at && <Badge variant="muted">Archived</Badge>}
         </div>
       </div>
@@ -79,10 +79,10 @@ export function JobEditor({ archivedOn, job, googleOn, googleCalendars, otherJob
     {savedMessage && <SavedToast message={savedMessage} />}
     {header}
     <Card className="grid max-w-3xl gap-4 p-5 sm:p-6">
-      <p className="text-sm leading-6 text-[var(--muted-foreground)]">This job was archived on {archivedOn}. Its saved shifts still count toward your global weekly cap. Its earnings are excluded from the dashboard. Restore it to edit it or log shifts against it again.</p>
+      <p className="text-sm leading-6 text-[var(--muted-foreground)]">This job was archived on {archivedOn}. Its saved shifts still count toward your overall weekly limit. Its earnings are excluded from the dashboard. Restore it to edit it or log shifts against it again.</p>
       <div className="flex flex-wrap items-center gap-3">
         <ActionForm action={unarchiveJob}><input type="hidden" name="id" value={job.id} /><Button>Restore job</Button></ActionForm>
-        {shifts ? <p className="text-xs text-[var(--muted-foreground)]">It has {shifts} shift{shifts === 1 ? "" : "s"} logged, so it can&apos;t be deleted.</p>
+        {shifts ? <p className="text-xs text-[var(--muted-foreground)]">It has {shifts} shift{shifts === 1 ? "" : "s"}, so it can&apos;t be deleted.</p>
           : <ActionForm action={deleteJob}><input type="hidden" name="id" value={job.id} /><ConfirmSubmit label="Delete" confirmLabel="Delete job?" variant="outline" /></ActionForm>}
       </div>
     </Card>
@@ -95,11 +95,11 @@ export function JobEditor({ archivedOn, job, googleOn, googleCalendars, otherJob
     <dl className="mb-6 grid max-w-3xl grid-cols-3 divide-x rounded-2xl border bg-[var(--card)]">
       <Stat label="Hourly rate" value={formatCents(job.hourly_rate_cents)} />
       <Stat label="Take-home/hr" value={`≈ ${formatCents(takeHomePerHourCents(job))}`} />
-      <Stat label="Shifts logged" value={String(shifts)} />
+      <Stat label="Shifts" value={String(shifts)} />
     </dl>
 
     <div className="grid max-w-3xl gap-6">
-      <SettingsSection id="details" title="Details and pay" description="Name, colour, pay, weekly limit and pay period. Pay changes apply to shifts you add from now on.">
+      <SettingsSection id="details" title="Details and pay" description="Name, color, pay, weekly limit and pay period. Pay changes apply to shifts you add from now on.">
         <JobDetailsForm id={job.id} initial={jobFormValues(job)} today={today} />
       </SettingsSection>
 
@@ -122,7 +122,7 @@ export function JobEditor({ archivedOn, job, googleOn, googleCalendars, otherJob
           : <p className="text-sm leading-6 text-[var(--muted-foreground)]">Connect Google Calendar in <Link href="/settings#google-calendar" className={linkClass}>Settings</Link> first. Then you can have this job&apos;s events added as shifts automatically.</p>}
       </SettingsSection>}
 
-      <SettingsSection id="archive" title="Archive this job" description="Saved shifts still count toward your global weekly cap. Archiving hides this job from earnings reports and new shifts. You can restore it from Jobs." danger>
+      <SettingsSection id="archive" title="Archive this job" description="Saved shifts still count toward your overall weekly limit. Archiving hides this job from earnings reports and new shifts. You can restore it from Jobs." danger>
         <SettingRow label="Archive" hint="To delete a job, archive it first. It can be deleted once it has no shifts." wide>
           <ActionForm action={archiveJob}><input type="hidden" name="id" value={job.id} /><ConfirmSubmit label="Archive" confirmLabel="Archive job?" variant="outline" size="sm" /></ActionForm>
         </SettingRow>

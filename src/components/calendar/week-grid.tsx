@@ -100,8 +100,8 @@ export function WeekGrid({ days, today, items, timeZone }: { days: string[]; tod
             // Under 40 minutes reads on one line, title then start; longer
             // blocks stack, and wrap the title once there is room for it.
             const body = height >= 40
-              ? <><span className={cn("block break-words", height >= 105 ? "line-clamp-3" : height >= 70 ? "line-clamp-2" : "truncate")}>{item.title}</span><span className="block truncate font-normal opacity-90">{timeRange(item.startsAt, item.endsAt, timeZone, is24)}{note}</span>{item.importJob && height >= 70 && <span className="mt-0.5 block truncate text-[var(--primary)]">+ Add as {item.importJob}</span>}</>
-              : <span className="block truncate">{item.title}<span className="font-normal opacity-90">, {shortTime(item.startsAt, timeZone, is24)}</span></span>;
+              ? <><span className={cn("block break-words", height >= 105 ? "line-clamp-3" : height >= 70 ? "line-clamp-2" : "truncate")}>{item.title}</span><span className="block truncate font-normal">{timeRange(item.startsAt, item.endsAt, timeZone, is24)}{note}</span>{item.importJob && height >= 70 && <span className="mt-0.5 block truncate text-[var(--primary)]">+ Add as {item.importJob}</span>}</>
+              : <span className="block truncate">{item.title}<span className="font-normal">, {shortTime(item.startsAt, timeZone, is24)}</span></span>;
             const label = `${item.title}, ${timeRange(item.startsAt, item.endsAt, timeZone, is24)}`;
             return item.href || item.importHref
               ? <ItemLink key={item.key} item={item} from={from} title={item.importJob ? `Add as a ${item.importJob} shift` : label} className={cn(itemClass(item), "absolute z-10 transition-[filter,box-shadow] hover:z-30 hover:shadow-md hover:brightness-[1.04]")} style={style}>{body}</ItemLink>

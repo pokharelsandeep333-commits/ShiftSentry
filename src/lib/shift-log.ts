@@ -78,7 +78,7 @@ export function shiftSavedMessage(params: Record<string, string | string[] | und
   if (!created) return "";
   const added = created === 1 ? "Shift added" : `${created} shifts added`;
   const skipped = Number(firstValue(params.skipped));
-  return skipped ? `${added}. ${skipped} skipped: they clash with an existing shift or a weekly cap.` : added;
+  return skipped ? `${added}. ${skipped} skipped: they clash with an existing shift or a weekly limit.` : added;
 }
 
 /**

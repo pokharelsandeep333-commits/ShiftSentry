@@ -36,12 +36,12 @@ function Section({ title, children, className }: { title: string; children: Reac
 function WeekRow({ display, week }: { display: Display; week: TimesheetWeek }) {
   const { formatMinutes, formatPayDay } = display;
   const fill = week.limitMinutes ? Math.min(100, (week.minutes / week.limitMinutes) * 100) : 0;
-  const status = week.limitMinutes === null ? "No cap" : week.over ? "Over cap" : week.minutes === week.limitMinutes ? "At cap" : "Under cap";
+  const status = week.limitMinutes === null ? "No limit" : week.over ? "Over limit" : week.minutes === week.limitMinutes ? "At limit" : "Under limit";
   return <tr className="border-t first:border-t-0">
     <td className={CELL}>
       <span className="font-medium tabular-nums">{formatPayDay(week.start)} – {formatPayDay(addDays(week.end, -1))}</span>
       {(week.extendsOutsidePeriod || week.provisional || week.breakCap) && <span className="block text-xs text-[var(--muted-foreground)]">
-        {[week.extendsOutsidePeriod && `${formatMinutes(week.inPeriodMinutes)} in this pay period`, week.provisional && (week.started ? "includes planned shifts" : "planned only"), week.breakCap && "break-period cap"].filter(Boolean).join(" · ")}
+        {[week.extendsOutsidePeriod && `${formatMinutes(week.inPeriodMinutes)} in this pay period`, week.provisional && (week.started ? "includes planned shifts" : "planned only"), week.breakCap && "break period limit"].filter(Boolean).join(" · ")}
       </span>}
     </td>
     <td className={cn(CELL, NUM, "whitespace-nowrap font-semibold")}>{formatMinutes(week.minutes)}</td>
@@ -61,28 +61,28 @@ function Verdict({ display, sheet, scope, jobName }: { display: Display; sheet: 
   const verdict = weeklyVerdict(sheet.weeks, scope === "job" ? jobName + ": " : "", display);
   const Icon = verdict.kind === "over" ? CircleAlert : verdict.kind === "no_cap" ? Gauge : CircleCheck;
   const tone = verdict.kind === "over" ? "text-[var(--danger-ink)]" : verdict.kind === "no_cap" ? "text-[var(--muted-foreground)]" : MONEY;
-  return <Section title="Weekly cap check" className="timesheet-weekly">
+  return <Section title="Weekly limit check" className="timesheet-weekly">
     <div className="timesheet-verdict flex items-start gap-3 px-5 py-4 sm:px-6">
       <Icon aria-hidden="true" className={cn("mt-0.5 size-6 shrink-0 print:hidden", tone)} />
       <div>
         <p className={cn("font-display text-xl font-semibold", verdict.kind === "over" && "text-[var(--danger-ink)]")}>{verdict.headline}</p>
         <p className="mt-1 text-sm text-[var(--muted-foreground)]">{verdict.detail}</p>
-        {scope === "job" && verdict.kind === "no_cap" && <p className="mt-1 text-sm text-[var(--muted-foreground)] print:hidden">{jobName} has no weekly limit of its own. Your overall cap is checked on the All jobs timesheet.</p>}
+        {scope === "job" && verdict.kind === "no_cap" && <p className="mt-1 text-sm text-[var(--muted-foreground)] print:hidden">{jobName} has no weekly limit of its own. Your overall limit is checked on the All jobs timesheet.</p>}
       </div>
     </div>
     <table className="w-full border-t text-sm">
       <thead><tr className="bg-[var(--surface-subtle)] print:bg-transparent">
         <th scope="col" className={HEAD}>Week</th>
         <th scope="col" className={cn(HEAD, NUM)}>Whole week</th>
-        <th scope="col" className={cn(HEAD, NUM, WIDE)}>Cap</th>
+        <th scope="col" className={cn(HEAD, NUM, WIDE)}>Limit</th>
         <th scope="col" className={HEAD}>Status</th>
       </tr></thead>
       <tbody>{sheet.weeks.map((week) => <WeekRow display={display} key={week.start} week={week} />)}</tbody>
     </table>
     <p className="timesheet-cap-note border-t px-5 py-3 text-xs leading-5 text-[var(--muted-foreground)] sm:px-6">
       {scope === "all"
-        ? "The cap check counts all shifts in each full week, including archived jobs and dates outside this pay period."
-        : `The cap check counts every ${jobName} shift in each full week, including dates outside this pay period.`}
+        ? "The limit check counts all shifts in each full week, including archived jobs and dates outside this pay period."
+        : `The limit check counts every ${jobName} shift in each full week, including dates outside this pay period.`}
     </p>
   </Section>;
 }
@@ -164,7 +164,7 @@ export function TimesheetView({ display, data, viewerName, timeZone, generatedAt
             const active = job.id === selected.id;
             return <Link key={job.id} href={active ? periodHref : timesheetHref("/pay-periods/timesheet", { job: job.id, start: isCurrent ? today : period.start, scope })} aria-current={active ? "true" : undefined} scroll={false} className={cn(
               "press inline-flex min-h-11 max-w-full items-center gap-2 whitespace-nowrap rounded-full border px-3 text-xs font-semibold outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] sm:min-h-9",
-              active ? "border-[color-mix(in_srgb,var(--primary)_35%,var(--border))] bg-[var(--primary-soft)] text-[var(--primary)]" : "bg-[var(--card)]/60 text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]",
+              active ? "border-[color-mix(in_srgb,var(--primary)_35%,var(--border))] bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "bg-[var(--card)]/60 text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]",
             )}><span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: job.color }} /><span className="truncate">{job.name}</span></Link>;
           })}
         </nav>
@@ -177,8 +177,8 @@ export function TimesheetView({ display, data, viewerName, timeZone, generatedAt
         <p id="timesheet-scope" className="mb-1.5 text-xs font-semibold text-[var(--muted-foreground)]">Jobs included</p>
         <nav aria-labelledby="timesheet-scope" className="inline-flex rounded-full border bg-[var(--card)]/60 p-0.5">
           {(["all", "job"] as const).map((option) => <Link key={option} href={timesheetHref("/pay-periods/timesheet", { ...params, scope: option })} aria-current={scope === option ? "true" : undefined} scroll={false} className={cn(
-            "press inline-flex min-h-10 items-center rounded-full px-3.5 text-xs font-semibold outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] sm:min-h-8",
-            scope === option ? "bg-[var(--primary-soft)] text-[var(--primary)]" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]",
+            "press inline-flex min-h-11 items-center rounded-full px-3.5 text-xs font-semibold outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] sm:min-h-[1.875rem]",
+            scope === option ? "bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]",
           )}>{option === "all" ? "All jobs" : "Selected job only"}</Link>)}
         </nav>
       </div>
@@ -187,8 +187,8 @@ export function TimesheetView({ display, data, viewerName, timeZone, generatedAt
     <Section title="Pay period summary" className="timesheet-summary">
       <div className={cn("grid grid-cols-2 divide-x print:divide-x-0", showPlanned && "sm:grid-cols-3 print:grid-cols-3")}>
         <Stat label="Worked" value={formatMinutes(sheet.worked.minutes)} sub={plural(sheet.days.filter((day) => day.worked.minutes > 0).length, "day")} />
-        <Stat label="Estimated net pay" value={formatCents(sheet.worked.earnings.netCents)} sub={`${formatCents(sheet.worked.earnings.grossCents)} gross`} money />
-        {showPlanned && <Stat label="Still planned" value={formatMinutes(sheet.scheduled.minutes)} sub={sheet.scheduled.minutes ? `${formatCents(sheet.scheduled.earnings.netCents)} net if worked` : "Nothing left this period"} />}
+        <Stat label="Estimated take-home" value={formatCents(sheet.worked.earnings.netCents)} sub={`${formatCents(sheet.worked.earnings.grossCents)} gross`} money />
+        {showPlanned && <Stat label="Still planned" value={formatMinutes(sheet.scheduled.minutes)} sub={sheet.scheduled.minutes ? `${formatCents(sheet.scheduled.earnings.netCents)} take-home if worked` : "Nothing left this period"} />}
       </div>
     </Section>
 
@@ -202,7 +202,7 @@ export function TimesheetView({ display, data, viewerName, timeZone, generatedAt
             <th scope="col" className={cn(HEAD, WIDE)}>Status</th>
             <th scope="col" className={cn(HEAD, NUM)}>Worked</th>
             <th scope="col" className={cn(HEAD, NUM, WIDE)}>Gross</th>
-            <th scope="col" className={cn(HEAD, NUM)}>Net</th>
+            <th scope="col" className={cn(HEAD, NUM)}>Take-home</th>
           </tr></thead>
           {sheet.days.map((day) => <tbody key={day.date} className="timesheet-day">
             <tr className="border-t bg-[color-mix(in_srgb,var(--muted)_45%,var(--card))] print:bg-transparent">
@@ -215,7 +215,7 @@ export function TimesheetView({ display, data, viewerName, timeZone, generatedAt
             </tr>
             {day.entries.map((entry) => <tr key={`${entry.shiftId}-${entry.date}`} className="border-t border-dashed">
               <td className={cn(CELL, "tabular-nums")}>
-                {entry.continuesFromPreviousDay ? "Midnight" : stamp(entry.startsAt, timeZone, "h:mm a")} – {entry.endsAtNextMidnight ? "midnight" : stamp(entry.endsAt, timeZone, "h:mm a")}
+                <span className="whitespace-nowrap">{entry.continuesFromPreviousDay ? "Midnight" : stamp(entry.startsAt, timeZone, "h:mm a")} – {entry.endsAtNextMidnight ? "midnight" : stamp(entry.endsAt, timeZone, "h:mm a")}</span>
                 {showJobColumn && <span className={cn(NARROW, "block text-xs text-[var(--muted-foreground)] [overflow-wrap:anywhere]")}>{entry.jobName}</span>}
                 {(entry.continuesFromPreviousDay || entry.continuesNextDay) && <span className="block text-xs text-[var(--muted-foreground)]">{entry.continuesNextDay ? "Continues the next day" : "Continued from the day before"}</span>}
               </td>
@@ -240,7 +240,7 @@ export function TimesheetView({ display, data, viewerName, timeZone, generatedAt
           <th scope="col" className={cn(HEAD, WIDE)}>Rate</th>
           <th scope="col" className={cn(HEAD, NUM)}>Hours</th>
           <th scope="col" className={cn(HEAD, NUM, WIDE)}>Gross</th>
-          <th scope="col" className={cn(HEAD, NUM)}>Net</th>
+          <th scope="col" className={cn(HEAD, NUM)}>Take-home</th>
         </tr></thead>
         <tbody>{sheet.jobs.map((job) => <tr key={job.id} className="border-t">
           <td className={CELL}><span className="flex min-w-0 items-center gap-2 font-medium"><span aria-hidden="true" className="timesheet-dot size-2 shrink-0 rounded-full" style={{ background: job.color }} /><span className="[overflow-wrap:anywhere]">{job.name}</span></span>

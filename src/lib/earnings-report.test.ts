@@ -107,6 +107,6 @@ test("the CSV lists each job per month, closes each month with all jobs, and def
   assert.ok(csv.includes('"2026-03","\'=Campus Cafe","253","4.22"'));
   assert.ok(csv.includes('"2026-02","All jobs","0","0.00","0.00","0.00","0.00","0.00"'));
   const total = report.total.earnings.netCents;
-  assert.ok(csv.includes(`"Net pay","${Math.floor(total / 100)}.${String(total % 100).padStart(2, "0")}"`));
+  assert.ok(csv.includes(`"Take-home","${Math.floor(total / 100)}.${String(total % 100).padStart(2, "0")}"`));
   assert.ok(!csv.includes('"=Campus Cafe"'));
 });

@@ -128,7 +128,7 @@ export function PayClimb({ steps, days, jobs, weekStartsAt, weekEndsAt, snapshot
     </ol>}
 
     <div className={styles.climbFoot}>
-      {next ? <p className="min-w-0 text-sm text-[var(--muted-foreground)]">Next step: <Link href={withReturn(`/shifts/${next.id}/edit`, "/")} className="font-semibold text-[var(--foreground)] transition-colors hover:text-[var(--primary)]">{stamp(next.startsAt, timeZone, "EEE h:mm a")}</Link>, <span title={next.jobName}>{next.jobName}</span>, <span className={styles.climbMoney}>+{formatCents(next.plannedNetCents)}</span></p>
+      {next ? <p className="min-w-0 text-sm text-[var(--muted-foreground)] [overflow-wrap:anywhere]">Next step: <Link href={withReturn(`/shifts/${next.id}/edit`, "/")} className="font-semibold text-[var(--foreground)] transition-colors hover:text-[var(--primary)]">{stamp(next.startsAt, timeZone, "EEE h:mm a")}</Link>, <span title={next.jobName}>{next.jobName}</span>, <span className={styles.climbMoney}>+{formatCents(next.plannedNetCents)}</span></p>
         : steps.length === 0 ? <Link href={withReturn("/shifts/new", "/")} className="text-sm font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Add a shift</Link>
         : <p className="text-sm text-[var(--muted-foreground)]">That&apos;s the week. Nothing else planned.</p>}
       <JobLimits jobs={jobs} />
@@ -144,7 +144,7 @@ function JobLimits({ jobs }: { jobs: JobSummary[] }) {
   if (rows.length === 0) return null;
   const warned = rows.some((row) => row.tone !== "calm");
   return <div className={styles.limits}>
-    <ul aria-label="Job limits this week" className="flex flex-wrap gap-2">
+    <ul aria-label="Weekly limits by job" className="flex flex-wrap gap-2">
       {rows.map((row) => <li key={row.id} className={cn(styles.limitChip, row.tone !== "calm" && styles[`limitChip_${row.tone}`])}>
         {row.tone === "calm" ? <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: row.color }} /> : <AlertTriangle aria-hidden="true" className={cn("size-3.5 shrink-0", TONE_TEXT[row.tone])} />}
         <span className="max-w-40 truncate" title={row.name}>{row.name}</span>

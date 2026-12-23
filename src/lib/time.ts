@@ -144,6 +144,9 @@ export function weekEndFor(date: Date, timeZone: string, weekStartsOn: number) {
   return weekMidnightUtc(addLocalDays(day, 7 - daysIntoWeek(day, weekStartsOn)), timeZone);
 }
 
+/** Whole percent of a limit used. 100 means the limit is reached, so a minute under it still reads 99. */
 export function percentage(usedMinutes: number, limitMinutes: number | null) {
-  return limitMinutes ? Math.round((usedMinutes / limitMinutes) * 100) : 0;
+  if (!limitMinutes) return 0;
+  const whole = Math.round((usedMinutes / limitMinutes) * 100);
+  return usedMinutes < limitMinutes ? Math.min(99, whole) : whole;
 }

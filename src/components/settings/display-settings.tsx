@@ -65,7 +65,7 @@ export function DateTimeSettings({ initial }: { initial: Formats }) {
         <legend className="mb-2 text-sm font-semibold">{label}</legend>
         <div className="grid grid-cols-2 gap-2">
           {options.map(([id, text]) => <label key={id} className={cn("flex min-h-11 cursor-pointer items-center justify-between gap-1 rounded-xl border px-3 py-2 text-sm focus-within:ring-2 focus-within:ring-[var(--primary)]",
-            value[key] === id ? "border-[var(--primary)] bg-[var(--primary-soft)] font-semibold text-[var(--primary)]" : "hover:bg-[var(--surface-subtle)]")}>
+            value[key] === id ? "border-[var(--primary)] bg-[var(--primary-soft)] font-semibold text-[var(--primary-ink)]" : "hover:bg-[var(--surface-subtle)]")}>
             <input type="radio" name={key} value={id} className="sr-only" checked={value[key] === id} onChange={() => change({ ...value, [key]: id })} />
             {text}{value[key] === id && <Check aria-hidden="true" className="size-4 shrink-0" />}
           </label>)}
@@ -172,8 +172,8 @@ export function DashboardSettings({ initial, optionsAvailable, jobs }: { initial
             <input type="radio" name="dashboard-design" value={label} className="sr-only" checked={selected} onChange={() => chooseDesign(id, label)} />
             <DesignSketch design={id} />
             <span className="px-0.5">
-              <span className={cn("flex items-center justify-between gap-1 font-semibold", selected && "text-[var(--primary)]")}>{label}{selected && <Check aria-hidden="true" className="size-4 shrink-0" />}</span>
-              <span className="mt-0.5 block text-xs leading-5 text-[var(--muted-foreground)]">{detail}</span>
+              <span className={cn("flex items-center justify-between gap-1 font-semibold", selected && "text-[var(--primary-ink)]")}>{label}{selected && <Check aria-hidden="true" className="size-4 shrink-0" />}</span>
+              <span className={cn("mt-0.5 block text-xs leading-5", selected ? "text-[var(--muted-strong)]" : "text-[var(--muted-foreground)]")}>{detail}</span>
             </span>
           </label>;
         })}

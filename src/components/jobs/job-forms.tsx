@@ -50,7 +50,7 @@ function ColorField({ defaultValue, error, errorId }: { defaultValue: string; er
   const ringClass = "ring-2 ring-offset-2 ring-offset-[var(--card)]";
   const focusClass = "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-[var(--primary)]";
 
-  return <SettingRow label="Colour" labelId={labelId} hint="Marks this job on charts and the calendar." wide error={error} errorId={errorId}>
+  return <SettingRow label="Color" labelId={labelId} hint="Marks this job on charts and the calendar." wide error={error} errorId={errorId}>
     <input type="hidden" name="color" value={color} />
     <div className="flex flex-wrap items-center gap-0.5 sm:justify-end" role="radiogroup" aria-labelledby={labelId} aria-describedby={error ? errorId : undefined}>
       {JOB_COLORS.map((swatch) => {
@@ -64,8 +64,8 @@ function ColorField({ defaultValue, error, errorId }: { defaultValue: string; er
         </label>;
       })}
       <span aria-hidden="true" className="mx-1.5 h-5 w-px bg-[var(--border)]" />
-      <label title={custom ? `Custom colour ${color}` : "Pick a custom colour"} className={cn(swatchClass, focusClass, "group")}>
-        <input type="color" value={color} onChange={(event) => setColor(event.target.value)} aria-label="Custom colour" className="absolute inset-0 size-full cursor-pointer opacity-0" />
+      <label title={custom ? `Custom color ${color}` : "Pick a custom color"} className={cn(swatchClass, focusClass, "group")}>
+        <input type="color" value={color} onChange={(event) => setColor(event.target.value)} aria-label="Custom color" className="absolute inset-0 size-full cursor-pointer opacity-0" />
         <span aria-hidden="true" className={cn(dotClass, "pointer-events-none", custom ? ringClass : "group-hover:scale-110")} style={custom ? { background: color, "--tw-ring-color": ringFor(color) } as CSSProperties : { background: "conic-gradient(from 90deg, #f04438, #f79009, #facc15, #12b76a, #0ea5e9, #6d5ce7, #ec4899, #f04438)" }}>
           {custom ? <Check className="size-3.5" style={{ color: textOn(color) }} strokeWidth={3} /> : <Plus className="size-3.5 text-white drop-shadow-[0_0_1.5px_rgb(0_0_0/0.6)]" strokeWidth={3} />}
         </span>

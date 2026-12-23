@@ -14,6 +14,7 @@ import { DateTimeSettings, DashboardSettings } from "@/components/settings/displ
 import { formatsFor, cardsFor } from "@/lib/display-preferences";
 import { dashboardOptionsFor } from "@/lib/dashboard-options";
 import type { PreviewJob } from "@/lib/dashboard-preview";
+import { InstallNote } from "@/components/settings/install-note";
 import { ThemeChoice } from "@/components/settings/theme-choice";
 import { PasswordSettings } from "@/components/settings/password-settings";
 import { hasPasswordSignIn } from "@/lib/password";
@@ -92,7 +93,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         photoVersion={photoVersion}
       />
     </SettingsSection>,
-    "break-periods": <SettingsSection plain id="break-periods" title="Break periods" description="When the first day of your workweek falls within these dates, the break cap applies for the whole week. Both dates count. Per-job limits still apply.">
+    "break-periods": <SettingsSection plain id="break-periods" title="Break periods" description="When the first day of your workweek falls within these dates, the break limit applies for the whole week. Both dates count. Limits on single jobs still apply.">
       {periods ? <BreakPeriodsForm periods={periods} today={formatInTimeZone(new Date(), profile.time_zone, "yyyy-MM-dd")} bare /> : <p role="alert" className="text-sm text-[var(--danger)]">Couldn&apos;t load break periods. Refresh to try again.</p>}
     </SettingsSection>,
     "google-calendar": <Suspense fallback={<GoogleCalendarCardSkeleton plain />}><GoogleCalendarCard userId={profile.id} plain switched={saved === "google-switched"} /></Suspense>,
@@ -106,6 +107,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     appearance: <SettingsSection plain id="appearance" title="Appearance" description="How ShiftSentry looks on this device. The moon and sun in the header switch light and dark too.">
       <ThemeChoice />
       <AccentChoice />
+      <InstallNote />
     </SettingsSection>,
     password: <SettingsSection plain id="password" title="Password" description={hasPassword ? "Change the password you sign in with. Other devices signed in to your account are signed out afterwards." : "How you sign in to ShiftSentry."}>
       <PasswordSettings email={profile.email} hasPassword={hasPassword} captchaSiteKey={turnstileSiteKey()} />

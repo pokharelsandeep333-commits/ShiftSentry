@@ -12,7 +12,7 @@ export function PayPeriodsTabs({ current }: { current: PayPeriodsTab }) {
   return <nav aria-label="Pay periods view" className="mb-5 inline-flex rounded-full border bg-[var(--card)]/60 p-0.5 print:hidden">
     {([["periods", "Periods", "/pay-periods"], ["report", "Report", "/pay-periods?view=report"]] as const).map(([key, label, href]) => <Link key={key} href={href} aria-current={current === key ? "page" : undefined} scroll={false} className={cn(
       "press inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] sm:min-h-8 sm:text-xs",
-      current === key ? "bg-[var(--primary-soft)] text-[var(--primary)]" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]",
+      current === key ? "bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]",
     )}>{label}</Link>)}
   </nav>;
 }

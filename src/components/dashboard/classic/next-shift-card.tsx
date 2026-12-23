@@ -45,7 +45,7 @@ function Feature({ shift, live, now, timeZone }: { shift: ShiftSummary; live: bo
   const elapsed = live ? Math.min(100, Math.max(0, ((now.getTime() - start) / (end - start)) * 100)) : 0;
   const left = Math.max(0, Math.round((end - now.getTime()) / MINUTE));
 
-  return <Link href={withReturn(`/shifts/${shift.id}/edit`, "/")} aria-label={`${shift.jobName}, ${dayLabel(shift.startsAt, now, timeZone)} ${time(shift.startsAt, timeZone)} to ${time(shift.endsAt, timeZone)}. Open shift`} className="press group block min-w-0 rounded-2xl border p-4 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--primary)] sm:p-5" style={{ borderColor: `color-mix(in srgb, ${shift.jobColor} 24%, var(--border))`, background: `linear-gradient(140deg, color-mix(in srgb, ${shift.jobColor} 14%, var(--card)), var(--card) 85%)` }}>
+  return <Link href={withReturn(`/shifts/${shift.id}/edit`, "/")} className="press group block min-w-0 rounded-2xl border p-4 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--primary)] sm:p-5" style={{ borderColor: `color-mix(in srgb, ${shift.jobColor} 24%, var(--border))`, background: `linear-gradient(140deg, color-mix(in srgb, ${shift.jobColor} 14%, var(--card)), var(--card) 85%)` }}>
     <p className="flex items-center justify-between gap-3 text-sm">
       <span className="font-medium" suppressHydrationWarning>{dayLabel(shift.startsAt, now, timeZone)}</span>
       <span className="text-xs font-medium text-[var(--muted-foreground)]" suppressHydrationWarning>{live ? `${formatMinutes(left)} to go` : startsIn(shift.startsAt, now)}</span>

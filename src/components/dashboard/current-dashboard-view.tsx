@@ -19,7 +19,7 @@ import { PayClimb } from "@/components/dashboard/pay-climb";
 import { PaydaySummary } from "@/components/dashboard/payday-summary";
 import { RecentShifts } from "@/components/dashboard/recent-shifts";
 import { Amount, earnedTone } from "@/components/dashboard/money-tone";
-import { DashboardHeading, FIRST_RUN_STEPS, breakdownFor, isClockOnly, payPeriodsPreference, useClockAnchor, useEarningsRange, useHistory, usePayPeriodsOpen, weekRangeLabel, withheld, type DashboardRange, type DashboardViewProps, type HistoryMetric, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
+import { ArchivedJobsOnly, DashboardHeading, FIRST_RUN_STEPS, breakdownFor, isClockOnly, payPeriodsPreference, useClockAnchor, useEarningsRange, useHistory, usePayPeriodsOpen, weekRangeLabel, withheld, type DashboardRange, type DashboardViewProps, type HistoryMetric, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
 import { PremiumSelect } from "@/components/ui/premium-select";
 import { formatCents } from "@/lib/earnings";
 import { daysBetween, type PayPeriodSummary } from "@/lib/pay-period";
@@ -46,7 +46,7 @@ export function CurrentDashboardView({ data, timer = null, clock, preview, bold 
   // dashboard here is a wall of zeros -- an empty hero, four $0.00 metrics, two
   // blank charts and three separate empty states -- which says what is missing
   // without saying what to do about it.
-  if (!timer && !data.isDemo && data.jobs.length === 0 && !live.jobs.some((job) => job.usedMinutes + job.scheduledMinutes > 0)) return <div className={root}><DashboardHeading data={data} /><FirstRun /></div>;
+  if (!timer && !data.isDemo && data.jobs.length === 0 && !live.jobs.some((job) => job.usedMinutes + job.scheduledMinutes > 0)) return <div className={root}><DashboardHeading data={data} />{data.hasAnyShift ? <ArchivedJobsOnly /> : <FirstRun />}</div>;
 
   const jobs = withLiveMinutes(data.jobs, live.jobs);
   const days = liveWeekDays(data.weekDays, timer, live.jobs.find((job) => job.id === timer?.jobId), new Date(data.snapshotAt), live.now, data.viewer.timeZone);
@@ -138,7 +138,7 @@ function EarningsCard({ totals, comparison, periods, openingRange = "remember", 
     {/* Net is the answer, so it is the one large figure, with hours beside it.
         Gross, tax and deductions explain it, so they read as one receipt line. */}
     <dl className={styles.earningsHero}>
-      <div><dt>Net earned</dt><dd className={styles.earningsNet}><Amount cents={netCents} tone="earned" /></dd>
+      <div><dt>Take-home</dt><dd className={styles.earningsNet}><Amount cents={netCents} tone="earned" /></dd>
         {showComparison && <Change now={netCents} before={comparison.previous.earnings.netCents} format={formatCents} />}
       </div>
       <div><dt>Hours worked</dt><dd className={styles.figureSide}>{formatMinutes(minutes)}</dd>
@@ -285,7 +285,7 @@ function HistoryChart({ allocation }: { allocation: MonthlyJobAllocation }) {
       <h2 id="history-title" className={styles.title}>{title}</h2>
       <MetricSwitch value={metric} onChange={setMetric} />
     </div>
-    <p className={cn(styles.sub, "mt-2")}>{isEarnings ? "Net pay" : "Hours worked"} by job. {coarsePointer ? "Tap" : "Hover"} a month for its breakdown.</p>
+    <p className={cn(styles.sub, "mt-2")}>{isEarnings ? "Take-home" : "Hours worked"} by job. {coarsePointer ? "Tap" : "Hover"} a month for its breakdown.</p>
     {allocation.series.length && months.length ? <>
       {/* Each entry wraps as a unit rather than mid-name, so a legend that needs
           two lines still reads as a list of jobs. */}

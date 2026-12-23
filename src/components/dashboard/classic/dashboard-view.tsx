@@ -20,7 +20,7 @@ import { PayClimb } from "@/components/dashboard/classic/pay-climb";
 import { PaydaySummary } from "@/components/dashboard/classic/payday-summary";
 import { RecentShifts } from "@/components/dashboard/classic/recent-shifts";
 import { moneyText } from "@/components/dashboard/classic/money-tone";
-import { DashboardHeading, FIRST_RUN_STEPS, breakdownFor, isClockOnly, payPeriodsPreference, useClockAnchor, useEarningsRange, useHistory, usePayPeriodsOpen, weekRangeLabel, withheld, type DashboardRange, type DashboardViewProps, type HistoryMetric, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
+import { ArchivedJobsOnly, DashboardHeading, FIRST_RUN_STEPS, breakdownFor, isClockOnly, payPeriodsPreference, useClockAnchor, useEarningsRange, useHistory, usePayPeriodsOpen, weekRangeLabel, withheld, type DashboardRange, type DashboardViewProps, type HistoryMetric, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
 import { PremiumSelect } from "@/components/ui/premium-select";
 import { Reveal } from "@/components/ui/reveal";
 import { formatCents } from "@/lib/earnings";
@@ -51,7 +51,7 @@ export function ClassicDashboardView({ data, timer = null, clock, preview }: Das
   // dashboard here is a wall of zeros -- an empty hero, four $0.00 metrics, two
   // blank charts and three separate empty states -- which says what is missing
   // without saying what to do about it.
-  if (!timer && !data.isDemo && data.jobs.length === 0 && !live.jobs.some((job) => job.usedMinutes + job.scheduledMinutes > 0)) return <div className={styles.root}><DashboardHeading data={data} /><FirstRun /></div>;
+  if (!timer && !data.isDemo && data.jobs.length === 0 && !live.jobs.some((job) => job.usedMinutes + job.scheduledMinutes > 0)) return <div className={styles.root}><DashboardHeading data={data} />{data.hasAnyShift ? <ArchivedJobsOnly /> : <FirstRun />}</div>;
 
   const upcomingShifts = data.weekDays.flatMap((day) => day.shifts)
     .filter((shift) => Date.parse(shift.startsAt) > Date.parse(data.snapshotAt));
@@ -143,7 +143,7 @@ function EarningsCard({ totals, comparison, periods, openingRange = "remember", 
           under it rather than three boxes as loud as the answer. */}
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-[var(--muted-foreground)]">Net earned</p>
+          <p className="text-sm font-medium text-[var(--muted-foreground)]">Take-home</p>
           <p className={cn("mt-1 whitespace-nowrap font-display text-[2.5rem] font-semibold leading-none tracking-[-0.035em] tabular-nums sm:text-[3.1rem]", moneyText(netCents))}>{formatCents(netCents)}</p>
         </div>
         <div className="text-right">
@@ -172,7 +172,7 @@ function WeeklyComparison({ current, comparison }: { current: DashboardTotals["w
   return <div className={styles.comparison}>
     <p className="text-xs font-medium text-[var(--muted-foreground)]">Compared with last week through {comparison.throughLabel}</p>
     <dl>
-      <div><dt className="text-xs text-[var(--muted-foreground)]">Net pay</dt><dd className="mt-1 text-sm font-semibold tabular-nums">{signed(netChange, formatCents)}</dd><dd className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">{formatCents(comparison.previous.earnings.netCents)} last week</dd></div>
+      <div><dt className="text-xs text-[var(--muted-foreground)]">Take-home</dt><dd className="mt-1 text-sm font-semibold tabular-nums">{signed(netChange, formatCents)}</dd><dd className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">{formatCents(comparison.previous.earnings.netCents)} last week</dd></div>
       <div><dt className="text-xs text-[var(--muted-foreground)]">Hours worked</dt><dd className="mt-1 text-sm font-semibold tabular-nums">{signed(hoursChange, formatMinutes)}</dd><dd className="mt-0.5 text-[11px] text-[var(--muted-foreground)]">{formatMinutes(comparison.previous.minutes)} last week</dd></div>
     </dl>
   </div>;
@@ -310,7 +310,7 @@ function HistoryChart({ allocation }: { allocation: MonthlyJobAllocation }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <CardTitle>{title}</CardTitle>
-          <CardDescription className="mt-2">{isEarnings ? "Net pay" : "Hours worked"} by job. {coarsePointer ? "Tap" : "Hover"} a month for its breakdown.</CardDescription>
+          <CardDescription className="mt-2">{isEarnings ? "Take-home" : "Hours worked"} by job. {coarsePointer ? "Tap" : "Hover"} a month for its breakdown.</CardDescription>
         </div>
         <MetricSwitch value={metric} onChange={setMetric} />
       </div>

@@ -117,6 +117,6 @@ function ReceiptPreview() {
   return <div className="rounded-xl border bg-[var(--card)] p-4 text-sm tabular-nums sm:p-5">
     <p className="flex justify-between text-[var(--muted-foreground)]"><span>{desk.name}</span><span>Mon</span></p>
     <div className="mt-4 space-y-2">{rows.map((row) => <p key={row.label} className="flex justify-between gap-3"><span>{row.label}</span><span>{row.value}</span></p>)}</div>
-    <p className="mt-4 flex justify-between border-t border-dashed pt-4 font-display text-lg font-semibold"><span>Net</span><span>{formatCents(EXAMPLE_RECEIPT.netCents)}</span></p>
+    <p className="mt-4 flex justify-between border-t border-dashed pt-4 font-display text-lg font-semibold"><span>Take-home</span><span>{formatCents(EXAMPLE_RECEIPT.netCents)}</span></p>
   </div>;
 }

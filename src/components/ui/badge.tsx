@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 const badgeVariants = cva("inline-flex w-fit shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold", {
   variants: {
     variant: {
-      default: "bg-[color-mix(in_srgb,var(--primary)_16%,transparent)] text-[var(--primary)]",
+      default: "bg-[color-mix(in_srgb,var(--primary)_16%,transparent)] text-[var(--primary-ink)]",
       success: "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-[var(--success)]",
       warning: "bg-[color-mix(in_srgb,var(--warning)_18%,transparent)] text-[var(--warning)]",
       danger: "bg-[color-mix(in_srgb,var(--danger)_16%,transparent)] text-[var(--danger)]",

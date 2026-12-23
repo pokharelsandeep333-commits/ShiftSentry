@@ -197,7 +197,7 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
           data-active={isActive ? "" : undefined}
           className={cn(
             "relative flex cursor-pointer select-none items-center rounded-xl py-2.5 pl-3 pr-9 text-sm font-medium transition-colors",
-            isActive && "bg-[var(--primary-soft)] text-[var(--primary)]",
+            isActive && "bg-[var(--primary-soft)] text-[var(--primary-ink)]",
             isSelected && !isActive && "bg-[var(--primary-soft)]",
           )}
           onPointerEnter={() => setActiveIndex(index)}

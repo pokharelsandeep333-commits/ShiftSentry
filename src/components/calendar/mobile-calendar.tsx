@@ -70,7 +70,7 @@ export function MobileCalendar({ range, items, timeZone, weekStartsOn, navigate,
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-2 border-t px-2 py-0.5">
         <CalendarLink view={view} date={today} dateOnClick={() => localToday(timeZone)} className={buttonVariants({ variant: "ghost", className: "px-3 text-[var(--primary)]" })}>Today</CalendarLink>
-        <Button type="button" variant="ghost" aria-pressed={fullAgenda} aria-controls="mobile-calendar-agenda" className={cn("px-3", fullAgenda ? "bg-[var(--primary-soft)] text-[var(--primary)]" : "text-[var(--muted-foreground)]")} onClick={() => setFullAgendaAt(fullAgenda ? null : agendaKey)}>Full {view} agenda</Button>
+        <Button type="button" variant="ghost" aria-pressed={fullAgenda} aria-controls="mobile-calendar-agenda" className={cn("px-3", fullAgenda ? "bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "text-[var(--muted-foreground)]")} onClick={() => setFullAgendaAt(fullAgenda ? null : agendaKey)}>Full {view} agenda</Button>
       </div>
     </section>
     <div id="mobile-calendar-agenda" aria-busy={rangePending || googlePending || undefined}>

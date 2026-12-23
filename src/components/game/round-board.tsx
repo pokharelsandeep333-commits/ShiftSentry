@@ -262,7 +262,7 @@ export function RoundBoard({ round, isHost }: { round: RoundView; isHost: boolea
           icon={round.isTiebreak ? <Scale className="size-4 text-[var(--primary)]" aria-hidden="true" /> : undefined}
           title={round.isYourTurn ? "Give your clue" : round.isTiebreak ? "Tiebreak" : "Clues"}
         >
-          {round.isTiebreak && <p className="rounded-xl bg-[var(--primary-soft)] px-3 py-2.5 text-sm leading-5 text-[var(--primary)]">
+          {round.isTiebreak && <p className="rounded-xl bg-[var(--primary-soft)] px-3 py-2.5 text-sm leading-5 text-[var(--primary-ink)]">
             The vote tied, so nobody went out. One more clue each, and it has to be something nobody has said yet.
           </p>}
           {round.isYourTurn

@@ -16,7 +16,7 @@ const SHOWS: { value: ShiftShow; label: string }[] = [
 function Chip({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
   return <Link href={href} aria-current={active ? "true" : undefined} scroll={false} className={cn(
     "press inline-flex min-h-11 sm:min-h-9 min-w-0 max-w-full items-center gap-2 whitespace-nowrap rounded-full border px-3 text-xs font-semibold outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]",
-    active ? "border-[color-mix(in_srgb,var(--primary)_35%,var(--border))] bg-[var(--primary-soft)] text-[var(--primary)]" : "bg-[var(--card)]/60 text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]",
+    active ? "border-[color-mix(in_srgb,var(--primary)_35%,var(--border))] bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "bg-[var(--card)]/60 text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]",
   )}>{children}</Link>;
 }
 

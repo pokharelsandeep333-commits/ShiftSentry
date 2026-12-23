@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 export function PageIntro({ description, actions }: { description?: string; actions?: ReactNode }) {
   if (!description && !actions) return null;
   return <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-    {description && <p className="max-w-2xl text-sm leading-6 text-[var(--muted-foreground)]">{description}</p>}
+    {description && <p className="max-w-2xl text-sm leading-6 text-[var(--muted-foreground)] [overflow-wrap:anywhere]">{description}</p>}
     {actions && <div className="shrink-0 sm:ml-auto">{actions}</div>}
   </div>;
 }
@@ -23,9 +23,9 @@ export function PageIntro({ description, actions }: { description?: string; acti
  */
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
   return <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-    <div>
-      <h1 className="font-display text-[1.75rem] font-semibold leading-9 tracking-[-0.03em]">{title}</h1>
-      {description && <p className="mt-1.5 max-w-2xl text-sm leading-6 text-[var(--muted-foreground)]">{description}</p>}
+    <div className="min-w-0">
+      <h1 className="font-display text-[1.75rem] font-semibold leading-9 tracking-[-0.03em] [overflow-wrap:anywhere]">{title}</h1>
+      {description && <p className="mt-1.5 max-w-2xl text-sm leading-6 text-[var(--muted-foreground)] [overflow-wrap:anywhere]">{description}</p>}
     </div>
     {actions && <div className="shrink-0">{actions}</div>}
   </div>;

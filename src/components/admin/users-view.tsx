@@ -12,7 +12,7 @@ const STATUS_LABELS: Record<UserFilters["status"], string> = { all: "All", activ
 const ROLE_LABELS: Record<UserFilters["role"], string> = { all: "Any role", admin: "Admins", user: "Users" };
 
 function Chip({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
-  return <Link href={href} aria-current={active ? "true" : undefined} className={cn("press flex min-h-9 items-center whitespace-nowrap rounded-full border px-3 text-xs font-semibold outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]", active ? "border-[color-mix(in_srgb,var(--primary)_35%,var(--border))] bg-[var(--primary-soft)] text-[var(--primary)]" : "text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]")}>{children}</Link>;
+  return <Link href={href} aria-current={active ? "true" : undefined} className={cn("press flex min-h-9 items-center whitespace-nowrap rounded-full border px-3 text-xs font-semibold outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]", active ? "border-[color-mix(in_srgb,var(--primary)_35%,var(--border))] bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]")}>{children}</Link>;
 }
 
 /** The users list: search, status and role filters, and pages of 25. `/admin/users` loads the rows. */
@@ -33,7 +33,7 @@ export function UsersView({ users, total, filters }: { users: UserListRow[]; tot
           <label className="relative min-w-0 flex-1">
             <span className="sr-only">Search by email or name</span>
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--muted-foreground)]" aria-hidden="true" />
-            <input name="q" type="search" defaultValue={filters.q} maxLength={100} placeholder="Search by email or name" className="field-control pl-10" />
+            <input name="q" type="search" defaultValue={filters.q} maxLength={100} placeholder="Search by email or name" className="field-control !pl-10" />
           </label>
           <button type="submit" className="press h-11 shrink-0 rounded-xl border px-4 text-sm font-semibold hover:bg-[var(--surface-subtle)]">Search</button>
         </form>
@@ -52,7 +52,7 @@ export function UsersView({ users, total, filters }: { users: UserListRow[]; tot
         {users.length ? <ul className="grid gap-1">
           {users.map((user) => <li key={user.id} className="min-w-0">
             <Link href={`/admin/users/${user.id}`} className="press flex min-w-0 items-center gap-3 rounded-2xl p-3 outline-none hover:bg-[var(--surface-subtle)] focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]">
-              <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--primary-soft)] font-display font-semibold text-[var(--primary)]">{(user.displayName?.trim() || user.email).charAt(0).toUpperCase()}</span>
+              <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--primary-soft)] font-display font-semibold text-[var(--primary-ink)]">{(user.displayName?.trim() || user.email).charAt(0).toUpperCase()}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{user.displayName || user.email}</span>
                 <span className="block truncate text-sm text-[var(--muted-foreground)]">{user.email}</span>

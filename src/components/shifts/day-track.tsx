@@ -182,8 +182,8 @@ export function DayTrack({ date, selection, minutes, timeZone, weekStartsOn, exc
       <div className="day-week-tiles" role="group" aria-label="Day of the shift">
         {dates.map((tile) => {
           const busy = visibleShifts.some((shift) => dayBlocks(tile, [shift], timeZone).length > 0);
-          return <button key={tile} type="button" className="day-week-tile" aria-pressed={tile === date} data-today={tile === now.date || undefined} onClick={() => { setBrowse(null); onPickDate(tile); }} aria-label={`${dayName(tile, "EEEE, MMMM d")}${tile === now.date ? ", today" : ""}${busy ? ", has shifts" : ""}`}>
-            <span>{dayName(tile, "EEE")}</span>
+          return <button key={tile} type="button" className="day-week-tile" aria-pressed={tile === date} data-today={tile === now.date || undefined} onClick={() => { setBrowse(null); onPickDate(tile); }} aria-label={`${dayName(tile, "EEE")} ${dayName(tile, "d")} ${dayName(tile, "MMMM")}${tile === now.date ? ", today" : ""}${busy ? ", has shifts" : ""}`}>
+            <span>{dayName(tile, "EEE")}</span>{" "}
             <span>{dayName(tile, "d")}</span>
             <i aria-hidden="true" data-busy={busy || undefined} />
           </button>;

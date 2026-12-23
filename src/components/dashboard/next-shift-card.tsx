@@ -48,7 +48,7 @@ function Feature({ shift, live, now, timeZone }: { shift: ShiftSummary; live: bo
   const elapsed = live ? Math.min(100, Math.max(0, ((now.getTime() - start) / (end - start)) * 100)) : 0;
   const left = Math.max(0, Math.round((end - now.getTime()) / MINUTE));
 
-  return <Link href={withReturn(`/shifts/${shift.id}/edit`, "/")} aria-label={`${shift.jobName}, ${dayLabel(shift.startsAt, now, timeZone)} ${time(shift.startsAt, timeZone)} to ${time(shift.endsAt, timeZone)}. Open shift`} className={styles.feature} style={{ "--job": shift.jobColor } as CSSProperties}>
+  return <Link href={withReturn(`/shifts/${shift.id}/edit`, "/")} className={styles.feature} style={{ "--job": shift.jobColor } as CSSProperties}>
     <p className={styles.featureHead}>
       <span className="font-medium" suppressHydrationWarning>{dayLabel(shift.startsAt, now, timeZone)}</span>
       <span className={styles.featureQuiet} suppressHydrationWarning>{live ? `${formatMinutes(left)} to go` : startsIn(shift.startsAt, now)}</span>

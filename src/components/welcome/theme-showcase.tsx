@@ -205,7 +205,7 @@ export function ThemeShowcase({ alt, phoneAlt }: { alt: string; phoneAlt: string
         ref={trackRef}
         role="region"
         aria-roledescription="carousel"
-        aria-label="The dashboard in each colour theme. Scroll sideways to try one."
+        aria-label="The dashboard in each color theme. Scroll sideways to try one."
         tabIndex={0}
         className="theme-track flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain px-[6%] pb-14 pt-2 outline-none [scrollbar-width:none] focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] sm:gap-6 [&::-webkit-scrollbar]:hidden"
       >
@@ -232,7 +232,7 @@ export function ThemeShowcase({ alt, phoneAlt }: { alt: string; phoneAlt: string
     <div className="mt-4 flex items-center justify-center gap-4 lg:mt-6">
       <button type="button" onClick={() => step(-1)} disabled={active === 0} aria-label="Previous theme" className="welcome-ghost hidden size-10 place-items-center sm:grid rounded-full transition-opacity disabled:opacity-40 sm:size-10"><ChevronLeft className="size-4" aria-hidden="true" /></button>
       {/* Phones: no arrows (the strip swipes) and no gaps, so all eight dots fit one line. */}
-      <div role="group" aria-label="Colour themes" className="flex items-center justify-center sm:gap-1.5">
+      <div role="group" aria-label="Color themes" className="flex items-center justify-center sm:gap-1.5">
         {ACCENTS.map((accent, index) => {
           const selected = index === active;
           return <button

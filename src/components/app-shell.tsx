@@ -273,7 +273,7 @@ function RailHelp() {
 function PageTitle({ section, pathname }: { section: NavigationItem; pathname: string }) {
   if (pathname === section.href) {
     const Heading = section.href === "/settings" ? "p" : "h1";
-    return <Heading className="truncate py-0.5 font-display text-[1.75rem] font-semibold leading-9 tracking-[-0.03em]">{section.label}</Heading>;
+    return <Heading className="page-title truncate py-0.5 font-display text-[1.75rem] font-semibold leading-9 tracking-[-0.03em]">{section.label}</Heading>;
   }
   return <p className="hidden min-w-0 items-center gap-1.5 text-sm font-medium lg:flex print:hidden">
     <Link href={section.href} className="truncate rounded-md py-1 text-[var(--muted-foreground)] outline-none transition-colors hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-[var(--primary)]">{section.label}</Link>
@@ -470,12 +470,13 @@ function WeekHours({ source }: { source: WeekMeterSource }) {
   const { formatMinutes } = useDisplay();
   const { jobs } = useLiveWeekJobs(source.jobs, source.timer, source.countedAt, source.timeZone, source.weekStartsOn);
   const meter = buildWeekMeter(jobs, source.limitMinutes);
-  const summary = meter.limitMinutes === null
-    ? `This week: ${formatMinutes(meter.plannedMinutes)} planned, no weekly limit set. Open overview.`
-    : `This week: ${formatMinutes(meter.plannedMinutes)} of ${formatMinutes(meter.limitMinutes)} planned, ${meterNote(meter, formatMinutes)}. Open overview.`;
+  // Spoken after the figures shown, so the link is called what it says.
+  const spoken = meter.limitMinutes === null
+    ? " planned, no weekly limit set. Open overview."
+    : ` planned, ${meterNote(meter, formatMinutes)}. Open overview.`;
 
-  return <Link href="/" aria-label={summary} title={meterNote(meter, formatMinutes)} className="flex h-9 items-center whitespace-nowrap rounded-lg px-2.5 text-[13px] tabular-nums text-[var(--muted-foreground)] outline-none transition-colors hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-[var(--primary)]">
-    <span aria-hidden="true"><span className={cn("font-semibold", METER_TONE[meter.tone])}>{formatMinutes(meter.plannedMinutes)}</span>{meter.limitMinutes !== null && ` of ${formatMinutes(meter.limitMinutes)}`} this week</span>
+  return <Link href="/" title={meterNote(meter, formatMinutes)} className="flex h-9 items-center whitespace-nowrap rounded-lg px-2.5 text-[13px] tabular-nums text-[var(--muted-foreground)] outline-none transition-colors hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-[var(--primary)]">
+    <span><span className={cn("font-semibold", METER_TONE[meter.tone])}>{formatMinutes(meter.plannedMinutes)}</span>{meter.limitMinutes !== null && ` of ${formatMinutes(meter.limitMinutes)}`} this week<span className="sr-only">{spoken}</span></span>
   </Link>;
 }
 

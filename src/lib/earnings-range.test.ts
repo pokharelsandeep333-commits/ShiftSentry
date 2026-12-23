@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { monthKeyLabel, monthKeyOf, monthKeysBetween, monthRangeForPreset, monthSpanLabel, selectMonths, shiftMonthKey } from "./earnings-range";
+import { clampMonth, monthKeyLabel, monthKeyOf, monthKeysBetween, monthRangeForPreset, monthSpanLabel, selectMonths, shiftMonthKey } from "./earnings-range";
 
 /** Jan through Aug 2026, the shape `bucketWorkedShiftsByMonth` produces. */
 const MONTHS = monthKeysBetween("2026-01", "2026-08").map((key) => ({ key }));
@@ -9,6 +9,13 @@ test("month keys are read in the viewer zone, not the server one", () => {
   // 01:30 UTC on the first is still December in Chicago.
   assert.equal(monthKeyOf(new Date("2026-01-01T01:30:00Z"), "America/Chicago"), "2025-12");
   assert.equal(monthKeyOf(new Date("2026-01-01T01:30:00Z"), "UTC"), "2026-01");
+});
+
+test("a remembered month outside the history reads as its nearest end", () => {
+  assert.equal(clampMonth("2025-06", MONTHS), "2026-01");
+  assert.equal(clampMonth("2026-03", MONTHS), "2026-03");
+  assert.equal(clampMonth("2027-02", MONTHS), "2026-08");
+  assert.equal(clampMonth("2026-03", []), "2026-03");
 });
 
 test("shifting a month key crosses year boundaries in both directions", () => {

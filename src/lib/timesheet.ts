@@ -324,21 +324,21 @@ export function weeklyVerdict(weeks: TimesheetWeek[], limitLabel: string, displa
   const limitMinutes = limitsVary ? null : capped[0]?.limitMinutes ?? null;
   const peakText = peakWeekStart ? `Busiest week: ${(display?.formatMinutes ?? formatMinutes)(peakMinutes)}, week of ${(display?.formatPayDay ?? formatPayDay)(peakWeekStart)}.` : "No hours in any of these weeks.";
   const planned = provisional ? " Weeks that haven't ended include planned shifts." : "";
-  const varying = limitsVary ? " The table shows the cap that applies to each week." : "";
+  const varying = limitsVary ? " The table shows the limit that applies to each week." : "";
   const base = { limitMinutes, limitsVary, peakMinutes, peakWeekStart, overWeeks, provisional };
 
   if (capped.length === 0) {
-    return { ...base, kind: "no_cap", headline: `${limitLabel}No weekly cap set`, detail: `${peakText}${planned}` };
+    return { ...base, kind: "no_cap", headline: `${limitLabel}No weekly limit set`, detail: `${peakText}${planned}` };
   }
-  const cap = limitMinutes === null ? "the cap" : display ? display.formatMinutes(limitMinutes) : decimalHours(limitMinutes);
+  const cap = limitMinutes === null ? "the limit" : display ? display.formatMinutes(limitMinutes) : decimalHours(limitMinutes);
   const weekWord = (count: number) => `${count} ${count === 1 ? "week" : "weeks"}`;
   if (overWeeks > 0) {
-    return { ...base, kind: "over", headline: `${limitLabel}Over ${cap} in ${overWeeks} of ${weekWord(capped.length)}${capped.length < weeks.length ? " with a cap" : ""}`, detail: `${peakText}${varying}${planned}` };
+    return { ...base, kind: "over", headline: `${limitLabel}Over ${cap} in ${overWeeks} of ${weekWord(capped.length)}${capped.length < weeks.length ? " with a limit" : ""}`, detail: `${peakText}${varying}${planned}` };
   }
   const lead = provisional ? "On track to stay" : "Stayed";
-  const whichWeeks = capped.length < weeks.length ? " in weeks with a cap" : " each week";
+  const whichWeeks = capped.length < weeks.length ? " in weeks with a limit" : " each week";
   if (capped.some((week) => week.minutes === week.limitMinutes)) {
-    return { ...base, kind: "at_cap", headline: `${limitLabel}${lead} within ${cap}${whichWeeks}`, detail: `${peakText}${varying} Reaching the cap exactly is allowed.${planned}` };
+    return { ...base, kind: "at_cap", headline: `${limitLabel}${lead} within ${cap}${whichWeeks}`, detail: `${peakText}${varying} Reaching the limit exactly is allowed.${planned}` };
   }
   return { ...base, kind: "under", headline: `${limitLabel}${lead} under ${cap}${whichWeeks}`, detail: `${peakText}${varying}${planned}` };
 }
@@ -377,11 +377,11 @@ export function timesheetCsv(sheet: Timesheet, meta: { title: string; scopeLabel
     csvRow(["Timesheet for", meta.title]),
     csvRow(["Jobs included", meta.scopeLabel]),
     csvRow(["Time zone", meta.timeZone]),
-    csvRow(["Weekly cap", sheet.verdict.limitsVary ? "Varies by week" : sheet.verdict.limitMinutes === null ? "none" : hoursDecimal(sheet.verdict.limitMinutes)]),
-    csvRow(["Weekly cap check", sheet.verdict.headline]),
+    csvRow(["Weekly limit", sheet.verdict.limitsVary ? "Varies by week" : sheet.verdict.limitMinutes === null ? "none" : hoursDecimal(sheet.verdict.limitMinutes)]),
+    csvRow(["Weekly limit check", sheet.verdict.headline]),
     csvRow(["", sheet.verdict.detail]),
     csvRow(["Worked hours", hoursDecimal(sheet.worked.minutes)]),
-    csvRow(["Worked net pay", centsDecimal(sheet.worked.earnings.netCents)]),
+    csvRow(["Worked take-home", centsDecimal(sheet.worked.earnings.netCents)]),
     ...(sheet.scheduled.minutes > 0 ? [csvRow(["Planned hours still to come", hoursDecimal(sheet.scheduled.minutes)])] : []),
     csvRow(["Generated", formatInTimeZone(meta.generatedAt, meta.timeZone, "yyyy-MM-dd HH:mm")]),
     csvRow(["Estimates from each shift's saved pay rate, tax rate and deductions. Pay is counted for worked time only."]),
@@ -420,7 +420,7 @@ export function timesheetCsv(sheet: Timesheet, meta: { title: string; scopeLabel
       hoursDecimal(week.minutes),
       hoursDecimal(week.inPeriodMinutes),
       week.limitMinutes === null ? "" : hoursDecimal(week.limitMinutes),
-      week.limitMinutes === null ? "no cap" : week.over ? "over cap" : week.minutes === week.limitMinutes ? "at cap" : "under cap",
+      week.limitMinutes === null ? "no limit" : week.over ? "over limit" : week.minutes === week.limitMinutes ? "at limit" : "under limit",
     ])),
   ];
   return csvDocument(lines);

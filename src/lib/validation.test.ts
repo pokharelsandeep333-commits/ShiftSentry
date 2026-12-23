@@ -138,7 +138,7 @@ test("job form: every bad field gets its own message, keyed by input name, with 
     name: "Job name is required.",
     hourlyRate: "Enter a valid hourly rate, such as 18.50.",
     taxRate: "Enter a valid tax rate between 0% and 100%.",
-    weeklyLimitHours: "Enter a weekly limit between 1 and 168 hours, or leave it blank for no cap.",
+    weeklyLimitHours: "Enter a weekly limit between 1 and 168 hours, or leave it blank for no limit.",
     payAnchorDate: "Enter a date one of this job's pay periods started, such as the first day on your last paystub.",
   });
 });

@@ -288,7 +288,7 @@ function ShiftListRow({ display, shift, timeZone, from, weeks, filters, upcoming
       {shift.notes && <span className="entry-note"><NotebookPen aria-hidden="true" size={12} /><span className="line-clamp-1">{shift.notes}</span></span>}
     </span>
     <span className="entry-hours">{display.formatMinutes(minutes)}</span>
-    <span className="entry-net">{shift.net_cents === null ? "–" : formatCents(shift.net_cents)}<span className="sr-only"> net{upcoming ? ", estimated" : ""}</span></span>
+    <span className="entry-net">{shift.net_cents === null ? "–" : formatCents(shift.net_cents)}<span className="sr-only"> take-home{upcoming ? ", estimated" : ""}</span></span>
     <span className="entry-actions"><ShiftRowActions shiftId={shift.id} editHref={editHref} duplicateHref={job && !job.archived_at ? duplicateHref(shift, timeZone, from) : undefined} weeks={weeks} filters={filters} repeating={Boolean(shift.google_event_id && seriesIdOf({ id: shift.google_event_id }))} /></span>
   </li>;
 }

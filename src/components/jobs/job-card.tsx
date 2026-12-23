@@ -72,7 +72,7 @@ export function JobCard({ display, job, googleOn, stats, clock = null }: { displ
       <div className="flex items-start gap-3.5">
         <JobAvatar name={job.name} color={job.color} />
         <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 min-h-12 break-words font-display text-[1.05rem] font-semibold leading-6 tracking-tight" title={job.name}>{job.name}</p>
+          <p className="line-clamp-2 min-h-12 font-display [overflow-wrap:anywhere] text-[1.05rem] font-semibold leading-6 tracking-tight" title={job.name}>{job.name}</p>
         </div>
         <ChevronRight className="mt-0.5 size-5 shrink-0 text-[var(--muted-foreground)] transition-[translate,color] group-hover:translate-x-0.5 group-hover:text-[var(--job)]" aria-hidden="true" />
       </div>
@@ -105,7 +105,7 @@ export function JobCard({ display, job, googleOn, stats, clock = null }: { displ
         </p>
         <div className="flex items-end justify-between gap-3">
           <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--muted-foreground)]">
-            <span className="tabular-nums">{shifts} shift{shifts === 1 ? "" : "s"} logged</span>
+            <span className="tabular-nums">{shifts} shift{shifts === 1 ? "" : "s"}</span>
             {job.weekly_limit_minutes && !stats ? <><span aria-hidden="true">·</span><span>{display.formatMinutes(job.weekly_limit_minutes)} a week max</span></> : null}
             {synced && <><span aria-hidden="true">·</span><span className="inline-flex items-center gap-1"><RefreshCw className="size-3 text-[var(--success)]" aria-hidden="true" />Google sync</span></>}
           </p>

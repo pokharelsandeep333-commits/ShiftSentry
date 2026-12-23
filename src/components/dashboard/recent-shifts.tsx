@@ -20,14 +20,14 @@ export function RecentShifts({ shifts, timeZone }: { shifts: RecentCompletedShif
         const overnight = stamp(shift.startsAt, timeZone, "yyyy-MM-dd") !== stamp(shift.endsAt, timeZone, "yyyy-MM-dd");
         const clock = overnight ? "MMM d, h:mm a" : "h:mm a";
         return <li key={shift.id}>
-          <Link href={withReturn(`/shifts/${shift.id}/edit`, "/")} className={styles.recentRow} aria-label={`Open ${shift.jobName}, completed ${stamp(shift.endsAt, timeZone, "MMMM d")}, ${formatMinutes(shift.minutes)}, ${formatCents(shift.netCents)} net`}>
+          <Link href={withReturn(`/shifts/${shift.id}/edit`, "/")} className={styles.recentRow}>
             <time dateTime={shift.endsAt} className={styles.dateTile}><span>{stamp(shift.endsAt, timeZone, "MMM")}</span><span>{stamp(shift.endsAt, timeZone, "d")}</span></time>
             <span className="min-w-0">
               <span className="flex min-w-0 items-center gap-2"><span aria-hidden="true" className={styles.dot} style={{ background: shift.jobColor }} /><span className={styles.recentName}>{shift.jobName}</span></span>
               <span className="mt-1 block text-xs text-[var(--muted-foreground)]">{stamp(shift.endsAt, timeZone, "EEE")} · {stamp(shift.startsAt, timeZone, clock)} – {stamp(shift.endsAt, timeZone, clock)}</span>
             </span>
             <span className={styles.recentHours}>{formatMinutes(shift.minutes)}</span>
-            <span className={styles.recentNet}>{formatCents(shift.netCents)}</span>
+            <span className={styles.recentNet}>{formatCents(shift.netCents)}<span className="sr-only"> take-home</span></span>
           </Link>
         </li>;
       })}

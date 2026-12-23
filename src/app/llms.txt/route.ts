@@ -13,7 +13,7 @@ export function GET() {
   const body = [
     "# ShiftSentry",
     "",
-    "> A free work hours tracker for students and anyone with more than one job. It applies a default weekly cap or the configured break cap across all jobs, alongside optional per-job caps. Planned shifts count toward the cap straight away. ShiftSentry warns as the week approaches the cap, refuses shifts that would exceed it, and estimates take-home pay.",
+    "> A free work hours tracker for students and anyone with more than one job. It applies a weekly limit, or the break period's own limit, across all jobs, alongside optional limits for single jobs. Planned shifts count toward the limit straight away. ShiftSentry warns as the week approaches the limit, refuses shifts that would exceed it, and estimates take-home pay.",
     "",
     "## Pages",
     "",

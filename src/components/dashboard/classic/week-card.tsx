@@ -24,7 +24,7 @@ function StatusPill({ meter }: { meter: WeekMeter }) {
   if (meter.limitMinutes === null) return <Link href="/settings#week" className="press inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border border-dashed px-3.5 text-xs font-semibold text-[var(--primary)] hover:bg-[var(--primary-soft)] sm:min-h-9">Set a weekly limit</Link>;
   return <span className={cn("inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-xs font-semibold tabular-nums", TONE_PILL[meter.tone])}>
     {meter.tone !== "calm" && <AlertTriangle aria-hidden="true" className="size-3.5" />}
-    {meter.percent}% of cap
+    {meter.percent}% of limit
   </span>;
 }
 
@@ -39,8 +39,8 @@ export function WeekCard({ jobs, workedMinutes, limitMinutes, activeBreakLabel, 
   const tick = limitPosition(meter);
   const width = limitMinutes === null ? (meter.plannedMinutes > 0 ? 100 : 0) : Math.min(100, meter.percent);
 
-  if (detail === "compact") return <section aria-label="Global weekly cap" className={cn("premium-card", styles.cap, styles.compactCap)}>
-    <h2 className="font-display font-semibold">Global weekly cap</h2>
+  if (detail === "compact") return <section aria-label="Weekly limit" className={cn("premium-card", styles.cap, styles.compactCap)}>
+    <h2 className="font-display font-semibold">Weekly limit</h2>
     <p className={cn("text-sm font-semibold tabular-nums", TONE_TEXT[meter.tone])}>
       {limitMinutes === null ? `${formatMinutes(meter.plannedMinutes)} planned` : `${formatMinutes(Math.abs(limitMinutes - meter.plannedMinutes))} ${over ? "over limit" : "left this week"}`}
     </p>
@@ -51,16 +51,16 @@ export function WeekCard({ jobs, workedMinutes, limitMinutes, activeBreakLabel, 
     <div className={styles.capBody}>
       <div className="min-w-0">
         <div className={styles.capHeader}>
-          <h2 id="week-card-title" className={styles.capTitle}>Global weekly cap</h2>
+          <h2 id="week-card-title" className={styles.capTitle}>Weekly limit</h2>
           <StatusPill meter={meter} />
           <p className={cn(styles.capDescription, "text-sm text-[var(--muted-foreground)]")} title={rangeLabel}>Logged plus scheduled hours.</p>
         </div>
-        {activeBreakLabel && limitMinutes !== null && <p className="mt-2 break-words text-sm text-[var(--muted-foreground)]"><Link href="/settings#break-periods" className="font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">{activeBreakLabel}</Link> · {formatMinutes(limitMinutes)} cap this week</p>}
+        {activeBreakLabel && limitMinutes !== null && <p className="mt-2 break-words text-sm text-[var(--muted-foreground)]"><Link href="/settings#break-periods" className="font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">{activeBreakLabel}</Link> · {formatMinutes(limitMinutes)} limit this week</p>}
         <p className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <span className={cn("font-display font-semibold leading-none tracking-[-0.035em] normal-nums", styles.capAmount)}>{decimal ? formatMinutes(meter.plannedMinutes).slice(0, -1) : planned.hours}<span className={cn("ml-0.5", styles.capUnit)}>h</span>{!decimal && planned.minutes > 0 && <span className={cn("ml-2", styles.capUnit)}>{planned.minutes}m</span>}</span>
-          <span className="text-sm text-[var(--muted-foreground)]">{limitMinutes === null ? "planned · no cap set" : `of ${formatMinutes(limitMinutes)}`}</span>
+          <span className="text-sm text-[var(--muted-foreground)]">{limitMinutes === null ? "planned · no limit set" : `of ${formatMinutes(limitMinutes)}`}</span>
         </p>
-        <div className="relative mt-5 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--foreground)_7%,transparent)] shadow-inner" role="progressbar" aria-label="Global weekly cap" aria-valuemin={0} aria-valuemax={100} aria-valuenow={width} aria-valuetext={`${formatMinutes(meter.plannedMinutes)} planned${limitMinutes === null ? ", no cap set" : ` of ${formatMinutes(limitMinutes)}`}`}>
+        <div className="relative mt-5 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--foreground)_7%,transparent)] shadow-inner" role="progressbar" aria-label="Weekly limit" aria-valuemin={0} aria-valuemax={100} aria-valuenow={width} aria-valuetext={`${formatMinutes(meter.plannedMinutes)} planned${limitMinutes === null ? ", no limit set" : ` of ${formatMinutes(limitMinutes)}`}`}>
           {meter.segments.map((segment) => <span key={`${segment.jobId}-${segment.scheduled}`} className="h-full rounded-full" style={{ width: `${segment.widthPercent}%`, background: segment.color }} />)}
           {tick !== null && tick < 100 && <span aria-hidden="true" className="absolute inset-y-0 w-0.5 bg-[var(--foreground)]" style={{ left: `${tick}%` }} />}
         </div>

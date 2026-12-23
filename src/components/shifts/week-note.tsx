@@ -65,7 +65,7 @@ export function WeekNote({ weekStart, label, note }: { weekStart: string; label:
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); }
   }
 
-  if (!editing) return <button ref={trigger} type="button" className="week-note-line" data-empty={note ? undefined : ""} onClick={open} aria-label={`${note ? "Edit the note" : "Add a note"} for ${label}`}>
+  if (!editing) return <button ref={trigger} type="button" className="week-note-line" data-empty={note ? undefined : ""} onClick={open} aria-label={`${note ? `Edit note: ${note.body}` : "Add a note for this week"}, ${label}`}>
     <NotebookPen size={16} aria-hidden="true" /><span>{note?.body || "Add a note for this week"}</span><Pencil className="note-pencil" size={14} aria-hidden="true" />
   </button>;
 

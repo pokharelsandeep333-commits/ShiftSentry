@@ -41,13 +41,13 @@ export function HowItWorks({ className, titleClassName }: { className: string; t
     </div>
 
     <HowItWorksSteps className="hiw-steps mt-12 grid gap-14 sm:mt-14 lg:grid-cols-3 lg:gap-10">
-      <Step title="Add your jobs." body="Give each one its hourly rate and tax, and its own weekly cap if it has one. Set your overall limit and the day your week starts." link>
+      <Step title="Add your jobs." body="Give each one its hourly rate and tax, and its own weekly limit if it has one. Set your overall limit and the day your week starts." link>
         <JobsArt />
       </Step>
       <Step title="Log and plan shifts." body="Add the shifts you've worked and the ones coming up. Planned shifts count toward your hours as soon as you add them." link>
         <WeekArt />
       </Step>
-      <Step title="Stay under your limit." body={`You're warned at ${week.alertPercent}% of your week. A shift that would take you past any cap is refused before it's saved.`}>
+      <Step title="Stay under your limit." body={`You're warned at ${week.alertPercent}% of your week. A shift that would take you past any limit is refused before it's saved.`}>
         <LimitArt />
       </Step>
     </HowItWorksSteps>
@@ -87,7 +87,7 @@ function JobsArt() {
     </div>
     <Float className="right-[2%] top-[6%]" delay={0}>
       <span className="hiw-card inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold text-[var(--primary)]">
-        <span className="size-1.5 rounded-full" style={{ backgroundColor: desk.color }} />{desk.limitMinutes === null ? "No cap" : `${formatMinutes(desk.limitMinutes)} cap`}
+        <span className="size-1.5 rounded-full" style={{ backgroundColor: desk.color }} />{desk.limitMinutes === null ? "No limit" : `${formatMinutes(desk.limitMinutes)} limit`}
       </span>
     </Float>
     <Float className="bottom-[8%] right-[8%]" delay={900}>

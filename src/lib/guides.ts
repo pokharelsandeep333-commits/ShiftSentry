@@ -41,7 +41,7 @@ export const GUIDES: Guide[] = [
       {
         heading: "Why the total matters",
         paragraphs: [
-          "A campus job and a weekend job can each look reasonable on their own schedule and still add up to more than you meant to work. Many hour limits are written against your total hours in a week, not against any one job: a cap from your school or visa, a rule attached to a benefit, or simply the most you can work and still keep up with class.",
+          "A campus job and a weekend job can each look reasonable on their own schedule and still add up to more than you meant to work. Many hour limits are written against your total hours in a week, not against any one job: a limit from your school or visa, a rule attached to a benefit, or simply the most you can work and still keep up with class.",
           "ShiftSentry doesn't know which of those applies to you. You enter the limit, and it keeps the total.",
         ],
       },
@@ -49,7 +49,7 @@ export const GUIDES: Guide[] = [
         heading: "Set up each job once",
         paragraphs: [
           "Add each job with its hourly rate, the tax rate you want it estimated at, and any percentage deductions. Then set one weekly limit that covers every job, and pick the day your week starts. It can be any day of the week, and the week is counted in your own time zone.",
-          "If one employer also caps your hours, give that job its own weekly cap. A shift has to fit under both: the overall limit and its job's cap.",
+          "If one employer also limits your hours, give that job its own weekly limit. A shift has to fit under both: the overall limit and its job's own.",
         ],
       },
       {
@@ -68,7 +68,7 @@ export const GUIDES: Guide[] = [
       {
         heading: "What you see each week",
         paragraphs: [
-          "The dashboard shows logged and planned hours against your limit, how close each job is to its own cap, your next shift, and estimated pay by job, with the last six months alongside. On a phone, ShiftSentry installs to the home screen like an app.",
+          "The dashboard shows logged and planned hours against your limit, how close each job is to its own limit, your next shift, and estimated pay by job, with the last six months alongside. On a phone, ShiftSentry installs to the home screen like an app.",
         ],
       },
     ],
@@ -101,7 +101,7 @@ export const GUIDES: Guide[] = [
         paragraphs: [
           "At 100% the limit stops being a warning. A shift that would take the week past your limit isn't saved, and the database refuses it as well, so the rule holds whichever way the shift arrives.",
           "Take a 20 hour limit with 16 hours already planned. A 5 hour Saturday shift would make 21, one hour over, so it is refused. A 4 hour shift fits exactly.",
-          "If a job has its own weekly cap, the same check runs against that job's hours too. The overall limit is checked first.",
+          "If a job has its own weekly limit, the same check runs against that job's hours too. The overall limit is checked first.",
         ],
       },
       {
@@ -116,7 +116,7 @@ export const GUIDES: Guide[] = [
     slug: "estimate-take-home-pay-per-shift",
     navLabel: "Estimating take-home pay",
     title: "How to estimate take-home pay for each shift",
-    description: "Estimate net pay per shift from the hourly rate, tax and deductions you set for each job, with every shift keeping the rate it was worked at.",
+    description: "Estimate take-home pay per shift from the hourly rate, tax and deductions you set for each job, with every shift keeping the rate it was worked at.",
     heading: "Estimating take-home pay for each shift",
     lede: "Hours are only half of what you want to know about a week. The other half is what those hours will actually pay once tax and deductions come out.",
     published: "2026-11-02",
@@ -138,7 +138,7 @@ export const GUIDES: Guide[] = [
       {
         heading: "Totals by week, month and pay period",
         paragraphs: [
-          "The dashboard adds the estimates up as net pay by job for the week, with month totals for the last six months. Overnight shifts are split at midnight here as well, so each day's pay lands in the week and month it belongs to.",
+          "The dashboard adds the estimates up as take-home pay by job for the week, with month totals for the last six months. Overnight shifts are split at midnight here as well, so each day's pay lands in the week and month it belongs to.",
           "If you give a job its pay schedule, every so many weeks or on a set day each month, ShiftSentry also shows what you've earned so far in the current pay period and what the previous one came to.",
         ],
       },
