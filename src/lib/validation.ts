@@ -52,11 +52,23 @@ export const deductionSchema = z.object({
   rateBasisPoints: z.coerce.number().int().min(1).max(10_000),
 });
 
+/**
+ * A form posts each line break as two characters (CRLF) while the textarea
+ * counts one, so a note is folded to LF before its length is checked, or one
+ * that fits on screen would be refused.
+ */
+export function foldNewlines(text: string) {
+  return text.replace(/\r\n?/g, "\n");
+}
+
+/** Matches `shifts.notes`'s check. */
+export const SHIFT_NOTE_MAX = 500;
+
 export const shiftSchema = z.object({
   jobId: z.string().uuid(),
   startsAt: z.coerce.date(),
   endsAt: z.coerce.date(),
-  notes: z.string().trim().max(500).optional().or(z.literal("")),
+  notes: z.string().overwrite(foldNewlines).trim().max(SHIFT_NOTE_MAX, `Keep the note to ${SHIFT_NOTE_MAX} characters or fewer.`).optional(),
 }).refine((shift) => shift.endsAt > shift.startsAt, {
   message: "End time must be after start time.",
   path: ["endsAt"],
@@ -206,14 +218,13 @@ export const payScheduleFormSchema = z.object({
 
 
 /**
- * A shift-log week note. A form posts newlines as CRLF while the textarea counts
- * them as one character, so they are folded to LF before the length check -- or
- * a note the counter shows as fitting would be refused. Empty means "remove".
+ * A shift-log week note, its line breaks folded before the length check
+ * (`foldNewlines`). Empty means "remove".
  * Whether `weekStart` starts a week depends on the profile, so the action checks
  * that (isWeekStart in week-notes.ts).
  */
 export const weekNoteSchema = z.object({
   weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "That week could not be found."),
-  body: z.preprocess((value) => (typeof value === "string" ? value.replace(/\r\n?/g, "\n").trim() : ""), z.string().max(WEEK_NOTE_MAX, `Keep the note to ${WEEK_NOTE_MAX.toLocaleString("en-US")} characters or fewer.`)),
+  body: z.preprocess((value) => (typeof value === "string" ? foldNewlines(value).trim() : ""), z.string().max(WEEK_NOTE_MAX, `Keep the note to ${WEEK_NOTE_MAX.toLocaleString("en-US")} characters or fewer.`)),
   legacyId: z.preprocess((value) => (typeof value === "string" && value ? value : null), z.string().uuid().nullable()),
 });

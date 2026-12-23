@@ -12,8 +12,13 @@ import { formatTimeOfDay, parseTimeOfDay } from "@/components/shifts/time-parsin
 type TimeFieldProps = {
   id: string;
   value: string;
-  /** null reports text that could not be read as a time, so the caller can surface it. */
-  onChange: (time: string | null) => void;
+  /** What is typed and not taken yet. The form holds it, so Save can read it too. */
+  draft: string | undefined;
+  onDraft: (text: string) => void;
+  /** Focus left the field, or Enter: take what was typed. */
+  onCommit: () => void;
+  /** A time picked on the wheel. */
+  onChange: (time: string) => void;
   /** Where the wheel starts when the field is still empty. */
   fallback: string;
   ariaLabel: string;
@@ -21,17 +26,16 @@ type TimeFieldProps = {
   invalid?: boolean;
 };
 
-export function TimeField({ id, value, onChange, fallback, ariaLabel, describedBy, invalid }: TimeFieldProps) {
+export function TimeField({ id, value, draft, onDraft, onCommit, onChange, fallback, ariaLabel, describedBy, invalid }: TimeFieldProps) {
   const { is24 } = useDisplay();
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<string | null>(null);
 
   const display = draft ?? (is24 ? value : formatTimeOfDay(value));
   // A half-typed time still steers the wheel, so the two halves of the field
   // never disagree about what is selected.
-  const wheelValue = (draft === null ? null : parseTimeOfDay(draft)) ?? value ?? "";
+  const wheelValue = (draft === undefined ? null : parseTimeOfDay(draft)) ?? value ?? "";
 
   const dismiss = useCallback((restoreFocus: boolean) => {
     setOpen(false);
@@ -47,28 +51,15 @@ export function TimeField({ id, value, onChange, fallback, ariaLabel, describedB
   // narrow width.
   const attachPanel = usePopoverPlacement(open);
 
-  function commitTypedValue() {
-    if (draft === null) return;
-    const trimmed = draft.trim();
-    if (!trimmed) {
-      setDraft(null);
-      onChange("");
-      return;
-    }
-    const parsed = parseTimeOfDay(trimmed);
-    // An unreadable entry stays on screen and reports itself, rather than
-    // reverting behind the user's back.
-    onChange(parsed);
-    if (parsed) setDraft(null);
-  }
-
   // Commit when focus leaves the whole field, not just the input: tabbing from
   // the input lands on the picker button first, and a typed time must not be
-  // left on screen while the form still holds the old one.
-  return <div ref={rootRef} data-picker="" className="shift-time-field" onBlur={() => requestAnimationFrame(() => {
-    if (rootRef.current?.contains(document.activeElement)) return;
-    commitTypedValue();
-  })}>
+  // left on screen while the form still holds the old one. It happens within
+  // the blur itself, because a tap elsewhere blurs and clicks in one go.
+  // Switching tabs or apps blurs too, but leaves the input the active element.
+  return <div ref={rootRef} data-picker="" className="shift-time-field" onBlur={(event) => {
+    if (event.currentTarget.contains(event.relatedTarget) || event.currentTarget.contains(document.activeElement)) return;
+    onCommit();
+  }}>
     <div className="shift-time-control relative">
       <Clock3 size={15} aria-hidden="true" />
       <input
@@ -82,7 +73,7 @@ export function TimeField({ id, value, onChange, fallback, ariaLabel, describedB
         autoComplete="off"
         inputMode="text"
         className="field-control pr-11 text-sm placeholder:font-normal placeholder:text-[var(--muted-foreground)]"
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => onDraft(event.target.value)}
         onFocus={(event) => event.currentTarget.select()}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown" && !open) {
@@ -92,7 +83,7 @@ export function TimeField({ id, value, onChange, fallback, ariaLabel, describedB
           }
           if (event.key !== "Enter") return;
           event.preventDefault();
-          commitTypedValue();
+          onCommit();
         }}
       />
       <button
@@ -102,7 +93,7 @@ export function TimeField({ id, value, onChange, fallback, ariaLabel, describedB
         className="absolute right-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg before:absolute before:-inset-1 before:content-[''] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--primary-soft)] hover:text-[var(--primary)]"
         onPointerDown={(event) => {
           event.preventDefault();
-          commitTypedValue();
+          onCommit();
           setOpen((current) => !current);
         }}
       >
@@ -111,7 +102,7 @@ export function TimeField({ id, value, onChange, fallback, ariaLabel, describedB
     </div>
     {/* The calendar's panel exactly (DateField): width, white card, border, corners, padding, shadow. The extra 1px at the foot makes it the calendar's height to the pixel. */}
     {open && <div ref={attachPanel} className="absolute left-0 z-50 w-[min(21rem,calc(100vw-2rem))] rounded-2xl border border-[color-mix(in_srgb,var(--primary)_24%,var(--border))] bg-[var(--card)] p-3 pb-[13px] shadow-2xl shadow-black/20 sm:w-72">
-      <TimeWheel value={wheelValue || fallback} onChange={(time) => { setDraft(null); onChange(time); }} label={ariaLabel} />
+      <TimeWheel value={wheelValue || fallback} onChange={onChange} label={ariaLabel} />
     </div>}
   </div>;
 }

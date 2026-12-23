@@ -4,11 +4,11 @@ import { useDisplay } from "@/components/display-provider";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { formatInTimeZone } from "date-fns-tz";
-import { DAY_MINUTES, SNAP_MINUTES, addLocalDays, clockLabel as clock12, timeOf, dayBlocks, drawSelection, minuteOf, moveEnd, moveSelection, moveStart, overlapsBlock, placeSelection, trackPercent, weekDates, weekStartDate, type DayBlock, type Selection, type TrackShift } from "@/lib/day-track";
+import { DAY_MINUTES, SNAP_MINUTES, addLocalDays, clockLabel as clock12, timeOf, dayBlocks, drawSelection, minuteOf, moveEnd, moveSelection, moveStart, overlapsBlock, placeSelection, pressIntent, trackPercent, weekDates, weekStartDate, type DayBlock, type Selection, type TrackShift } from "@/lib/day-track";
 
 type WeekShifts = Record<string, TrackShift[] | null>;
 type DragMode = "draw" | "move" | "start" | "end";
-type Drag = { mode: DragMode; pointerId: number; anchor: number; offset: number; moved: boolean; from: Selection | null };
+type Drag = { mode: DragMode; pointerId: number; x: number; y: number; anchor: number; offset: number; moved: boolean; from: Selection | null };
 
 const HOUR_LABELS = [0, 3, 6, 9, 12, 15, 18, 21, 24];
 
@@ -103,16 +103,21 @@ export function DayTrack({ date, selection, timeZone, weekStartsOn, excludeId, j
     event.stopPropagation();
     const minute = minuteAt(event.clientX);
     lane.current?.setPointerCapture(event.pointerId);
-    drag.current = { mode, pointerId: event.pointerId, anchor: minute, offset: selection ? minute - selection.start : 0, moved: false, from: selection };
+    drag.current = { mode, pointerId: event.pointerId, x: event.clientX, y: event.clientY, anchor: minute, offset: selection ? minute - selection.start : 0, moved: false, from: selection };
     setDragging(mode);
   }
 
   function follow(event: PointerEvent<HTMLDivElement>) {
     const current = drag.current;
     if (!current || current.pointerId !== event.pointerId) return;
+    if (!current.moved) {
+      const mouse = event.pointerType === "mouse";
+      const intent = pressIntent(event.clientX - current.x, event.clientY - current.y, mouse);
+      // Once a finger is scrolling the page, nothing it does next is a drag.
+      if (intent === "scroll" && !mouse) return release();
+      if (intent !== "drag") return;
+    }
     const minute = minuteAt(event.clientX);
-    // A press that has not travelled a few minutes' worth is still a tap.
-    if (!current.moved && Math.abs(minute - current.anchor) < SNAP_MINUTES / 3) return;
     current.moved = true;
     if (current.mode === "draw") {
       const drawn = drawSelection(current.anchor, minute);
@@ -127,7 +132,21 @@ export function DayTrack({ date, selection, timeZone, weekStartsOn, excludeId, j
   function end(event: PointerEvent<HTMLDivElement>) {
     const current = drag.current;
     if (!current || current.pointerId !== event.pointerId) return;
-    if (!current.moved && current.mode === "draw") onChange(placeSelection(current.anchor, defaultLength));
+    const tapped = !current.moved && pressIntent(event.clientX - current.x, event.clientY - current.y, event.pointerType === "mouse") === "tap";
+    if (tapped && current.mode === "draw") onChange(placeSelection(current.anchor, defaultLength));
+    release();
+  }
+
+  // The browser took the press over (to scroll, or for a call coming in): not a
+  // choice of times, so a shift being moved goes back where it was.
+  function cancel(event: PointerEvent<HTMLDivElement>) {
+    const current = drag.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    if (current.moved && current.from) onChange(current.from);
+    release();
+  }
+
+  function release() {
     drag.current = null;
     setDragging(null);
   }
@@ -172,7 +191,7 @@ export function DayTrack({ date, selection, timeZone, weekStartsOn, excludeId, j
 
     <div className="day-track" data-dragging={dragging ?? undefined} data-empty={!date || undefined}>
       <div className="track-hours" aria-hidden="true">{HOUR_LABELS.map((hour) => <span key={hour} data-minor={hour % 6 !== 0 || undefined} style={{ left: `${(hour / 24) * 100}%` }}>{is24 ? String(hour % 24).padStart(2, "0") : hourLabel(hour)}</span>)}</div>
-      <div ref={lane} className="track-lane" role="group" aria-label={date ? `Times on ${dayLabel}` : "Pick a day first"} onPointerDown={(event) => begin(event, "draw")} onPointerMove={follow} onPointerUp={end} onPointerCancel={end}>
+      <div ref={lane} className="track-lane" role="group" aria-label={date ? `Times on ${dayLabel}` : "Pick a day first"} onPointerDown={(event) => begin(event, "draw")} onPointerMove={follow} onPointerUp={end} onPointerCancel={cancel}>
         {blocks.map((block) => <TrackBlock key={block.id} block={block} />)}
         {/* The server and the browser read the clock a moment apart, so the
             minute can differ by one; the line is decorative. */}

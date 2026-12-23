@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { TIME_HELP, applyEntries, scheduleProblem, type Entries, type ShiftSchedule } from "../components/shifts/schedule-entry";
 import { addMinutesToLocalDateTime, addWeeksToLocalDateTime, combineShiftDateAndTime, formatShiftDateAndTime, formatShiftDateOnly, parseShiftDateTimeInput, stepQuarter, synchronizedEndDate } from "./shift-date-time";
 
 test("parses compact shift date and time input", () => {
@@ -74,4 +75,57 @@ test("quarter-hour steps snap to the grid and wrap round midnight", () => {
   assert.equal(stepQuarter("23:50", 1), "00:00");
   assert.equal(stepQuarter("00:00", -1), "23:45");
   assert.equal(stepQuarter("00:05", -1), "00:00");
+});
+
+const DAY_SHIFT: ShiftSchedule = { startsAt: { date: "2026-12-23", time: "09:00" }, endsAt: { date: "2026-12-23", time: "14:00" } };
+const BLANK: ShiftSchedule = { startsAt: { date: "2026-12-23", time: "" }, endsAt: { date: "", time: "" } };
+const typed = (schedule: ShiftSchedule, entries: Entries, endDatePicked = false) => applyEntries(schedule, entries, { timeZone: "America/Chicago", endDatePicked });
+
+test("a time still in its box is part of what Save sends", () => {
+  const edited = typed(DAY_SHIFT, { end: { text: "3:00 PM" } });
+  assert.deepEqual(edited, { schedule: { ...DAY_SHIFT, endsAt: { date: "2026-12-23", time: "15:00" } }, entries: {} });
+  assert.equal(scheduleProblem(edited), null);
+
+  const fresh = typed(typed(BLANK, { start: { text: "9am" } }).schedule, { end: { text: "5pm" } });
+  assert.deepEqual(fresh.schedule, { startsAt: { date: "2026-12-23", time: "09:00" }, endsAt: { date: "2026-12-23", time: "17:00" } });
+  assert.equal(scheduleProblem(fresh), null);
+  assert.deepEqual(typed(BLANK, { start: { text: "10pm" }, end: { text: "6am" } }).schedule.endsAt, { date: "2026-12-24", time: "06:00" }, "an overnight end follows on the next day");
+});
+
+test("an unreadable time stays in its box and holds Save, never the old time", () => {
+  const unread = typed(DAY_SHIFT, { end: { text: "5:75pm" } });
+  assert.deepEqual(unread.entries, { end: { text: "5:75pm", refused: TIME_HELP } });
+  assert.deepEqual(scheduleProblem(unread), { field: "endsAt", message: TIME_HELP });
+  assert.deepEqual(scheduleProblem(typed(DAY_SHIFT, { start: { text: "half nine" } })), { field: "startsAt", message: TIME_HELP });
+  // The other box is still taken, and correcting the text clears the hold.
+  assert.equal(typed(DAY_SHIFT, { start: { text: "8am" }, end: { text: "5:75pm" } }).schedule.startsAt.time, "08:00");
+  assert.equal(scheduleProblem(typed(unread.schedule, { end: { text: "5:45pm" } })), null);
+});
+
+test("an emptied time is missing, not the time that was there", () => {
+  assert.deepEqual(scheduleProblem(typed(DAY_SHIFT, { start: { text: " " } })), { field: "startsAt", message: "Enter a valid start date and time." });
+  assert.deepEqual(scheduleProblem(typed(DAY_SHIFT, { end: { text: "" } })), { field: "endsAt", message: "Enter a valid end date and time." });
+  assert.deepEqual(scheduleProblem(typed(BLANK, {})), { field: "startsAt", message: "Enter a valid start date and time." });
+});
+
+test("an end date the person picked stays put", () => {
+  const picked: ShiftSchedule = { ...DAY_SHIFT, endsAt: { date: "2026-12-24", time: "02:00" } };
+  assert.deepEqual(typed(picked, { end: { text: "4am" } }, true).schedule.endsAt, { date: "2026-12-24", time: "04:00" });
+  const before = typed(DAY_SHIFT, { end: { text: "8am" } }, true);
+  assert.deepEqual(scheduleProblem(before), { field: "endsAt", message: "End time must be after start time." });
+});
+
+test("a typed length sets the end, or says why it cannot", () => {
+  assert.deepEqual(typed(DAY_SHIFT, { length: { text: "8h 30m" } }), { schedule: { ...DAY_SHIFT, endsAt: { date: "2026-12-23", time: "17:30" } }, entries: {} });
+  assert.deepEqual(typed(DAY_SHIFT, { length: { text: "  " } }), { schedule: DAY_SHIFT, entries: {} }, "emptied shows the current length again");
+  for (const text of ["0", "25h", "abc"]) assert.equal(scheduleProblem(typed(DAY_SHIFT, { length: { text } }))?.message, "Enter a length between 1 minute and 24h, such as 8h 30m.", text);
+  // Typed before the start: it waits, then applies as soon as there is one.
+  const waiting = typed(BLANK, { length: { text: "4h" } });
+  assert.equal(waiting.entries.length?.refused, "Choose the start date and time first.");
+  assert.deepEqual(typed(waiting.schedule, { ...waiting.entries, start: { text: "9am" } }), { schedule: { startsAt: { date: "2026-12-23", time: "09:00" }, endsAt: { date: "2026-12-23", time: "13:00" } }, entries: {} });
+});
+
+test("a readable end time and length replace each other's refused text", () => {
+  assert.deepEqual(typed(DAY_SHIFT, { end: { text: "5:75pm", refused: TIME_HELP }, length: { text: "2h" } }), { schedule: { ...DAY_SHIFT, endsAt: { date: "2026-12-23", time: "11:00" } }, entries: {} });
+  assert.deepEqual(typed(DAY_SHIFT, { length: { text: "abc", refused: "x" }, end: { text: "4pm" } }), { schedule: { ...DAY_SHIFT, endsAt: { date: "2026-12-23", time: "16:00" } }, entries: {} });
 });

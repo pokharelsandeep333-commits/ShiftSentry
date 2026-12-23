@@ -21,6 +21,7 @@ type DateFieldProps = {
   compactLabel?: boolean;
   /** Use a calendar range as the trigger text when jumping to a date. */
   rangeLabel?: string;
+  /** Only to draw another week than the viewer's own, which is the default. */
   weekStartsOn?: number;
   /** Submits the value (YYYY-MM-DD) with the surrounding form under this name. */
   name?: string;
@@ -95,8 +96,9 @@ function sameDayInMonth(month: Date, amount: number, day: number) {
   return dateValue(target);
 }
 
-export function DateField({ id, value, onChange, today, ariaLabel, describedBy, invalid, align = "left", compactLabel = false, rangeLabel, weekStartsOn = 0, name, required, min, max, autoFocus }: DateFieldProps) {
-  const { dayLabel, date_format } = useDisplay();
+export function DateField({ id, value, onChange, today, ariaLabel, describedBy, invalid, align = "left", compactLabel = false, rangeLabel, weekStartsOn: ownWeekStart, name, required, min, max, autoFocus }: DateFieldProps) {
+  const { dayLabel, date_format, weekStartsOn: viewerWeekStart } = useDisplay();
+  const weekStartsOn = ownWeekStart ?? viewerWeekStart;
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);

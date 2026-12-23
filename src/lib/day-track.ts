@@ -16,6 +16,10 @@ export const DAY_MINUTES = 24 * 60;
 /** Every drag and arrow key moves by a quarter hour; Shift+arrow by an hour. */
 export const SNAP_MINUTES = 15;
 
+/** Pixels a press may wander and still be a tap. */
+const TOUCH_SLOP = 8;
+const MOUSE_SLOP = 3;
+
 export type Selection = { start: number; end: number };
 export type LocalParts = { date: string; time: string };
 
@@ -114,6 +118,20 @@ export function moveSelection(selection: Selection, start: number): Selection {
   const length = selection.end - selection.start;
   const next = clamp(snap(start), 0, DAY_MINUTES - SNAP_MINUTES);
   return { start: next, end: next + length };
+}
+
+/**
+ * What a press on the track has turned into after moving (dx, dy) pixels. A
+ * finger that sets off up or down is scrolling the page past the track, so it
+ * must not change the times; a mouse has a wheel for that, so any sideways
+ * travel is a drag.
+ */
+export function pressIntent(dx: number, dy: number, mouse: boolean): "tap" | "drag" | "scroll" {
+  const across = Math.abs(dx);
+  const down = Math.abs(dy);
+  if (mouse) return across >= MOUSE_SLOP ? "drag" : down > TOUCH_SLOP ? "scroll" : "tap";
+  if (Math.max(across, down) < TOUCH_SLOP) return "tap";
+  return across > down ? "drag" : "scroll";
 }
 
 /** The start handle: at least a step before the end, at most 24 hours before it, never before midnight. */

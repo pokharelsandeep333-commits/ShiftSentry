@@ -1,7 +1,7 @@
 "use client";
 
 import { useDisplay } from "@/components/display-provider";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { stepQuarter } from "@/lib/shift-date-time";
@@ -129,8 +129,19 @@ function Wheel({ items, value, onChange, label, loop = false, className }: Wheel
     schedulePaint();
     if (silentRef.current) return;
     window.clearTimeout(settleTimerRef.current);
-    settleTimerRef.current = window.setTimeout(settle, SETTLE_MS);
+    settleTimerRef.current = window.setTimeout(() => { settleTimerRef.current = undefined; settle(); }, SETTLE_MS);
   }
+
+  // A press outside can close the panel before the wheel has settled. The row
+  // under the bar is what the person chose, so it is taken on the way out: in
+  // a layout effect, while the wheel can still be measured.
+  const settleOnClose = useEffectEvent(() => {
+    if (settleTimerRef.current === undefined) return;
+    window.clearTimeout(settleTimerRef.current);
+    settleTimerRef.current = undefined;
+    settle();
+  });
+  useLayoutEffect(() => () => settleOnClose(), []);
 
   function step(amount: number) {
     const next = loop ? wrapIndex(selectedIndex + amount, items.length) : Math.max(0, Math.min(selectedIndex + amount, items.length - 1));
@@ -171,7 +182,6 @@ function Wheel({ items, value, onChange, label, loop = false, className }: Wheel
   }, [baseOffset, items.length, paint, scrollToIndex, selectedIndex]);
 
   useEffect(() => () => {
-    window.clearTimeout(settleTimerRef.current);
     if (frameRef.current !== undefined) cancelAnimationFrame(frameRef.current);
   }, []);
 

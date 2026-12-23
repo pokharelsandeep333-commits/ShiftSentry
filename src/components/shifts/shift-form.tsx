@@ -10,7 +10,9 @@ import { Button, PendingLabel, buttonVariants } from "@/components/ui/button";
 import { CalendarClashNotice } from "@/components/shifts/calendar-clash-notice";
 import { DayTrack } from "@/components/shifts/day-track";
 import { LimitCheckNotice, isNearLimit, useLimitCheck, type LimitCheck } from "@/components/shifts/limit-check-notice";
-import { ShiftScheduleFields, type ShiftDateTimeParts, type ShiftSchedule } from "@/components/shifts/date-time-picker";
+import { ShiftScheduleFields } from "@/components/shifts/date-time-picker";
+import { applyEntries, scheduleProblem, type Entries, type ScheduleProblem, type ShiftDateTimeParts, type ShiftSchedule } from "@/components/shifts/schedule-entry";
+import { useActionForm } from "@/components/ui/use-action-form";
 import { calculateEarnings, repeatPayEstimate, formatCents, type DeductionSnapshot, type PaySnapshot } from "@/lib/earnings";
 import { combineShiftDateAndTime, parseShiftDateTimeInput } from "@/lib/shift-date-time";
 import { addLocalDays, minuteOf, scheduleOf, selectionOf, weekStartDate, type Selection } from "@/lib/day-track";
@@ -56,7 +58,6 @@ type ShiftFormProps = {
 
 export type LastTimes = { start: string; end: string };
 
-type FormProblem = { field: ShiftField | null; message: string };
 const emptyShiftActionState: ShiftActionState = { message: "", field: null };
 
 function partsFromValue(value: string | undefined): ShiftDateTimeParts {
@@ -64,16 +65,7 @@ function partsFromValue(value: string | undefined): ShiftDateTimeParts {
   return parsed ? { date: parsed.date, time: parsed.time } : { date: "", time: "" };
 }
 
-function clientProblem(form: HTMLFormElement): FormProblem | null {
-  const start = parseShiftDateTimeInput(String(new FormData(form).get("startsAt") ?? ""));
-  if (!start) return { field: "startsAt", message: "Enter a valid start date and time." };
-  const end = parseShiftDateTimeInput(String(new FormData(form).get("endsAt") ?? ""));
-  if (!end) return { field: "endsAt", message: "Enter a valid end date and time." };
-  if (end.value <= start.value) return { field: "endsAt", message: "End time must be after start time." };
-  return null;
-}
-
-function fieldMessage(problem: FormProblem | null, state: ShiftActionState, dismissServerMessage: boolean, field: ShiftField) {
+function fieldMessage(problem: ScheduleProblem | null, state: ShiftActionState, dismissServerMessage: boolean, field: ShiftField) {
   if (problem?.field === field) return problem.message;
   if (!dismissServerMessage && state.field === field) return state.message;
   return undefined;
@@ -116,12 +108,16 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
   const storedJobId = initialShift?.jobId;
   const [startsAt, setStartsAt] = useState(initialStart);
   const [endsAt, setEndsAt] = useState(initialEnd);
+  // What is typed in the time boxes and not in the schedule yet.
+  const [entries, setEntries] = useState<Entries>({});
+  const [endDatePicked, setEndDatePicked] = useState(false);
   const [jobId, setJobId] = useState(initialShift?.jobId ?? initialJobId ?? jobs[0]?.id ?? "");
   const [repeatWeeks, setRepeatWeeks] = useState(1);
-  const [submissionProblem, setSubmissionProblem] = useState<FormProblem | null>(null);
+  const [submissionProblem, setSubmissionProblem] = useState<ScheduleProblem | null>(null);
   const [dismissedState, setDismissedState] = useState<ShiftActionState | null>(null);
   const action = mode === "create" ? createShift : updateShift;
   const [state, formAction, pending] = useActionState(action, emptyShiftActionState);
+  const submit = useActionForm(formAction);
   const dismissServerMessage = dismissedState === state;
 
   // The end date is freely pickable, so the 24-hour ceiling the action and the
@@ -166,11 +162,17 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
     setDismissedState(state);
   }
 
-  function updateSchedule(next: ShiftSchedule) {
+  // Without `left`, both times were just picked another way (the track, "Same
+  // as last time"), which replaces anything half typed.
+  function updateSchedule(next: ShiftSchedule, left: Entries = {}) {
     markEdited();
     setStartsAt(next.startsAt);
     setEndsAt(next.endsAt);
+    setEntries(left);
   }
+
+  // What Save sends: the schedule with everything typed in it.
+  const typed = applyEntries({ startsAt, endsAt }, entries, { timeZone, endDatePicked });
 
   // "Same as last time": the job's usual hours on the date already picked, or
   // today. An end at or before the start is the next morning, as on a night shift.
@@ -183,11 +185,15 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
   }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    const problem = clientProblem(event.currentTarget);
-    if (!problem) return;
+    // A press on Save leaves focus in the box being typed in (see the button).
+    // It ends here, which also puts a phone's keyboard away.
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && focused !== (event.nativeEvent as SubmitEvent).submitter && event.currentTarget.contains(focused)) focused.blur();
+    updateSchedule(typed.schedule, typed.entries);
+    const problem = scheduleProblem(typed);
+    if (!problem) return submit(event);
     event.preventDefault();
     setSubmissionProblem(problem);
-    setDismissedState(state);
   }
 
   const generalMessage = !dismissServerMessage && state.message && !state.field ? state.message : "";
@@ -204,9 +210,9 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
 
   // A tile keeps the times and moves the whole shift, overnight end included.
   function pickDate(date: string) {
-    if (selection) return updateSchedule(scheduleOf(date, selection));
+    if (selection) return updateSchedule(scheduleOf(date, selection), entries);
     const endDate = !endsAt.time ? "" : startsAt.time && endsAt.time <= startsAt.time ? addLocalDays(date, 1) : date;
-    updateSchedule({ startsAt: { date, time: startsAt.time }, endsAt: { date: endDate, time: endsAt.time } });
+    updateSchedule({ startsAt: { date, time: startsAt.time }, endsAt: { date: endDate, time: endsAt.time } }, entries);
   }
 
   function moveOnTrack(next: Selection) {
@@ -217,6 +223,8 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
   return <form action={formAction} onSubmit={handleSubmit} onInput={markEdited} className="shift-form shift-composer" data-mode={mode}>
     {mode === "edit" && <input type="hidden" name="id" value={initialShift?.id ?? ""} />}
     {timerStartedAt && <input type="hidden" name="timerStartedAt" value={timerStartedAt} />}
+    <input type="hidden" name="startsAt" value={typed.entries.start ? "" : combineShiftDateAndTime(typed.schedule.startsAt.date, typed.schedule.startsAt.time)} />
+    <input type="hidden" name="endsAt" value={typed.entries.end || typed.entries.length ? "" : combineShiftDateAndTime(typed.schedule.endsAt.date, typed.schedule.endsAt.time)} />
     <fieldset className="composer-section composer-job">
       <legend className="composer-label">Job</legend>
       <div className="job-chips">
@@ -234,7 +242,7 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
       </div>
       <DayTrack date={startsAt.date} selection={selection} timeZone={timeZone} weekStartsOn={weekStartsOn} excludeId={initialShift?.id} jobName={selectedJob?.name ?? "Shift"} jobColor={selectedJob?.color ?? "#98a2b3"} defaultLength={defaultLength} onPickDate={pickDate} onChange={moveOnTrack} />
       <div className="composer-exact">
-        <ShiftScheduleFields startsAt={startsAt} endsAt={endsAt} timeZone={timeZone} onChange={updateSchedule} startError={startError} endError={endError} />
+        <ShiftScheduleFields startsAt={startsAt} endsAt={endsAt} timeZone={timeZone} entries={entries} onEntries={setEntries} endDatePicked={endDatePicked} onEndDatePicked={() => setEndDatePicked(true)} onChange={updateSchedule} startError={startError} endError={endError} />
       </div>
     </section>
 
@@ -263,7 +271,13 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
 
     <div className="composer-footer">
       <ShiftSum checkStatus={checkStatus} preview={preview} repeatWeeks={repeatWeeks} check={check} timeZone={timeZone} weekStartsOn={weekStartsOn} />
-      <div className="composer-actions"><Link href="/shifts" className={buttonVariants({ variant: "outline" })}>Cancel</Link><Button type="submit" className="shift-button save-shift" disabled={pending}><PendingLabel pending={pending} label={mode === "edit" ? "Save changes" : repeatWeeks > 1 ? "Save shifts" : "Save shift"} pendingLabel="Saving…" /></Button></div>
+      <div className="composer-actions">
+        <Link href="/shifts" className={buttonVariants({ variant: "outline" })}>Cancel</Link>
+        {/* Taking focus on the press would settle a typed time there and then, and
+          whatever that adds or removes above could move Save out from under the
+          pointer before it is let go. handleSubmit ends the typing instead. */}
+        <Button type="submit" className="shift-button save-shift" disabled={pending} onMouseDown={(event) => event.preventDefault()}><PendingLabel pending={pending} label={mode === "edit" ? "Save changes" : repeatWeeks > 1 ? "Save shifts" : "Save shift"} pendingLabel="Saving…" /></Button>
+      </div>
     </div>
   </form>;
 }

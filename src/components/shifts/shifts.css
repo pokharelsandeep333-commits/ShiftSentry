@@ -241,6 +241,7 @@ details.shift-check { display: block; }
 
 .shift-page .shift-form .field-label, .shift-page .shift-schedule-fields label { font-size:12px; color:var(--shift-copy); margin-bottom:6px; }
 .shift-page .shift-form .field-control { min-height:44px; border-radius:12px; border-color:var(--border); }
+.shift-page .shift-form .field-control[aria-invalid=true] { border-color:var(--danger); }
 .shift-page .shift-form textarea { min-height:84px; border-color:var(--border); border-radius:12px; font-size:14px; padding:11px 13px; }
 
 /* When: a week of date tiles, then the picked day as one 24-hour track. */
@@ -270,8 +271,9 @@ details.shift-check { display: block; }
 .track-hours > span { position:absolute; top:0; transform:translateX(-50%); white-space:nowrap; }
 .track-hours > span:first-child { transform:none; }
 .track-hours > span:last-child { transform:translateX(-100%); }
-/* An hour line per hour, a darker one every six: the track is a ruler. */
-.track-lane { position:relative; height:64px; border:1px solid var(--border); border-radius:14px; background-color:var(--card); background-image:linear-gradient(90deg, color-mix(in srgb, var(--foreground) 11%, transparent) 1px, transparent 1px), linear-gradient(90deg, var(--hair) 1px, transparent 1px); background-size:25% 100%, calc(100% / 24) 100%; background-position:-1px 0; touch-action:none; user-select:none; -webkit-user-select:none; cursor:crosshair; }
+/* An hour line per hour, a darker one every six: the track is a ruler.
+   A finger moving up or down on it scrolls the page (pan-y); sideways drags. */
+.track-lane { position:relative; height:64px; border:1px solid var(--border); border-radius:14px; background-color:var(--card); background-image:linear-gradient(90deg, color-mix(in srgb, var(--foreground) 11%, transparent) 1px, transparent 1px), linear-gradient(90deg, var(--hair) 1px, transparent 1px); background-size:25% 100%, calc(100% / 24) 100%; background-position:-1px 0; touch-action:pan-y; user-select:none; -webkit-user-select:none; cursor:crosshair; }
 .day-track[data-empty] .track-lane { cursor:default; opacity:.55; }
 .track-block { position:absolute; top:10px; bottom:10px; display:flex; align-items:center; gap:6px; min-width:4px; padding:0 8px; overflow:hidden; border-radius:8px; background:color-mix(in srgb, var(--foreground) 7%, var(--card)); font-size:11px; font-weight:500; color:var(--shift-copy); pointer-events:none; }
 .track-block > i { width:6px; height:6px; flex-shrink:0; border-radius:50%; background:var(--block); }
@@ -288,7 +290,7 @@ details.shift-check { display: block; }
 .track-shift[data-clash] { background:color-mix(in srgb, var(--danger) 14%, var(--card)); box-shadow:inset 0 0 0 1.5px var(--danger); }
 .track-shift-label { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:12px; font-weight:600; color:color-mix(in srgb, var(--job) 40%, var(--foreground)); pointer-events:none; }
 .track-shift[data-clash] .track-shift-label { color:var(--danger-ink); }
-.track-handle { position:absolute; top:50%; width:10px; height:30px; margin-top:-15px; border-radius:6px; background:var(--card); box-shadow:0 0 0 1.5px var(--job), 0 2px 6px -2px rgb(16 24 40 / .25); cursor:ew-resize; touch-action:none; outline:none; }
+.track-handle { position:absolute; top:50%; width:10px; height:30px; margin-top:-15px; border-radius:6px; background:var(--card); box-shadow:0 0 0 1.5px var(--job), 0 2px 6px -2px rgb(16 24 40 / .25); cursor:ew-resize; touch-action:pan-y; outline:none; }
 .track-handle[data-edge=start] { left:-5px; }
 .track-handle[data-edge=end] { right:-5px; }
 .track-handle::before { content:""; position:absolute; inset:-12px -14px; }
@@ -414,10 +416,11 @@ details.shift-check { display: block; }
 .shift-schedule-fields { display:grid; gap:16px; min-width:0; }
 .shift-schedule-row { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:12px; }
 .shift-schedule-row > div { min-width:0; }
-.shift-date-meta { margin-top:8px; color:var(--shift-copy); font-size:12px; }
-.shift-duration-shortcut { margin-top:9px; color:var(--shift-copy); font-size:12px; }
+.shift-end-notes { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-top:9px; }
+.shift-date-meta { min-width:0; padding-block:4px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--shift-copy); font-size:12px; }
+.shift-duration-shortcut { flex-shrink:0; color:var(--shift-copy); font-size:12px; }
 .shift-duration-shortcut summary { cursor:pointer; width:fit-content; padding-block:4px; }
-.shift-duration-shortcut .field-control { margin-top:6px; max-width:180px; }
+.shift-duration-shortcut .field-control { margin-top:6px; max-width:130px; }
 .shift-schedule-fields [aria-haspopup=dialog] { justify-content:flex-start; padding-inline:10px; gap:6px; }
 .shift-schedule-fields [aria-haspopup=dialog] > span { flex:1; }
 .shift-schedule-fields [aria-haspopup=dialog] > svg { flex-shrink:0; }
@@ -451,8 +454,12 @@ details.shift-check { display: block; }
   .shift-time-field input { letter-spacing:-.025em; }
   .shift-time-control > button { width:28px; }
   .shift-duration-shortcut summary { min-height:44px; display:flex; align-items:center; }
+  .shift-date-meta { padding-block:0; line-height:44px; }
 }
-@media (max-width:349px) { .shift-schedule-row { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:349px) {
+  .shift-schedule-row { grid-template-columns:minmax(0,1fr); }
+  .shift-date-why { display:none; }
+}
 
 /* Job and filter chips wrap at every width (owner's call, 2026-11-22): a
    sideways scroller on a phone hid every job past the first one or two, and
