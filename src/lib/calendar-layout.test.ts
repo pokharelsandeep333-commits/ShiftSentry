@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { CalendarEvent } from "./calendar-clash";
-import { buildCalendarItems, itemsOnDay, itemsThatFit, layoutDay, type CalendarItem } from "./calendar-layout";
+import { buildCalendarItems, itemsOnDay, itemsThatFit, layoutDay, type CalendarItem, type CalendarShiftInput } from "./calendar-layout";
+import { resolveCalendarRange } from "./calendar-range";
+import { calendarTotals } from "./calendar-totals";
 
 const tz = "America/Chicago";
 const item = (key: string, startsAt: string, endsAt: string, allDay = false): CalendarItem => ({ key, kind: "event", title: key, startsAt, endsAt, allDay, color: "#000", href: null, overlap: false, alsoInGoogle: false, importHref: null, importJob: null });
@@ -114,4 +116,24 @@ test("a day whose midnight the clocks skip starts at 1 AM, so the evening before
   const evening = item("e", "2026-09-06T02:30:00.000Z", "2026-09-06T03:59:00.000Z"); // 10:30 to 11:59 PM
   assert.equal(layoutDay([evening], "2026-09-05", santiago).length, 1);
   assert.equal(layoutDay([evening], "2026-09-06", santiago).length, 0);
+});
+
+test("the totals count what starts in the week or month on screen, earned once started", () => {
+  const paid = (startsAt: string, endsAt: string, netCents: number | null) => ({ id: startsAt, startsAt, endsAt, netCents }) as CalendarShiftInput;
+  const now = new Date("2026-12-23T18:00:00Z");
+  const totals = (view: "week" | "month", shifts: CalendarShiftInput[]) => calendarTotals(shifts, resolveCalendarRange({ view, date: "2026-12-23" }, now, tz, 0), tz, now);
+  const shifts = [
+    // Starts Saturday, Dec 19 at 10 PM: the week before, though it is drawn on Sunday too.
+    paid("2026-12-20T04:00:00Z", "2026-12-20T10:00:00Z", 9900),
+    paid("2026-12-21T14:00:00Z", "2026-12-21T18:00:00Z", 5000),
+    paid("2026-12-23T17:00:00Z", "2026-12-23T19:30:00Z", 3000),
+    // Starts Saturday, Dec 26 at 10 PM and counts whole, past the end of the week.
+    paid("2026-12-27T04:00:00Z", "2026-12-27T10:00:00Z", 8000),
+    // The first days of January fill December's last row and are not December's.
+    paid("2027-01-01T15:00:00Z", "2027-01-01T18:00:00Z", 7000),
+  ];
+  assert.deepEqual(totals("week", shifts), { minutes: 750, earned: 8000, planned: 8000 });
+  assert.deepEqual(totals("month", shifts), { minutes: 1110, earned: 17900, planned: 8000 });
+  assert.equal(totals("week", [shifts[0]]), null);
+  assert.deepEqual(totals("week", [paid("2026-12-21T14:00:00Z", "2026-12-21T15:00:00Z", null)]), { minutes: 60, earned: 0, planned: null });
 });

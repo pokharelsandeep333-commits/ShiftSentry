@@ -22,6 +22,7 @@ import { DashboardHeading, FIRST_RUN_STEPS, breakdownFor, payPeriodsPreference, 
 import { PremiumSelect } from "@/components/ui/premium-select";
 import { formatCents } from "@/lib/earnings";
 import { daysBetween, type PayPeriodSummary } from "@/lib/pay-period";
+import { withReturn } from "@/lib/return-path";
 import { cn } from "@/lib/utils";
 import type { DashboardData, DashboardTotals, MonthlyJobAllocation, PeriodJobTotal } from "@/lib/types";
 import styles from "./dashboard.module.css";
@@ -74,7 +75,7 @@ export function CurrentDashboardView({ data, timer = null, clock, preview, bold 
           <h2 className={cn(styles.title, "break-words")}>{job.name} is ready</h2>
           <p className="mt-1 text-sm text-[var(--muted-foreground)]">Choose a date and time to see how your shift fits this week.</p>
         </div>
-        <Link href={`/shifts/new?jobId=${encodeURIComponent(job.id)}`} className={buttonVariants()}>Plan your first shift<ArrowRight aria-hidden="true" className="size-4" /></Link>
+        <Link href={withReturn(`/shifts/new?jobId=${encodeURIComponent(job.id)}`, "/")} className={buttonVariants()}>Plan your first shift<ArrowRight aria-hidden="true" className="size-4" /></Link>
       </section>
       {cards.includes("clock") && <div className="mt-5">{clockCard}</div>}
     </div>;

@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import { ChevronRight, Plus } from "lucide-react";
 import type { ShiftSummary } from "@/lib/types";
 import { addDays } from "@/lib/pay-period";
+import { withReturn } from "@/lib/return-path";
 import { cn } from "@/lib/utils";
 import styles from "./dashboard.module.css";
 
@@ -47,7 +48,7 @@ function Feature({ shift, live, now, timeZone }: { shift: ShiftSummary; live: bo
   const elapsed = live ? Math.min(100, Math.max(0, ((now.getTime() - start) / (end - start)) * 100)) : 0;
   const left = Math.max(0, Math.round((end - now.getTime()) / MINUTE));
 
-  return <Link href={`/shifts/${shift.id}/edit`} aria-label={`${shift.jobName}, ${dayLabel(shift.startsAt, now, timeZone)} ${time(shift.startsAt, timeZone)} to ${time(shift.endsAt, timeZone)}. Open shift`} className={styles.feature} style={{ "--job": shift.jobColor } as CSSProperties}>
+  return <Link href={withReturn(`/shifts/${shift.id}/edit`, "/")} aria-label={`${shift.jobName}, ${dayLabel(shift.startsAt, now, timeZone)} ${time(shift.startsAt, timeZone)} to ${time(shift.endsAt, timeZone)}. Open shift`} className={styles.feature} style={{ "--job": shift.jobColor } as CSSProperties}>
     <p className={styles.featureHead}>
       <span className="font-medium" suppressHydrationWarning>{dayLabel(shift.startsAt, now, timeZone)}</span>
       <span className={styles.featureQuiet} suppressHydrationWarning>{live ? `${formatMinutes(left)} to go` : startsIn(shift.startsAt, now)}</span>
@@ -84,9 +85,9 @@ export function NextShiftCard({ current, upcoming, timeZone, snapshotAt, count =
     <div className={styles.nextBody}>
       {featured
         ? <Feature shift={featured} live={Boolean(current)} now={now} timeZone={timeZone} />
-        : <Link href="/shifts/new" className="press flex min-h-20 items-center justify-center gap-2 rounded-[10px] border border-dashed text-sm font-medium text-[var(--muted-foreground)] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)]"><Plus aria-hidden="true" className="size-4" />Plan a shift</Link>}
+        : <Link href={withReturn("/shifts/new", "/")} className="press flex min-h-20 items-center justify-center gap-2 rounded-[10px] border border-dashed text-sm font-medium text-[var(--muted-foreground)] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)]"><Plus aria-hidden="true" className="size-4" />Plan a shift</Link>}
       {later.length > 0 && <ul className={styles.later}>
-        {later.map((shift) => <li key={shift.id}><Link href={`/shifts/${shift.id}/edit`} className={styles.laterRow}>
+        {later.map((shift) => <li key={shift.id}><Link href={withReturn(`/shifts/${shift.id}/edit`, "/")} className={styles.laterRow}>
           <span aria-hidden="true" className={styles.dot} style={{ background: shift.jobColor }} />
           <span className={cn(styles.laterName, "min-w-0 font-medium transition-colors [overflow-wrap:anywhere]")}>{shift.jobName}</span>
           <span className={styles.laterWhen} suppressHydrationWarning>{dayLabel(shift.startsAt, now, timeZone, true)}, {time(shift.startsAt, timeZone)}</span>

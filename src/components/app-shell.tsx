@@ -514,10 +514,11 @@ export function AppShell({ children, isAdmin = false, isDemo = false, userEmail,
   const railExtras = isAdmin ? [...railExtraNavigation, ADMIN_ITEM] : railExtraNavigation;
   const railItems = [...railMainNavigation, ...railExtras, ...railSettings];
   const section = railItems.find((item) => isNavigationActive(pathname, item.href));
-  // Overview's cap card already says it; any other page, or an Overview without
-  // that card, shows the week's hours in the header.
+  // Overview's cap card already says it, and the calendar shows the hours of
+  // the week or month on screen (`RangeTotals`). Any other page, or an Overview
+  // without that card, shows this week's hours in the header.
   const { cards } = useDisplay();
-  const showWeekHours = pathname !== "/" || !cards.includes("cap");
+  const showWeekHours = pathname !== "/calendar" && (pathname !== "/" || !cards.includes("cap"));
   const sidebarLink = (item: NavigationItem, iconOnly = false) => <SidebarLink key={item.href} item={item} iconOnly={iconOnly} active={isNavigationActive(pathname, item.href)} />;
 
   return <div className="app-canvas app-frame min-h-screen lg:grid lg:grid-cols-[296px_minmax(0,1fr)]">
