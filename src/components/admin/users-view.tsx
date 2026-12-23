@@ -52,7 +52,7 @@ export function UsersView({ users, total, filters }: { users: UserListRow[]; tot
         {users.length ? <ul className="grid gap-1">
           {users.map((user) => <li key={user.id} className="min-w-0">
             <Link href={`/admin/users/${user.id}`} className="press flex min-w-0 items-center gap-3 rounded-2xl p-3 outline-none hover:bg-[var(--surface-subtle)] focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]">
-              <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--primary-soft)] font-display font-semibold text-[var(--primary-ink)]">{(user.displayName?.trim() || user.email).charAt(0).toUpperCase()}</span>
+              <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--primary-soft)] font-display font-semibold text-[var(--primary-ink)]">{Array.from(user.displayName?.trim() || user.email)[0]?.toUpperCase()}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{user.displayName || user.email}</span>
                 <span className="block truncate text-sm text-[var(--muted-foreground)]">{user.email}</span>

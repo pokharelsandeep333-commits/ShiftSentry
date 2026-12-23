@@ -60,7 +60,9 @@ export function WelcomeNav({ base = "" }: { base?: "" | "/" }) {
             (2026-11-23, after trying product-only and section-only sets): How it works, About,
             Privacy, Guides. */}
         <nav aria-label="Page" className="hidden items-center gap-1 lg:flex">
-          <a href={`${base}#how`} className={navLink}>How it works</a>
+          {/* A Link, like every section link on the landing: a plain fragment leaves a
+              history entry the router does not know, and Back from sign-in then stays put. */}
+          <Link href={`${base}#how`} prefetch={false} className={navLink}>How it works</Link>
           <Link href="/about" className={navLink}>About</Link>
           <Link href="/privacy" className={navLink}>Privacy</Link>
           <Link href="/guides" className={navLink}>Guides</Link>

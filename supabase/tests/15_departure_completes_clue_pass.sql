@@ -56,6 +56,7 @@ begin
 
     if owing <= 1 then
       execute 'set local role postgres';
+      perform test_keep_in_crew(p_round, turn);
       return turn;
     end if;
 
@@ -183,6 +184,7 @@ begin
       where round_id = deal.round_id and user_id <> alice
       order by user_id
       limit 1;
+  perform test_keep_in_crew(round_id, leaver) from reroll_race;
 end;
 $$;
 

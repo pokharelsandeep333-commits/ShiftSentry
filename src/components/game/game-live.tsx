@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { roomPollResult } from "@/lib/game";
 
 /**
  * Keeps a game screen current, and tells the room this player is still here.
@@ -32,8 +33,9 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
  * definer and scopes itself to `auth.uid()`, so the browser holds no more
  * authority here than the page did.
  *
- * The timer refreshes only when the room's fingerprint actually changes. An idle
- * room costs one cheap query and no render at all.
+ * The timer refreshes only when the room's fingerprint differs from the one the
+ * page was drawn from. An idle room costs one cheap query and no render at all,
+ * and a refresh that fails is simply tried again at the next tick.
  */
 
 /** Heartbeat only: Realtime is delivering the updates. Under PRESENCE_WINDOW_MS. */
@@ -45,14 +47,18 @@ const FALLBACK_INTERVAL_MS = 2_500;
 /** Signals arriving this close together share one refresh. Short enough to feel instant. */
 const REFRESH_COALESCE_MS = 250;
 
-export function GameLive({ roomId }: { roomId: string }) {
+export function GameLive({ roomId, initialVersion }: {
+  roomId: string;
+  /** The room's fingerprint, read by the server before it read the room. */
+  initialVersion: string | null;
+}) {
   const router = useRouter();
   const [live, setLive] = useState(false);
 
-  // Written from a timer callback rather than during render, and deliberately a
-  // ref: the fingerprint drives whether to refresh, never what to draw, so
-  // holding it in state would re-render the component for no reason.
-  const lastVersion = useRef<string | null>(null);
+  // What is on screen. A ref, because the fingerprint drives whether to refresh,
+  // never what to draw. Each server render brings its own.
+  const drawnVersion = useRef(initialVersion);
+  useEffect(() => { drawnVersion.current = initialVersion; }, [initialVersion]);
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
@@ -73,11 +79,10 @@ export function GameLive({ roomId }: { roomId: string }) {
         channel = supabase
           .channel(`game:${roomId}`, { config: { private: true } })
           .on("broadcast", { event: "changed" }, () => {
-            lastVersion.current = null;
             // A hidden tab does not draw, so re-rendering it on every signal is
-            // server work nobody sees. Dropping the fingerprint is enough: the
-            // visibility handler below takes one refresh the moment it is
-            // looked at again. A burst of signals (a deal writes several rows,
+            // server work nobody sees: the visibility handler below takes one
+            // refresh the moment it is looked at again. A burst of signals (a
+            // deal writes several rows,
             // and any player can send renames) becomes one refresh: the first
             // waits REFRESH_COALESCE_MS and the rest ride along with it.
             if (document.visibilityState !== "visible" || refreshTimer) return;
@@ -119,15 +124,13 @@ export function GameLive({ roomId }: { roomId: string }) {
         try {
           const { data: version, error } = await supabase.rpc("poll_game_room", { p_room_id: roomId });
 
-          // First answer establishes the baseline rather than forcing a refresh
-          // the page has just done for itself. A failure returns nothing and is
-          // swallowed: one dropped heartbeat costs a stale presence dot for one
-          // tick, and an error in front of somebody who did nothing wrong would
-          // be worse.
-          if (!cancelled && !error && version !== null) {
-            const changed = lastVersion.current !== null && version !== lastVersion.current;
-            lastVersion.current = version;
-            if (changed) router.refresh();
+          // A failure is swallowed: one dropped heartbeat costs a stale presence
+          // dot for one tick, and an error in front of somebody who did nothing
+          // wrong would be worse.
+          if (!cancelled && !error) {
+            const result = roomPollResult(drawnVersion.current, version);
+            if (result === "baseline") drawnVersion.current = version;
+            else if (result === "changed") router.refresh();
           }
         } catch {
           // One dropped tick costs one stale render. The next recovers.
@@ -136,16 +139,14 @@ export function GameLive({ roomId }: { roomId: string }) {
       if (!cancelled) timer = setTimeout(tick, interval);
     }
 
-    timer = setTimeout(tick, interval);
+    // The moment the socket is up, one look at once: a signal sent while it was
+    // still connecting is gone, and the next heartbeat is ten seconds away.
+    timer = setTimeout(tick, live ? 0 : interval);
 
-    // Coming back after the tab was hidden: the fingerprint is stale by
-    // definition, so drop it and take one refresh unconditionally rather than
-    // waiting out an interval scheduled before it was hidden.
+    // Coming back after the tab was hidden: signals were skipped, so take one
+    // refresh rather than waiting out an interval scheduled before it was hidden.
     function onVisible() {
-      if (document.visibilityState === "visible" && !cancelled) {
-        lastVersion.current = null;
-        router.refresh();
-      }
+      if (document.visibilityState === "visible" && !cancelled) router.refresh();
     }
     document.addEventListener("visibilitychange", onVisible);
 

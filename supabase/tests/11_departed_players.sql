@@ -96,6 +96,7 @@ begin
   select user_id into victim from public.game_round_players
    where round_id = deal.round_id and user_id <> alice
    order by user_id limit 1;
+  perform test_keep_in_crew(deal.round_id, victim);
   select array_agg(user_id order by user_id) into others from public.game_round_players
    where round_id = deal.round_id and user_id not in (alice, victim);
 
@@ -166,6 +167,7 @@ begin
   select user_id into holdout from public.game_round_players
    where round_id = deal.round_id and user_id <> alice
    order by user_id desc limit 1;
+  perform test_keep_in_crew(deal.round_id, holdout);
   select array_agg(user_id order by user_id) into others from public.game_round_players
    where round_id = deal.round_id and user_id not in (alice, holdout);
 

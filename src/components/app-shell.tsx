@@ -520,6 +520,14 @@ function TimerChip({ source }: { source: WeekMeterSource }) {
   </Link>;
 }
 
+/** Moves focus without a `#main-content` history entry, which the router would not know when Back reaches it. */
+function skipToContent(event: React.MouseEvent) {
+  const main = document.getElementById("main-content");
+  if (!main) return;
+  event.preventDefault();
+  main.focus();
+}
+
 export function AppShell({ children, isAdmin = false, isDemo = false, userEmail, userName, userPhoto, weekMeter }: { children: React.ReactNode; isAdmin?: boolean; isDemo?: boolean; userEmail?: string; userName?: string | null; userPhoto?: Promise<string | null>; weekMeter?: Promise<WeekMeterSource | null> }) {
   const pathname = usePathname();
   const [week, setWeek] = useState<WeekMeterSource | null>();
@@ -540,7 +548,7 @@ export function AppShell({ children, isAdmin = false, isDemo = false, userEmail,
   const sidebarLink = (item: NavigationItem, iconOnly = false) => <SidebarLink key={item.href} item={item} iconOnly={iconOnly} active={isNavigationActive(pathname, item.href)} />;
 
   return <div className="app-canvas app-frame min-h-screen lg:grid lg:grid-cols-[296px_minmax(0,1fr)]">
-    <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-xl focus:bg-[var(--primary)] focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-[var(--primary-foreground)] focus:shadow-2xl focus:shadow-[var(--primary-glow)]">Skip to content</a>
+    <a href="#main-content" onClick={skipToContent} className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-xl focus:bg-[var(--primary)] focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-[var(--primary-foreground)] focus:shadow-2xl focus:shadow-[var(--primary-glow)]">Skip to content</a>
     {/* No `backdrop-blur` on the sidebar: it has its own grid column and never
         overlays scrolling content, so a blur would sample only the flat canvas
         while costing a filter on every scroll frame. The bottom bar keeps its

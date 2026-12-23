@@ -32,6 +32,8 @@ export type RoundSeat = {
   hasVoted: boolean;
   isTurn: boolean;
   hasLeft: boolean;
+  /** Their screen has been open in the last few seconds. */
+  present: boolean;
 };
 
 export type RoundClue = {
@@ -58,6 +60,7 @@ export type RoundView = {
   imposterCount: number;
   imposterFinalGuess: boolean;
   discussionPhase: boolean;
+  banRepeatClues: boolean;
 
   /**
    * How many times this round's vote has deadlocked and been sent back for
@@ -149,6 +152,7 @@ export async function fetchCurrentRound(
   ] as const;
 
   const names = new Map(roster.map((player) => [player.userId, player.displayName]));
+  const presentIds = new Set(roster.filter((player) => player.present).map((player) => player.userId));
   const votedIds = new Set((voters ?? []) as string[]);
 
   // Whose turn it is, computed here rather than fetched: the same rule as
@@ -163,6 +167,7 @@ export async function fetchCurrentRound(
       isYou: seat.user_id === viewerId,
       hasVoted: votedIds.has(seat.user_id),
       hasLeft: !names.has(seat.user_id),
+      present: presentIds.has(seat.user_id),
       isTurn: false,
     }))
     .sort((left, right) => left.turnOrder - right.turnOrder);
@@ -188,6 +193,7 @@ export async function fetchCurrentRound(
     imposterCount: round.imposter_count,
     imposterFinalGuess: round.imposter_final_guess,
     discussionPhase: round.discussion_phase,
+    banRepeatClues: round.ban_repeat_clues,
     tiebreakCount: round.tiebreak_count,
     // A pass beyond the configured count exists only because a vote tied.
     isTiebreak: round.current_pass > round.clue_passes,

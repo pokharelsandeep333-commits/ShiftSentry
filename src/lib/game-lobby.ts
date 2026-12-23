@@ -103,19 +103,33 @@ export async function fetchLobby(code: string, viewerId: string): Promise<Lobby 
  *
  * A player only ever has one live room in practice -- hosting a new one ends the
  * previous -- but joining somebody else's while still seated in your own is
- * legal, so this takes the most recent rather than assuming there is one.
+ * legal, so this takes the one they joined last, however old the room is.
  */
-export async function fetchActiveRoomCode(): Promise<string | null> {
+export async function fetchActiveRoomCode(viewerId: string): Promise<string | null> {
   const supabase = await createServerSupabaseClient();
   const data = must(await supabase
-    .from("game_rooms")
-    .select("code,created_at")
-    .neq("status", "ENDED")
-    .order("created_at", { ascending: false })
+    .from("game_room_players")
+    .select("joined_at,game_rooms!inner(code,status)")
+    .eq("user_id", viewerId)
+    .neq("game_rooms.status", "ENDED")
+    .order("joined_at", { ascending: false })
     .limit(1)
     .maybeSingle(), "your game");
 
-  return data?.code ?? null;
+  return data?.game_rooms.code ?? null;
+}
+
+/**
+ * The room's fingerprint (`game_room_version`), for `GameLive` to compare its
+ * heartbeats with. Null for a room the viewer is not in, and when the read
+ * fails: the page still works, it only starts from the first heartbeat.
+ */
+export async function fetchRoomVersion(code: string): Promise<string | null> {
+  const supabase = await createServerSupabaseClient();
+  const { data: room } = await supabase.from("game_rooms").select("id").eq("code", code).neq("status", "ENDED").maybeSingle();
+  if (!room) return null;
+  const { data } = await supabase.rpc("game_room_version", { p_room_id: room.id });
+  return data ?? null;
 }
 
 /**

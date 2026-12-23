@@ -11,7 +11,7 @@ import { LobbyView } from "@/components/game/lobby-view";
 import { RoundBoard } from "@/components/game/round-board";
 import { phaseLabel } from "@/components/game/phase-tracker";
 import { requireUser } from "@/lib/auth";
-import { fetchAbandonedRoundNo, fetchEndedRoom, fetchLobby, fetchWordCategories } from "@/lib/game-lobby";
+import { fetchAbandonedRoundNo, fetchEndedRoom, fetchLobby, fetchRoomVersion, fetchWordCategories } from "@/lib/game-lobby";
 import { fetchCurrentRound, fetchRoomScoreboard } from "@/lib/game-round";
 import { describeGameSettings, normalizeGameCode } from "@/lib/game";
 import { cn } from "@/lib/utils";
@@ -42,12 +42,12 @@ function NoSuchGame() {
   </Card>;
 }
 
-/** A game this player was actually in, which its host has since ended. */
+/** A game this player was actually in, which has since ended: by its host, by an admin, or left idle. */
 function GameOver() {
   return <Card className="mx-auto max-w-lg text-center">
     <CardHeader><CardTitle>This game has finished</CardTitle></CardHeader>
     <CardContent className="grid gap-4">
-      <p className="text-sm leading-6 text-[var(--muted-foreground)]">The host ended it. Start your own, or join another with a fresh code.</p>
+      <p className="text-sm leading-6 text-[var(--muted-foreground)]">It has been closed. Start your own, or join another with a fresh code.</p>
       <Link href="/game" className={cn(buttonVariants(), "mx-auto")}>Back to Imposter</Link>
     </CardContent>
   </Card>;
@@ -64,6 +64,9 @@ export default async function GameLobbyPage({ params, searchParams }: GameLobbyP
   const code = normalizeGameCode(rawCode);
   if (!code) return <NoSuchGame />;
 
+  // Before everything else the page reads: a change that lands while it is being
+  // drawn then differs from this, and the first heartbeat fetches it.
+  const version = await fetchRoomVersion(code);
   const lobby = await fetchLobby(code, profile.id);
 
   if (!lobby) {
@@ -94,13 +97,13 @@ export default async function GameLobbyPage({ params, searchParams }: GameLobbyP
         : null;
 
       return <>
-        <GameLive roomId={lobby.id} />
+        <GameLive roomId={lobby.id} initialVersion={version} />
         {waitingOnYou && <TurnAttention prompt={`${waitingOnYou} · Imposter`} />}
         <PageHeader
           title={`Round ${round.roundNo} · ${phaseLabel(round)}`}
           description={`Game ${lobby.code} · ${describeGameSettings(lobby.settings)}`}
         />
-        <RoundBoard round={round} isHost={lobby.isHost} />
+        <RoundBoard round={round} roomId={lobby.id} isHost={lobby.isHost} />
       </>;
     }
   }
@@ -116,7 +119,7 @@ export default async function GameLobbyPage({ params, searchParams }: GameLobbyP
   const savedMessage = SAVED_MESSAGES[Array.isArray(saved) ? saved[0] ?? "" : saved ?? ""];
 
   return <>
-    <GameLive roomId={lobby.id} />
+    <GameLive roomId={lobby.id} initialVersion={version} />
     <LobbyView lobby={lobby} categories={categories} scoreboard={scoreboard} abandonedRoundNo={abandonedRoundNo} savedMessage={savedMessage} />
   </>;
 }

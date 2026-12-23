@@ -191,6 +191,7 @@ begin
 
   perform set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
   leaver := public.game_round_turn(deal.round_id);
+  perform test_keep_in_crew(deal.round_id, leaver);
 
   perform set_config('request.jwt.claim.sub', leaver::text, true);
   perform public.leave_game_room(deal.room_id);

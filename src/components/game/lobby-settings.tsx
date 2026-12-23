@@ -6,6 +6,7 @@ import { updateGameSettings } from "@/app/actions/game";
 import { emptySavedFormState } from "@/lib/form-state";
 import { Button, PendingLabel } from "@/components/ui/button";
 import { PremiumSelect, type SelectOption } from "@/components/ui/premium-select";
+import { useActionForm } from "@/components/ui/use-action-form";
 import { useToast } from "@/components/ui/toast-provider";
 import { gameSettingsPreference } from "@/lib/game-preferences";
 import {
@@ -157,6 +158,9 @@ type LobbySettingsFormProps = {
  */
 export function LobbySettingsForm({ roomId, settings, categories }: LobbySettingsFormProps) {
   const [state, formAction, pending] = useActionState(updateGameSettings, emptySavedFormState);
+  // React resets a form after its `action`, which put the switches back to what
+  // they were when the page opened, beside "Everything saved".
+  const submit = useActionForm(formAction);
   const { toast } = useToast();
   const ids = useId();
 
@@ -234,7 +238,7 @@ export function LobbySettingsForm({ roomId, settings, categories }: LobbySetting
 
   return <form
     action={formAction}
-    onSubmit={() => gameSettingsPreference.write(draft)}
+    onSubmit={(event) => { gameSettingsPreference.write(draft); submit(event); }}
     className="grid gap-5"
   >
     <input type="hidden" name="roomId" value={roomId} />

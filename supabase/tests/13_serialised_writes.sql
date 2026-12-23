@@ -129,7 +129,7 @@ begin
     perform * from dblink_get_result('second') as t(code text);
     joined := true;
   exception when others then
-    if sqlerrm !~ 'waiting for players' then raise; end if;
+    if sqlerrm !~ 'round is being played' then raise; end if;
   end;
 
   perform dblink_disconnect('first');

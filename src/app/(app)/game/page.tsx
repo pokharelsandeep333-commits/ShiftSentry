@@ -17,10 +17,10 @@ function first(value: string | string[] | undefined): string {
 
 export default async function GamePage({ searchParams }: { searchParams: Promise<{ saved?: string | string[]; code?: string | string[] }> }) {
   const [profile, { saved, code }] = await Promise.all([requireUser(), searchParams]);
-  const activeCode = await fetchActiveRoomCode();
-  // The same fallback chain as the database, so the sentence on the create card
-  // names the seat you will actually get.
-  const playingAs = profile.display_name?.trim() || profile.email.split("@")[0];
+  const activeCode = await fetchActiveRoomCode(profile.id);
+  // The same fallback as the database (`create_game_room`), so the sentence on
+  // the create card names the seat you will actually get.
+  const playingAs = profile.display_name?.trim() || "Player 1";
   const savedMessage = SAVED_MESSAGES[first(saved)];
   // `/game?code=ABC234` lands with the box filled; joining still takes a tap.
   const initialCode = first(code) || null;

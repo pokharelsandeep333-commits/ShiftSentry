@@ -46,9 +46,9 @@ export function WelcomeFooter({ className, base = "" }: { className: string; bas
 
         <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-9 sm:grid-cols-[1fr_1.4fr_0.9fr_1.1fr] lg:col-span-8">
           <FooterColumn title="Product">
-            <li><a href={`${base}#how`} className={footerLink}>How it works</a></li>
-            <li><a href={`${base}#week`} className={footerLink}>Example week</a></li>
-            <li><a href={`${base}#faq`} className={footerLink}>Questions</a></li>
+            <li><Link href={`${base}#how`} prefetch={false} className={footerLink}>How it works</Link></li>
+            <li><Link href={`${base}#week`} prefetch={false} className={footerLink}>Example week</Link></li>
+            <li><Link href={`${base}#faq`} prefetch={false} className={footerLink}>Questions</Link></li>
             <li><Link href="/about" className={footerLink}>About</Link></li>
           </FooterColumn>
           <FooterColumn title="Guides">

@@ -21,7 +21,7 @@ export function playerColor(userId: string) {
 export function PlayerAvatar({ userId, name, present, size = "md", className }: { userId: string; name: string; present?: boolean; size?: "sm" | "md"; className?: string }) {
   const color = playerColor(userId);
   return <span aria-hidden="true" className={cn("relative grid shrink-0 place-items-center rounded-full font-display font-semibold", size === "sm" ? "size-7 text-xs" : "size-10 text-base", className)} style={{ backgroundColor: color, color: textOn(color) }}>
-    {name.trim().charAt(0).toUpperCase() || "?"}
-    {present !== undefined && <span className={cn("absolute -bottom-0.5 -right-0.5 size-3 rounded-full ring-2 ring-[var(--card)]", present ? "bg-[var(--success)]" : "bg-[var(--muted-foreground)]")} />}
+    {(Array.from(name.trim())[0] ?? "?").toUpperCase()}
+    {present !== undefined && <span className={cn("absolute rounded-full ring-2 ring-[var(--card)]", size === "sm" ? "-bottom-0.5 -right-1 size-2.5" : "-bottom-0.5 -right-0.5 size-3", present ? "bg-[var(--success)]" : "bg-[var(--muted-foreground)]")} />}
   </span>;
 }
