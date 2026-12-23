@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, CheckCircle2 } from "lucide-react";
-import { PageHeader } from "@/components/page-header";
+import { PageIntro } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AuditList } from "@/components/admin/audit-list";
 import { StatTile, UsageChart } from "@/components/admin/usage-chart";
@@ -24,7 +24,7 @@ export function AdminOverview({ stats, recent, timeZone }: { stats: UsageStats; 
   const notAccepted = stats.accounts - stats.acceptedCurrentTerms;
 
   return <>
-    <PageHeader title="Admin overview" description="Totals across every account. Nothing on this page shows one person's data." />
+    <PageIntro description="Totals across every account. Nothing on this page shows one person's data." />
 
     <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
       <StatTile label="Accounts" value={stats.accounts} />

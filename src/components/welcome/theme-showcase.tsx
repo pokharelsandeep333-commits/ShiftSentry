@@ -63,7 +63,7 @@ function SlideShot({ accent, alt }: { accent: AccentId; alt: string }) {
     return <picture key={mode}>
       <source media="(max-width: 639px)" type="image/avif" srcSet={`${small}.avif`} />
       <source type="image/avif" srcSet={both("avif")} sizes={DESKTOP_SHOT_SIZES} />
-      <img src={`/welcome/${stem}.webp`} srcSet={both("webp")} sizes={DESKTOP_SHOT_SIZES} data-mode={mode} width={1440} height={824} alt={alt} loading="lazy" decoding="async" draggable={false} className="theme-shot h-auto w-full rounded-[0.9rem] sm:rounded-[1.1rem]" />
+      <img src={`/welcome/${stem}.webp`} srcSet={both("webp")} sizes={DESKTOP_SHOT_SIZES} data-mode={mode} width={1440} height={762} alt={alt} loading="lazy" decoding="async" draggable={false} className="theme-shot h-auto w-full rounded-[0.9rem] sm:rounded-[1.1rem]" />
     </picture>;
   })}</>;
 }

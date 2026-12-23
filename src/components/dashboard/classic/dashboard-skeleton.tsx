@@ -29,7 +29,7 @@ export function ClassicDashboardSkeleton() {
     clock: <Skeleton className="h-32 w-full" />,
   };
   return <div className={styles.root}>
-    <div className="mb-5"><Skeleton className="h-8 w-72 max-w-full" /><Skeleton className="mt-2 h-4 w-44" /></div>
+    <Skeleton className="mb-5 h-6 w-80 max-w-full sm:mb-6" />
     <DashboardGrid rows={dashboardRows(cards, true, true, false, dashboardOptions.widths, "classic")} content={content} widths={dashboardOptions.widths} />
   </div>;
 }

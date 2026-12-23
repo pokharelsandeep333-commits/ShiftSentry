@@ -7,6 +7,7 @@ import type { DashboardOptions } from "@/lib/dashboard-options";
 import type { CardId, Display } from "@/lib/display-preferences";
 import { formatCents } from "@/lib/earnings";
 import { EARNINGS_RANGE_PRESETS, monthKeyLabel, monthRangeForPreset, monthSpanLabel, selectMonths, type EarningsRangePreset } from "@/lib/earnings-range";
+import { greetingForDate } from "@/lib/greeting";
 import { createLocalPreference } from "@/lib/local-preference";
 import type { PayPeriodSummary } from "@/lib/pay-period";
 import { combineMonthTotals } from "@/lib/period-totals";
@@ -320,3 +321,21 @@ export const FIRST_RUN_STEPS = [
   { href: "/settings#week", cta: "Set your cap", title: "Set your weekly limit", body: "Confirm your time zone and the day your week starts, then set the weekly hour cap you need to stay under. Everything is measured in that zone." },
   { href: "/shifts/new", cta: "Log a shift", title: "Log a shift", body: "Past and future both count. Scheduled shifts feed the projection, so you are warned before you go over rather than after." },
 ];
+
+/**
+ * The line under the "Overview" heading, which the shell draws: a greeting by
+ * first name in the viewer's own zone ("Good afternoon, Sandy."), then today's
+ * date there. With no name (the demo), the greeting stands alone.
+ */
+export function DashboardHeading({ data }: { data: DashboardData }) {
+  const { stamp } = useDisplay();
+  const { timeZone } = data.viewer;
+  const now = new Date(data.snapshotAt);
+  const firstName = data.viewer.name?.trim().split(/\s+/)[0];
+  const greeting = greetingForDate(now, timeZone);
+
+  return <div className="mb-5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-sm leading-6 text-[var(--muted-foreground)] sm:mb-6">
+    <p className="min-w-0" title={`Times shown in ${timeZone}`}><span className="font-medium text-[var(--foreground)]">{firstName ? `${greeting}, ${firstName}.` : `${greeting}.`}</span> {stamp(now, timeZone, "EEEE, MMMM d")}</p>
+    {data.isDemo && <span>Sample data</span>}
+  </div>;
+}

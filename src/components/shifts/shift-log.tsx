@@ -3,7 +3,7 @@ import Link from "next/link";
 import { BriefcaseBusiness, CalendarPlus, ChevronDown, NotebookPen, RefreshCw } from "lucide-react";
 import { addDays } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
-import { PageHeader } from "@/components/page-header";
+import { PageIntro } from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth";
@@ -148,7 +148,7 @@ export async function ShiftLog({ searchParams }: { searchParams: Promise<SearchP
     syncing ? getSyncIssues(profile.id) : Promise.resolve([] as SyncIssue[]),
   ]);
 
-  if (shiftsError) return <><PageHeader title="Shifts" description="Everything you have worked or scheduled, week by week." /><LoadError what="shifts" /></>;
+  if (shiftsError) return <><PageIntro description="Everything you have worked or scheduled, week by week." /><LoadError what="shifts" /></>;
 
   // Notes are an addition to the log, not part of it: if they cannot be read
   // the log still renders, without them.

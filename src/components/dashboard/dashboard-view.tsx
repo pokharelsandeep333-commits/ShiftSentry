@@ -19,10 +19,9 @@ import { PaydaySummary } from "@/components/dashboard/payday-summary";
 import { RecentShifts } from "@/components/dashboard/recent-shifts";
 import { Amount, earnedTone } from "@/components/dashboard/money-tone";
 import { ClassicDashboardSkeleton } from "@/components/dashboard/classic/dashboard-skeleton";
-import { FIRST_RUN_STEPS, breakdownFor, payPeriodsPreference, useClockAnchor, useEarningsRange, useHistory, usePayPeriodsOpen, weekRangeLabel, withheld, type DashboardRange, type DashboardViewProps, type HistoryMetric, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
+import { DashboardHeading, FIRST_RUN_STEPS, breakdownFor, payPeriodsPreference, useClockAnchor, useEarningsRange, useHistory, usePayPeriodsOpen, weekRangeLabel, withheld, type DashboardRange, type DashboardViewProps, type HistoryMetric, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
 import { PremiumSelect } from "@/components/ui/premium-select";
 import { formatCents } from "@/lib/earnings";
-import { greetingForDate } from "@/lib/greeting";
 import { daysBetween, type PayPeriodSummary } from "@/lib/pay-period";
 import { cn } from "@/lib/utils";
 import type { DashboardData, DashboardTotals, MonthlyJobAllocation, PeriodJobTotal } from "@/lib/types";
@@ -344,28 +343,6 @@ function HistoryChart({ allocation }: { allocation: MonthlyJobAllocation }) {
       {coarsePointer && readout && <MonthBreakdown {...readout} isEarnings={isEarnings} className="mt-4 bg-[var(--surface-subtle)] shadow-none" />}
     </> : <p className="py-20 text-center text-sm text-[var(--muted-foreground)]">No worked shifts in this six-month period.</p>}
   </section>;
-}
-
-/**
- * A greeting by first name in the viewer's own zone ("Good afternoon,
- * Sandeep."), then today's date there. The week's range moved into the week
- * card, beside the figures it bounds. With no name (the demo), the greeting
- * stands alone.
- */
-function DashboardHeading({ data }: { data: DashboardData }) {
-  const { stamp } = useDisplay();
-  const { timeZone } = data.viewer;
-  const now = new Date(data.snapshotAt);
-  const firstName = data.viewer.name?.trim().split(/\s+/)[0];
-  const greeting = greetingForDate(now, timeZone);
-
-  return <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-6">
-    <div className="min-w-0">
-      <h1 className="font-display text-[1.625rem] font-medium leading-tight tracking-[-0.03em] sm:text-[1.875rem]">{firstName ? `${greeting}, ${firstName}.` : `${greeting}.`}</h1>
-      <p className="mt-1.5 text-[0.8125rem] text-[var(--muted-foreground)]" title={`Times shown in ${timeZone}`}>{stamp(now, timeZone, "EEEE, MMMM d")}</p>
-    </div>
-    {data.isDemo && <span className="text-[0.8125rem] text-[var(--muted-foreground)]">Sample data</span>}
-  </div>;
 }
 
 function FirstRun() {
