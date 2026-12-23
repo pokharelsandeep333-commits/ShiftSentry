@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 /**
  * The plot inside `HistoryChart`, and the only module on the overview that
@@ -17,7 +17,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 
 export type HistoryBarSeries = { key: string; name: string; color: string };
 
-const BAR_CAP_RADIUS = 8;
+const BAR_CAP_RADIUS = 4;
 
 // Recharts applies `radius` to every segment of a stack, which turns the middle
 // pieces into pills. Cap only the topmost segment that actually has value this
@@ -40,6 +40,8 @@ function StackedBarShape({ seriesKey, seriesKeys = [], pinnedMonthKey = null, pa
   height?: number;
   fill?: string;
 }) {
+  // A 2px gap in the card's colour separates stacked jobs.
+  if (seriesKey !== seriesKeys.find((key) => Number(payload[key] ?? 0) > 0)) height -= 2;
   if (width <= 0 || height <= 0) return null;
   // Clamp to the segment height, or a thin top slice renders the curve as a smear.
   const radius = seriesKey === topmostSeriesKey(payload, seriesKeys) ? Math.min(BAR_CAP_RADIUS, width / 2, height) : 0;
@@ -50,7 +52,7 @@ function StackedBarShape({ seriesKey, seriesKeys = [], pinnedMonthKey = null, pa
   return <path fill={fill} opacity={opacity} d={`M${x},${y + height} L${x},${y + radius} Q${x},${y} ${x + radius},${y} L${x + width - radius},${y} Q${x + width},${y} ${x + width},${y + radius} L${x + width},${y + height} Z`} />;
 }
 
-export default function HistoryBarChart({ data, series, ticks, isEarnings, coarsePointer, pinnedMonthKey, onPinIndex, renderTooltip }: {
+export default function HistoryBarChart({ data, series, ticks, isEarnings, coarsePointer, pinnedMonthKey, onPinIndex, average, renderTooltip }: {
   data: Record<string, string | number>[];
   series: HistoryBarSeries[];
   ticks: number[];
@@ -58,6 +60,8 @@ export default function HistoryBarChart({ data, series, ticks, isEarnings, coars
   coarsePointer: boolean;
   pinnedMonthKey: string | null;
   onPinIndex: (index: unknown) => void;
+  /** The monthly average, drawn as a reference line behind the bars. */
+  average: number;
   /** The floating breakdown for the hovered month; mouse only. */
   renderTooltip: (monthKey: string | null) => ReactNode;
 }) {
@@ -69,15 +73,16 @@ export default function HistoryBarChart({ data, series, ticks, isEarnings, coars
       {/* Round ticks from `fittedAxisTicks` (whole hours, whole dollars), with
           the domain ending on the last one. Wide enough for a four-figure
           tick like "$1,500" in the narrow right-hand column. */}
-      <YAxis width={64} ticks={ticks} domain={[0, ticks[ticks.length - 1]]} interval={0} tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} tickFormatter={(value) => isEarnings ? `$${Math.round(Number(value) / 100).toLocaleString("en-US")}` : `${Math.round(Number(value) / 60)}h`} />
+      <YAxis width={48} ticks={ticks} domain={[0, ticks[ticks.length - 1]]} interval={0} tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} tickFormatter={(value) => isEarnings ? `$${Math.round(Number(value) / 100).toLocaleString("en-US")}` : `${Math.round(Number(value) / 60)}h`} />
       {!coarsePointer && <Tooltip
-        cursor={{ fill: "color-mix(in srgb, var(--surface-subtle) 65%, transparent)", radius: 12 }}
+        cursor={{ fill: "color-mix(in srgb, var(--surface-subtle) 65%, transparent)", radius: 6, stroke: "none" }}
         wrapperStyle={{ outline: "none" }}
         content={({ active, payload }) => renderTooltip(active ? (payload?.[0]?.payload as { monthKey?: string } | undefined)?.monthKey ?? null : null)}
       />}
+      {average > 0 && <ReferenceLine y={average} stroke="var(--muted-foreground)" strokeWidth={1.25} strokeDasharray="6 4" />}
       {/* `isAnimationActive` explicitly: the default 'auto' reads the OS
           reduced-motion setting, and motion is meant to play regardless. */}
-      {series.map((entry) => <Bar key={entry.key} dataKey={entry.key} name={entry.name} stackId="allocation" fill={entry.color} maxBarSize={44} isAnimationActive animationDuration={700} shape={<StackedBarShape seriesKey={entry.key} seriesKeys={seriesKeys} pinnedMonthKey={coarsePointer ? pinnedMonthKey : null} />} />)}
+      {series.map((entry) => <Bar key={entry.key} dataKey={entry.key} name={entry.name} stackId="allocation" fill={entry.color} maxBarSize={28} isAnimationActive animationDuration={500} shape={<StackedBarShape seriesKey={entry.key} seriesKeys={seriesKeys} pinnedMonthKey={coarsePointer ? pinnedMonthKey : null} />} />)}
     </BarChart>
   </ResponsiveContainer>;
 }

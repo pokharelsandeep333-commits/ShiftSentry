@@ -1,13 +1,12 @@
 import { useDisplay } from "@/components/display-provider";
 import Link from "next/link";
-import { AlertTriangle } from "lucide-react";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import type { PayClimbStep, WorkDay } from "@/lib/dashboard-insights";
 import { formatCents } from "@/lib/earnings";
 import type { JobSummary } from "@/lib/types";
-import { buildJobLimitRows } from "@/lib/week-meter";
 import { cn } from "@/lib/utils";
-import { TONE_TEXT } from "./week-card";
+import { Amount } from "./money-tone";
+import { JobLimits } from "./week-card";
 import styles from "./dashboard.module.css";
 
 type Point = { t: number; cents: number };
@@ -40,6 +39,7 @@ function climbPoints(steps: PayClimbStep[], weekStart: number, weekEnd: number, 
 type PayClimbProps = {
   steps: PayClimbStep[];
   days: WorkDay[];
+  /** Jobs whose own limits to list here; empty when the cap card lists them. */
   jobs: JobSummary[];
   weekStartsAt: string;
   weekEndsAt: string;
@@ -66,9 +66,9 @@ export function PayClimb({ steps, days, jobs, weekStartsAt, weekEndsAt, snapshot
   // Leave headroom above the top step for its label.
   const scale = Math.max(projected, 1);
   const x = (t: number) => ((t - weekStart) / (weekEnd - weekStart)) * 100;
-  const y = (cents: number) => 94 - (cents / scale) * 70;
+  const y = (cents: number) => 100 - (cents / scale) * 82;
   const line = (points: Point[]) => points.map((point, index) => `${index === 0 ? "M" : "L"}${(x(point.t) * 10).toFixed(2)},${y(point.cents).toFixed(2)}`).join(" ");
-  const area = (points: Point[]) => points.length < 2 ? "" : `${line(points)} L${(x(points[points.length - 1].t) * 10).toFixed(2)},94 L${(x(points[0].t) * 10).toFixed(2)},94 Z`;
+  const area = (points: Point[]) => points.length < 2 ? "" : `${line(points)} L${(x(points[points.length - 1].t) * 10).toFixed(2)},100 L${(x(points[0].t) * 10).toFixed(2)},100 Z`;
   const next = steps.find((step) => Date.parse(step.endsAt) > now && step.plannedNetCents > 0);
   const lastDay = days[days.length - 1];
   const endDay = lastDay ? formatInTimeZone(`${lastDay.date}T12:00:00Z`, "UTC", "EEEE") : "the end of the week";
@@ -89,67 +89,53 @@ export function PayClimb({ steps, days, jobs, weekStartsAt, weekEndsAt, snapshot
     return [{ date: day.date, cents, left: Math.min(93, Math.max(7, x(Date.parse(last.endsAt)))), bottom: 100 - y(top), color: last.jobColor, isNext, worked }];
   });
 
-  return <section aria-labelledby="pay-climb-title" className={cn("premium-card border", styles.climb)}>
-    <div className={styles.climbHead}>
-      <div className="min-w-0">
-        <h2 id="pay-climb-title" className="text-sm font-medium text-[var(--muted-foreground)]">Your pay this week <span aria-hidden="true">·</span> {rangeLabel}</h2>
-        <p className={cn(styles.climbEarned, earned <= 0 && styles.climbEarnedNone)}>{formatCents(earned)}</p>
-        <p className="mt-2 text-sm text-[var(--muted-foreground)]" title="After tax and deductions">
-          {steps.length === 0 ? "Nothing logged or planned yet this week."
-            : planned > 0 ? <>earned so far, <span className={styles.climbMoney}>{formatCents(projected)}</span> by {endDay} if you work what&apos;s planned</>
-            : "earned this week, with nothing else planned."}
-        </p>
-      </div>
-      {remainingShiftCount > 0 && <span className={styles.climbBadge}>{remainingShiftCount} shift{remainingShiftCount === 1 ? "" : "s"} to go</span>}
+  return <section data-ink aria-labelledby="pay-climb-title" className={cn("premium-card", styles.card, styles.climb)}>
+    <div className={styles.head}>
+      <h2 id="pay-climb-title" className={styles.title}>Your pay this week</h2>
+      <span className={cn(styles.sub, "whitespace-nowrap tabular-nums")}>{rangeLabel}</span>
     </div>
+    <dl className={styles.climbFigures} title="After tax and deductions">
+      <div><dt>Earned so far</dt><dd className={styles.figure}><Amount cents={earned} tone="earned" /></dd></div>
+      {planned > 0 && <div><dt>By {endDay}, with what&apos;s planned</dt><dd className={styles.figureSide}><Amount cents={projected} tone="planned" /></dd></div>}
+    </dl>
 
     <div className={styles.climbPlot} aria-hidden="true">
-      <svg className={styles.climbSvg} viewBox="0 0 1000 100" preserveAspectRatio="none">
-        <line x1="0" y1="94" x2="1000" y2="94" className={styles.climbBaseline} vectorEffect="non-scaling-stroke" />
-        <path d={area(past)} className={styles.climbAreaEarned} />
-        <path d={area(future)} className={styles.climbAreaPlanned} />
-        <path d={line(past)} className={styles.climbLineEarned} vectorEffect="non-scaling-stroke" />
-        {future.length > 1 && <path d={line(future)} className={styles.climbLinePlanned} vectorEffect="non-scaling-stroke" />}
-        <line x1={x(now) * 10} y1="6" x2={x(now) * 10} y2="94" className={styles.climbNowLine} vectorEffect="non-scaling-stroke" />
-      </svg>
-      <span className={styles.climbNow} style={{ left: `${x(now)}%`, top: `${y(earned)}%` }} />
-      {planned > 0 && <span className={styles.climbGoal} style={{ left: "100%", top: `${y(projected)}%` }} />}
-      {labels.map((label) => <span key={label.date} className={cn(styles.climbStep, label.isNext && styles.climbStepNext, label.worked && styles.climbStepWorked)} style={{ left: `${label.left}%`, bottom: `calc(${label.bottom}% + 8px)` }}>
-        <i style={{ background: label.color }} />+{formatCents(label.cents)}
-      </span>)}
+      <div className={styles.climbDraw}>
+        <svg className={styles.climbSvg} viewBox="0 0 1000 100" preserveAspectRatio="none">
+          <path d={area(past)} className={styles.climbAreaEarned} />
+          <line x1="0" y1="100" x2="1000" y2="100" className={styles.climbBaseline} vectorEffect="non-scaling-stroke" />
+          {future.length > 1 && <path d={line(future)} className={styles.climbLinePlanned} vectorEffect="non-scaling-stroke" />}
+          <path d={line(past)} className={styles.climbLineEarned} vectorEffect="non-scaling-stroke" />
+        </svg>
+        <span className={styles.climbNow} style={{ left: `${x(now)}%`, top: `${y(earned)}%` }} />
+        {labels.map((label) => <span key={label.date} className={cn(styles.climbStep, !label.worked && styles.climbStepPlanned)} style={{ left: `${label.left}%`, bottom: `calc(${label.bottom}% + 9px)` }}>+{formatCents(label.cents)}</span>)}
+      </div>
+      <div className={styles.climbZones}>
+        {days.map((day) => {
+          const onDay = steps.filter((step) => formatInTimeZone(step.startsAt, timeZone, "yyyy-MM-dd") === day.date);
+          return <div key={day.date} className={cn(styles.climbZone, day.isToday && styles.climbToday)}>
+            {onDay.length > 0 && <div className={styles.climbTip}>
+              <p className="font-semibold">{day.weekday} {day.dayNumber}</p>
+              <ul>{onDay.map((step) => <li key={step.id}><span className={styles.dot} style={{ background: step.jobColor }} /><span className="truncate">{step.jobName}</span><b>{formatCents(step.earnedNetCents + step.plannedNetCents)}</b></li>)}</ul>
+            </div>}
+          </div>;
+        })}
+      </div>
     </div>
     <ol className={styles.climbDays} aria-hidden="true">
-      {days.map((day) => <li key={day.date} className={cn(day.isToday && styles.climbToday)}><span>{day.weekday}</span><span>{day.dayNumber}</span></li>)}
+      {days.map((day) => <li key={day.date} className={cn(styles.dayName, day.isToday && styles.dayToday)}><span>{day.weekday}</span><b>{day.dayNumber}</b></li>)}
     </ol>
 
     {steps.length > 0 && <ol className="sr-only" aria-label="Pay by shift this week">
       {steps.map((step) => <li key={step.id}>{step.jobName}, {stamp(step.startsAt, timeZone, "EEEE h:mm a")}: {step.plannedNetCents > 0 ? `${formatCents(step.earnedNetCents + step.plannedNetCents)} planned` : `${formatCents(step.earnedNetCents)} earned`}</li>)}
     </ol>}
 
-    <div className={styles.climbFoot}>
-      {next ? <p className="min-w-0 text-sm text-[var(--muted-foreground)]">Next step: <Link href={`/shifts/${next.id}/edit`} className="font-semibold text-[var(--foreground)] transition-colors hover:text-[var(--primary)]">{stamp(next.startsAt, timeZone, "EEE h:mm a")}</Link>, <span title={next.jobName}>{next.jobName}</span>, <span className={styles.climbMoney}>+{formatCents(next.plannedNetCents)}</span></p>
-        : steps.length === 0 ? <Link href="/shifts/new" className="text-sm font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Add a shift</Link>
-        : <p className="text-sm text-[var(--muted-foreground)]">That&apos;s the week. Nothing else planned.</p>}
-      <JobLimits jobs={jobs} />
+    <div className={styles.foot}>
+      {next ? <p className="min-w-0">Next step: <Link href={`/shifts/${next.id}/edit`}>{stamp(next.startsAt, timeZone, "EEE h:mm a")}</Link>, {next.jobName}, +{formatCents(next.plannedNetCents)}</p>
+        : steps.length === 0 ? <Link href="/shifts/new">Add a shift</Link>
+        : <p>That&apos;s the week. Nothing else planned.</p>}
+      {remainingShiftCount > 0 && <p className="whitespace-nowrap tabular-nums">{remainingShiftCount} shift{remainingShiftCount === 1 ? "" : "s"} to go</p>}
     </div>
+    <JobLimits jobs={jobs} />
   </section>;
-}
-
-/** Jobs with a limit of their own, as one quiet line of chips. A job nearing
- *  or past its limit takes the warning tone; the rest stay neutral. */
-function JobLimits({ jobs }: { jobs: JobSummary[] }) {
-  const { formatMinutes } = useDisplay();
-  const rows = buildJobLimitRows(jobs.map((job) => ({ ...job, limitMinutes: job.weeklyLimitMinutes }))).filter((row) => row.limitMinutes !== null);
-  if (rows.length === 0) return null;
-  const warned = rows.some((row) => row.tone !== "calm");
-  return <div className={styles.limits}>
-    <ul aria-label="Job limits this week" className="flex flex-wrap gap-2">
-      {rows.map((row) => <li key={row.id} className={cn(styles.limitChip, row.tone !== "calm" && styles[`limitChip_${row.tone}`])}>
-        {row.tone === "calm" ? <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: row.color }} /> : <AlertTriangle aria-hidden="true" className={cn("size-3.5 shrink-0", TONE_TEXT[row.tone])} />}
-        <span className="max-w-40 truncate" title={row.name}>{row.name}</span>
-        <span className="tabular-nums"><span className={cn("font-semibold", TONE_TEXT[row.tone])}>{formatMinutes(row.plannedMinutes)}</span><span className="text-[var(--muted-foreground)]"> / {formatMinutes(row.limitMinutes ?? 0)}</span></span>
-      </li>)}
-    </ul>
-    {warned && <Link href="/jobs" className="inline-flex min-h-11 items-center text-xs font-semibold text-[var(--primary)] sm:min-h-8 transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Review limits</Link>}
-  </div>;
 }

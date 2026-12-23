@@ -1,33 +1,39 @@
 import { useDisplay } from "@/components/display-provider";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import type { RecentCompletedShift } from "@/lib/dashboard-insights";
 import { formatCents } from "@/lib/earnings";
+import { cn } from "@/lib/utils";
 import styles from "./dashboard.module.css";
 
 /** The latest completed shifts, each one row: date, job and times, then what it paid. */
 export function RecentShifts({ shifts, timeZone }: { shifts: RecentCompletedShift[]; timeZone: string }) {
   const { formatMinutes, stamp } = useDisplay();
-  return <section aria-labelledby="recent-shifts-title" className={`premium-card border ${styles.recent}`}>
-    <div className="mb-2 flex items-center justify-between gap-3">
-      <h2 id="recent-shifts-title" className="font-display text-lg font-semibold">Recent shifts</h2>
-      <Link href="/shifts?show=worked" className="-mr-2 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-semibold text-[var(--primary)] transition-colors hover:bg-[var(--primary-soft)] sm:min-h-8">Log<ArrowUpRight aria-hidden="true" className="size-3.5" /></Link>
+  return <section aria-labelledby="recent-shifts-title" className={cn("premium-card", styles.card)}>
+    <div className={cn(styles.head, "mb-4")}>
+      <h2 id="recent-shifts-title" className={styles.title}>Recent shifts</h2>
+      <Link href="/shifts?show=worked" className={styles.link}>Shift log<ChevronRight aria-hidden="true" className="size-3.5" /></Link>
     </div>
-    {shifts.length > 0 ? <ul>
-      {shifts.map((shift) => {
-        const overnight = stamp(shift.startsAt, timeZone, "yyyy-MM-dd") !== stamp(shift.endsAt, timeZone, "yyyy-MM-dd");
-        return <li key={shift.id}>
-          <Link href={`/shifts/${shift.id}/edit`} className={styles.recentShift} aria-label={`Open ${shift.jobName}, completed ${stamp(shift.endsAt, timeZone, "MMMM d")}, ${formatMinutes(shift.minutes)}, ${formatCents(shift.netCents)} net`}>
-            <time dateTime={shift.endsAt} className={styles.recentDate}><span>{stamp(shift.endsAt, timeZone, "MMM")}</span><span>{stamp(shift.endsAt, timeZone, "d")}</span></time>
-            <span className="min-w-0">
-              <span className="flex min-w-0 items-center gap-2"><span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: shift.jobColor }} /><span className="truncate text-sm font-medium" title={shift.jobName}>{shift.jobName}</span></span>
-              <span className="mt-0.5 block text-xs tabular-nums text-[var(--muted-foreground)]">{stamp(shift.endsAt, timeZone, "EEE")} · {stamp(shift.startsAt, timeZone, overnight ? "MMM d, h:mm a" : "h:mm a")} – {stamp(shift.endsAt, timeZone, overnight ? "MMM d, h:mm a" : "h:mm a")}</span>
-            </span>
-            <span className={styles.recentHours}>{formatMinutes(shift.minutes)}</span>
-            <span className="whitespace-nowrap text-right text-sm font-semibold tabular-nums">{formatCents(shift.netCents)}<span className="sr-only"> net</span></span>
-          </Link>
-        </li>;
-      })}
-    </ul> : <p className="py-3 text-sm text-[var(--muted-foreground)]">Completed shifts land here.</p>}
+    {shifts.length > 0 ? <div className={styles.list}>
+      <div aria-hidden="true" className={cn(styles.listHead, styles.recentHead)}><span>Date</span><span>Job</span><span>Time</span><span className={styles.end}>Hours</span><span className={styles.end}>Net / hour</span><span className={styles.end}>Net pay</span></div>
+      <ul className={styles.rows}>
+        {shifts.map((shift) => {
+          const overnight = stamp(shift.startsAt, timeZone, "yyyy-MM-dd") !== stamp(shift.endsAt, timeZone, "yyyy-MM-dd");
+          const times = `${stamp(shift.endsAt, timeZone, "EEE")}, ${stamp(shift.startsAt, timeZone, overnight ? "MMM d, h:mm a" : "h:mm a")} – ${stamp(shift.endsAt, timeZone, overnight ? "MMM d, h:mm a" : "h:mm a")}`;
+          return <li key={shift.id}>
+            <Link href={`/shifts/${shift.id}/edit`} className={styles.recentRow} aria-label={`Open ${shift.jobName}, completed ${stamp(shift.endsAt, timeZone, "MMMM d")}, ${formatMinutes(shift.minutes)}, ${formatCents(shift.netCents)} net`}>
+              <time dateTime={shift.endsAt} className={styles.dateTile}><span>{stamp(shift.endsAt, timeZone, "MMM")}</span><span>{stamp(shift.endsAt, timeZone, "d")}</span></time>
+              <span className="flex min-w-0 items-center gap-2.5"><span aria-hidden="true" className={styles.dot} style={{ background: shift.jobColor }} /><span className={cn(styles.rowName, "truncate")} title={shift.jobName}>{shift.jobName}</span></span>
+              <span className={cn(styles.wide, "truncate text-[var(--muted-foreground)]")}>{times}</span>
+              <span className={cn(styles.wide, styles.end)}>{formatMinutes(shift.minutes)}</span>
+              <span className={cn(styles.wide, styles.end, "text-[var(--muted-foreground)]")}>{shift.minutes > 0 ? formatCents(Math.round(shift.netCents * 60 / shift.minutes)) : "–"}</span>
+              <span className={cn(styles.end, "font-semibold")}>{formatCents(shift.netCents)}</span>
+              <span className={cn(styles.narrow, "truncate pl-[18px] text-xs text-[var(--muted-foreground)]")}>{times}</span>
+              <span className={cn(styles.narrow, styles.end, "text-xs text-[var(--muted-foreground)]")}>{formatMinutes(shift.minutes)}</span>
+            </Link>
+          </li>;
+        })}
+      </ul>
+    </div> : <p className={cn(styles.sub, "pb-2")}>Completed shifts land here.</p>}
   </section>;
 }

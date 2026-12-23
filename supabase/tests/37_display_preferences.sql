@@ -19,15 +19,17 @@ begin
     or prefs->'dashboard_options' is distinct from '{}'::jsonb then raise exception 'wrong defaults'; end if;
   update public.profiles set time_format='24h', date_format='dmy', hours_format='decimal',
     dashboard_cards='{clock,history,cap}',
-    dashboard_options='{"widths":{"clock":"pair","cap":"full"},"capDetail":"compact","nextCount":3,"recentCount":10,"earningsDefault":"payPeriod","historyJobs":["33333333-3333-4333-8333-333333333333"]}'
+    dashboard_options='{"design":"classic","widths":{"clock":"pair","cap":"full"},"capDetail":"compact","nextCount":3,"recentCount":10,"earningsDefault":"payPeriod","historyJobs":["33333333-3333-4333-8333-333333333333"]}'
     where id=alice;
   if not found then raise exception 'save failed'; end if;
   prefs := public.get_session_context()->'profile';
   if not prefs @> '{"time_format":"24h","date_format":"dmy","hours_format":"decimal"}'::jsonb
     or prefs->'dashboard_cards' is distinct from '["clock","history","cap"]'::jsonb
     or prefs->'dashboard_options'->>'capDetail' is distinct from 'compact'
+    or prefs->'dashboard_options'->>'design' is distinct from 'classic'
     then raise exception 'profile did not retain settings'; end if;
   if not (public.export_account_data()->'profile') @> prefs then raise exception 'incomplete export'; end if;
+  update public.profiles set dashboard_options='{"design":"bold"}' where id=alice;
   update public.profiles set time_format='24h' where id=bob;
   if found then raise exception 'updated another user'; end if;
   for bad in select unnest(array['{}','{cap,cap}','{other}','{clock,NULL}'])::text[] loop
@@ -37,7 +39,7 @@ begin
     exception when check_violation then null; end;
   end loop;
   for bad_options in select unnest(array[
-    'null', '[]', '{"unknown":true}', '{"nextCount":5}', '{"recentCount":"10"}',
+    'null', '[]', '{"unknown":true}', '{"design":"new"}', '{"design":null}', '{"nextCount":5}', '{"recentCount":"10"}',
     '{"widths":{"recent":"wide"}}', '{"widths":{"unknown":"full"}}', '{"widths":{"recent":null}}',
     '{"historyJobs":"all"}', '{"historyJobs":["not-a-job-id"]}', '{"historyJobs":[1]}'
   ]::jsonb[]) loop

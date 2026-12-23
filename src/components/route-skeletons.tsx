@@ -1,7 +1,10 @@
 import { useDisplay } from "@/components/display-provider";
+import { ClassicDashboardSkeleton } from "@/components/dashboard/classic/dashboard-skeleton";
 import { DashboardGrid } from "@/components/dashboard/dashboard-grid";
+import { layoutWidths } from "@/lib/dashboard-options";
 import { dashboardRows } from "@/lib/display-preferences";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import styles from "@/components/dashboard/dashboard.module.css";
 
 /**
@@ -17,31 +20,41 @@ import styles from "@/components/dashboard/dashboard.module.css";
  * `?job=` change and would flash a skeleton over the page each time.
  */
 
-/** Matches the cap card, the week panel and up-next rail, the earnings row and recent shifts. */
+/** The loading view in the design the viewer chose. */
 export function DashboardSkeleton() {
+  return useDisplay().dashboardOptions.design === "classic" ? <ClassicDashboardSkeleton /> : <CurrentDashboardSkeleton />;
+}
+
+/** Matches the week's cap and pay cards, the up-next strip, the earnings row and the shift table. */
+function CurrentDashboardSkeleton() {
   const { cards, dashboardOptions } = useDisplay();
-  const chart = <div className="premium-card min-w-0 border p-5 sm:p-6"><Skeleton className="h-5 w-32" /><Skeleton className="mt-6 h-12 w-48 max-w-full" /><Skeleton className="mt-6 h-48 w-full" /></div>;
+  const widths = layoutWidths(dashboardOptions);
+  const card = cn("premium-card", styles.card);
+  const lines = (count: number) => <div className="mt-6 grid gap-4">{Array.from({ length: count }, (_, row) => <Skeleton key={row} className="h-5 w-full" />)}</div>;
   const content = {
-    cap: <div className="premium-card min-w-0 rounded-3xl border p-6">
-      <div className="flex flex-wrap justify-between gap-3"><Skeleton className="h-5 w-36" /><Skeleton className="h-8 w-28 rounded-full" /></div>
-      <Skeleton className="mt-5 h-14 w-52 max-w-full" /><Skeleton className="mt-5 h-2.5 w-full rounded-full" /><Skeleton className="mt-3 h-4 w-40" />
+    cap: dashboardOptions.capDetail === "compact"
+      ? <div data-ink className={cn("premium-card", styles.compactCap)}><Skeleton className="h-5 w-36" /><Skeleton className="h-5 w-24" /></div>
+      : <div data-ink className={card}>
+        <div className={styles.head}><Skeleton className="h-5 w-36" /><Skeleton className="h-5 w-20" /></div>
+        <Skeleton className="mt-[18px] h-10 w-44 max-w-full" /><Skeleton className="mt-[18px] h-2 w-full rounded-full" /><Skeleton className="mt-3 h-4 w-48 max-w-full" />
+        <div className={styles.daysPlot}>{[45, 60, 80, 55, 70, 40, 50].map((height, day) => <div key={day} className="flex flex-col items-center justify-end"><Skeleton className="w-full max-w-9 rounded-md" style={{ height: `${height}%` }} /></div>)}</div>
+        <Skeleton className="mt-6 h-5 w-full" />
+      </div>,
+    climb: <div data-ink className={card}>
+      <div className={styles.head}><Skeleton className="h-5 w-36" /><Skeleton className="h-5 w-20" /></div>
+      <Skeleton className="mt-[18px] h-16 w-56 max-w-full" /><Skeleton className="mt-4 min-h-[168px] w-full flex-1" /><Skeleton className="mt-10 h-5 w-64 max-w-full" />
     </div>,
-    climb: <div className="premium-card min-w-0 border p-5 sm:p-6">
-      <div className="flex flex-wrap justify-between gap-3"><Skeleton className="h-10 w-32" /><Skeleton className="h-10 w-40" /></div>
-      <div className="mt-5 grid grid-cols-7 gap-1">{[0, 1, 2, 3, 4, 5, 6].map((day) => <Skeleton key={day} className="h-32 w-full rounded-xl" />)}</div>
-      <div className="mt-4 border-t pt-4"><Skeleton className="h-4 w-20" /><Skeleton className="mt-3 h-10 w-full" /></div>
-    </div>,
-    next: <div className={styles.upNext}><Skeleton className="h-5 w-24" /><Skeleton className="mt-4 h-28 w-full rounded-2xl" /></div>,
-    payday: <div className={styles.payday}><Skeleton className="h-5 w-20" /><Skeleton className="mt-3 h-10 w-full" /></div>,
-    earnings: chart,
-    history: chart,
-    periods: <Skeleton className="h-20 w-full" />,
-    recent: <div className="premium-card border p-5"><Skeleton className="h-5 w-32" /><div className="mt-4 grid gap-4">{[0, 1, 2].map((row) => <Skeleton key={row} className="h-12 w-full" />)}</div></div>,
-    clock: <Skeleton className="h-32 w-full" />,
+    next: <div className={styles.upNext}><Skeleton className="h-5 w-24" /><Skeleton className="mt-4 h-[7.5rem] w-full" /></div>,
+    payday: <div className={styles.payday}><Skeleton className="h-5 w-20" /><Skeleton className="mt-4 h-20 w-full" /></div>,
+    earnings: <div className={card}><div className="flex justify-between gap-3"><Skeleton className="h-5 w-24" /><Skeleton className="h-11 w-44" /></div><Skeleton className="mt-8 h-12 w-48 max-w-full" /><Skeleton className="mt-8 h-14 w-full" />{lines(4)}</div>,
+    history: <div className={card}><Skeleton className="h-5 w-32" /><Skeleton className="mt-6 h-12 w-72 max-w-full" /><Skeleton className="mt-6 min-h-64 w-full flex-1" /></div>,
+    periods: <div className="premium-card flex min-h-[60px] items-center px-[var(--gutter)]"><Skeleton className="h-5 w-24" /></div>,
+    recent: <div className={card}><Skeleton className="h-5 w-32" />{lines(5)}</div>,
+    clock: <div className="premium-card p-[var(--gutter)]"><Skeleton className="h-10 w-full" /></div>,
   };
-  return <div className={styles.root}>
-    <div className="mb-5"><Skeleton className="h-8 w-72 max-w-full" /><Skeleton className="mt-2 h-4 w-44" /></div>
-    <DashboardGrid rows={dashboardRows(cards, true, true, false, dashboardOptions.widths)} content={content} widths={dashboardOptions.widths} />
+  return <div className={cn(styles.root, dashboardOptions.design === "bold" && styles.bold)}>
+    <div className="mb-5 sm:mb-6"><Skeleton className="h-9 w-72 max-w-full" /><Skeleton className="mt-1.5 h-5 w-44" /></div>
+    <DashboardGrid rows={dashboardRows(cards, true, true, false, widths)} content={content} widths={widths} />
   </div>;
 }
 
