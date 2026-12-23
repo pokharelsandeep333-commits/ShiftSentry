@@ -5,7 +5,7 @@ import { ClassicDashboardView } from "@/components/dashboard/classic/dashboard-v
 import type { DashboardViewProps } from "@/components/dashboard/dashboard-shared";
 import { CurrentDashboardSkeleton } from "@/components/dashboard/dashboard-skeleton";
 import { useDisplay } from "@/components/display-provider";
-import { designFor } from "@/lib/dashboard-options";
+import { designFor } from "@/lib/dashboard-design";
 
 // Clean and Bold, only for viewers who chose one, so nobody else loads them.
 const CurrentDashboardView = dynamic(() => import("@/components/dashboard/current-dashboard-view").then((module) => module.CurrentDashboardView), {

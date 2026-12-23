@@ -1,3 +1,4 @@
+import { IntentLink } from "@/components/ui/intent-link";
 import type { Display } from "@/lib/display-preferences";
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -162,10 +163,10 @@ export function TimesheetView({ display, data, viewerName, timeZone, generatedAt
         <nav aria-labelledby="timesheet-job" className="flex flex-wrap gap-2">
           {jobs.map((job) => {
             const active = job.id === selected.id;
-            return <Link key={job.id} href={active ? periodHref : timesheetHref("/pay-periods/timesheet", { job: job.id, start: isCurrent ? today : period.start, scope })} aria-current={active ? "true" : undefined} scroll={false} className={cn(
+            return <IntentLink key={job.id} href={active ? periodHref : timesheetHref("/pay-periods/timesheet", { job: job.id, start: isCurrent ? today : period.start, scope })} aria-current={active ? "true" : undefined} scroll={false} className={cn(
               "press inline-flex min-h-11 max-w-full items-center gap-2 whitespace-nowrap rounded-full border px-3 text-xs font-semibold outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] sm:min-h-9",
               active ? "border-[color-mix(in_srgb,var(--primary)_35%,var(--border))] bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "bg-[var(--card)]/60 text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]",
-            )}><span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: job.color }} /><span className="truncate">{job.name}</span></Link>;
+            )}><span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: job.color }} /><span className="truncate">{job.name}</span></IntentLink>;
           })}
         </nav>
       </div>}
@@ -176,10 +177,10 @@ export function TimesheetView({ display, data, viewerName, timeZone, generatedAt
       <div>
         <p id="timesheet-scope" className="mb-1.5 text-xs font-semibold text-[var(--muted-foreground)]">Jobs included</p>
         <nav aria-labelledby="timesheet-scope" className="inline-flex rounded-full border bg-[var(--card)]/60 p-0.5">
-          {(["all", "job"] as const).map((option) => <Link key={option} href={timesheetHref("/pay-periods/timesheet", { ...params, scope: option })} aria-current={scope === option ? "true" : undefined} scroll={false} className={cn(
+          {(["all", "job"] as const).map((option) => <IntentLink key={option} href={timesheetHref("/pay-periods/timesheet", { ...params, scope: option })} aria-current={scope === option ? "true" : undefined} scroll={false} className={cn(
             "press inline-flex min-h-11 items-center rounded-full px-3.5 text-xs font-semibold outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] sm:min-h-[1.875rem]",
             scope === option ? "bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]",
-          )}>{option === "all" ? "All jobs" : "Selected job only"}</Link>)}
+          )}>{option === "all" ? "All jobs" : "Selected job only"}</IntentLink>)}
         </nav>
       </div>
     </div>

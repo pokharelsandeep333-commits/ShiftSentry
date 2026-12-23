@@ -1,5 +1,7 @@
+// Checks saved options with zod, so components import only types from here:
+// what they need to draw is in dashboard-design.ts, and zod stays on the server.
 import { z } from "zod";
-import { CARDS, DEFAULT_DESIGN, DESIGNS, type CardId, type DashboardDesign } from "./display-preferences";
+import { CARDS, DESIGNS, type CardId } from "./display-preferences";
 
 export const HISTORY_JOB_LIMIT = 50;
 export const CARD_WIDTHS = ["auto", "pair", "full"] as const;
@@ -20,19 +22,6 @@ export const dashboardOptionsSchema = z.strictObject({
 
 export type DashboardOptions = z.infer<typeof dashboardOptionsSchema>;
 export type CardWidths = Partial<Record<CardId, typeof CARD_WIDTHS[number]>>;
-
-/** The design to draw: the viewer's pick, or the default. */
-export function designFor({ design }: DashboardOptions): DashboardDesign {
-  return design ?? DEFAULT_DESIGN;
-}
-
-/** The compact cap card is a single line, so it takes its own row instead of
- *  stretching to the pay card's height. A width the viewer chose still wins.
- *  The classic design always gives the cap card its own row. */
-export function layoutWidths(options: DashboardOptions): CardWidths | undefined {
-  const { widths, capDetail } = options;
-  return designFor(options) !== "classic" && capDetail === "compact" && (widths?.cap ?? "auto") === "auto" ? { ...widths, cap: "full" } : widths;
-}
 
 export function dashboardOptionsFor(value: unknown): DashboardOptions {
   const parsed = dashboardOptionsSchema.safeParse(value);

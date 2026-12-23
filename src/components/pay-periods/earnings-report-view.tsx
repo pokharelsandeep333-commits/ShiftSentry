@@ -1,6 +1,6 @@
+import { IntentLink } from "@/components/ui/intent-link";
 import type { Display } from "@/lib/display-preferences";
 import type { ReactNode } from "react";
-import Link from "next/link";
 import { Download } from "lucide-react";
 import { PageIntro } from "@/components/page-header";
 import { PayPeriodsTabs } from "@/components/pay-periods/pay-periods-tabs";
@@ -80,10 +80,10 @@ export function EarningsReportView({ display, data, viewerName, timeZone, genera
         <nav aria-labelledby="report-year" className="flex flex-wrap gap-2">
           {years.map((year) => {
             const active = year === report.year;
-            return <Link key={year} href={reportHref("/pay-periods", year)} aria-current={active ? "true" : undefined} scroll={false} className={cn(
+            return <IntentLink key={year} href={reportHref("/pay-periods", year)} aria-current={active ? "true" : undefined} scroll={false} className={cn(
               "press inline-flex min-h-11 items-center rounded-full border px-3.5 text-xs font-semibold tabular-nums outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] sm:min-h-9",
               active ? "border-[color-mix(in_srgb,var(--primary)_35%,var(--border))] bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "bg-[var(--card)]/60 text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]",
-            )}>{year}</Link>;
+            )}>{year}</IntentLink>;
           })}
         </nav>
       </div>}

@@ -3,10 +3,10 @@
 import { useDisplay } from "@/components/display-provider";
 import { DashboardGrid } from "./dashboard-grid";
 import { dashboardRows } from "@/lib/display-preferences";
-import { layoutWidths, type DashboardOptions } from "@/lib/dashboard-options";
+import { layoutWidths } from "@/lib/dashboard-design";
+import type { DashboardOptions } from "@/lib/dashboard-options";
 import { useId } from "react";
 import Link from "next/link";
-import dynamic from "next/dynamic";
 import { formatInTimeZone } from "date-fns-tz";
 import { ArrowRight, ArrowUpRight, CalendarCheck, ChevronDown } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
@@ -20,6 +20,8 @@ import { PaydaySummary } from "@/components/dashboard/payday-summary";
 import { RecentShifts } from "@/components/dashboard/recent-shifts";
 import { Amount, earnedTone } from "@/components/dashboard/money-tone";
 import { ArchivedJobsOnly, DashboardHeading, FIRST_RUN_STEPS, breakdownFor, isClockOnly, payPeriodsPreference, useClockAnchor, useEarningsRange, useHistory, usePayPeriodsOpen, weekRangeLabel, withheld, type DashboardRange, type DashboardViewProps, type HistoryMetric, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
+import { LatePart } from "@/components/ui/late-part";
+import { NearScreen } from "@/components/ui/near-screen";
 import { PremiumSelect } from "@/components/ui/premium-select";
 import { formatCents } from "@/lib/earnings";
 import { daysBetween, type PayPeriodSummary } from "@/lib/pay-period";
@@ -29,9 +31,10 @@ import type { DashboardData, DashboardTotals, MonthlyJobAllocation, PeriodJobTot
 import styles from "./dashboard.module.css";
 
 // Recharts is the largest chunk in the build and this chart is its only user
-// on the overview, so it loads after hydration rather than with the page (see
-// history-bar-chart.tsx). The chart box keeps its size while it arrives.
-const HistoryBarChart = dynamic(() => import("@/components/dashboard/history-bar-chart"), { ssr: false });
+// on the overview, so it loads when its card is near the screen (NearScreen), after
+// hydration (see history-bar-chart.tsx). The chart box keeps its size meanwhile,
+// and says so if the library can't be fetched (LatePart).
+const loadChart = () => import("@/components/dashboard/history-bar-chart").then((module) => module.default);
 
 /** Clean and Bold: one page, and Bold inks the cap and pay cards. */
 export function CurrentDashboardView({ data, timer = null, clock, preview, bold }: DashboardViewProps & { bold: boolean }) {
@@ -294,7 +297,7 @@ function HistoryChart({ allocation }: { allocation: MonthlyJobAllocation }) {
           width rather than the viewport's. */}
       <div className="@container relative min-h-64 flex-1">
         <div className="absolute inset-0">
-        <HistoryBarChart
+        <NearScreen><LatePart load={loadChart} failed="The chart didn't load.">{(HistoryBarChart) => <HistoryBarChart
           data={chartData}
           series={allocation.series}
           ticks={ticks}
@@ -311,7 +314,7 @@ function HistoryChart({ allocation }: { allocation: MonthlyJobAllocation }) {
             // instead.
             return breakdown ? <MonthBreakdown {...breakdown} isEarnings={isEarnings} className="max-w-[calc(100cqw-4.5rem)]" /> : null;
           }}
-        />
+        />}</LatePart></NearScreen>
         </div>
       </div>
       {/* Sitting inside the card rather than floating over it, so it drops the

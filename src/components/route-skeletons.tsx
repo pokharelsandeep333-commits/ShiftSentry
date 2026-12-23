@@ -1,7 +1,7 @@
 import { useDisplay } from "@/components/display-provider";
 import { ClassicDashboardSkeleton } from "@/components/dashboard/classic/dashboard-skeleton";
 import { CurrentDashboardSkeleton } from "@/components/dashboard/dashboard-skeleton";
-import { designFor } from "@/lib/dashboard-options";
+import { designFor } from "@/lib/dashboard-design";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /**
