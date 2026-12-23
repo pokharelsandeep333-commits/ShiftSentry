@@ -6,7 +6,7 @@
 
 <h3><a href="https://sentry.sandeeppokharel.com.np">View Live Site »</a></h3>
 
-[![CI/CD](https://github.com/pokharelsandeep333-commits/ShiftSentry/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pokharelsandeep333-commits/ShiftSentry/actions/workflows/ci.yml)
+[![CI/CD](https://img.shields.io/github/actions/workflow/status/pokharelsandeep333-commits/ShiftSentry/ci.yml?branch=main&label=CI%2FCD&logo=githubactions&logoColor=white)](https://github.com/pokharelsandeep333-commits/ShiftSentry/actions/workflows/ci.yml)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
@@ -31,7 +31,7 @@
 | 🔁 **Rules enforced twice** | Weekly caps, the pay snapshot, the tax-and-deductions ceiling and the no-overlap rule live in a TypeScript helper **and** a Postgres trigger or constraint. A direct authenticated write through the API hits the same wall |
 | 🕰️ **Your time, your week** | Hours count in the user's time zone and chosen week start. An overnight shift is split at local midnight, and every total (week, month, all time) is built the same way, so one shift is never worth two amounts |
 | 💵 **Money without floats** | Cents and basis points as integers end to end. Input is parsed with dedicated helpers, never `parseFloat` |
-| 🧪 **Tested at both layers** | 53 TypeScript test files and 3 script tests, plus 37 SQL suites that apply all 48 migrations to a throwaway Postgres and attack the triggers, policies and grants directly |
+| 🧪 **Tested at both layers** | More than 50 TypeScript test files and tests for the maintenance scripts, plus more than 35 SQL suites that apply every migration to a throwaway Postgres and attack the triggers, policies and grants directly |
 | 🚀 **Merge is deploy** | Six required checks gate `main`. A merge builds an immutable image, applies migrations, promotes it to `stable`, and the server pulls it within five minutes |
 
 ## 📸 Screens
@@ -65,14 +65,15 @@
 
 | | Feature | What it does |
 |---|---|---|
-| 💼 | **Multiple jobs** | Each job has its own color, pay rate, tax and deductions, weekly cap and payday schedule. Archiving preserves its shifts. After you create your first job, **Plan your first shift** opens the editor with that job selected |
+| 💼 | **Multiple jobs** | Each job has its own color, pay rate, tax and deductions, weekly cap and payday schedule. Its card shows the pay period so far, this week against the cap, and eight weeks of hours. Archiving preserves its shifts. After you create your first job, **Plan your first shift** opens the editor with that job selected |
 | ⚠️ | **Weekly limits** | A default cap across all jobs, optional break-period caps, and per-job caps. Archived-job shifts still count toward the global cap. For a weekly repeat, the editor shows how many shifts fit, their estimated net and why any dates would be skipped |
+| ✍️ | **Shift editor** | Type the times or drag them on a day track, and repeat a shift weekly for up to 12 weeks. Limits and overlaps are checked as you fill it in, and a refused save keeps what you entered |
 | 💰 | **Earnings** | Gross, tax, deductions and net for this week, this month, the last 3 or 6 months, year to date, all time or a custom span. Open **Pay periods** from the sidebar or phone drawer to see estimated net and the scheduled payday, when set |
 | 🧾 | **Honest history** | A shift remembers the rate it was worked at, so a later raise never reprices past work |
 | ⏱️ | **Clock in / out** | Start a timer when the shift starts and stop it on any device. Clocking in during a planned shift adopts it, and stopping logs the real times through the same rules as a typed-in shift |
 | 🗓️ | **Calendar** | Week and month views show overnight shifts on both days and mark clashes. Click an empty half hour (or a day on a phone) to start a shift at that time |
-| 🔗 | **Google Calendar** *(optional)* | Read-only. Shows your events beside your shifts, warns when a new shift clashes, and can turn matching events into shifts for jobs that opt in. Nothing is ever written to Google |
-| 📝 | **Shift log** | Paged by week, filterable by job and by worked or upcoming, with a note per week. **Copy to next week** previews which shifts fit before copying them |
+| 🔗 | **Google Calendar** *(optional)* | Read-only. Shows your events beside your shifts, warns when a new shift clashes, and can turn matching events into shifts for jobs that opt in, by title keywords, event color or a whole calendar. Connecting a different Google account keeps the shifts already synced. Nothing is ever written to Google |
+| 📝 | **Shift log** | Opens on this week, then the weeks coming up, then earlier ones, with each week's pay split into earned and still to come. Filterable by job and by worked or upcoming, with a note per week. **Copy to next week** previews which shifts fit before copying them |
 | 🕒 | **Date and time** | Choose named dates, MM/DD/YYYY, DD/MM/YYYY or ISO dates, a 12- or 24-hour clock, and hours with minutes or decimal hours. These display choices sync across devices and leave calculations and CSV values unchanged. |
 | 🎛️ | **Dashboard** | Pick the Classic, Clean or Bold Overview design, then preview and arrange its nine cards in Settings. Change desktop widths and card details, filter monthly history by job, and undo the latest edit. A running shift clock stays accessible. |
 | 📋 | **Timesheets** | One pay period day by day, with per-job totals, a weekly-cap check and a CSV download |
@@ -80,9 +81,10 @@
 | 🔑 | **Password reset** | **Forgot password?** on the sign-in box emails a reset link that opens a page to choose a new password; **Settings → Password** changes it after checking the current one. Passwords go from the browser straight to Supabase Auth, and other devices are signed out afterwards |
 | 📨 | **Email links that survive scanners** | Reset and sign-up emails open `/auth/confirm`, which spends the one-time token only when the reader presses its button, so mail scanners that open links first can't use it up. The links work on any device |
 | 🤖 | **Bot check** | With a Cloudflare Turnstile site key set, password sign-in, sign-up, forgot password and change password carry a Turnstile token that Supabase Auth checks. Mostly invisible; Google and GitHub sign-in are untouched |
-| 🔒 | **Account rights** | Versioned Terms with a 16+ confirmation, a JSON export of everything stored, and confirmed permanent deletion from `/account` |
+| 🖼️ | **Profile photo** *(optional)* | Cropped to a small square and re-encoded, which drops location and other embedded details. Only you see it |
+| 🔒 | **Account rights** | Versioned Terms with a 16+ confirmation, a JSON export of your own data, and confirmed permanent deletion from `/account` |
 | 🛠️ | **Admin area** | Users, audit log, health, integrations, announcements and game moderation. It never shows job names, shift times or note contents |
-| 📱 | **Installable** | Responsive layout with a floating glass tab bar on phones, light and dark modes, eight colour themes (blue by default), keyboard-accessible controls, and an installable app with an offline page |
+| 📱 | **Installable** | Responsive layout with a floating glass tab bar on phones, light and dark modes, eight color themes (blue by default), keyboard-accessible controls, and an installable app with an offline page |
 | 🎭 | **Imposter** | A small party word game for friends, with QR-code and link invites, built on Supabase Realtime |
 
 In **Settings → Break periods**, enter inclusive local dates and a cap across all jobs. A workweek uses the break cap when its first day falls in that range. For a Monday-start week and a break from Wednesday, December 16 through Monday, January 4, the week starting December 14 uses the default cap and the week starting January 4 uses the break cap. Individual job caps still apply. If editing or deleting a break would leave any weeks over their new cap, Settings lists the affected weeks and asks for confirmation. Existing shifts stay on the schedule.
@@ -157,7 +159,7 @@ flowchart LR
 | Latest Terms accepted before any write | server guards | `require_current_legal_agreement` trigger |
 | A disabled account stops writing at once | `src/lib/auth.ts` redirect | restrictive `is_account_enabled()` policies |
 
-The user-local week start is written out in three places that must match: the trigger, `shift_week_count_before`, and `weekStartFor()` in `src/lib/time.ts`. The SQL suites pin all of them.
+The user-local week start is written out in more than one place, and the copies must match: `weekStartFor()` in `src/lib/time.ts`, the `enforce_shift_weekly_limits` trigger, and the `change_break_period` and `shift_week_count_before` functions. Unit tests pin the TypeScript copy, and SQL suites pin the trigger and `change_break_period`.
 
 ## 🔄 CI/CD pipeline
 
@@ -179,7 +181,7 @@ flowchart LR
 
 | Job | What it runs | Required on `main` |
 |---|---|---|
-| 🔐 **Secret scanning** | gitleaks across the whole git history | ✅ |
+| 🔐 **Secret scanning** | gitleaks on the new commits in a pull request or push | ✅ |
 | ✅ **Application quality** | Prisma generate and validate, every unit suite, the legal snapshot check, `tsc`, ESLint, a production build | ✅ |
 | 🗄️ **Database rule tests** | All migrations onto a fresh Postgres, then every SQL suite in `supabase/tests` | ✅ |
 | 📦 **Production dependency audit** | `npm audit` on runtime dependencies. Any high or critical advisory fails, with no allowlist. A malformed report fails too | ✅ |
@@ -204,11 +206,12 @@ flowchart LR
 | Control | Where |
 |---|---|
 | 🧾 Nonce-based CSP with `'strict-dynamic'`, **no `'unsafe-inline'` for scripts**, no external style, image or font hosts. The one external host is Cloudflare Turnstile (`challenges.cloudflare.com`, script and frame), allowed only while `TURNSTILE_SITE_KEY` is set | `src/lib/content-security-policy.ts`, `src/proxy.ts` |
+| 🔗 `connect-src` names this project's own Supabase origin, not `*.supabase.co`, so a stolen token can't be posted to another project | same files |
 | 📨 Emailed reset and sign-up links never spend their one-time token on a GET: `/auth/confirm` waits for a button press, so mail scanners can't use them up | `src/app/auth/confirm/`, `src/lib/email-link.ts` |
-| 🔗 `connect-src` names this project's own Supabase origin, not `*.supabase.co`, so a stolen token can't be posted to another project | same |
 | 🔐 Google tokens encrypted with AES-256-GCM. Event titles are never stored | `src/lib/google/token-crypto.ts` |
-| 🚦 Per-user rate limits on account export and deletion, terms acceptance, the Google routes, the limit and day-shift checks, and the CSV exports. Account export is also capped in the database, and every Google read goes through a per-user and app-wide budget | `src/lib/rate-limit.ts`, `src/lib/google/read-budget.ts` |
-| ✅ Every Server Action input validated with Zod on the server | `src/lib/validation.ts`, `src/app/actions/` |
+| 🚦 Per-user rate limits on account export and deletion, terms acceptance, photo uploads, copying a week, the Google routes, the limit, day-shift and calendar reads, and the CSV exports. Account export is also capped in the database, and every Google read goes through a per-user and app-wide budget | `src/lib/rate-limit.ts`, `src/lib/google/read-budget.ts` |
+| ✅ Server Action input validated on the server, with Zod schemas for the forms | `src/lib/validation.ts`, `src/app/actions/` |
+| 🖼️ Profile photos checked by their bytes, limited in size and re-encoded before storage, so nothing of the original file is kept. Only the owner can read one | `src/lib/profile-photo.ts`, `src/app/(app)/profile-photo/` |
 | 🎲 Every game write goes through a security-definer RPC. The game's Server Actions never call `.insert()` or `.update()` | `src/app/actions/game.ts`, `supabase/migrations/` |
 | 🗑️ Deletion locks the account first, revokes sessions, then deletes. A failed step never unlocks automatically | `src/app/actions/account.ts` |
 | 📜 Published legal texts are immutable: a snapshot in a migration, checked in CI | `scripts/snapshot-legal.mjs` |
@@ -221,12 +224,13 @@ flowchart LR
 ├── 🧭 src/app/                  App Router pages, Server Actions, auth and OAuth callbacks, /api/health
 ├── 🧩 src/components/           Dashboard, calendar, shifts, game, admin, and the UI primitives
 ├── 🧮 src/lib/                  Money, time, limits, period totals, Supabase clients, Google, CSP (+ unit tests)
-├── 🗄️ supabase/migrations/      48 immutable, timestamped migrations: schema, RLS, triggers, RPCs
-├── 🧪 supabase/tests/           37 SQL suites and the harness they run in
+├── 📦 src/vendor/               The landing page's scroll engine (MIT), kept in the repository
+├── 🗄️ supabase/migrations/      Immutable, timestamped migrations: schema, RLS, triggers, RPCs
+├── 🧪 supabase/tests/           SQL suites and the harness they run in
 ├── 🔷 prisma/                   Typed mirror of the schema for the admin client (the SQL is the source of truth)
 ├── 🛠️ scripts/                  SQL test runner, audit gate, retention purge, legal snapshot, license notices, landing-art renderer, dashboard capture
 ├── 🎨 public/                   Service worker and the pre-rendered landing art
-├── 📖 docs/                     Screenshots, privacy operations, and third-party license texts
+├── 📖 docs/                     Screenshots, privacy operations, a site checklist audit, and third-party license texts
 └── ⚙️ .github/                  CI/CD, CodeQL, dependency audit, image scan, data retention, Dependabot
 ```
 
@@ -238,16 +242,15 @@ flowchart LR
 git clone https://github.com/pokharelsandeep333-commits/ShiftSentry.git
 cd ShiftSentry
 npm install
-cp .env.example .env.local      # PowerShell: Copy-Item .env.example .env.local
 npm run dev                     # http://localhost:3000
 ```
 
 > [!TIP]
-> With no Supabase values in `.env.local`, the app boots into a read-only preview with sample data. That is enough to click around.
+> Without a `.env.local`, the app boots into a read-only preview with sample data. That is enough to click around. The placeholder values in `.env.example` count as a real project and turn the preview off, so copy that file only for the setup below.
 
 **With a real Supabase project**
 
-1. Fill in `.env.local`. Only the two `NEXT_PUBLIC_SUPABASE_*` values reach the browser; `SUPABASE_SECRET_KEY`, `DATABASE_URL` and `ADMIN_EMAIL_ALLOWLIST` stay on the server.
+1. Copy `.env.example` to `.env.local` and fill it in. Only the two `NEXT_PUBLIC_SUPABASE_*` values reach the browser; `SUPABASE_SECRET_KEY`, `DATABASE_URL` and `ADMIN_EMAIL_ALLOWLIST` stay on the server.
 2. Apply the schema:
    ```bash
    npx supabase login
@@ -265,7 +268,7 @@ npm run dev                     # http://localhost:3000
 **Run what CI runs**
 
 ```bash
-npm run db:generate
+npm run db:generate && npx prisma validate
 npm run test:earnings && npm run test:auth && npm run test:game && npm run test:security
 npm run test:sql               # needs Docker; cleans up its container afterwards
 npm run check:legal
