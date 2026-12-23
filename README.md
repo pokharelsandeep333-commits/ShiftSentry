@@ -162,6 +162,8 @@ flowchart LR
 
 The user-local week start is written out in more than one place, and the copies must match: `weekStartFor()` in `src/lib/time.ts`, the `enforce_shift_weekly_limits` trigger, and the `change_break_period` and `shift_week_count_before` functions. Unit tests pin the TypeScript copy, and SQL suites pin the trigger and `change_break_period`.
 
+Every page that adds up pay reads its shifts through `src/lib/shifts-read.ts`, in pages of 1,000, so a long history is never cut short. The Overview's older months come added up from Postgres (`shift_month_totals`), one figure per job and month. `src/lib/period-totals.test.ts` and SQL suite 42 run the same cases, so the two calculations have to agree to the cent.
+
 ## 🔄 CI/CD pipeline
 
 ```mermaid

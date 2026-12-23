@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
-import { bucketWorkedShiftsByMonth, combineMonthTotals, type WorkedShift } from "./period-totals";
+import { bucketWorkedShiftsByMonth, combineMonthTotals, monthTotalsFromRows, type MonthJobRow, type WorkedShift } from "./period-totals";
 import { MAX_EMPTY_MONTHS, monthRangeForPreset, selectMonths } from "./earnings-range";
 
 const NOW = new Date("2026-08-15T12:00:00Z");
@@ -118,4 +119,50 @@ test("an ancient shift keeps its earnings without expanding every empty historic
   const current = monthRangeForPreset("thisMonth", months)!;
   assert.equal(combineMonthTotals(selectMonths(months, current.from, current.to)).minutes, 60);
   assert.deepEqual(monthRangeForPreset("last3", months), { from: "2026-06", to: "2026-08" });
+});
+
+type SharedCase = {
+  name: string;
+  timeZone: string;
+  now: string;
+  jobs: Record<string, { rate: number; tax: number; deductions: number[]; archived?: boolean }>;
+  shifts: [job: string, startsAt: string, endsAt: string][];
+  expected: Record<string, { minutes: number; gross: number; tax: number; deductions: number; net: number; jobs: Record<string, [minutes: number, netCents: number]> }>;
+};
+
+/** The cases `shift_month_totals` is held to in the database, read from its own suite. */
+const sharedCases = JSON.parse(readFileSync(new URL("../../supabase/tests/42_shift_month_totals.sql", import.meta.url), "utf8").split("$cases$")[1]) as SharedCase[];
+
+test("the database and this file agree on every shared case, to the cent", () => {
+  assert.ok(sharedCases.length >= 12);
+  for (const { name, timeZone, now, jobs, shifts, expected } of sharedCases) {
+    const months = bucketWorkedShiftsByMonth(shifts.filter(([job]) => !jobs[job].archived).map(([job, startsAt, endsAt]) => shift({
+      jobId: job,
+      jobName: job,
+      startsAt: new Date(startsAt),
+      endsAt: new Date(endsAt),
+      hourlyRateCents: jobs[job].rate,
+      taxRateBasisPoints: jobs[job].tax,
+      deductions: jobs[job].deductions.map((rateBasisPoints) => ({ name: "Deduction", rateBasisPoints })),
+    })), new Date(now), timeZone);
+    const worked = months.filter((month) => month.jobs.length).map(({ key, minutes, earnings, jobs: split }) => [key, {
+      minutes, gross: earnings.grossCents, tax: earnings.taxCents, deductions: earnings.deductionCents, net: earnings.netCents,
+      jobs: Object.fromEntries(split.map((job) => [job.id, [job.minutes, job.netCents]])),
+    }]);
+    assert.deepEqual(Object.fromEntries(worked), expected, name);
+  }
+});
+
+test("the database's rows become the same months, empty ones and job order included", () => {
+  const row = (month: string, jobId: string, minutes: number, netCents: number): MonthJobRow => ({ month, jobId, jobName: jobId === "job-a" ? "Campus desk" : "Library", jobColor: "#9486ff", minutes, grossCents: netCents, taxCents: 0, deductionCents: 0, netCents });
+  const library = { jobId: "job-b", jobName: "Library", hourlyRateCents: 9_000 };
+  assert.deepEqual(
+    monthTotalsFromRows([row("2026-05", "job-a", 60, 6_000), row("2026-08", "job-a", 60, 6_000), row("2026-08", "job-b", 60, 9_000)], NOW, "UTC"),
+    bucket([
+      shift({ startsAt: new Date("2026-05-02T09:00:00Z"), endsAt: new Date("2026-05-02T10:00:00Z") }),
+      shift({}),
+      shift({ ...library, startsAt: new Date("2026-08-02T09:00:00Z"), endsAt: new Date("2026-08-02T10:00:00Z") }),
+    ]),
+  );
+  assert.deepEqual(monthTotalsFromRows([], NOW, "UTC"), []);
 });

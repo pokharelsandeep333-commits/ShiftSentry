@@ -1032,6 +1032,7 @@ export type Database = {
         };
         Returns: { confirmation: string | null; weeks: Json }[];
       };
+      shift_month_totals: { Args: { p_time_zone: string; p_now: string }; Returns: Json };
       has_current_legal_acceptance: { Args: Record<PropertyKey, never>; Returns: boolean };
       get_session_context: { Args: Record<PropertyKey, never>; Returns: Json };
       accept_legal_terms: { Args: { p_version: string; p_agreed: boolean; p_eligible: boolean }; Returns: undefined };

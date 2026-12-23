@@ -1,9 +1,9 @@
 import { formatInTimeZone } from "date-fns-tz";
 import type { BreakPeriod } from "@/lib/break-periods";
-import type { DeductionSnapshot } from "@/lib/earnings";
 import { JOB_PAY_COLUMNS, describePaySchedule, payPeriodsBack, payScheduleFromColumns, type JobPayColumns, type PayPeriod } from "@/lib/pay-period";
+import { readPaidShifts } from "@/lib/shifts-read";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { buildTimesheet, timesheetPeriodFor, timesheetQueryWindow, type CapShift, type Timesheet, type TimesheetParams, type TimesheetScope, type TimesheetShift } from "@/lib/timesheet";
+import { buildTimesheet, timesheetPeriodFor, timesheetQueryWindow, type CapShift, type Timesheet, type TimesheetParams, type TimesheetScope } from "@/lib/timesheet";
 
 /** How many periods the picker offers, newest first: a year of biweekly pay. */
 export const TIMESHEET_PERIOD_OPTIONS = 26;
@@ -21,7 +21,6 @@ export type TimesheetData = {
 };
 
 type JobRow = JobPayColumns & { id: string; name: string; color: string; weekly_limit_minutes: number | null };
-type ShiftRow = { id: string; job_id: string; starts_at: string; ends_at: string; hourly_rate_cents: number; tax_rate_basis_points: number; deductions_snapshot: DeductionSnapshot[]; jobs: { name: string; color: string } };
 type CapRow = { id: string; starts_at: string; ends_at: string };
 
 type Profile = { id: string; time_zone: string; week_starts_on: number; global_weekly_limit_minutes: number | null };
@@ -72,14 +71,8 @@ export async function getTimesheet(profile: Profile, params: TimesheetParams, no
   const window = timesheetQueryWindow(period, profile.time_zone, profile.week_starts_on);
   const jobOnly = params.scope === "job";
 
-  const [shiftRows, capRows, breakPeriods] = await Promise.all([
-    allPages<ShiftRow>((from, to) => {
-      let query = supabase.from("shifts").select("id,job_id,starts_at,ends_at,hourly_rate_cents,tax_rate_basis_points,deductions_snapshot,jobs!inner(name,color)")
-        .eq("user_id", profile.id).is("jobs.archived_at", null)
-        .lt("starts_at", window.periodEnd.toISOString()).gt("ends_at", window.periodStart.toISOString());
-      if (jobOnly) query = query.eq("job_id", chosen.row.id);
-      return query.order("starts_at").order("id").range(from, to);
-    }),
+  const [shifts, capRows, breakPeriods] = await Promise.all([
+    readPaidShifts(supabase, profile.id, { from: window.periodStart, to: window.periodEnd, jobId: jobOnly ? chosen.row.id : undefined }),
     allPages<CapRow>((from, to) => {
       let query = supabase.from("shifts").select("id,starts_at,ends_at")
         .eq("user_id", profile.id)
@@ -93,17 +86,6 @@ export async function getTimesheet(profile: Profile, params: TimesheetParams, no
       .order("start_date").order("id").range(from, to)),
   ]);
 
-  const shifts: TimesheetShift[] = shiftRows.map((row) => ({
-    id: row.id,
-    jobId: row.job_id,
-    jobName: row.jobs.name,
-    jobColor: row.jobs.color,
-    startsAt: new Date(row.starts_at),
-    endsAt: new Date(row.ends_at),
-    hourlyRateCents: row.hourly_rate_cents,
-    taxRateBasisPoints: row.tax_rate_basis_points,
-    deductions: Array.isArray(row.deductions_snapshot) ? row.deductions_snapshot : [],
-  }));
   const capShifts: CapShift[] = capRows.map((row) => ({ id: row.id, startsAt: new Date(row.starts_at), endsAt: new Date(row.ends_at) }));
 
   const sheet = buildTimesheet({
