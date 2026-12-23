@@ -1,3 +1,8 @@
+import { addLocalDays } from "./day-track";
+import type { Display } from "./display-preferences";
+import { weekStartDateFor } from "./time";
+import { weekStartOfLocalDate } from "./week-notes";
+
 /** Weeks loaded per page of the shift log. "Load older weeks" adds another batch. */
 export const WEEKS_PER_PAGE = 8;
 
@@ -56,4 +61,102 @@ export function shiftLogHref(weeks: number, filters: ShiftFilters, extra: Record
   for (const [key, value] of Object.entries(extra)) params.set(key, value);
   const query = params.toString();
   return query ? `/shifts?${query}` : "/shifts";
+}
+
+/**
+ * The weeks the log reads, stepped by local date. A week holding a clock change
+ * is 167 or 169 hours long, so counting back in blocks of 24 hours lands an
+ * hour away from the real start and can leave out a shift near midnight.
+ */
+export function logWindow(now: Date, timeZone: string, weekStartsOn: number, weeks: number) {
+  const currentWeek = weekStartDateFor(now, timeZone, weekStartsOn);
+  const firstWeek = addLocalDays(currentWeek, -7 * (weeks - 1));
+  return { currentWeek, firstWeek, startsAt: weekStartOfLocalDate(firstWeek, timeZone, weekStartsOn) };
+}
+
+/** A week named by its first and last local dates. */
+export function weekLabel(display: Pick<Display, "range">, weekStart: string) {
+  return display.range(`${weekStart}T12:00:00.000Z`, `${addLocalDays(weekStart, 6)}T12:00:00.000Z`, "UTC");
+}
+
+/** PostgREST answers with at most 1,000 rows, so a longer log is read in pages. */
+export const SHIFT_PAGE_SIZE = 1000;
+
+/** Every row of a query, page by page. `page` needs a stable order; the first error ends the read. */
+export async function readAllPages<Row, Failure>(page: (from: number, to: number) => PromiseLike<{ data: Row[] | null; error: Failure | null }>, size = SHIFT_PAGE_SIZE): Promise<{ data: Row[]; error: Failure | null }> {
+  const rows: Row[] = [];
+  for (let from = 0; ; from += size) {
+    const { data, error } = await page(from, from + size - 1);
+    if (error) return { data: [], error };
+    rows.push(...(data ?? []));
+    if ((data?.length ?? 0) < size) return { data: rows, error: null };
+  }
+}
+
+type LogShift = { starts_at: string; ends_at: string; net_cents: number | null };
+
+/** `key` is the instant the week starts, which is what the open or closed state is remembered under; `weekStart` is its local date. */
+export type WeekGroup<Shift extends LogShift> = { key: string; weekStart: string; shifts: Shift[]; minutes: number };
+
+export function shiftMinutes(shift: Pick<LogShift, "starts_at" | "ends_at">) {
+  return Math.round((new Date(shift.ends_at).getTime() - new Date(shift.starts_at).getTime()) / 60000);
+}
+
+/** Not started yet. The same line the Upcoming and Worked filters draw. */
+export function isUpcoming(shift: Pick<LogShift, "starts_at">, now: Date) {
+  return new Date(shift.starts_at) > now;
+}
+
+/**
+ * Group by the week a shift *starts* in, honouring the profile's `week_starts_on`.
+ * An overnight shift crossing the boundary counts wholly to its starting week --
+ * unlike the dashboard, which splits minutes across days, this list exists to
+ * find a shift again, and one appearing under two weeks would be worse than one
+ * appearing slightly early.
+ *
+ * `extraWeeks` are local week starts to list even without shifts, so they can
+ * carry a note.
+ */
+export function groupByWeek<Shift extends LogShift>(shifts: Shift[], timeZone: string, weekStartsOn: number, extraWeeks: string[]) {
+  const groups = new Map<string, WeekGroup<Shift>>();
+  const groupFor = (weekStart: string) => {
+    const existing = groups.get(weekStart);
+    if (existing) return existing;
+    const group: WeekGroup<Shift> = { key: weekStartOfLocalDate(weekStart, timeZone, weekStartsOn).toISOString(), weekStart, shifts: [], minutes: 0 };
+    groups.set(weekStart, group);
+    return group;
+  };
+
+  for (const shift of shifts) {
+    const group = groupFor(weekStartDateFor(new Date(shift.starts_at), timeZone, weekStartsOn));
+    group.shifts.push(shift);
+    group.minutes += shiftMinutes(shift);
+  }
+  extraWeeks.forEach(groupFor);
+
+  return [...groups.values()];
+}
+
+/**
+ * The order the log reads in: this week, then the weeks ahead with the nearest
+ * first, then the weeks behind with the latest first. Both lists therefore
+ * start with the week next to this one.
+ */
+export function arrangeWeeks<Group extends { weekStart: string }>(groups: Group[], currentWeek: string) {
+  const byDate = [...groups].sort((a, b) => a.weekStart.localeCompare(b.weekStart));
+  return {
+    current: byDate.find((group) => group.weekStart === currentWeek) ?? null,
+    ahead: byDate.filter((group) => group.weekStart > currentWeek),
+    earlier: byDate.filter((group) => group.weekStart < currentWeek).reverse(),
+  };
+}
+
+/**
+ * A week's pay, split into what its started shifts earned and what the rest
+ * will bring. Null means the week has no shift of that kind, which is not the
+ * same as shifts worth nothing.
+ */
+export function weekPay(shifts: LogShift[], now: Date): { earned: number | null; planned: number | null } {
+  const total = (list: LogShift[]) => list.length ? list.reduce((sum, shift) => sum + (shift.net_cents ?? 0), 0) : null;
+  return { earned: total(shifts.filter((shift) => !isUpcoming(shift, now))), planned: total(shifts.filter((shift) => isUpcoming(shift, now))) };
 }

@@ -1,7 +1,6 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { BriefcaseBusiness, CalendarPlus, ChevronDown, NotebookPen, RefreshCw } from "lucide-react";
-import { addDays } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 import { PageIntro } from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
@@ -17,14 +16,14 @@ import { WeekNote } from "@/components/shifts/week-note";
 import { CopyWeekButton } from "@/components/shifts/copy-week";
 import { formatCents } from "@/lib/earnings";
 import { addWeeksToLocalDateTime } from "@/lib/shift-date-time";
-import { weekStartFor } from "@/lib/time";
-import { WEEKS_PER_PAGE, clampWeeks, isFiltered, readShiftFilters, shiftLogHref, type ShiftFilters } from "@/lib/shift-log";
+import { addLocalDays } from "@/lib/day-track";
+import { MAX_WEEKS, WEEKS_PER_PAGE, arrangeWeeks, clampWeeks, groupByWeek, isFiltered, isUpcoming, logWindow, readAllPages, readShiftFilters, shiftLogHref, shiftMinutes, weekLabel, weekPay, type ShiftFilters, type WeekGroup } from "@/lib/shift-log";
 import { displayFor, type Display } from "@/lib/display-preferences";
 import { GoogleSyncTrigger } from "@/components/google-sync-trigger";
 import { LoadError } from "@/components/load-error";
 import { isGoogleCalendarEnabled } from "@/lib/google/config";
 import { getSyncIssues, hasSyncingJob } from "@/lib/google/shift-sync";
-import { noteForWeek, weekStartOfLocalDate, type WeekNote as WeekNoteRow } from "@/lib/week-notes";
+import { earliestNoteDate, noteForWeek, weekStartOfNote, type WeekNote as WeekNoteRow } from "@/lib/week-notes";
 
 type JobRef = { name: string; color: string; archived_at: string | null };
 
@@ -71,45 +70,6 @@ function duplicateHref(shift: ShiftRow, timeZone: string) {
   return `/shifts/new?${params.toString()}`;
 }
 
-function shiftMinutes(shift: ShiftRow) {
-  return Math.round((new Date(shift.ends_at).getTime() - new Date(shift.starts_at).getTime()) / 60000);
-}
-
-export type WeekGroup = { key: string; start: Date; shifts: ShiftRow[]; minutes: number; netCents: number };
-
-/**
- * Group by the week a shift *starts* in, honouring the profile's `week_starts_on`.
- * An overnight shift crossing the boundary counts wholly to its starting week --
- * unlike the dashboard, which splits minutes across days, this list exists to
- * find a shift again, and one appearing under two weeks would be worse than one
- * appearing slightly early.
- *
- * Weeks with no shifts are listed too when they can carry a note: the current
- * week (so a note can be written before anything is logged) and any week that
- * already has one, so a note never disappears with the week's last shift. A
- * filtered view passes no extra weeks: it shows only where its shifts are.
- */
-function groupByWeek(shifts: ShiftRow[], timeZone: string, weekStartsOn: number, extraWeeks: Date[]) {
-  const groups = new Map<string, WeekGroup>();
-
-  for (const shift of shifts) {
-    const start = weekStartFor(new Date(shift.starts_at), timeZone, weekStartsOn);
-    const key = start.toISOString();
-    const group = groups.get(key) ?? { key, start, shifts: [], minutes: 0, netCents: 0 };
-    group.shifts.push(shift);
-    group.minutes += shiftMinutes(shift);
-    group.netCents += shift.net_cents ?? 0;
-    groups.set(key, group);
-  }
-
-  for (const start of extraWeeks) {
-    const key = start.toISOString();
-    if (!groups.has(key)) groups.set(key, { key, start, shifts: [], minutes: 0, netCents: 0 });
-  }
-
-  return [...groups.values()].sort((a, b) => b.start.getTime() - a.start.getTime());
-}
-
 /**
  * The shift log's data: the loaded weeks (filtered by `?show=` and `?job=`),
  * whether older ones exist, the week notes, the active jobs for the filter
@@ -126,24 +86,29 @@ export async function ShiftLog({ searchParams }: { searchParams: Promise<SearchP
   const syncing = isGoogleCalendarEnabled() && await hasSyncingJob(profile.id);
 
   const now = new Date();
-  const currentWeekStart = weekStartFor(now, profile.time_zone, profile.week_starts_on);
-  const windowStart = addDays(currentWeekStart, -7 * (weeks - 1));
+  const { currentWeek, firstWeek, startsAt } = logWindow(now, profile.time_zone, profile.week_starts_on, weeks);
+  const windowStart = startsAt.toISOString();
 
   const supabase = await createServerSupabaseClient();
   // No upper bound: scheduled future shifts always belong on this page. The
   // second query only asks whether anything older exists, so "Load older weeks"
   // never appears when it would do nothing. Both take the same filters.
-  let shiftsQuery = supabase.from("shifts").select("id,job_id,starts_at,ends_at,notes,net_cents,google_event_id,jobs(name,color,archived_at)").eq("user_id", profile.id).gte("starts_at", windowStart.toISOString());
-  let olderQuery = supabase.from("shifts").select("id", { count: "exact", head: true }).eq("user_id", profile.id).lt("starts_at", windowStart.toISOString());
-  if (filters.job) { shiftsQuery = shiftsQuery.eq("job_id", filters.job); olderQuery = olderQuery.eq("job_id", filters.job); }
-  if (filters.show === "upcoming") { shiftsQuery = shiftsQuery.gt("starts_at", now.toISOString()); olderQuery = olderQuery.gt("starts_at", now.toISOString()); }
-  if (filters.show === "worked") { shiftsQuery = shiftsQuery.lte("starts_at", now.toISOString()); olderQuery = olderQuery.lte("starts_at", now.toISOString()); }
+  const shiftPage = (from: number, to: number) => {
+    let query = supabase.from("shifts").select("id,job_id,starts_at,ends_at,notes,net_cents,google_event_id,jobs(name,color,archived_at)").eq("user_id", profile.id).gte("starts_at", windowStart);
+    if (filters.job) query = query.eq("job_id", filters.job);
+    if (filters.show === "upcoming") query = query.gt("starts_at", now.toISOString());
+    if (filters.show === "worked") query = query.lte("starts_at", now.toISOString());
+    return query.order("starts_at", { ascending: false }).order("id").range(from, to);
+  };
+  let olderQuery = supabase.from("shifts").select("id", { count: "exact", head: true }).eq("user_id", profile.id).lt("starts_at", windowStart);
+  if (filters.job) olderQuery = olderQuery.eq("job_id", filters.job);
+  if (filters.show === "upcoming") olderQuery = olderQuery.gt("starts_at", now.toISOString());
+  if (filters.show === "worked") olderQuery = olderQuery.lte("starts_at", now.toISOString());
 
-  const windowStartDate = formatInTimeZone(windowStart, profile.time_zone, "yyyy-MM-dd");
   const [{ data: shifts, error: shiftsError }, { count: olderCount }, { data: noteRows, error: notesError }, { data: jobs }, issues] = await Promise.all([
-    shiftsQuery.order("starts_at", { ascending: false }),
+    readAllPages(shiftPage),
     olderQuery,
-    supabase.from("week_notes").select("id,week_start,body").eq("user_id", profile.id).gte("week_start", windowStartDate),
+    supabase.from("week_notes").select("id,week_start,body").eq("user_id", profile.id).gte("week_start", earliestNoteDate(firstWeek)),
     supabase.from("jobs").select("id,name,color").eq("user_id", profile.id).is("archived_at", null).order("name"),
     syncing ? getSyncIssues(profile.id) : Promise.resolve([] as SyncIssue[]),
   ]);
@@ -153,14 +118,18 @@ export async function ShiftLog({ searchParams }: { searchParams: Promise<SearchP
   // Notes are an addition to the log, not part of it: if they cannot be read
   // the log still renders, without them.
   const notes: WeekNoteRow[] | null = notesError ? null : noteRows ?? [];
-  const noteWeeks = (notes ?? []).map((note) => weekStartOfLocalDate(note.week_start, profile.time_zone, profile.week_starts_on));
-  const rows = (shifts ?? []) as ShiftRow[];
-  const groups = groupByWeek(rows, profile.time_zone, profile.week_starts_on, filtered ? [] : [currentWeekStart, ...noteWeeks]);
+  const noteWeeks = (notes ?? []).map((note) => weekStartOfNote(note, profile.week_starts_on));
+  const rows = shifts as ShiftRow[];
+  // Weeks without shifts are listed too when they can carry a note: the current
+  // week, so a note can be written before anything is logged, and any week that
+  // already has one, so a note never disappears with the week's last shift. A
+  // filtered view shows only where its shifts are.
+  const groups = groupByWeek(rows, profile.time_zone, profile.week_starts_on, filtered ? [] : [currentWeek, ...noteWeeks]);
 
   return <ShiftLogView
     display={displayFor(profile)}
     groups={groups}
-    currentKey={currentWeekStart.toISOString()}
+    currentWeek={currentWeek}
     timeZone={profile.time_zone}
     weeks={weeks}
     filters={filters}
@@ -176,8 +145,8 @@ export async function ShiftLog({ searchParams }: { searchParams: Promise<SearchP
 
 type ShiftLogViewProps = {
   display: Display;
-  groups: WeekGroup[];
-  currentKey: string;
+  groups: WeekGroup<ShiftRow>[];
+  currentWeek: string;
   timeZone: string;
   weeks: number;
   filters: ShiftFilters;
@@ -190,10 +159,20 @@ type ShiftLogViewProps = {
   issues: SyncIssue[];
 };
 
-export function ShiftLogView({ display, groups, currentKey, timeZone, weeks, filters, notes, jobs, olderCount, hasAnyShifts, saved, syncing, issues }: ShiftLogViewProps) {
+/**
+ * This week leads, so today is on screen when the page opens. The weeks on
+ * either side of it are rows in two cards: what is coming up, nearest first,
+ * then the earlier weeks, latest first.
+ */
+export function ShiftLogView({ display, groups, currentWeek, timeZone, weeks, filters, notes, jobs, olderCount, hasAnyShifts, saved, syncing, issues }: ShiftLogViewProps) {
   const filtered = isFiltered(filters);
   const now = new Date();
   const firstRun = !jobs.length && !hasAnyShifts;
+  const { current, ahead, earlier } = arrangeWeeks(groups, currentWeek);
+  // "Copy to next week" is offered on last week and every week after it:
+  // copying any older week would land entirely in the past.
+  const copyableSince = addLocalDays(currentWeek, -7);
+  const week = (group: WeekGroup<ShiftRow>) => <ShiftWeek display={display} key={group.key} group={group} current={group === current} timeZone={timeZone} weeks={weeks} filters={filters} notes={notes} canAdd={jobs.length > 0} canCopy={!filtered && group.weekStart >= copyableSince} now={now} />;
 
   return <div className="shift-log">
     {syncing && <GoogleSyncTrigger />}
@@ -213,9 +192,14 @@ export function ShiftLogView({ display, groups, currentKey, timeZone, weeks, fil
         <p className="text-sm text-[var(--muted-foreground)]">No shifts match these filters{olderCount ? " in the weeks loaded" : ""}.</p>
         <Link href={shiftLogHref(weeks, { show: "all", job: "" })} className="mt-3 inline-block text-sm font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Clear filters</Link>
       </Card>
-      : <div className="shift-weeks">{groups.map((group) => <ShiftWeek display={display} key={group.key} group={group} current={group.key === currentKey} timeZone={timeZone} weeks={weeks} filters={filters} notes={notes} canAdd={jobs.length > 0} canCopy={!filtered && group.start.getTime() >= Date.parse(currentKey) - COPYABLE_SINCE_MS} now={now} />)}</div>}
+      : <div className="shift-weeks">
+        {current && week(current)}
+        {ahead.length > 0 && <section aria-labelledby="weeks-ahead"><h2 id="weeks-ahead" className="week-group-title">Coming up</h2><div className="week-group">{ahead.map(week)}</div></section>}
+        {earlier.length > 0 && <section aria-labelledby="weeks-earlier"><h2 id="weeks-earlier" className="week-group-title">Earlier</h2><div className="week-group">{earlier.map(week)}</div></section>}
+      </div>}
 
-    {olderCount ? <div className="older-wrap"><Link href={shiftLogHref(clampWeeks(weeks + WEEKS_PER_PAGE), filters)} scroll={false} className="shift-text-button">Load older weeks <span>({olderCount} older)</span><ChevronDown size={16} aria-hidden="true" /></Link></div> : null}
+    {olderCount && weeks >= MAX_WEEKS ? <p className="older-end">This page goes back {MAX_WEEKS / 52} years. {olderCount === 1 ? "1 older shift is" : `${olderCount} older shifts are`} in <Link href="/account#export">your data download</Link>.</p>
+      : olderCount ? <div className="older-wrap"><Link href={shiftLogHref(clampWeeks(weeks + WEEKS_PER_PAGE), filters)} scroll={false} className="shift-text-button">Load older weeks <span>({olderCount} older)</span><ChevronDown size={16} aria-hidden="true" /></Link></div> : null}
   </div>;
 }
 
@@ -229,13 +213,6 @@ function dayName(date: string, pattern: string) {
 }
 
 const NO_JOB_COLOR = "#98a2b3";
-
-/**
- * "Copy to next week" is offered on last week and every week after it: copying
- * any older week would land entirely in the past. Eight days rather than seven
- * leaves room for a week an hour longer across a clock change.
- */
-const COPYABLE_SINCE_MS = 8 * 86_400_000;
 
 function jobOf(shift: ShiftRow) {
   return Array.isArray(shift.jobs) ? shift.jobs[0] : shift.jobs;
@@ -255,16 +232,15 @@ function groupByDay(shifts: ShiftRow[], timeZone: string) {
   return [...days.entries()];
 }
 
-export function ShiftWeek({ display, group, current, timeZone, weeks, filters, notes, canAdd, canCopy = false, now }: { display: Display; group: WeekGroup; current: boolean; timeZone: string; weeks: number; filters: ShiftFilters; notes: WeekNoteRow[] | null; canAdd: boolean; canCopy?: boolean; now: Date }) {
-  const range = display.range(group.start, addDays(group.start, 6), timeZone);
-  const weekStart = localDate(group.start, timeZone);
+export function ShiftWeek({ display, group, current, timeZone, weeks, filters, notes, canAdd, canCopy = false, now }: { display: Display; group: WeekGroup<ShiftRow>; current: boolean; timeZone: string; weeks: number; filters: ShiftFilters; notes: WeekNoteRow[] | null; canAdd: boolean; canCopy?: boolean; now: Date }) {
+  const { weekStart } = group;
+  const range = weekLabel(display, weekStart);
   const note = notes ? noteForWeek(notes, weekStart) : null;
   const count = group.shifts.length;
   const counted = `${count} shift${count === 1 ? "" : "s"}`;
   const sorted = [...group.shifts].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-  const upcoming = (shift: ShiftRow) => new Date(shift.starts_at) > now;
   const today = localDate(now, timeZone);
-  const estimate = sorted.some(upcoming);
+  const { earned, planned } = weekPay(group.shifts, now);
 
   return <WeekDisclosure weekKey={group.key} defaultOpen={current} current={current}
     summary={<>
@@ -272,7 +248,10 @@ export function ShiftWeek({ display, group, current, timeZone, weeks, filters, n
       {note && <span className="week-note-flag" title="Has a note"><NotebookPen aria-hidden="true" size={15} /><span className="sr-only">Has a note</span></span>}
       <span className="week-totals">
         <span className="week-hours">{display.formatMinutes(group.minutes)}</span>
-        <span className="week-net">{formatCents(group.netCents)}{estimate ? <small>est.</small> : null}<span className="sr-only"> net{estimate ? ", estimated" : ""}</span></span>
+        <span className="week-money">
+          {earned !== null && <span className="week-net">{formatCents(earned)}<span className={planned !== null ? "week-net-word" : "sr-only"}> earned</span></span>}
+          {planned !== null && <span className="week-planned">{formatCents(planned)} to come</span>}
+        </span>
       </span>
     </>}
   >
@@ -280,7 +259,7 @@ export function ShiftWeek({ display, group, current, timeZone, weeks, filters, n
     {count ? <ol className="shift-days" aria-label={`Shifts for ${range}`}>
       {groupByDay(sorted, timeZone).map(([date, shifts]) => <li key={date} className="shift-day">
         <time dateTime={date} className="day-tile" data-today={date === today || undefined}><span>{dayName(date, "EEE")}</span><span>{dayName(date, "d")}</span></time>
-        <ul className="day-shifts">{shifts.map((shift) => <ShiftListRow display={display} key={shift.id} shift={shift} timeZone={timeZone} weeks={weeks} filters={filters} upcoming={upcoming(shift)} />)}</ul>
+        <ul className="day-shifts">{shifts.map((shift) => <ShiftListRow display={display} key={shift.id} shift={shift} timeZone={timeZone} weeks={weeks} filters={filters} upcoming={isUpcoming(shift, now)} />)}</ul>
       </li>)}
     </ol>
       : null}

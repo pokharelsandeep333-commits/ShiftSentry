@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { WEEKS_PER_PAGE, clampWeeks, isFiltered, readShiftFilters, shiftLogHref } from "./shift-log";
+import { displayFor } from "./display-preferences";
+import { WEEKS_PER_PAGE, arrangeWeeks, clampWeeks, groupByWeek, isFiltered, logWindow, readAllPages, readShiftFilters, shiftLogHref, weekLabel, weekPay } from "./shift-log";
 
 const job = "11111111-2222-4333-8444-555555555555";
 
@@ -22,4 +23,78 @@ test("builds log addresses without defaults and keeps filters through a redirect
   assert.equal(shiftLogHref(WEEKS_PER_PAGE, { show: "all", job: "" }), "/shifts");
   assert.equal(shiftLogHref(16, { show: "upcoming", job }), `/shifts?weeks=16&show=upcoming&job=${job}`);
   assert.equal(shiftLogHref(clampWeeks("8"), { show: "worked", job: "" }, { saved: "shift-deleted" }), "/shifts?show=worked&saved=shift-deleted");
+});
+
+const tz = "America/Chicago";
+const shift = (starts_at: string, ends_at: string, net_cents: number | null = 1000) => ({ starts_at, ends_at, net_cents });
+
+test("the first week loaded starts at local midnight on the far side of a clock change", () => {
+  // Clocks went back on Nov 1: seven weeks of 24-hour days before Dec 20 is 1 AM.
+  const now = new Date("2026-12-23T18:00:00.000Z");
+  const { currentWeek, firstWeek, startsAt } = logWindow(now, tz, 0, 8);
+  assert.equal(currentWeek, "2026-12-20");
+  assert.equal(firstWeek, "2026-11-01");
+  assert.equal(startsAt.toISOString(), "2026-11-01T05:00:00.000Z");
+  // A shift at 12:15 AM that Sunday belongs to the first week loaded.
+  assert.ok(new Date("2026-11-01T05:15:00.000Z") >= startsAt);
+});
+
+test("the first week loaded is right when the clocks go forward, and south of the equator", () => {
+  // Clocks go forward on Mar 14 2027.
+  assert.equal(logWindow(new Date("2027-04-20T18:00:00.000Z"), tz, 0, 8).startsAt.toISOString(), "2027-02-28T06:00:00.000Z");
+  // Sydney moved forward on Oct 4 2026, with weeks starting on Monday.
+  const sydney = logWindow(new Date("2026-11-11T02:00:00.000Z"), "Australia/Sydney", 1, 8);
+  assert.equal(sydney.firstWeek, "2026-09-21");
+  assert.equal(sydney.startsAt.toISOString(), "2026-09-20T14:00:00.000Z");
+});
+
+test("a week is named by its own first and last dates, clock change or not", () => {
+  const named = displayFor({});
+  assert.equal(weekLabel(named, "2026-11-01"), "Nov 1 \u2013 7");
+  assert.equal(weekLabel(named, "2027-03-14"), "Mar 14 \u2013 20");
+  assert.equal(weekLabel(named, "2026-12-27"), "Dec 27 \u2013 Jan 2");
+  assert.equal(weekLabel(displayFor({ date_format: "iso" }), "2026-11-01"), "2026-11-01 \u2013 2026-11-07");
+});
+
+test("shifts are filed under the local week they start in", () => {
+  const groups = groupByWeek([
+    shift("2026-11-01T05:15:00.000Z", "2026-11-01T06:15:00.000Z"), // Sun 12:15 AM, before the clocks go back
+    shift("2026-11-08T05:30:00.000Z", "2026-11-08T07:30:00.000Z"), // Sat 11:30 PM, after they have
+    shift("2026-11-08T06:30:00.000Z", "2026-11-08T07:00:00.000Z"), // Sun 12:30 AM
+  ], tz, 0, ["2026-11-01", "2026-11-15"]);
+  assert.deepEqual(groups.map((group) => [group.weekStart, group.shifts.length, group.minutes]), [["2026-11-01", 2, 180], ["2026-11-08", 1, 30], ["2026-11-15", 0, 0]]);
+  // The remembered open state is kept under the instant the week starts.
+  assert.equal(groups[0].key, "2026-11-01T05:00:00.000Z");
+});
+
+test("this week leads, the weeks ahead run forward and the earlier ones back", () => {
+  const weeks = ["2027-01-03", "2026-12-06", "2026-12-20", "2026-12-27", "2026-12-13"].map((weekStart) => ({ weekStart }));
+  const { current, ahead, earlier } = arrangeWeeks(weeks, "2026-12-20");
+  assert.equal(current?.weekStart, "2026-12-20");
+  assert.deepEqual(ahead.map((week) => week.weekStart), ["2026-12-27", "2027-01-03"]);
+  assert.deepEqual(earlier.map((week) => week.weekStart), ["2026-12-13", "2026-12-06"]);
+  assert.equal(arrangeWeeks(weeks, "2026-11-01").current, null);
+});
+
+test("a week's pay keeps what is earned apart from what is planned", () => {
+  const now = new Date("2026-12-23T18:00:00.000Z");
+  const worked = shift("2026-12-21T14:00:00.000Z", "2026-12-21T18:00:00.000Z", 4671);
+  const planned = shift("2026-12-24T22:00:00.000Z", "2026-12-25T00:30:00.000Z", 3300);
+  assert.deepEqual(weekPay([worked, planned], now), { earned: 4671, planned: 3300 });
+  assert.deepEqual(weekPay([planned], now), { earned: null, planned: 3300 });
+  assert.deepEqual(weekPay([worked], now), { earned: 4671, planned: null });
+  // Unpaid shifts are still shifts; a week without any has neither.
+  assert.deepEqual(weekPay([{ ...planned, net_cents: null }], now), { earned: null, planned: 0 });
+  assert.deepEqual(weekPay([], now), { earned: null, planned: null });
+});
+
+test("a log longer than one answer is read to its end", async () => {
+  const all = Array.from({ length: 2300 }, (_, index) => index);
+  const asked: number[][] = [];
+  const read = await readAllPages(async (from, to) => { asked.push([from, to]); return { data: all.slice(from, to + 1), error: null }; });
+  assert.deepEqual(read.data, all);
+  assert.deepEqual(asked, [[0, 999], [1000, 1999], [2000, 2999]]);
+  // A full last page needs one more look, and a failure is reported rather than cut short.
+  assert.equal((await readAllPages(async (from, to) => ({ data: all.slice(0, 20).slice(from, to + 1), error: null }), 10)).data.length, 20);
+  assert.deepEqual(await readAllPages(async (from) => from ? { data: null, error: "down" } : { data: all.slice(0, 10), error: null }, 10), { data: [], error: "down" });
 });

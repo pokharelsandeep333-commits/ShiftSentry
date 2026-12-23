@@ -2,9 +2,10 @@
    names map onto the app's design tokens (globals.css), so the log follows the
    same palette and both themes as every other page instead of its own.
 
-   The log is a ledger: one white card per week (no tint: only the dashboard's
-   cap card carries the accent wash), its title on the left and hours and
-   net on the right, and the shifts filed under date tiles. No bars: the
+   The log is a ledger: this week in a white card of its own, then the weeks
+   ahead and the earlier ones as rows of one card each. A week has its title on
+   the left and hours and pay on the right, with pay earned in green and pay
+   still to come in gray, and its shifts filed under date tiles. No bars: the
    header's week hours are the one total of the week (owner's call, 2026-11-17). */
 .shift-log { --shift-tint: color-mix(in srgb, var(--primary) 8%, var(--card)); --shift-edge: color-mix(in srgb, var(--primary) 12%, var(--border)); --shift-copy: var(--muted-foreground); --shift-green: var(--success-ink); --shift-white: var(--card); --hair: color-mix(in srgb, var(--border) 70%, transparent); color: var(--foreground); max-width: 1320px; margin-inline: auto; }
 details.shift-check { display: block; }
@@ -19,6 +20,11 @@ details.shift-check { display: block; }
 @media (pointer: coarse) { .shift-segment a { min-height:44px; } }
 
 .shift-weeks { display:grid; gap:12px; }
+
+/* The weeks on either side of this one: one card each, a row per week. */
+.week-group-title { margin:16px 0 8px 4px; font-family:var(--font-display); font-size:16px; font-weight:600; letter-spacing:-.02em; line-height:1.4; }
+.shift-weeks > section:first-child > .week-group-title { margin-top:0; }
+.week-group { border:1px solid var(--border); border-radius:16px; background:var(--card); overflow:clip; }
 
 /* One week. */
 .shift-week { border:1px solid var(--border); border-radius:16px; background:var(--card); overflow:clip; }
@@ -35,9 +41,19 @@ details.shift-check { display: block; }
 .week-totals { display:flex; align-items:baseline; gap:4px; flex-shrink:0; font-variant-numeric:tabular-nums; }
 .week-hours { min-width:84px; text-align:right; font-family:var(--font-display); font-size:19px; font-weight:600; letter-spacing:-.03em; }
 .week-net { min-width:104px; text-align:right; font-family:var(--font-display); font-size:15px; font-weight:600; letter-spacing:-.02em; color:var(--shift-green); }
-.week-net small { margin-left:4px; font:500 11px/1 var(--font-sans); letter-spacing:0; color:var(--shift-copy); }
+.week-money { display:grid; justify-items:end; min-width:132px; line-height:1.3; }
+.week-net-word { font:500 12px/1 var(--font-sans); letter-spacing:0; }
+.week-planned { font-size:13px; font-weight:500; color:var(--shift-copy); }
 .week-chevron { color:var(--shift-copy); flex-shrink:0; transition:transform .22s var(--ease-out); }
 .shift-week[open] > summary .week-chevron { transform:rotate(180deg); }
+
+/* A week inside one of the two cards is a row of it, not a card of its own. */
+.week-group > .shift-week { border:0; border-radius:0; background:transparent; }
+.week-group > .shift-week + .shift-week { border-top:1px solid var(--hair); }
+.week-group > .shift-week > summary { min-height:58px; padding-block:8px; }
+.week-group .week-title { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 12px; }
+.week-group .week-title strong { font-size:15px; letter-spacing:-.02em; }
+.week-group .week-hours { font-size:15px; }
 
 /* The week note: a line of the week, not a card inside it. */
 .week-note-line { display:flex; width:100%; align-items:flex-start; gap:12px; padding:13px 22px; border-bottom:1px solid var(--hair); text-align:left; font-size:13px; line-height:1.55; color:var(--foreground); cursor:pointer; transition:background-color .16s var(--ease-out); }
@@ -108,6 +124,9 @@ details.shift-check { display: block; }
 .shift-text-button:hover, .shift-back:hover { background:var(--primary-soft); }
 .shift-text-button > span { color:var(--shift-copy); font-weight:400; }
 .older-wrap { text-align:center; margin-top:14px; }
+.older-end { margin:18px 0 0; text-align:center; font-size:13px; line-height:1.6; color:var(--shift-copy); }
+.older-end a { font-weight:600; color:var(--primary); }
+.older-end a:hover { text-decoration:underline; }
 .shift-caption { text-align:center; color:var(--shift-copy); font-size:11px; line-height:1.6; padding:16px 0 0; }
 .shift-notice { display:flex; align-items:center; gap:9px; background:color-mix(in srgb,var(--success) 8%,var(--card)); color:var(--shift-green); border-radius:12px; padding:12px 16px; margin:0 0 16px; font-size:13px; }
 .shift-log :is(button,a,summary,textarea):focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
@@ -119,12 +138,15 @@ details.shift-check { display: block; }
   .shift-entry { grid-template-columns:minmax(0,1fr) 72px 88px 36px; column-gap:12px; }
 }
 @container (max-width:620px) {
-  .shift-week > summary { flex-wrap:wrap; gap:10px 14px; padding:14px 14px 14px 16px; }
-  .week-title { flex-basis:calc(100% - 210px); }
+  .shift-week > summary { gap:14px; padding:14px 14px 14px 16px; }
   .week-totals { flex-direction:column; align-items:flex-end; gap:2px; }
   .week-hours, .week-net { min-width:0; }
   .week-hours { font-size:17px; }
   .week-net { font-size:13px; }
+  .week-money { min-width:0; }
+  .week-planned { font-size:12px; }
+  .week-group > .shift-week > summary { padding-block:10px; }
+  .week-group .week-title { display:grid; gap:1px; }
   .week-note-line, .week-note-editor { padding-inline:16px; }
   .week-actions { padding-inline:16px; }
   .shift-day { grid-template-columns:40px minmax(0,1fr); gap:10px; padding:8px 6px 8px 14px; }
@@ -138,7 +160,6 @@ details.shift-check { display: block; }
   .shift-empty { padding:16px; }
 }
 @container (max-width:380px) {
-  .week-title { flex-basis:calc(100% - 140px); }
   .week-title strong { font-size:15px; }
   .current-week .week-title strong { font-size:18px; }
 }

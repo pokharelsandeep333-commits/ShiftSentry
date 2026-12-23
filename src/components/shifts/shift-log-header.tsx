@@ -15,7 +15,7 @@ const SHOWS: { value: ShiftShow; label: string }[] = [
 
 function Chip({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
   return <Link href={href} aria-current={active ? "true" : undefined} scroll={false} className={cn(
-    "press inline-flex min-h-9 min-w-0 max-w-full items-center gap-2 whitespace-nowrap rounded-full border px-3 text-xs font-semibold outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]",
+    "press inline-flex min-h-11 sm:min-h-9 min-w-0 max-w-full items-center gap-2 whitespace-nowrap rounded-full border px-3 text-xs font-semibold outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]",
     active ? "border-[color-mix(in_srgb,var(--primary)_35%,var(--border))] bg-[var(--primary-soft)] text-[var(--primary)]" : "bg-[var(--card)]/60 text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]",
   )}>{children}</Link>;
 }
@@ -27,13 +27,21 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
  * that rewrite the address (`?show=`, `?job=`), so a filtered view survives a
  * refresh, a delete (which carries them back) and the back button. The job
  * chips are the active jobs, in their colours.
+ *
+ * On a phone the sentence goes, so this week starts higher, and Add shift sits
+ * at the end of the heading's own row. The shell draws that row (`PageTitle` in
+ * app-shell.tsx): 40px tall, then 12px of page padding, so a 44px button starts
+ * 54px up.
  */
 export function ShiftLogHeader({ weeks, filters, jobs }: { weeks: number; filters: ShiftFilters; jobs: { id: string; name: string; color: string }[] }) {
   return <>
-    <PageIntro
-      description="Everything you have worked or scheduled, week by week. Open a shift to change it."
-      actions={<Link href="/shifts/new" className={buttonVariants()}><Plus className="size-4" aria-hidden="true" />Add shift</Link>}
-    />
+    <div className="hidden sm:block">
+      <PageIntro
+        description="Everything you have worked or scheduled, week by week. Open a shift to change it."
+        actions={<Link href="/shifts/new" className={buttonVariants()}><Plus className="size-4" aria-hidden="true" />Add shift</Link>}
+      />
+    </div>
+    <Link href="/shifts/new" className={cn(buttonVariants(), "-mt-[54px] mb-2.5 ml-auto flex w-fit sm:hidden")}><Plus className="size-4" aria-hidden="true" />Add shift</Link>
     {/* Wraps at every width: the sideways scroller it used on phones hid
         every job past the first one or two (owner's call, 2026-11-22). The
         divider only shows from sm, where the row rarely wraps. */}
@@ -50,7 +58,7 @@ export function ShiftLogHeader({ weeks, filters, jobs }: { weeks: number; filter
         </Chip>)}
       </>}
       {isFiltered(filters) && <span className="ml-auto flex shrink-0 items-center gap-1">
-        <Link href={shiftLogHref(weeks, { show: "all", job: "" })} scroll={false} className="inline-flex min-h-9 items-center rounded-full px-3 text-xs font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Clear filters</Link>
+        <Link href={shiftLogHref(weeks, { show: "all", job: "" })} scroll={false} className="inline-flex min-h-11 items-center rounded-full px-3 text-xs font-semibold text-[var(--primary)] transition-colors sm:min-h-9 hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Clear filters</Link>
       </span>}
     </nav>}
   </>;

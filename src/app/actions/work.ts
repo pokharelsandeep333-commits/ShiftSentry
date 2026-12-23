@@ -618,24 +618,26 @@ export async function updateShiftNotes(formData: FormData) {
  * Saves, replaces or (when emptied) removes the note on one week of the shift
  * log. It answers with state instead of redirecting, so the week the viewer is
  * writing in stays open where it was. A week's start depends on the profile,
- * which the table cannot check, so it is checked here. `legacyId` is a note
- * saved under an earlier week-start day (week-notes.ts): saving moves it onto
- * this week's key by writing the new row and deleting the old one.
+ * which the table cannot check, so it is checked here. Each `legacyId` is a
+ * note saved under an earlier week-start day and shown in this week
+ * (week-notes.ts): saving moves them onto this week's key by writing the new
+ * row and deleting the old ones.
  */
 export async function saveWeekNote(_previous: SavedFormState, formData: FormData): Promise<SavedFormState> {
   const profile = await requireUser();
-  const parsed = weekNoteSchema.safeParse({ weekStart: formData.get("weekStart"), body: formData.get("body"), legacyId: formData.get("legacyId") });
+  const parsed = weekNoteSchema.safeParse({ weekStart: formData.get("weekStart"), body: formData.get("body") });
   if (!parsed.success) return { message: parsed.error.issues[0]?.message ?? "Check the note and try again.", savedAt: null };
-  const { weekStart, body, legacyId } = parsed.data;
-  if (!isWeekStart(weekStart, profile.week_starts_on)) return { message: "That week could not be found. Refresh the page and try again.", savedAt: null };
+  const { weekStart, body } = parsed.data;
+  const legacyIds = resourceIdSchema.array().max(6).safeParse(formData.getAll("legacyId"));
+  if (!legacyIds.success || !isWeekStart(weekStart, profile.week_starts_on)) return { message: "That week could not be found. Refresh the page and try again.", savedAt: null };
 
   const supabase = await createServerSupabaseClient();
   const { error } = body
     ? await supabase.from("week_notes").upsert({ user_id: profile.id, week_start: weekStart, body }, { onConflict: "user_id,week_start" })
     : await supabase.from("week_notes").delete().eq("user_id", profile.id).eq("week_start", weekStart);
   if (error) return { message: "Couldn't save the note. Try again.", savedAt: null };
-  // Best effort: if this fails the old row stays, and the exact key now hides it.
-  if (legacyId) await supabase.from("week_notes").delete().eq("id", legacyId).eq("user_id", profile.id);
+  // Best effort: if this fails the old rows stay, and the week still shows them.
+  if (legacyIds.data.length) await supabase.from("week_notes").delete().in("id", legacyIds.data).eq("user_id", profile.id);
   revalidatePath("/shifts");
   return { message: "", savedAt: Date.now() };
 }
