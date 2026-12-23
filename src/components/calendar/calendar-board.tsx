@@ -14,6 +14,7 @@ import { ShiftCard } from "@/components/calendar/shift-card";
 import { useToday } from "@/components/calendar/use-today";
 import { WeekGrid } from "@/components/calendar/week-grid";
 import { GoogleSyncTrigger, SyncNowButton } from "@/components/google-sync-trigger";
+import { useShiftDeletion } from "@/components/shifts/shift-deletion";
 import { buttonVariants } from "@/components/ui/button";
 import { buildCalendarItems, type CalendarShiftInput } from "@/lib/calendar-layout";
 import type { CalendarBase, CalendarGoogleData } from "@/lib/calendar-page-data";
@@ -136,7 +137,10 @@ export function CalendarBoard({ range, base, google, timeZone, weekStartsOn, syn
     });
   }, [isPending, range, router, setShown, timeZone, weekStartsOn]);
 
-  const shifts = shownKey === serverKey ? base.shifts : cache.get(shownKey) ?? null;
+  const known = shownKey === serverKey ? base.shifts : cache.get(shownKey) ?? null;
+  // A shift deleted a moment ago can still be in a range that was read before.
+  const { states: deleted } = useShiftDeletion();
+  const shifts = useMemo(() => (known && deleted.size ? known.filter((shift) => !deleted.has(shift.id)) : known), [known, deleted]);
   const events = googleData?.rangeKey === shownKey ? googleData.events : null;
   const colors = useMemo(() => new Map(Object.entries(googleData?.colors ?? {})), [googleData]);
   const items = useMemo(() => buildCalendarItems(shifts ?? [], events ?? [], colors, { jobs: base.jobs, timeZone }), [shifts, events, colors, base.jobs, timeZone]);

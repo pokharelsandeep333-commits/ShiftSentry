@@ -4,6 +4,7 @@ import { DisplayProvider } from "@/components/display-provider";
 import { dashboardOptionsFor } from "@/lib/dashboard-options";
 import { cardsFor, formatsFor } from "@/lib/display-preferences";
 import { AppShell } from "@/components/app-shell";
+import { ShiftDeletionProvider } from "@/components/shifts/shift-deletion";
 import { requireUser } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getWeekMeter } from "@/lib/dashboard";
@@ -37,7 +38,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return <DisplayProvider formats={formatsFor(profile)} weekStartsOn={profile.week_starts_on} cards={cardsFor(profile.dashboard_cards)} dashboardOptions={dashboardOptionsFor(profile.dashboard_options)}>
     <AppShell isAdmin={profile.role === "ADMIN"} userEmail={profile.email} userName={profile.display_name} userPhoto={getProfilePhotoVersion()} weekMeter={getWeekMeter(profile)}>
       <Suspense fallback={null}><AnnouncementSlot /></Suspense>
-      {children}
+      <ShiftDeletionProvider>{children}</ShiftDeletionProvider>
     </AppShell>
   </DisplayProvider>;
 }
