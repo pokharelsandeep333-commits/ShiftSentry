@@ -160,9 +160,9 @@ type ShiftLogViewProps = {
 };
 
 /**
- * This week leads, so today is on screen when the page opens. The weeks on
- * either side of it are rows in two cards: what is coming up, nearest first,
- * then the earlier weeks, latest first.
+ * This week leads, so today is on screen when the page opens. What is coming
+ * up follows, nearest first, then the earlier weeks, latest first. Every week
+ * is a card of its own.
  */
 export function ShiftLogView({ display, groups, currentWeek, timeZone, weeks, filters, notes, jobs, olderCount, hasAnyShifts, saved, syncing, issues }: ShiftLogViewProps) {
   const filtered = isFiltered(filters);
@@ -250,7 +250,9 @@ export function ShiftWeek({ display, group, current, timeZone, weeks, filters, n
         <span className="week-hours">{display.formatMinutes(group.minutes)}</span>
         <span className="week-money">
           {earned !== null && <span className="week-net">{formatCents(earned)}<span className={planned !== null ? "week-net-word" : "sr-only"}> earned</span></span>}
-          {planned !== null && <span className="week-planned">{formatCents(planned)} to come</span>}
+          {planned !== null && (earned === null
+            ? <span className="week-net" data-planned="">{formatCents(planned)}<span className="week-net-word"> to come</span></span>
+            : <span className="week-planned">{formatCents(planned)} to come</span>)}
         </span>
       </span>
     </>}
