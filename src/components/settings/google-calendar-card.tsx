@@ -22,8 +22,8 @@ export function GoogleCalendarCardSkeleton({ plain = false }: { plain?: boolean 
   </SettingsSection>;
 }
 
-/** Rendered only when the feature flag is on. */
-export async function GoogleCalendarCard({ userId, plain = false }: { userId: string; plain?: boolean }) {
+/** Rendered only when the feature flag is on. `switched`: a reconnect just brought another Google account. */
+export async function GoogleCalendarCard({ userId, plain = false, switched = false }: { userId: string; plain?: boolean; switched?: boolean }) {
   const summary = await getConnectionSummary(userId);
   const calendars = summary?.status === "active" ? await withCalendarAccess(userId, (token) => listCalendars(token)) : null;
   const needsReconnect = summary?.status === "needs_reconnect" || calendars?.status === "needs_reconnect";
@@ -45,7 +45,17 @@ export async function GoogleCalendarCard({ userId, plain = false }: { userId: st
         <p className="min-w-0 break-words text-sm">Connected as <b>{summary.googleEmail}</b></p>
         <form action={disconnectGoogleCalendar}><ConfirmSubmit label="Disconnect" confirmLabel="Disconnect Google Calendar?" variant="outline" size="sm" /></form>
       </div>
-      {needsReconnect && <div className="grid gap-3"><p className="text-sm text-[var(--muted-foreground)]">Access was revoked or has expired. Reconnect to see your events again.</p><div><ConnectLink label="Reconnect" /></div></div>}
+      {switched && !needsReconnect && <div role="note" className="grid gap-1 rounded-xl border px-3.5 py-3 text-sm leading-6">
+        <p className="font-semibold">This is a different Google account than before</p>
+        <p className="text-[var(--muted-foreground)]">Your synced shifts were kept as ordinary shifts, notes included. Automatic sync is off for every job until you turn it on again.</p>
+      </div>}
+      {needsReconnect && <div className="grid gap-4">
+        <div className="grid gap-2 text-sm leading-6 text-[var(--muted-foreground)]">
+          <p>Access was revoked or has expired. Reconnect with the same account to see your events again and keep synced shifts up to date.</p>
+          <p>Another Google account works too: your shifts stay, but automatic sync turns off until you turn it on again.</p>
+        </div>
+        <div><ConnectLink label="Reconnect" /></div>
+      </div>}
       {calendars?.status === "unavailable" && <p className="text-sm text-[var(--muted-foreground)]">Couldn&apos;t reach Google Calendar right now. Your settings are kept; try again in a moment.</p>}
       {calendars?.status === "ok" && <CalendarPickerForm calendars={calendars.value} selected={summary.selectedCalendarIds} />}
       <p className="border-t pt-5 text-xs leading-5 text-[var(--muted-foreground)]">To have a job&apos;s events become shifts automatically, turn that on in the job&apos;s settings on <Link href="/jobs" className="font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Jobs</Link>.</p>

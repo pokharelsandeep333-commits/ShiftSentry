@@ -26,7 +26,8 @@ export function googleRedirectUri(origin: string) {
   return `${origin}/integrations/google/callback`;
 }
 
-export function buildAuthorizationUrl({ clientId, redirectUri, state, challenge }: { clientId: string; redirectUri: string; state: string; challenge: string }) {
+/** `loginHint`: the address to suggest on Google's page. It can still be changed there. */
+export function buildAuthorizationUrl({ clientId, redirectUri, state, challenge, loginHint }: { clientId: string; redirectUri: string; state: string; challenge: string; loginHint?: string | null }) {
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.search = new URLSearchParams({
     client_id: clientId,
@@ -41,6 +42,8 @@ export function buildAuthorizationUrl({ clientId, redirectUri, state, challenge 
     state,
     code_challenge: challenge,
     code_challenge_method: "S256",
+    // Only a real address: a connection saved without one has a placeholder.
+    ...(loginHint?.includes("@") ? { login_hint: loginHint } : {}),
   }).toString();
   return url.toString();
 }

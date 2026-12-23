@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSignedInProfile } from "@/lib/auth";
 import { readGoogleCalendarConfig } from "@/lib/google/config";
+import { getConnectionSummary } from "@/lib/google/connection";
 import { OAUTH_COOKIE, OAUTH_COOKIE_PATH, buildAuthorizationUrl, createPkcePair, createState, encodeOAuthCookie, googleRedirectUri } from "@/lib/google/oauth";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { publicRequestOrigin } from "@/lib/request-origin";
@@ -9,7 +10,10 @@ export const dynamic = "force-dynamic";
 
 const allowConnect = createRateLimiter({ limit: 5, windowMs: 15 * 60_000 });
 
-/** Starts the Google consent round trip. Reached by a plain link from Settings. */
+/**
+ * Starts the Google consent round trip. Reached by a plain link from Settings.
+ * A reconnect suggests the account it had, so synced shifts keep following it.
+ */
 export async function GET(request: Request) {
   const origin = publicRequestOrigin(request);
   const config = readGoogleCalendarConfig();
@@ -21,7 +25,8 @@ export async function GET(request: Request) {
 
   const state = createState();
   const { verifier, challenge } = createPkcePair();
-  const response = NextResponse.redirect(buildAuthorizationUrl({ clientId: config.clientId, redirectUri: googleRedirectUri(origin), state, challenge }));
+  const connection = await getConnectionSummary(profile.id);
+  const response = NextResponse.redirect(buildAuthorizationUrl({ clientId: config.clientId, redirectUri: googleRedirectUri(origin), state, challenge, loginHint: connection?.googleEmail }));
   response.cookies.set(OAUTH_COOKIE, encodeOAuthCookie({ state, verifier, userId: profile.id }), { httpOnly: true, sameSite: "lax", secure: origin.startsWith("https:"), path: OAUTH_COOKIE_PATH, maxAge: 600 });
   return response;
 }

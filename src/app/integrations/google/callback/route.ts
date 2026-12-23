@@ -36,13 +36,14 @@ export async function GET(request: Request) {
   if (!saved || saved.userId !== profile.id || !statesMatch(state, saved.state) || !code) return back("google=expired");
   if (!hasRequiredScopes(url.searchParams.get("scope") ?? undefined)) return back("google=scopes");
 
+  let outcome: Awaited<ReturnType<typeof saveNewConnection>>;
   try {
     const tokens = await exchangeCode(config, { code, verifier: saved.verifier, redirectUri: googleRedirectUri(origin) });
     if (!hasRequiredScopes(tokens.scope)) return back("google=scopes");
-    await saveNewConnection(config, profile.id, tokens);
+    outcome = await saveNewConnection(config, profile.id, tokens);
   } catch (error) {
     console.error("Google connect failed:", error instanceof Error ? error.name : "unknown");
     return back("google=failed");
   }
-  return back("saved=google-connected");
+  return back(`saved=google-${outcome}`);
 }
