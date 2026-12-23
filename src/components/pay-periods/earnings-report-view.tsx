@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 // Shares the timesheet's print rules (`.timesheet` in globals.css), so Print
 // gives the same clean page with no app shell.
 const MONEY = "text-[var(--success-ink)]";
-const CELL = "px-3 py-2.5 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6 print:px-2 print:py-1 print:first:pl-0 print:last:pr-0";
+const CELL = "px-1.5 py-2.5 first:pl-5 last:pr-5 sm:px-3 sm:first:pl-6 sm:last:pr-6 print:px-2 print:py-1 print:first:pl-0 print:last:pr-0";
 const HEAD = cn(CELL, "text-left text-xs font-semibold text-[var(--muted-foreground)]");
 const NUM = "whitespace-nowrap text-right tabular-nums";
 const WIDE = "hidden sm:table-cell print:table-cell";
