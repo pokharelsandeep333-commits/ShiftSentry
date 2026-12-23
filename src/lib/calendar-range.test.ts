@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addLocalDays, addMonths, monthGridDays, monthLabel, resolveCalendarRange } from "./calendar-range";
+import { addLocalDays, addMonths, localToday, monthGridDays, monthLabel, resolveCalendarRange, zoneOffsetLabel } from "./calendar-range";
 
 const tz = "America/Chicago";
 const now = new Date("2026-09-30T15:00:00.000Z"); // Wed Sep 30, 10 AM Chicago
@@ -73,4 +73,19 @@ test("the mini month is always six whole weeks starting on the week-start day", 
   assert.equal(monthLabel("2026-10"), "October 2026");
   assert.equal(addMonths("2026-12-01", 1), "2027-01-01");
   assert.equal(addMonths("2026-01-01", -1), "2025-12-01");
+});
+
+test("the zone label belongs to the week shown, not to the day the page is read", () => {
+  assert.equal(zoneOffsetLabel("2026-07-05", tz), "GMT-5");
+  assert.equal(zoneOffsetLabel("2026-12-20", tz), "GMT-6");
+  // The clocks change at 2 AM on the first day of these two weeks.
+  assert.equal(zoneOffsetLabel("2027-03-14", tz), "GMT-5");
+  assert.equal(zoneOffsetLabel("2027-11-07", tz), "GMT-6");
+  assert.equal(zoneOffsetLabel("2026-07-05", "Asia/Kathmandu"), "GMT+5:45");
+});
+
+test("today is the viewer's local date, and moves on at their midnight", () => {
+  assert.equal(localToday(tz, new Date("2026-12-23T05:59:59.000Z")), "2026-12-22");
+  assert.equal(localToday(tz, new Date("2026-12-23T06:00:00.000Z")), "2026-12-23");
+  assert.equal(localToday("Asia/Tokyo", new Date("2026-12-22T15:00:00.000Z")), "2026-12-23");
 });

@@ -11,6 +11,12 @@ import { cn } from "@/lib/utils";
 
 const weekdayLabel = (day: string) => formatInTimeZone(`${day}T12:00:00.000Z`, "UTC", "EEE");
 
+// An event's border comes out of its padding, so events and shifts are one height (FitList) and their text lines up.
+const rowClass = { shift: "py-0.5", event: "px-[5px] py-px" };
+// The amber ring goes inside the item here: outside, the cell cuts it off and it covers the items above and below.
+// The thin card-coloured line keeps it readable on an amber job.
+const clashClass = { shift: "ring-0 ring-offset-0 shadow-[inset_0_0_0_2px_var(--warning),inset_0_0_0_3px_var(--card)]", event: "ring-inset ring-offset-0" };
+
 /**
  * Whole weeks around the month, stretched to the height the page gives it.
  * Each day lists as many items as its row holds (FitList), timed ones led by
@@ -43,9 +49,10 @@ export function MonthGrid({ days, today, month, items, timeZone }: { days: strin
             {dayItems.map((item) => {
               const text = <span className="block truncate">{item.importJob ? "+ " : ""}{!item.allDay && <span className="font-normal opacity-90">{shortTime(item.startsAt, timeZone, is24)} </span>}{item.title}</span>;
               const target = item.href ?? item.importHref;
+              const className = cn(itemClass(item), rowClass[item.kind], item.overlap && clashClass[item.kind]);
               return target
-                ? <Link key={item.key} href={target} prefetch={false} title={item.importJob ? `Add as a ${item.importJob} shift` : item.title} className={cn(itemClass(item), "py-0.5 transition-[filter] hover:brightness-[1.04]")} style={itemStyle(item)}>{text}</Link>
-                : <span key={item.key} title={item.title} className={cn(itemClass(item), "py-0.5")} style={itemStyle(item)}>{text}</span>;
+                ? <Link key={item.key} href={target} prefetch={false} title={item.importJob ? `Add as a ${item.importJob} shift` : item.title} className={cn(className, "transition-[filter] hover:brightness-[1.04]")} style={itemStyle(item)}>{text}</Link>
+                : <span key={item.key} title={item.title} className={className} style={itemStyle(item)}>{text}</span>;
             })}
           </FitList>
           </div>
