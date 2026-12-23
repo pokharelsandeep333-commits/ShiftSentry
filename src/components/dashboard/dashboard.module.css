@@ -1,134 +1,210 @@
-.root { min-width: 0; }
-.root :global(.premium-card) {
-  border-radius: 16px;
-  background: var(--card);
-  box-shadow: none;
+/* The Overview. Flat white cards on the flat ground, one 1px neutral hairline,
+   no washes. Three text sizes do the work (12 / 13 / 14px), and one figure per
+   card is large. Money earned is green and money still to come is grey; every
+   other figure is ink. Colour is otherwise kept for jobs, for state (cap
+   nearly used) and for what can be clicked. */
+.root {
+  --line: var(--border);
+  --line-soft: color-mix(in srgb, var(--border) 62%, transparent);
+  --track: color-mix(in srgb, var(--foreground) 7%, transparent);
+  --gutter: 20px;
+  min-width: 0;
 }
-/* The one tinted card in the app, kept on purpose (Sandeep, 2026-11-01): the
-   week against its limit is the product, so it alone carries the tinted
-   wash. Every other card is white. */
-.root .cap {
-  container: weekly-cap / inline-size;
-  --muted-foreground: var(--muted-strong);
-  border: 1px solid color-mix(in srgb, var(--primary) 18%, var(--border));
-  border-radius: 24px;
-  background: radial-gradient(ellipse 78% 110% at 100% 0%, var(--primary-glow), transparent 98%) var(--card);
-  box-shadow: none;
-}
-.capBody { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 24px 20px; }
-.root .compactCap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 1rem; }
-/* Title and description stay one tight block. A narrow card keeps the pill on
-   the title's row; a wider one sets it beside both lines, top-aligned. */
-.capHeader { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; }
-.capHeader > :nth-child(2) { grid-column: 2; grid-row: 1; }
-.capDescription { grid-column: 1 / -1; }
-@container weekly-cap (min-width: 36rem) {
-  .capHeader > :nth-child(2) { grid-row: 1 / 3; align-self: start; }
-  .capDescription { grid-column: 1; }
-}
-.capAmount { font-size: clamp(2.5rem, 8cqi, 3.75rem); }
-/* "h" and "m": half the figure, never under 24px (30px beside the full 60px). */
-.capUnit { font-size: max(1.5rem, 0.5em); color: var(--muted-foreground); }
-.capFacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; border-top: 1px solid var(--border); padding-top: 16px; }
-.capTitle, .capFacts dt { font-size: 0.6875rem; font-weight: 650; letter-spacing: 0.065em; text-transform: uppercase; }
-.capFacts dt { color: var(--muted-foreground); }
-.capFacts dd { margin-top: 10px; font-family: var(--font-display); font-size: 1.75rem; font-weight: 600; line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-@container weekly-cap (min-width: 42rem) {
-  .capBody { grid-template-columns: minmax(0, 1fr) auto; gap: 24px; padding: 28px; }
-  .capFacts { align-self: end; grid-template-columns: repeat(2, auto); gap: 24px; border-top: 0; border-inline-start: 1px solid var(--border); padding: 2px 0 2px 24px; }
-  .capFacts dd { font-size: 2rem; }
-}
-.topGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: stretch;
-  gap: 20px;
-}
-.workPanel { display: flex; min-width: 0; }
+.root :global(.premium-card) { border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: none; }
+@media (min-width: 40rem) { .root { --gutter: 24px; } }
 
-/* Pay climb: the week's pay as one line over time, earned solid and planned
-   dashed, in money green. Coordinates are percentages of the plot, shared by
-   the stretched SVG and the HTML dots and labels laid over it. */
-.climb { --money: var(--success-ink); display: flex; width: 100%; min-width: 0; flex-direction: column; padding: 20px; }
-.climbHead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
-.climbEarned { margin-top: 6px; font-family: var(--font-display); font-size: 3rem; font-weight: 600; line-height: 1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; color: var(--money); }
-/* Nothing earned yet is not good news: a $0.00 stays neutral, never green. */
-.climbEarnedNone { color: var(--muted-foreground); }
-.climbMoney { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--money); }
-.climbBadge { display: inline-flex; min-height: 28px; align-items: center; padding: 0 12px; border-radius: 999px; background: color-mix(in srgb, var(--success) 12%, var(--card)); font-size: 12px; font-weight: 600; color: var(--money); white-space: nowrap; }
-.climbPlot { position: relative; height: 168px; margin-top: 20px; animation: climb-draw 1100ms var(--ease-out) both; }
-/* Ends with negative insets so a step label near either edge is not cut off. */
-@keyframes climb-draw { from { clip-path: inset(-48px 100% -16px -48px); } to { clip-path: inset(-48px -48px -16px -48px); } }
-.climbSvg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.climbBaseline { stroke: var(--border); stroke-width: 1; }
-.climbAreaEarned { fill: color-mix(in srgb, var(--success) 18%, transparent); }
-.climbAreaPlanned { fill: color-mix(in srgb, var(--success) 6%, transparent); }
-.climbLineEarned { fill: none; stroke: var(--money); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-.climbLinePlanned { fill: none; stroke: color-mix(in srgb, var(--success) 70%, var(--card)); stroke-width: 2; stroke-dasharray: 5 5; stroke-linejoin: round; }
-.climbNowLine { stroke: color-mix(in srgb, var(--foreground) 22%, transparent); stroke-width: 1; }
-.climbNow, .climbGoal { position: absolute; width: 14px; height: 14px; border-radius: 999px; transform: translate(-50%, -50%); }
-.climbNow { background: var(--money); box-shadow: 0 0 0 3px var(--card), 0 0 0 7px color-mix(in srgb, var(--success) 18%, transparent); }
-.climbGoal { width: 12px; height: 12px; border: 2px solid color-mix(in srgb, var(--success) 70%, var(--card)); background: var(--card); }
-.climbStep { position: absolute; display: inline-flex; min-height: 24px; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; transform: translateX(-50%); animation: climb-label 500ms var(--ease-out) 700ms both; }
-.climbStep i { width: 8px; height: 8px; border-radius: 999px; }
-.climbStepWorked { color: var(--money); }
-.climbStepNext { border-color: color-mix(in srgb, var(--success) 45%, var(--border)); color: var(--money); }
-@keyframes climb-label { from { opacity: 0; translate: 0 4px; } }
-.climbDays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 10px; text-align: center; }
-.climbDays li { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted-foreground); }
-.climbDays li > span:last-child { font-family: var(--font-display); font-size: 0.9375rem; font-weight: 600; color: var(--foreground); font-variant-numeric: tabular-nums; }
-.climbDays .climbToday, .climbDays .climbToday > span:last-child { color: var(--primary); }
-.climbFoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
-.recentShift:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.limits { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.limitChip { display: inline-flex; min-height: 32px; align-items: center; gap: 8px; padding: 0 12px; border-radius: 999px; background: var(--surface-subtle); font-size: 12px; }
-.limitChip_warning { background: color-mix(in srgb, var(--warning) 12%, var(--card)); }
-.limitChip_danger { background: color-mix(in srgb, var(--danger) 10%, var(--card)); }
+/* Shared card furniture */
+.card { display: flex; min-width: 0; height: 100%; flex-direction: column; padding: var(--gutter); }
+.head { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; min-height: 24px; }
+.title { font-size: 0.875rem; font-weight: 600; line-height: 1.4; letter-spacing: -0.006em; }
+.sub { font-size: 0.8125rem; line-height: 1.5; color: var(--muted-foreground); }
+.link { display: inline-flex; min-height: 44px; flex-shrink: 0; align-items: center; gap: 4px; margin-block: -10px; margin-right: -8px; padding-inline: 8px; border-radius: 8px; font-size: 0.8125rem; font-weight: 500; color: var(--muted-foreground); outline: none; transition: color 160ms var(--ease-out), background-color 160ms var(--ease-out); }
+.link:hover { color: var(--foreground); background: var(--surface-subtle); }
+.link:focus-visible { outline: 2px solid var(--primary); outline-offset: 0; }
+.figure { font-family: var(--font-display); font-size: 2.5rem; font-weight: 500; line-height: 1; letter-spacing: -0.035em; white-space: nowrap; }
+.figureMinor { color: var(--muted-foreground); }
+.figureSide { font-family: var(--font-display); font-size: 1.5rem; font-weight: 500; line-height: 1; letter-spacing: -0.025em; white-space: nowrap; }
+.dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 999px; }
+.earned { color: var(--success-ink); }
+@media (min-width: 40rem) { .link { min-height: 32px; margin-block: -4px; } }
 
-/* Up next and payday share one column. */
-.rail { display: flex; min-width: 0; flex-direction: column; border: 1px solid var(--border); }
-.upNext { padding: 20px; }
-.payday { min-width: 0; margin: 0 20px; padding: 16px 0 20px; border-top: 1px solid var(--border); }
-
-.payday:first-child { border-top: 0; }
-
-/* Recent shifts */
-.root .recent { padding: 20px; }
-.recentShift { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 14px; margin-inline: -12px; padding: 10px 12px; border-radius: 14px; transition: background-color 160ms var(--ease-out); }
-.recentShift:hover { background: var(--surface-subtle); }
-.recentDate { display: flex; width: 44px; height: 44px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 12px; background: var(--surface-subtle); line-height: 1; }
-.recentDate > span:first-child { font-size: 10px; font-weight: 600; color: var(--muted-foreground); }
-.recentDate > span:last-child { font-family: var(--font-display); font-size: 1.0625rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.recentHours { display: none; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap; }
-/* Pay periods: one stub per job. Each draws its right and bottom hairline as a
-   shadow, which the card clips at its edges, so a short last row leaves no
-   stray line or empty grey cell. */
-.stubs { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); border-top: 1px solid var(--border); }
-.stub { display: flex; min-width: 0; flex-direction: column; padding: 20px; width: 100%; box-shadow: 1px 0 0 var(--border), 0 1px 0 var(--border); outline: none; transition: background-color 160ms var(--ease-out); }
-.stub:hover { background: color-mix(in srgb, var(--surface-subtle) 60%, var(--card)); }
-.stub:focus-visible { box-shadow: inset 0 0 0 2px var(--primary); }
-.stubFoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 20px; }
-.comparison { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
-.comparison dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
-.jobEarning { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding-block: 10px; }
-@media (min-width: 40rem) {
-  .climb, .upNext, .root .recent { padding: 24px; }
-  .climbEarned { font-size: 3.75rem; }
-  .climbPlot { height: 200px; }
-  .payday { margin-inline: 24px; }
-  .recentShift { grid-template-columns: 44px minmax(0, 1fr) 72px 96px; gap: 16px; }
-  .recentHours { display: block; text-align: right; }
-  .stub { padding: 22px 24px 24px; }
-}
+/* Rows: everything paired shares one 5 / 7 split, so the gutter runs straight
+   down the page. */
+.heroGrid, .earningsGrid, .pairGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.cardGrid { gap: 16px; }
+@media (min-width: 40rem) { .cardGrid, .heroGrid, .earningsGrid, .pairGrid { gap: 20px; } }
 @media (min-width: 80rem) {
-  .topGrid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
-}
-.pairGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
-.cardGrid[data-preview="desktop"] .pairGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.cardGrid[data-preview="desktop"] .earningsGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
-.cardGrid[data-preview="desktop"] .topGrid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
-.cardGrid[data-preview="phone"] .topGrid { grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 80rem) {
+  .cardGrid:not([data-preview]) .heroGrid, .cardGrid:not([data-preview]) .earningsGrid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
   .cardGrid:not([data-preview]) .pairGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cardGrid:not([data-preview]) .earningsGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
 }
+.cardGrid[data-preview="desktop"] .heroGrid, .cardGrid[data-preview="desktop"] .earningsGrid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.cardGrid[data-preview="desktop"] .pairGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* Weekly cap */
+.compactCap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 16px var(--gutter); }
+.state { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.capTop { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-top: 18px; }
+.capBar { position: relative; display: flex; height: 8px; gap: 2px; margin-top: 18px; overflow: hidden; border-radius: 999px; background: var(--track); }
+.capBar > span { height: 100%; }
+.planned { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--job) 78%, var(--card)) 0 2px, color-mix(in srgb, var(--job) 26%, var(--card)) 2px 5px); }
+.worked { background: var(--job); }
+.key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; font-size: 0.75rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.key span { display: inline-flex; align-items: center; gap: 6px; }
+.key i { --job: var(--muted-foreground); width: 10px; height: 10px; border-radius: 3px; }
+
+/* Hours per day: one column a day, stacked by job. */
+.daysPlot { display: grid; flex: 1; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; min-height: 148px; margin-top: 22px; }
+.day { display: flex; min-width: 0; flex-direction: column; align-items: center; }
+.dayTrack { position: relative; display: flex; width: 100%; max-width: 36px; flex: 1; flex-direction: column-reverse; justify-content: flex-start; gap: 2px; border-bottom: 1px solid var(--line); }
+.dayTrack > span { width: 100%; }
+.dayTrack > span:last-of-type { border-radius: 4px 4px 0 0; }
+.dayTrack > em { font-size: 0.6875rem; font-style: normal; font-weight: 600; line-height: 1; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; padding-bottom: 4px; }
+.dayName { display: flex; flex-direction: column; align-items: center; margin-top: 8px; font-size: 0.75rem; line-height: 1.35; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.dayName b { font-weight: 500; color: var(--foreground); }
+.dayToday, .dayToday b { color: var(--primary); font-weight: 600; }
+
+.limits { display: grid; gap: 0; margin-top: 16px; border-top: 1px solid var(--line-soft); }
+.limitRow { display: flex; min-width: 0; align-items: center; gap: 8px; padding-top: 12px; font-size: 0.8125rem; }
+
+/* Pay this week: a step line, earned solid and planned dashed. Coordinates are
+   percentages of the plot, shared by the stretched SVG and the HTML over it. */
+.climb { --money: var(--success-ink); }
+.climbFigures { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 36px; margin-top: 18px; }
+.climbFigures dt { font-size: 0.8125rem; color: var(--muted-foreground); }
+.climbFigures dd { margin-top: 8px; }
+.climbPlot { position: relative; flex: 1; min-height: 168px; margin-top: 16px; }
+.climbDraw { position: absolute; inset: 0; animation: climb-draw 900ms var(--ease-out) both; }
+@keyframes climb-draw { from { clip-path: inset(-32px 100% -16px -32px); } to { clip-path: inset(-32px -32px -16px -32px); } }
+.climbSvg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.climbBaseline { stroke: var(--line); stroke-width: 1; }
+.climbAreaEarned { fill: color-mix(in srgb, var(--money) 9%, transparent); }
+.climbLineEarned { fill: none; stroke: var(--money); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.climbLinePlanned { fill: none; stroke: color-mix(in srgb, var(--money) 62%, var(--card)); stroke-width: 2; stroke-dasharray: 2 5; stroke-linecap: round; stroke-linejoin: round; }
+.climbNow { position: absolute; width: 10px; height: 10px; border-radius: 999px; background: var(--money); box-shadow: 0 0 0 3px var(--card); transform: translate(-50%, -50%); }
+.climbStep { position: absolute; font-size: 0.75rem; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; transform: translateX(-50%); color: var(--success-ink); }
+.climbStepPlanned { color: var(--muted-foreground); }
+.climbZones { position: absolute; inset: 0 0 0 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.climbZone { position: relative; border-left: 1px solid var(--line-soft); transition: background-color 120ms linear; }
+.climbZone:first-child { border-left: 0; }
+.climbZone:hover { background: color-mix(in srgb, var(--foreground) 3%, transparent); }
+.climbToday { background: color-mix(in srgb, var(--primary) 5%, transparent); }
+.climbTip { position: absolute; z-index: 5; left: 50%; bottom: calc(100% - 20px); min-width: 184px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); box-shadow: 0 12px 28px -8px rgb(16 24 40 / 0.18); font-size: 0.75rem; opacity: 0; pointer-events: none; transform: translate(-50%, 4px); transition: opacity 120ms linear, transform 160ms var(--ease-out); }
+.climbZone:nth-child(-n+2) .climbTip { left: 0; transform: translate(0, 4px); }
+.climbZone:nth-child(n+6) .climbTip { left: auto; right: 0; transform: translate(0, 4px); }
+.climbZone:hover .climbTip { opacity: 1; transform: translate(-50%, 0); }
+.climbZone:nth-child(-n+2):hover .climbTip, .climbZone:nth-child(n+6):hover .climbTip { transform: none; }
+.climbTip li { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.climbTip li b { margin-left: auto; padding-left: 12px; font-weight: 600; }
+.climbDays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line-soft); font-size: 0.8125rem; color: var(--muted-foreground); }
+.foot a:not(.link) { font-weight: 600; color: var(--foreground); }
+.foot a:not(.link):hover { color: var(--primary); }
+
+/* Up next and payday share one card: side by side when it is wide. */
+.rail { container: rail / inline-size; min-width: 0; }
+.railBody { display: grid; grid-template-columns: minmax(0, 1fr); }
+.upNext, .payday { min-width: 0; padding: var(--gutter); }
+.payday { display: flex; flex-direction: column; }
+.railBody > * + * { border-top: 1px solid var(--line); }
+.nextBody { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+.feature { display: flex; min-width: 0; flex-direction: column; justify-content: center; border-radius: 10px; outline: none; }
+.feature:focus-visible, .laterRow:focus-visible, .recentRow:focus-visible, .periodRow:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.featureTime { margin-top: 8px; font-family: var(--font-display); font-size: 1.625rem; font-weight: 500; line-height: 1.1; letter-spacing: -0.03em; transition: color 160ms var(--ease-out); }
+.feature:hover .featureTime { color: var(--primary); }
+.laterRow { display: grid; min-height: 44px; min-width: 0; grid-template-columns: 8px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding-block: 8px; font-size: 0.8125rem; font-variant-numeric: tabular-nums; border-radius: 6px; }
+.later li + li { border-top: 1px solid var(--line-soft); }
+.laterRow:hover .laterName { color: var(--primary); }
+.laterLen { min-width: 44px; text-align: right; color: var(--muted-foreground); }
+@container rail (max-width: 21rem) {
+  .laterRow { grid-template-columns: 8px minmax(0, 1fr) auto; row-gap: 0; }
+  .laterRow > :nth-child(3) { grid-column: 2; grid-row: 2; text-align: left; }
+  .laterRow > :nth-child(4) { grid-column: 3; grid-row: 1; }
+}
+@container rail (min-width: 46rem) {
+  .railBody:has(> :nth-child(2)) { grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr); }
+  .railBody > * + * { border-top: 0; border-left: 1px solid var(--line); }
+  .nextBody { grid-template-columns: minmax(0, 0.78fr) minmax(0, 1fr); gap: 32px; }
+  .nextBody:not(:has(> :nth-child(2))) { grid-template-columns: minmax(0, 1fr); }
+  .later { margin-block: -8px; }
+}
+
+/* Earnings: the net first, then what explains it. */
+.earningsHero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; margin-top: 20px; }
+.earningsHero dt { font-size: 0.8125rem; color: var(--muted-foreground); }
+.earningsHero > div:last-child { text-align: right; }
+.earningsNet { margin-top: 6px; font-family: var(--font-display); font-size: clamp(2.25rem, 12cqi, 3rem); line-height: 1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.earningsHero .figureSide { margin-top: 8px; }
+.change { margin-top: 8px; font-size: 0.75rem; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted-foreground); }
+.change b { font-weight: 600; color: var(--foreground); }
+.change .earned { color: var(--success-ink); }
+.receipt { display: grid; margin-top: 18px; padding-block: 12px; border-block: 1px solid var(--line); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.receipt > div { display: flex; justify-content: space-between; gap: 12px; padding-block: 4px; }
+.receipt dt { color: var(--muted-foreground); }
+.receipt dd { font-weight: 600; white-space: nowrap; }
+@container (min-width: 18rem) {
+  .receipt { grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+  .receipt > div { display: block; padding: 0 0 0 14px; border-left: 1px solid var(--line); }
+  .receipt > div:first-child { padding-left: 0; border-left: 0; }
+  .receipt dt { font-size: 0.75rem; }
+  .receipt dd { margin-top: 4px; }
+}
+.split { display: flex; height: 8px; gap: 3px; }
+.split > span { border-radius: 999px; }
+.jobRows { margin-top: 10px; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.jobRows li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding-block: 8px; }
+
+/* Six months */
+.stats { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-top: 18px; }
+.stats dd { font-size: 1.25rem; }
+@media (min-width: 40rem) { .stats { column-gap: 36px; } .stats dd { font-size: 1.5rem; } }
+.stats dt { font-size: 0.75rem; color: var(--muted-foreground); }
+.stats dd { margin-top: 6px; }
+
+/* Lists read as tables: a header line, then hairline rows. */
+.listHead, .recentRow, .periodRow { display: grid; align-items: center; column-gap: 20px; font-variant-numeric: tabular-nums; }
+.listHead { display: none; padding-bottom: 8px; font-size: 0.75rem; font-weight: 500; color: var(--muted-foreground); border-bottom: 1px solid var(--line); }
+.recentRow { min-height: 64px; grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 14px; row-gap: 2px; padding-block: 10px; font-size: 0.8125rem; border-radius: 6px; }
+/* The day it ended, as a calendar tile; it spans both lines of a phone row. */
+.dateTile { grid-row: span 2; display: flex; width: 44px; height: 44px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 12px; background: var(--surface-subtle); line-height: 1; }
+.dateTile > span:first-child { font-size: 0.625rem; font-weight: 600; color: var(--muted-foreground); }
+.dateTile > span:last-child { font-family: var(--font-display); font-size: 1.0625rem; font-weight: 600; }
+.rows > li + li { border-top: 1px solid var(--line-soft); }
+.recentRow:hover .rowName, .periodRow:hover .rowName { color: var(--primary); }
+.rowName { font-weight: 500; transition: color 160ms var(--ease-out); }
+.end { text-align: right; }
+.wide { display: none; }
+.periodRow { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; padding-block: 14px; font-size: 0.8125rem; }
+.progress { display: flex; align-items: center; gap: 10px; font-size: 0.75rem; color: var(--muted-foreground); white-space: nowrap; }
+.progress i { position: relative; flex-shrink: 0; display: block; width: 72px; height: 4px; overflow: hidden; border-radius: 999px; background: var(--track); }
+.progress i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--at); border-radius: 999px; background: color-mix(in srgb, var(--foreground) 55%, transparent); }
+.list { container: list / inline-size; }
+@container list (min-width: 50rem) {
+  .listHead { display: grid; }
+  .wide { display: block; }
+  .narrow { display: none; }
+  .recentRow, .recentHead { grid-template-columns: 44px minmax(0, 1.2fr) minmax(0, 1.2fr) 72px 80px 88px; column-gap: 20px; }
+  .dateTile { grid-row: auto; }
+  .periodRow, .periodHead { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) 150px 68px 84px 88px 116px; }
+}
+.periodsToggle { display: flex; width: 100%; min-height: 60px; align-items: center; justify-content: space-between; gap: 12px; padding: 16px var(--gutter); text-align: left; outline: none; }
+.periodsToggle:focus-visible { box-shadow: inset 0 0 0 2px var(--primary); border-radius: 14px; }
+
+/* The clock card brings its own margin; the grid already spaces it. */
+.clock > section { margin-bottom: 0; padding: 18px var(--gutter); }
+.clock h2 { font-family: var(--font-sans); font-size: 0.875rem; letter-spacing: -0.006em; }
+
+/* Bold: the cap and pay cards on ink. The panel carries its own tokens, so
+   everything drawn inside re-inks itself. Side by side they join into one
+   panel; apart, or in the Settings editor, each is its own. */
+.bold { --on-ink-accent: color-mix(in oklab, var(--primary) 40%, white); }
+.bold .cardGrid:not([data-preview]) .heroGrid, .bold [data-ink] {
+  --card: #0e1524; --foreground: #f4f6fb; --muted-foreground: #9aa6bd; --muted-strong: #b6c0d3; --border: #263149;
+  --surface-subtle: #1a2336; --primary: var(--on-ink-accent); --success-ink: #5fe0a2; --warning-ink: #ffc36f; --danger-ink: #ffa19a;
+  --line: var(--border); --line-soft: color-mix(in srgb, var(--border) 70%, transparent); --track: color-mix(in srgb, var(--foreground) 12%, transparent);
+  background: var(--card); color: var(--foreground);
+}
+:global(.dark) .bold .cardGrid:not([data-preview]) .heroGrid, :global(.dark) .bold [data-ink] { --card: #1a2438; --border: #2f3c57; --surface-subtle: #243049; }
+.bold .cardGrid:not([data-preview]) .heroGrid { gap: 0; overflow: hidden; border-radius: 14px; }
+.bold .cardGrid:not([data-preview]) .heroGrid [data-ink] { border: 0; border-radius: 0; background: transparent; }
+.bold .cardGrid:not([data-preview]) .heroGrid > * + * { border-top: 1px solid var(--border); }
+@media (min-width: 80rem) { .bold .cardGrid:not([data-preview]) .heroGrid > * + * { border-top: 0; border-left: 1px solid var(--border); } }
