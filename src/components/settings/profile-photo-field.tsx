@@ -21,7 +21,7 @@ const ACCEPT = "image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,
  * produced (and under the Server Action body limit), lets a browser that can
  * read HEIC send it as JPEG, and drops the original's metadata before it
  * leaves the device. `createImageBitmap` applies the EXIF orientation. The
- * server still decodes and re-encodes whatever arrives (`normalizeProfilePhoto`).
+ * server takes only a JPEG, and still re-encodes it (`normalizeProfilePhoto`).
  */
 async function shrinkForUpload(file: File): Promise<Blob> {
   const bitmap = await createImageBitmap(file);

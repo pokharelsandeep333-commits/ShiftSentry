@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { createSerialQueue } from "@/lib/rate-limit";
 
 /** The stored square's edge, in px: twice the 36-44px avatar, for sharp screens. */
 export const PHOTO_EDGE = 256;
@@ -11,36 +12,49 @@ export const PHOTO_EDGE = 256;
 export const MAX_UPLOAD_BYTES = 900 * 1024;
 /** What the database accepts (`profile_photos_size`). */
 export const MAX_STORED_BYTES = 200_000;
-/** About 6,300 x 6,300: enough for any phone photo, refuses a decompression bomb. */
-const MAX_INPUT_PIXELS = 40_000_000;
+/** 2,000 x 2,000. The browser sends at most 512 x 512, so this leaves plenty of room. */
+export const MAX_INPUT_PIXELS = 4_000_000;
+/** Photos in line behind the one being processed. Past this, the upload is asked to try again. */
+const MAX_WAITING_PHOTOS = 10;
+const oneAtATime = createSerialQueue({ maxWaiting: MAX_WAITING_PHOTOS });
+
+const UNREADABLE = "That file could not be read as a photo. Try a JPG or PNG.";
+
 /**
- * Formats decoded from the bytes themselves, never from the file name or the
- * browser's MIME type. No SVG: it is a document, not a photo. sharp's `heif`
- * reads AVIF; HEVC-coded HEIC is not in its build, but the browser converts a
- * phone's HEIC to JPEG before upload wherever it can show one.
+ * Every JPEG starts with these bytes. JPEG is all the server takes, because
+ * the browser redraws whatever was picked (PNG, WebP, GIF, AVIF, HEIC) as a
+ * JPEG before sending it. Read from the bytes themselves, never from the file
+ * name or the browser's MIME type.
  */
-const ACCEPTED_FORMATS = new Set(["jpeg", "png", "webp", "gif", "heif", "tiff"]);
+const isJpeg = (input: Uint8Array) => input[0] === 0xff && input[1] === 0xd8 && input[2] === 0xff;
 
 export type PhotoResult = { ok: true; webp: Buffer } | { ok: false; message: string };
 
 /**
- * Turns an uploaded image into the stored photo: EXIF-rotated, cropped to the
+ * Turns an uploaded JPEG into the stored photo: EXIF-rotated, cropped to the
  * centre square, 256px, WebP. Re-encoding drops every byte of the original's
  * metadata (EXIF, GPS, XMP, ICC beyond sRGB), since sharp writes none unless
- * asked; `photo.test.ts` checks a GPS-tagged JPEG comes out clean.
+ * asked; `profile-photo.test.ts` checks a GPS-tagged JPEG comes out clean.
+ * Photos are processed one at a time for the whole server.
  */
 export async function normalizeProfilePhoto(input: Uint8Array): Promise<PhotoResult> {
   if (input.byteLength === 0) return { ok: false, message: "Choose a photo to upload." };
   if (input.byteLength > MAX_UPLOAD_BYTES) return { ok: false, message: "That photo is too large. Try a smaller one." };
+  if (!isJpeg(input)) return { ok: false, message: UNREADABLE };
+  return (await oneAtATime(() => encodePhoto(input))) ?? { ok: false, message: "Photo uploads are busy right now. Try again in a moment." };
+}
+
+async function encodePhoto(input: Uint8Array): Promise<PhotoResult> {
   try {
-    const source = sharp(input, { limitInputPixels: MAX_INPUT_PIXELS, failOn: "error", animated: false });
+    const source = sharp(input, { limitInputPixels: MAX_INPUT_PIXELS, failOn: "error" });
     const { format } = await source.metadata();
-    if (!format || !ACCEPTED_FORMATS.has(format)) return { ok: false, message: "Use a JPG, PNG, WebP, GIF, AVIF or HEIC photo." };
-    const webp = await source.rotate().resize(PHOTO_EDGE, PHOTO_EDGE, { fit: "cover", position: "attention" }).webp({ quality: 82, effort: 4 }).toBuffer();
+    if (format !== "jpeg") return { ok: false, message: UNREADABLE };
+    // The plain centre crop: the browser already cut the photo to a square.
+    const webp = await source.rotate().resize(PHOTO_EDGE, PHOTO_EDGE, { fit: "cover", position: "centre" }).webp({ quality: 82, effort: 4 }).toBuffer();
     if (webp.byteLength > MAX_STORED_BYTES) return { ok: false, message: "That photo could not be saved. Try another one." };
     return { ok: true, webp };
   } catch {
-    return { ok: false, message: "That file could not be read as a photo. Try a JPG or PNG." };
+    return { ok: false, message: UNREADABLE };
   }
 }
 
