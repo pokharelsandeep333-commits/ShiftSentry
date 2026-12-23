@@ -10,7 +10,7 @@ const zone = { now: new Date("2026-12-23T18:00:00Z"), timeZone: "America/Chicago
 const desk: JobCardStatsJob = { id: "desk", name: "Desk", color: "#2563eb", weeklyLimitMinutes: 720, schedule: { kind: "every_n_weeks", intervalWeeks: 2, anchorDate: "2026-12-13", paydayOffsetDays: 5 } };
 const cafe: JobCardStatsJob = { ...desk, id: "cafe", name: "Café" };
 const shift = (job: JobCardStatsJob, startsAt: string, hours: number): WorkedShift & { id: string } => ({
-  id: `${job.id} ${startsAt}`, jobId: job.id, jobName: job.name, jobColor: job.color, startsAt: new Date(startsAt), endsAt: new Date(Date.parse(startsAt) + hours * 3_600_000),
+  id: `${job.id} ${startsAt}`, jobId: job.id, jobName: job.name, jobColor: job.color, startsAt: new Date(startsAt), endsAt: new Date(Date.parse(startsAt) + hours * 3_600_000), unpaidBreakMinutes: 0,
   hourlyRateCents: 1333, taxRateBasisPoints: 1275, deductions: [{ name: "Dues", rateBasisPoints: 175 }],
 });
 const shifts = [

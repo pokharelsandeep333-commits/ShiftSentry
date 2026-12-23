@@ -10,9 +10,9 @@ const cafe = "job-cafe";
 const at = (iso: string) => new Date(iso);
 const longAgo = at("2026-01-01T00:00:00Z");
 const source = (id: string, start: string, end: string, job: Partial<CopySource["job"]> = {}, jobId = desk): CopySource => ({
-  id, jobId, startsAt: at(start), endsAt: at(end), notes: null, job: { archived: false, weeklyLimitMinutes: null, ...job },
+  id, jobId, startsAt: at(start), endsAt: at(end), unpaidBreakMinutes: 0, notes: null, job: { archived: false, weeklyLimitMinutes: null, ...job },
 });
-const existing = (id: string, jobId: string, start: string, end: string): ExistingShift => ({ id, jobId, startsAt: at(start), endsAt: at(end) });
+const existing = (id: string, jobId: string, start: string, end: string): ExistingShift => ({ id, jobId, startsAt: at(start), endsAt: at(end), unpaidBreakMinutes: 0 });
 const base = { timeZone: tz, weekStartsOn: 0, globalLimit: null, now: longAgo, existing: [] as ExistingShift[] };
 
 test("a copy keeps the local wall-clock time across the autumn clock change", () => {

@@ -27,7 +27,7 @@ test("keeps a shift snapshot independent when job rates later change", () => {
 });
 
 test("splits a cross-midnight shift into the correct local days", () => {
-  const allocations = allocateShiftMinutes(new Date("2026-08-21T04:00:00Z"), new Date("2026-08-21T07:00:00Z"), "America/Chicago");
+  const allocations = allocateShiftMinutes({ startsAt: new Date("2026-08-21T04:00:00Z"), endsAt: new Date("2026-08-21T07:00:00Z"), unpaidBreakMinutes: 0 }, "America/Chicago");
   assert.deepEqual(allocations, [{ date: "2026-08-20", minutes: 60 }, { date: "2026-08-21", minutes: 120 }]);
 });
 
@@ -38,6 +38,7 @@ test("repeat estimate sums fitting shifts at their own elapsed lengths across th
     { fits: false, startsAt: "2026-11-08T00:00:00-06:00", endsAt: "2026-11-08T03:00:00-06:00" },
   ];
   const pay = { hourlyRateCents: 1000, taxRateBasisPoints: 1000, deductions: [] };
-  assert.deepEqual(repeatPayEstimate(rows, pay), { count: 2, minutes: 420, netCents: 6300 });
-  assert.deepEqual(repeatPayEstimate([rows[2]], pay), { count: 0, minutes: 0, netCents: 0 });
+  assert.deepEqual(repeatPayEstimate(rows, pay, 0), { count: 2, minutes: 420, netCents: 6300 });
+  assert.deepEqual(repeatPayEstimate(rows, pay, 30), { count: 2, minutes: 360, netCents: 5400 }, "each without its own unpaid break");
+  assert.deepEqual(repeatPayEstimate([rows[2]], pay, 0), { count: 0, minutes: 0, netCents: 0 });
 });

@@ -12,7 +12,7 @@ function shift(overrides: Partial<WorkedShift>): WorkedShift {
     jobName: "Campus desk",
     jobColor: "#9486ff",
     startsAt: new Date("2026-08-01T09:00:00Z"),
-    endsAt: new Date("2026-08-01T10:00:00Z"),
+    endsAt: new Date("2026-08-01T10:00:00Z"), unpaidBreakMinutes: 0,
     hourlyRateCents: 6_000,
     taxRateBasisPoints: 0,
     deductions: [],
@@ -126,7 +126,7 @@ type SharedCase = {
   timeZone: string;
   now: string;
   jobs: Record<string, { rate: number; tax: number; deductions: number[]; archived?: boolean }>;
-  shifts: [job: string, startsAt: string, endsAt: string][];
+  shifts: [job: string, startsAt: string, endsAt: string, unpaidBreakMinutes?: number][];
   expected: Record<string, { minutes: number; gross: number; tax: number; deductions: number; net: number; jobs: Record<string, [minutes: number, netCents: number]> }>;
 };
 
@@ -134,13 +134,14 @@ type SharedCase = {
 const sharedCases = JSON.parse(readFileSync(new URL("../../supabase/tests/42_shift_month_totals.sql", import.meta.url), "utf8").split("$cases$")[1]) as SharedCase[];
 
 test("the database and this file agree on every shared case, to the cent", () => {
-  assert.ok(sharedCases.length >= 12);
+  assert.ok(sharedCases.length >= 16);
   for (const { name, timeZone, now, jobs, shifts, expected } of sharedCases) {
-    const months = bucketWorkedShiftsByMonth(shifts.filter(([job]) => !jobs[job].archived).map(([job, startsAt, endsAt]) => shift({
+    const months = bucketWorkedShiftsByMonth(shifts.filter(([job]) => !jobs[job].archived).map(([job, startsAt, endsAt, unpaidBreakMinutes = 0]) => shift({
       jobId: job,
       jobName: job,
       startsAt: new Date(startsAt),
       endsAt: new Date(endsAt),
+      unpaidBreakMinutes,
       hourlyRateCents: jobs[job].rate,
       taxRateBasisPoints: jobs[job].tax,
       deductions: jobs[job].deductions.map((rateBasisPoints) => ({ name: "Deduction", rateBasisPoints })),

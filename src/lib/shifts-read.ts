@@ -2,9 +2,9 @@ import "server-only";
 import type { DeductionSnapshot } from "@/lib/earnings";
 import { recentCompletedShifts, type RecentCompletedShift } from "@/lib/dashboard-insights";
 import { monthTotalsFromRows, type MonthJobRow, type WorkedShift } from "@/lib/period-totals";
-import { readAllPages } from "@/lib/shift-log";
+import { readAllPages, shiftMinutes } from "@/lib/shift-log";
 import type { createServerSupabaseClient } from "@/lib/supabase/server";
-import type { MonthTotals, ShiftSummary } from "@/lib/types";
+import type { MonthTotals, PlannedShift } from "@/lib/types";
 
 /**
  * The one place that reads shifts to add up hours and pay: the columns, the
@@ -17,8 +17,8 @@ type Client = Awaited<ReturnType<typeof createServerSupabaseClient>>;
 
 export type PaidShift = WorkedShift & { id: string };
 
-const PAID_COLUMNS = "id,job_id,starts_at,ends_at,hourly_rate_cents,tax_rate_basis_points,deductions_snapshot,jobs!inner(name,color)";
-type PaidRow = { id: string; job_id: string; starts_at: string; ends_at: string; hourly_rate_cents: number; tax_rate_basis_points: number; deductions_snapshot: unknown; jobs: { name: string; color: string } };
+const PAID_COLUMNS = "id,job_id,starts_at,ends_at,unpaid_break_minutes,hourly_rate_cents,tax_rate_basis_points,deductions_snapshot,jobs!inner(name,color)";
+type PaidRow = { id: string; job_id: string; starts_at: string; ends_at: string; unpaid_break_minutes: number; hourly_rate_cents: number; tax_rate_basis_points: number; deductions_snapshot: unknown; jobs: { name: string; color: string } };
 
 function paidShift(row: PaidRow): PaidShift {
   return {
@@ -28,6 +28,7 @@ function paidShift(row: PaidRow): PaidShift {
     jobColor: row.jobs.color,
     startsAt: new Date(row.starts_at),
     endsAt: new Date(row.ends_at),
+    unpaidBreakMinutes: row.unpaid_break_minutes,
     hourlyRateCents: row.hourly_rate_cents,
     taxRateBasisPoints: row.tax_rate_basis_points,
     deductions: Array.isArray(row.deductions_snapshot) ? row.deductions_snapshot as DeductionSnapshot[] : [],
@@ -69,13 +70,13 @@ export async function readRecentShifts(client: Client, userId: string, now: Date
 }
 
 /** The shift under way, if any, and the next `count` after it, however far ahead they are. */
-export async function readNextShifts(client: Client, userId: string, now: Date, count: number): Promise<{ current: ShiftSummary | null; upcoming: ShiftSummary[] }> {
-  const { data, error } = await client.from("shifts").select("id,job_id,starts_at,ends_at,notes,jobs!inner(name,color)")
+export async function readNextShifts(client: Client, userId: string, now: Date, count: number): Promise<{ current: PlannedShift | null; upcoming: PlannedShift[] }> {
+  const { data, error } = await client.from("shifts").select("id,job_id,starts_at,ends_at,unpaid_break_minutes,notes,jobs!inner(name,color)")
     .eq("user_id", userId).is("jobs.archived_at", null)
     .gt("starts_at", dayBefore(now)).gt("ends_at", now.toISOString())
     .order("starts_at").limit(count + 1);
   if (error) throw error;
-  const shifts = data.map((row) => ({ id: row.id, jobId: row.job_id, jobName: row.jobs.name, jobColor: row.jobs.color, startsAt: row.starts_at, endsAt: row.ends_at, notes: row.notes }));
+  const shifts = data.map((row) => ({ id: row.id, jobId: row.job_id, jobName: row.jobs.name, jobColor: row.jobs.color, startsAt: row.starts_at, endsAt: row.ends_at, minutes: shiftMinutes(row), notes: row.notes }));
   return {
     current: shifts.find((shift) => new Date(shift.startsAt) <= now) ?? null,
     upcoming: shifts.filter((shift) => new Date(shift.startsAt) > now).slice(0, count),

@@ -2,7 +2,7 @@ import { useDisplay } from "@/components/display-provider";
 import Link from "next/link";
 import { ArrowUpRight, Plus } from "lucide-react";
 import { IntentLink } from "@/components/ui/intent-link";
-import type { ShiftSummary } from "@/lib/types";
+import type { PlannedShift } from "@/lib/types";
 import { addDays } from "@/lib/pay-period";
 import { withReturn } from "@/lib/return-path";
 
@@ -31,16 +31,12 @@ function useShiftLabels() {
 
   const time = (iso: string, timeZone: string) => stamp(iso, timeZone, "h:mm a");
 
-  function length(shift: ShiftSummary) {
-    return formatMinutes(Math.round((Date.parse(shift.endsAt) - Date.parse(shift.startsAt)) / MINUTE));
-  }
-
-  return { time, dayLabel, length, startsIn, formatMinutes };
+  return { time, dayLabel, startsIn, formatMinutes };
 }
 
 /** The one shift that matters most right now, in its job colour. */
-function Feature({ shift, live, now, timeZone }: { shift: ShiftSummary; live: boolean; now: Date; timeZone: string }) {
-  const { time, dayLabel, length, startsIn, formatMinutes } = useShiftLabels();
+function Feature({ shift, live, now, timeZone }: { shift: PlannedShift; live: boolean; now: Date; timeZone: string }) {
+  const { time, dayLabel, startsIn, formatMinutes } = useShiftLabels();
   const start = Date.parse(shift.startsAt);
   const end = Date.parse(shift.endsAt);
   const elapsed = live ? Math.min(100, Math.max(0, ((now.getTime() - start) / (end - start)) * 100)) : 0;
@@ -55,7 +51,7 @@ function Feature({ shift, live, now, timeZone }: { shift: ShiftSummary; live: bo
     <p className="mt-3 flex min-w-0 items-center gap-2 text-sm">
       <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: shift.jobColor }} />
       <span className="min-w-0 truncate font-semibold" title={shift.jobName}>{shift.jobName}</span>
-      <span className="shrink-0 text-[var(--muted-foreground)]">· {length(shift)}</span>
+      <span className="shrink-0 text-[var(--muted-foreground)]">· {formatMinutes(shift.minutes)}</span>
     </p>
     {live && <span aria-hidden="true" className="mt-4 flex h-1.5 rounded-full bg-[color-mix(in_srgb,var(--foreground)_8%,transparent)]"><span className="h-full rounded-full" style={{ width: `${elapsed}%`, background: shift.jobColor }} /></span>}
   </IntentLink>;
@@ -66,8 +62,8 @@ function Feature({ shift, live, now, timeZone }: { shift: ShiftSummary; live: bo
  * few after it, reaching past this week so a Saturday night still shows the
  * Monday ahead.
  */
-export function NextShiftCard({ current, upcoming, timeZone, snapshotAt, count = 4 }: { current: ShiftSummary | null; upcoming: ShiftSummary[]; timeZone: string; snapshotAt: string; count?: number }) {
-  const { time, dayLabel, length } = useShiftLabels();
+export function NextShiftCard({ current, upcoming, timeZone, snapshotAt, count = 4 }: { current: PlannedShift | null; upcoming: PlannedShift[]; timeZone: string; snapshotAt: string; count?: number }) {
+  const { time, dayLabel, formatMinutes } = useShiftLabels();
   const now = new Date(snapshotAt);
   const featured = current ?? upcoming[0] ?? null;
   const later = current ? upcoming.slice(0, count - 1) : upcoming.slice(1, count);
@@ -94,7 +90,7 @@ export function NextShiftCard({ current, upcoming, timeZone, snapshotAt, count =
         </span>
         <span className="text-right text-xs tabular-nums">
           <span className="block font-semibold">{time(shift.startsAt, timeZone)}</span>
-          <span className="block text-[var(--muted-foreground)]">{length(shift)}</span>
+          <span className="block text-[var(--muted-foreground)]">{formatMinutes(shift.minutes)}</span>
         </span>
       </IntentLink></li>)}
     </ul>}

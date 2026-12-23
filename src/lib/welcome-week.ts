@@ -109,7 +109,7 @@ export const EXAMPLE_DAY = {
  * the same `allocateShiftMinutes` every total uses. UTC keeps it deterministic;
  * the real app splits in the viewer's own zone.
  */
-export const EXAMPLE_OVERNIGHT = allocateShiftMinutes(new Date("2026-10-02T22:00:00Z"), new Date("2026-10-03T04:00:00Z"), "UTC").map((allocation) => ({
+export const EXAMPLE_OVERNIGHT = allocateShiftMinutes({ startsAt: new Date("2026-10-02T22:00:00Z"), endsAt: new Date("2026-10-03T04:00:00Z"), unpaidBreakMinutes: 0 }, "UTC").map((allocation) => ({
   ...allocation,
   day: new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" }).format(new Date(`${allocation.date}T12:00:00Z`)),
 }));

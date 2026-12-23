@@ -22,7 +22,7 @@ export function settingsFormValues(profile: SettingsRow) {
   };
 }
 
-type JobRow = JobPayColumns & { name: string; color: string; hourly_rate_cents: number; tax_rate_basis_points: number; weekly_limit_minutes: number | null };
+type JobRow = JobPayColumns & { name: string; color: string; hourly_rate_cents: number; tax_rate_basis_points: number; weekly_limit_minutes: number | null; usual_unpaid_break_minutes: number };
 
 /** The pay schedule's inputs. They describe one thing, so they are saved together. */
 export const PAY_FIELDS = ["payFrequency", "payAnchorDate", "payMonthDay", "paydayOffsetDays"] as const;
@@ -36,6 +36,7 @@ export function jobFormValues(job: JobRow): FormValues {
     hourlyRate: (job.hourly_rate_cents / 100).toFixed(2),
     taxRate: (job.tax_rate_basis_points / 100).toFixed(2),
     weeklyLimitHours: hours(job.weekly_limit_minutes),
+    usualUnpaidBreak: String(job.usual_unpaid_break_minutes),
     payFrequency: payFrequencyOf(schedule),
     ...(schedule?.kind === "every_n_weeks" ? { payAnchorDate: schedule.anchorDate } : {}),
     ...(schedule?.kind === "monthly_day" ? { payMonthDay: String(schedule.monthDay) } : {}),

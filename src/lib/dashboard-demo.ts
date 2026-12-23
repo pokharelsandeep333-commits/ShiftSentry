@@ -93,9 +93,9 @@ export function demoDashboardFor(now: Date): DashboardData {
   let ahead = (5 - noon(0).getUTCDay() + 7) % 7;
   if (ahead === 0 && formatInTimeZone(now, timeZone, "HH:mm") >= "11:00") ahead = 7;
   const friday = noon(ahead).toISOString().slice(0, 10);
-  const shift = { id: "demo-1", jobId: "job-campus", jobName: "Campus desk", jobColor: "var(--primary-bright)", startsAt: fromZonedTime(`${friday}T11:00:00`, timeZone).toISOString(), endsAt: fromZonedTime(`${friday}T14:00:00`, timeZone).toISOString(), notes: null };
+  const shift = { id: "demo-1", jobId: "job-campus", jobName: "Campus desk", jobColor: "var(--primary-bright)", startsAt: fromZonedTime(`${friday}T11:00:00`, timeZone).toISOString(), endsAt: fromZonedTime(`${friday}T14:00:00`, timeZone).toISOString(), minutes: 180, notes: null };
   const weekStart = formatInTimeZone(weekStartFor(now, timeZone, 0), timeZone, "yyyy-MM-dd");
-  const sample = (id: string, job: typeof CAMPUS, date: string, start: string, end: string, rate: number): DashboardShift => ({ id, jobId: job.id, jobName: job.name, jobColor: job.color, startsAt: fromZonedTime(`${date}T${start}:00`, timeZone), endsAt: fromZonedTime(`${date}T${end}:00`, timeZone), hourlyRateCents: rate, taxRateBasisPoints: 1_200, deductions: [] });
+  const sample = (id: string, job: typeof CAMPUS, date: string, start: string, end: string, rate: number): DashboardShift => ({ id, jobId: job.id, jobName: job.name, jobColor: job.color, startsAt: fromZonedTime(`${date}T${start}:00`, timeZone), endsAt: fromZonedTime(`${date}T${end}:00`, timeZone), unpaidBreakMinutes: 0, hourlyRateCents: rate, taxRateBasisPoints: 1_200, deductions: [] });
   const worked = [
     sample("demo-worked-1", CAMPUS, weekStart, "07:00", "11:00", 1_250),
     sample("demo-worked-2", CAFE, addDays(weekStart, 1), "07:00", "12:00", 1_100),

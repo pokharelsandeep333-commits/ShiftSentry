@@ -35,6 +35,7 @@ export type EditorJob = JobPayColumns & {
   weekly_limit_minutes: number | null;
   hourly_rate_cents: number;
   tax_rate_basis_points: number;
+  usual_unpaid_break_minutes: number;
   google_keyword: string | null;
   google_color: number | null;
   google_calendar_id: string | null;
@@ -101,7 +102,7 @@ export function JobEditor({ archivedOn, job, googleOn, googleCalendars, otherJob
     </dl>
 
     <div className="grid max-w-3xl gap-6">
-      <SettingsSection id="details" title="Details and pay" description="Name, color, pay, weekly limit and pay period. Pay changes apply to shifts you add from now on.">
+      <SettingsSection id="details" title="Details and pay" description="Name, color, pay, weekly limit, usual unpaid break and pay period. Pay changes apply to shifts you add from now on.">
         <JobDetailsForm id={job.id} initial={jobFormValues(job)} today={today} />
       </SettingsSection>
 

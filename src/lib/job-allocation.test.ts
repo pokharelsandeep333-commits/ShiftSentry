@@ -8,7 +8,7 @@ function shift(overrides: Partial<MonthlyAllocationShift>): MonthlyAllocationShi
     jobName: "Campus desk",
     jobColor: "#9486ff",
     startsAt: new Date("2026-08-01T09:00:00Z"),
-    endsAt: new Date("2026-08-01T10:00:00Z"),
+    endsAt: new Date("2026-08-01T10:00:00Z"), unpaidBreakMinutes: 0,
     hourlyRateCents: 6_000,
     taxRateBasisPoints: 0,
     deductions: [],
@@ -57,7 +57,7 @@ test("retains archived job labels and aggregates jobs beyond the first nine", ()
     jobName: index === 0 ? "Archived desk" : `Job ${index}`,
     jobColor: `#00000${index}`,
     startsAt: new Date(`2026-08-${String(index + 1).padStart(2, "0")}T09:00:00Z`),
-    endsAt: new Date(`2026-08-${String(index + 1).padStart(2, "0")}T10:00:00Z`),
+    endsAt: new Date(`2026-08-${String(index + 1).padStart(2, "0")}T10:00:00Z`), unpaidBreakMinutes: 0,
   }));
   const allocation = buildMonthlyJobAllocation({ shifts, now, timeZone: "UTC", window: monthlyAllocationWindow(now, "UTC") });
   const august = allocation.months.find((month) => month.key === "2026-08");

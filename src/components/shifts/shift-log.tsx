@@ -20,6 +20,7 @@ import { addWeeksToLocalDateTime } from "@/lib/shift-date-time";
 import { addLocalDays } from "@/lib/day-track";
 import { withReturn } from "@/lib/return-path";
 import { MAX_WEEKS, SHIFT_SAVED_FLAGS, WEEKS_PER_PAGE, arrangeWeeks, clampWeeks, groupByWeek, isFiltered, isUpcoming, logWindow, readAllPages, readShiftFilters, shiftLogHref, shiftMinutes, shiftSavedMessage, weekLabel, weekPay, type ShiftFilters, type WeekGroup } from "@/lib/shift-log";
+import { unpaidBreakLabel } from "@/lib/unpaid-break";
 import { displayFor, type Display } from "@/lib/display-preferences";
 import { GoogleSyncTrigger } from "@/components/google-sync-trigger";
 import { LoadError } from "@/components/load-error";
@@ -35,6 +36,7 @@ export type ShiftRow = {
   google_event_id: string | null;
   starts_at: string;
   ends_at: string;
+  unpaid_break_minutes: number;
   notes: string | null;
   net_cents: number | null;
   jobs: JobRef | JobRef[] | null;
@@ -51,7 +53,7 @@ function nextWeekLocal(value: string, timeZone: string) {
 }
 
 function duplicateHref(shift: ShiftRow, timeZone: string, from: string) {
-  const params = new URLSearchParams({ jobId: shift.job_id, startsAt: nextWeekLocal(shift.starts_at, timeZone), endsAt: nextWeekLocal(shift.ends_at, timeZone) });
+  const params = new URLSearchParams({ jobId: shift.job_id, startsAt: nextWeekLocal(shift.starts_at, timeZone), endsAt: nextWeekLocal(shift.ends_at, timeZone), unpaidBreak: String(shift.unpaid_break_minutes) });
   if (shift.notes) params.set("notes", shift.notes);
   return withReturn(`/shifts/new?${params.toString()}`, from);
 }
@@ -80,7 +82,7 @@ export async function ShiftLog({ searchParams }: { searchParams: Promise<SearchP
   // second query only asks whether anything older exists, so "Load older weeks"
   // never appears when it would do nothing. Both take the same filters.
   const shiftPage = (from: number, to: number) => {
-    let query = supabase.from("shifts").select("id,job_id,starts_at,ends_at,notes,net_cents,google_event_id,jobs(name,color,archived_at)").eq("user_id", profile.id).gte("starts_at", windowStart);
+    let query = supabase.from("shifts").select("id,job_id,starts_at,ends_at,unpaid_break_minutes,notes,net_cents,google_event_id,jobs(name,color,archived_at)").eq("user_id", profile.id).gte("starts_at", windowStart);
     if (filters.job) query = query.eq("job_id", filters.job);
     if (filters.show === "upcoming") query = query.gt("starts_at", now.toISOString());
     if (filters.show === "worked") query = query.lte("starts_at", now.toISOString());
@@ -160,7 +162,7 @@ export function ShiftLogView({ display, groups, currentWeek, timeZone, weeks, fi
   // "Copy to next week" is offered on last week and every week after it:
   // copying any older week would land entirely in the past.
   const copyableSince = addLocalDays(currentWeek, -7);
-  const week = (group: WeekGroup<ShiftRow>) => <ShiftWeek display={display} key={group.key} group={group} current={group === current} timeZone={timeZone} from={from} weeks={weeks} filters={filters} notes={notes} canAdd={jobs.length > 0} canCopy={!filtered && group.weekStart >= copyableSince} now={now} />;
+  const week = (group: WeekGroup<ShiftRow>) => <ShiftWeek display={display} key={group.key} group={group} current={group === current} timeZone={timeZone} from={from} notes={notes} canAdd={jobs.length > 0} canCopy={!filtered && group.weekStart >= copyableSince} now={now} />;
 
   return <div className="shift-log">
     {syncing && <GoogleSyncTrigger />}
@@ -220,7 +222,7 @@ function groupByDay(shifts: ShiftRow[], timeZone: string) {
   return [...days.entries()];
 }
 
-export function ShiftWeek({ display, group, current, timeZone, from, weeks, filters, notes, canAdd, canCopy = false, now }: { display: Display; group: WeekGroup<ShiftRow>; current: boolean; timeZone: string; from: string; weeks: number; filters: ShiftFilters; notes: WeekNoteRow[] | null; canAdd: boolean; canCopy?: boolean; now: Date }) {
+export function ShiftWeek({ display, group, current, timeZone, from, notes, canAdd, canCopy = false, now }: { display: Display; group: WeekGroup<ShiftRow>; current: boolean; timeZone: string; from: string; notes: WeekNoteRow[] | null; canAdd: boolean; canCopy?: boolean; now: Date }) {
   const { weekStart } = group;
   const range = weekLabel(display, weekStart);
   const note = notes ? noteForWeek(notes, weekStart) : null;
@@ -249,7 +251,7 @@ export function ShiftWeek({ display, group, current, timeZone, from, weeks, filt
     {count ? <ol className="shift-days" aria-label={`Shifts for ${range}`}>
       {groupByDay(sorted, timeZone).map(([date, shifts]) => <li key={date} className="shift-day">
         <time dateTime={date} className="day-tile" data-today={date === today || undefined}><span>{dayName(date, "EEE")}</span><span>{dayName(date, "d")}</span></time>
-        <ul className="day-shifts">{shifts.map((shift) => <ShiftListRow display={display} key={shift.id} shift={shift} timeZone={timeZone} from={from} weeks={weeks} filters={filters} upcoming={isUpcoming(shift, now)} />)}</ul>
+        <ul className="day-shifts">{shifts.map((shift) => <ShiftListRow display={display} key={shift.id} shift={shift} timeZone={timeZone} from={from} upcoming={isUpcoming(shift, now)} />)}</ul>
       </li>)}
     </ol>
       : null}
@@ -267,7 +269,7 @@ export function ShiftWeek({ display, group, current, timeZone, from, weeks, filt
  * stretched over the row (`.shift-row-link::after` in shifts.css), which keeps
  * the actions menu a separate, real button rather than a button inside a link.
  */
-function ShiftListRow({ display, shift, timeZone, from, weeks, filters, upcoming }: { display: Display; shift: ShiftRow; timeZone: string; from: string; weeks: number; filters: ShiftFilters; upcoming: boolean }) {
+function ShiftListRow({ display, shift, timeZone, from, upcoming }: { display: Display; shift: ShiftRow; timeZone: string; from: string; upcoming: boolean }) {
   const job = jobOf(shift);
   const overnight = localDate(shift.starts_at, timeZone) !== localDate(shift.ends_at, timeZone);
   const date = display.stamp(shift.starts_at, timeZone, "EEE, MMM d");
@@ -284,12 +286,13 @@ function ShiftListRow({ display, shift, timeZone, from, weeks, filters, upcoming
       <span className="entry-time">
         <span>{time}</span>
         {overnight && <span>ends {display.stamp(shift.ends_at, timeZone, "EEE")}</span>}
+        {shift.unpaid_break_minutes > 0 && <span>{unpaidBreakLabel(shift.unpaid_break_minutes)} unpaid break</span>}
         {upcoming && <span className="entry-tag">Upcoming</span>}
       </span>
       {shift.notes && <span className="entry-note"><NotebookPen aria-hidden="true" size={12} /><span className="line-clamp-1">{shift.notes}</span></span>}
     </span>
     <span className="entry-hours">{display.formatMinutes(minutes)}</span>
     <span className="entry-net">{shift.net_cents === null ? "–" : formatCents(shift.net_cents)}<span className="sr-only"> take-home{upcoming ? ", estimated" : ""}</span></span>
-    <span className="entry-actions"><ShiftRowActions shiftId={shift.id} editHref={editHref} duplicateHref={job && !job.archived_at ? duplicateHref(shift, timeZone, from) : undefined} weeks={weeks} filters={filters} repeating={Boolean(shift.google_event_id && seriesIdOf({ id: shift.google_event_id }))} /></span>
+    <span className="entry-actions"><ShiftRowActions shiftId={shift.id} editHref={editHref} duplicateHref={job && !job.archived_at ? duplicateHref(shift, timeZone, from) : undefined} repeating={Boolean(shift.google_event_id && seriesIdOf({ id: shift.google_event_id }))} /></span>
   </li>;
 }

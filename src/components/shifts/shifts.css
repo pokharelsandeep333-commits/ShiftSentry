@@ -90,6 +90,10 @@ details.shift-check { display: block; }
 .shift-row-link::after { content:""; position:absolute; inset:0; border-radius:12px; }
 .shift-row-link:focus-visible::after { box-shadow:inset 0 0 0 2px var(--primary); }
 .shift-entry:has(.shift-row-link) { cursor:pointer; }
+/* Deleted, with Undo still open (shift-row-actions.tsx): out of the way but in its place. */
+.shift-entry:has([data-deleted]) { cursor:default; }
+.shift-entry:has([data-deleted]) :is(.entry-main, .entry-hours, .entry-net) { opacity:.45; text-decoration:line-through; pointer-events:none; }
+.shift-entry:has([data-deleted]) .shift-row-link::after { content:none; }
 .shift-google-chip { display:inline-flex; flex-shrink:0; align-items:center; gap:4px; padding:1px 7px; border-radius:999px; background:var(--primary-soft); color:var(--primary-ink); font-size:11px; font-weight:600; }
 
 .shift-empty { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:18px 22px; font-size:14px; color:var(--shift-copy); }
@@ -253,6 +257,17 @@ details.shift-check { display: block; }
 .shift-page .shift-form .repeat-segment label:hover { color:var(--foreground); background:var(--surface-subtle); }
 .shift-page .shift-form .repeat-segment label:has(input:checked) { color:var(--primary-ink); background:var(--primary-soft); }
 
+/* The unpaid break, under the times and on a synced shift's page: one row of five. */
+.shift-break { min-width:0; margin:0; padding:0; border:0; }
+.shift-form .shift-break { margin-top:18px; }
+.shift-break legend { padding:0; margin-bottom:8px; font-size:13px; font-weight:500; color:var(--foreground); }
+.shift-break-options { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:2px; max-width:400px; padding:3px; border:1px solid var(--border); border-radius:12px; background:var(--card); }
+.shift-page .shift-break label { display:flex; align-items:center; justify-content:center; min-height:36px; margin:0; border-radius:9px; font-size:13px; font-weight:600; color:var(--shift-copy); white-space:nowrap; cursor:pointer; font-variant-numeric:tabular-nums; transition:background-color .16s var(--ease-out), color .16s var(--ease-out); }
+.shift-page .shift-break label:hover { color:var(--foreground); background:var(--surface-subtle); }
+.shift-page .shift-break label:has(input:checked) { color:var(--primary-ink); background:var(--primary-soft); }
+.shift-break label:has(input:focus-visible) { outline:2px solid var(--primary); outline-offset:2px; }
+.shift-break-error { margin:8px 0 0; font-size:13px; line-height:1.5; color:var(--danger-ink); }
+
 .shift-page .shift-form .field-label, .shift-page .shift-schedule-fields label { font-size:12px; color:var(--shift-copy); margin-bottom:6px; }
 .shift-page .shift-form .field-control { min-height:44px; border-radius:12px; border-color:var(--border); }
 .shift-page .shift-form .field-control[aria-invalid=true] { border-color:var(--danger); }
@@ -405,7 +420,9 @@ details.shift-check { display: block; }
 }
 @media (max-width:639px) {
   .composer-section { padding:18px 16px; }
+  .shift-break-options { max-width:none; }
   .shift-page [data-mode] .repeat-segment label,
+  .shift-page .shift-break label,
   [data-mode] :is(.day-week-arrow, .day-week-back, .composer-note > summary, .shift-last-time) { min-height:44px; }
   [data-mode] .day-week-arrow { width:44px; }
   .composer-checks { padding:0 16px 16px; }

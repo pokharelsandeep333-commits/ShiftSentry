@@ -11,7 +11,7 @@ const NOW = at("2026-12-19T12:00:00");
 function shift(start: string, end: string, overrides: Partial<WorkedShift> = {}): WorkedShift {
   return {
     jobId: "its", jobName: "ITS Help Desk", jobColor: "#6d5ce7",
-    startsAt: at(start), endsAt: at(end),
+    startsAt: at(start), endsAt: at(end), unpaidBreakMinutes: 0,
     hourlyRateCents: 1_537, taxRateBasisPoints: 1_250, deductions: [{ name: "Union", rateBasisPoints: 175 }],
     ...overrides,
   };

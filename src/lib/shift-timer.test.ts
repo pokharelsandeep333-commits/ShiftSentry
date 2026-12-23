@@ -5,18 +5,19 @@ import { LONG_TIMER_MS, adoptableShift, formatElapsed, limitCheckQuery, liveWeek
 import { allocateWeekMinutes, buildJobLimitRows } from "./week-meter";
 import { buildDashboardInsights, type WorkDay } from "./dashboard-insights";
 import { parseShiftDateTimeInput } from "./shift-date-time";
+import type { ShiftSpan } from "./time";
 
 // America/Chicago, weeks starting Sunday. 2026-10-18 is a Sunday (CDT, UTC-5).
 const tz = "America/Chicago";
 const desk = "job-desk";
 const cafe = "job-cafe";
 const at = (iso: string) => new Date(iso);
-const shift = (id: string, jobId: string, start: string, end: string): ExistingShift => ({ id, jobId, startsAt: at(start), endsAt: at(end) });
+const shift = (id: string, jobId: string, start: string, end: string): ExistingShift => ({ id, jobId, startsAt: at(start), endsAt: at(end), unpaidBreakMinutes: 0 });
 
 /** What `GET /shifts/limit-check` answers for a timer stopped at `now`, built the way the route builds it. */
 function reply(startedAt: string, now: string, existing: ExistingShift[], globalLimit: number | null, jobLimit: number | null, weekStartsOn = 0, excludeId?: string): LimitCheckReply {
   const span = timerShift(at(startedAt), at(now));
-  const [result] = checkOccurrences({ occurrences: [{ startsAt: span.startsAt, endsAt: span.endsAt }], jobId: desk, existing, excludeId, timeZone: tz, weekStartsOn, globalLimit, jobLimit });
+  const [result] = checkOccurrences({ occurrences: [{ startsAt: span.startsAt, endsAt: span.endsAt, unpaidBreakMinutes: 0 }], jobId: desk, existing, excludeId, timeZone: tz, weekStartsOn, globalLimit, jobLimit });
   return {
     status: "ok",
     occurrences: [{
@@ -77,7 +78,7 @@ test("a forgotten timer's editor link stops at the 24 hours a shift may last", (
 
 test("a timer stopped in the second 1:30 AM opens and is checked as that one", () => {
   // Sat Nov 6, 2027, 6 PM CDT to 1:30 AM CST: 8h 30m, an hour past the first 1:30.
-  const timer = { jobId: desk, startedAt: "2027-11-06T23:00:20Z" };
+  const timer = { jobId: desk, startedAt: "2027-11-06T23:00:20Z", unpaidBreakMinutes: 0 };
   const params = new URL(timerEditorHref(timer, at("2027-11-07T07:30:40Z"), tz), "https://example.test").searchParams;
   assert.deepEqual([params.get("startsAt"), params.get("endsAt")], ["2027-11-06T18:00", "2027-11-07T01:30"]);
   assert.deepEqual([params.get("startsAtExact"), params.get("endsAtExact")], [null, "2027-11-07T07:30:00.000Z"]);
@@ -86,9 +87,9 @@ test("a timer stopped in the second 1:30 AM opens and is checked as that one", (
 });
 
 test("the limit check is not asked about a timer under a minute old", () => {
-  assert.equal(limitCheckQuery({ jobId: desk, startedAt: "2026-10-22T14:00:10Z" }, at("2026-10-22T14:00:50Z"), tz), null);
-  const query = new URLSearchParams(limitCheckQuery({ jobId: desk, startedAt: "2026-10-22T14:00:10Z" }, at("2026-10-22T16:30:50Z"), tz) ?? "");
-  assert.deepEqual(Object.fromEntries(query), { job: desk, start: "2026-10-22T09:00", end: "2026-10-22T11:30", repeat: "1" });
+  assert.equal(limitCheckQuery({ jobId: desk, startedAt: "2026-10-22T14:00:10Z", unpaidBreakMinutes: 0 }, at("2026-10-22T14:00:50Z"), tz), null);
+  const query = new URLSearchParams(limitCheckQuery({ jobId: desk, startedAt: "2026-10-22T14:00:10Z", unpaidBreakMinutes: 0 }, at("2026-10-22T16:30:50Z"), tz) ?? "");
+  assert.deepEqual(Object.fromEntries(query), { job: desk, start: "2026-10-22T09:00", end: "2026-10-22T11:30", repeat: "1", unpaidBreak: "0" });
 });
 
 test("fits: the room under the tighter limit, and when it runs out", () => {
@@ -152,7 +153,7 @@ test("no limits means nothing to warn about", () => {
 
 // ---- adopting a logged shift ----------------------------------------------------
 
-const planned = (id: string, jobId: string, start: string, end: string) => ({ id, jobId, startsAt: at(start), endsAt: at(end) });
+const planned = (id: string, jobId: string, start: string, end: string) => ({ id, jobId, startsAt: at(start), endsAt: at(end), unpaidBreakMinutes: 0 });
 
 test("clocking in during a logged shift of the chosen job adopts it", () => {
   const nineToFive = planned("s1", desk, "2026-10-22T14:00:00Z", "2026-10-22T22:00:00Z");
@@ -191,13 +192,13 @@ test("an adopted shift is corrected on its own edit page, and left out of its ow
   assert.equal(href.searchParams.get("startsAt"), "2026-10-22T08:55");
   assert.equal(href.searchParams.get("endsAt"), "2026-10-22T16:40");
   assert.equal(href.searchParams.get("timer"), "2026-10-22T13:55:00Z");
-  const query = new URLSearchParams(limitCheckQuery({ jobId: desk, startedAt: "2026-10-22T13:55:00Z", adopted }, at("2026-10-22T21:40:00Z"), tz) ?? "");
+  const query = new URLSearchParams(limitCheckQuery({ jobId: desk, startedAt: "2026-10-22T13:55:00Z", unpaidBreakMinutes: 0, adopted }, at("2026-10-22T21:40:00Z"), tz) ?? "");
   assert.equal(query.get("exclude"), "shift-1");
 });
 
 // ---- live week minutes -----------------------------------------------------------
 
-const jobsAt = (shifts: { jobId: string; startsAt: Date; endsAt: Date }[], countedAt: Date) =>
+const jobsAt = (shifts: ({ jobId: string } & ShiftSpan)[], countedAt: Date) =>
   allocateWeekMinutes([{ id: desk }, { id: cafe }], shifts, countedAt, tz, 0);
 const planOf = (jobs: { usedMinutes: number; scheduledMinutes: number }[]) => jobs.reduce((total, job) => total + job.usedMinutes + job.scheduledMinutes, 0);
 
@@ -208,7 +209,7 @@ test("with no timer the server's minutes pass straight through", () => {
 
 test("a running timer counts its whole minutes as logged as it ticks", () => {
   const countedAt = at("2026-10-22T15:00:00Z");
-  const timer: LiveTimer = { jobId: desk, startedAt: "2026-10-22T14:00:30Z", adopted: null };
+  const timer: LiveTimer = { jobId: desk, startedAt: "2026-10-22T14:00:30Z", unpaidBreakMinutes: 0, adopted: null };
   const live = liveWeekJobs(jobsAt([], countedAt), timer, countedAt, at("2026-10-22T16:15:59Z"), tz, 0);
   assert.equal(live.jobs.find((job) => job.id === desk)?.usedMinutes, 135);
   assert.equal(live.workedDelta, 135);
@@ -217,18 +218,18 @@ test("a running timer counts its whole minutes as logged as it ticks", () => {
 test("nothing is counted twice: the live meter equals the server's total once Stop has saved the shift", () => {
   const countedAt = at("2026-10-22T15:00:00Z");
   const now = at("2026-10-22T18:20:00Z");
-  const existing = [{ jobId: cafe, startsAt: at("2026-10-20T14:00:00Z"), endsAt: at("2026-10-20T20:00:00Z") }];
-  const timer: LiveTimer = { jobId: desk, startedAt: "2026-10-22T14:05:00Z", adopted: null };
+  const existing = [{ jobId: cafe, startsAt: at("2026-10-20T14:00:00Z"), endsAt: at("2026-10-20T20:00:00Z"), unpaidBreakMinutes: 0 }];
+  const timer: LiveTimer = { jobId: desk, startedAt: "2026-10-22T14:05:00Z", unpaidBreakMinutes: 0, adopted: null };
   const live = liveWeekJobs(jobsAt(existing, countedAt), timer, countedAt, now, tz, 0);
-  const afterStop = jobsAt([...existing, { jobId: desk, startsAt: at("2026-10-22T14:05:00Z"), endsAt: now }], now);
+  const afterStop = jobsAt([...existing, { jobId: desk, startsAt: at("2026-10-22T14:05:00Z"), endsAt: now, unpaidBreakMinutes: 0 }], now);
   assert.deepEqual(live.jobs, afterStop);
 });
 
 test("an adopted shift is swapped for the timer so far plus what is left of the plan", () => {
   // Desk 9-5 (CDT) logged; clocked in 8:55, the page counted at 10:00, now 10:30.
-  const shift = { jobId: desk, startsAt: at("2026-10-22T14:00:00Z"), endsAt: at("2026-10-22T22:00:00Z") };
+  const shift = { jobId: desk, startsAt: at("2026-10-22T14:00:00Z"), endsAt: at("2026-10-22T22:00:00Z"), unpaidBreakMinutes: 0 };
   const countedAt = at("2026-10-22T15:00:00Z");
-  const timer: LiveTimer = { jobId: desk, startedAt: "2026-10-22T13:55:00Z", adopted: { shiftId: "s1", startsAt: shift.startsAt.toISOString(), endsAt: shift.endsAt.toISOString() } };
+  const timer: LiveTimer = { jobId: desk, startedAt: "2026-10-22T13:55:00Z", unpaidBreakMinutes: 0, adopted: { shiftId: "s1", startsAt: shift.startsAt.toISOString(), endsAt: shift.endsAt.toISOString() } };
   const base = jobsAt([shift], countedAt);
   assert.equal(base.find((job) => job.id === desk)?.usedMinutes, 480, "a started shift counts whole, as on the server");
   const live = liveWeekJobs(base, timer, countedAt, at("2026-10-22T15:30:00Z"), tz, 0);
@@ -240,9 +241,9 @@ test("an adopted shift is swapped for the timer so far plus what is left of the 
 });
 
 test("clocked in early: the adopted shift's plan stays scheduled, the early minutes are logged", () => {
-  const shift = { jobId: desk, startsAt: at("2026-10-22T14:00:00Z"), endsAt: at("2026-10-22T22:00:00Z") };
+  const shift = { jobId: desk, startsAt: at("2026-10-22T14:00:00Z"), endsAt: at("2026-10-22T22:00:00Z"), unpaidBreakMinutes: 0 };
   const countedAt = at("2026-10-22T13:56:00Z");
-  const timer: LiveTimer = { jobId: desk, startedAt: "2026-10-22T13:55:00Z", adopted: { shiftId: "s1", startsAt: shift.startsAt.toISOString(), endsAt: shift.endsAt.toISOString() } };
+  const timer: LiveTimer = { jobId: desk, startedAt: "2026-10-22T13:55:00Z", unpaidBreakMinutes: 0, adopted: { shiftId: "s1", startsAt: shift.startsAt.toISOString(), endsAt: shift.endsAt.toISOString() } };
   const live = liveWeekJobs(jobsAt([shift], countedAt), timer, countedAt, at("2026-10-22T13:58:00Z"), tz, 0);
   const deskLive = live.jobs.find((job) => job.id === desk);
   assert.deepEqual([deskLive?.usedMinutes, deskLive?.scheduledMinutes, live.workedDelta], [3, 480, 3]);
@@ -251,7 +252,7 @@ test("clocked in early: the adopted shift's plan stays scheduled, the early minu
 test("a timer begun last week counts only its minutes in this one", () => {
   // Saturday 11 PM CDT to Sunday 1:30 AM; the week starts Sunday.
   const countedAt = at("2026-10-25T06:00:00Z");
-  const timer: LiveTimer = { jobId: desk, startedAt: "2026-10-25T04:00:00Z", adopted: null };
+  const timer: LiveTimer = { jobId: desk, startedAt: "2026-10-25T04:00:00Z", unpaidBreakMinutes: 0, adopted: null };
   const live = liveWeekJobs(jobsAt([], countedAt), timer, countedAt, at("2026-10-25T06:30:00Z"), tz, 0);
   assert.equal(live.jobs.find((job) => job.id === desk)?.usedMinutes, 90);
   assert.equal(live.workedDelta, 90);
@@ -260,13 +261,13 @@ test("a timer begun last week counts only its minutes in this one", () => {
 test("a timer on a job the meter leaves out (archived) adds nothing", () => {
   const countedAt = at("2026-10-22T15:00:00Z");
   const jobs = jobsAt([], countedAt);
-  assert.deepEqual(liveWeekJobs(jobs, { jobId: "job-archived", startedAt: "2026-10-22T14:00:00Z", adopted: null }, countedAt, at("2026-10-22T16:00:00Z"), tz, 0), { jobs, workedDelta: 0 });
+  assert.deepEqual(liveWeekJobs(jobs, { jobId: "job-archived", startedAt: "2026-10-22T14:00:00Z", unpaidBreakMinutes: 0, adopted: null }, countedAt, at("2026-10-22T16:00:00Z"), tz, 0), { jobs, workedDelta: 0 });
 });
 
 test("an adopted shift's planned total holds steady as the timer ticks, mid-minute included", () => {
-  const shift = { jobId: desk, startsAt: at("2026-10-22T14:00:00Z"), endsAt: at("2026-10-22T22:00:00Z") };
+  const shift = { jobId: desk, startsAt: at("2026-10-22T14:00:00Z"), endsAt: at("2026-10-22T22:00:00Z"), unpaidBreakMinutes: 0 };
   const countedAt = at("2026-10-22T15:00:00Z");
-  const timer: LiveTimer = { jobId: desk, startedAt: "2026-10-22T13:22:14Z", adopted: { shiftId: "s1", startsAt: shift.startsAt.toISOString(), endsAt: shift.endsAt.toISOString() } };
+  const timer: LiveTimer = { jobId: desk, startedAt: "2026-10-22T13:22:14Z", unpaidBreakMinutes: 0, adopted: { shiftId: "s1", startsAt: shift.startsAt.toISOString(), endsAt: shift.endsAt.toISOString() } };
   const base = jobsAt([shift], countedAt);
   const totals = ["2026-10-22T15:30:00Z", "2026-10-22T15:30:42Z", "2026-10-22T15:31:59Z", "2026-10-22T16:02:30Z"].map((now) => planOf(liveWeekJobs(base, timer, countedAt, at(now), tz, 0).jobs));
   // 8:22 to 5:00 PM CDT, every time.
@@ -275,7 +276,7 @@ test("an adopted shift's planned total holds steady as the timer ticks, mid-minu
 
 const DESK = { name: "Desk", color: "#9486ff" };
 /** The week's days as the dashboard totals them at `countedAt`. */
-function daysAt(existing: { id: string; startsAt: Date; endsAt: Date }[], countedAt: Date) {
+function daysAt(existing: ({ id: string } & ShiftSpan)[], countedAt: Date) {
   return buildDashboardInsights(existing.map((entry) => ({ ...entry, jobId: desk, jobName: DESK.name, jobColor: DESK.color, hourlyRateCents: 1_200, taxRateBasisPoints: 0, deductions: [] })), countedAt, tz, 0).weekDays;
 }
 const busy = (days: WorkDay[]) => days.filter((day) => day.shifts.length).map((day) => [day.date, day.workedMinutes, day.scheduledMinutes, day.shifts.map((bar) => bar.minutes)]);
@@ -283,7 +284,7 @@ const total = (days: WorkDay[]) => days.reduce((sum, day) => sum + day.workedMin
 
 test("a running clock is drawn in the daily bars, on each local day it touched", () => {
   const countedAt = at("2026-10-22T15:00:00Z");
-  const timer: LiveTimer = { jobId: desk, startedAt: "2026-10-22T14:00:30Z", adopted: null };
+  const timer: LiveTimer = { jobId: desk, startedAt: "2026-10-22T14:00:30Z", unpaidBreakMinutes: 0, adopted: null };
   const days = daysAt([], countedAt);
   assert.deepEqual(busy(liveWeekDays(days, timer, DESK, countedAt, at("2026-10-22T16:15:59Z"), tz)), [["2026-10-22", 135, 0, [135]]]);
   // Past midnight in Chicago (5 AM UTC) the rest belongs to the next day.
@@ -307,9 +308,9 @@ test("the daily bars add up to the minutes counted against the week, however the
     { name: "across midnight", shift: lateNight, startedAt: "2026-10-23T01:00:00Z", countedAt: "2026-10-23T03:00:00Z", now: "2026-10-23T06:00:00Z", expected: [["2026-10-22", 240, 0, [240]], ["2026-10-23", 60, 180, [240]]] },
   ];
   for (const { name, shift, startedAt, countedAt, now, expected } of cases) {
-    const planned = { id: "s1", startsAt: at(shift.startsAt), endsAt: at(shift.endsAt) };
-    const other = { id: "s0", startsAt: at("2026-10-20T14:00:00Z"), endsAt: at("2026-10-20T16:00:00Z") };
-    const timer: LiveTimer = { jobId: desk, startedAt, adopted: { shiftId: "s1", ...shift } };
+    const planned = { id: "s1", startsAt: at(shift.startsAt), endsAt: at(shift.endsAt), unpaidBreakMinutes: 0 };
+    const other = { id: "s0", startsAt: at("2026-10-20T14:00:00Z"), endsAt: at("2026-10-20T16:00:00Z"), unpaidBreakMinutes: 0 };
+    const timer: LiveTimer = { jobId: desk, startedAt, unpaidBreakMinutes: 0, adopted: { shiftId: "s1", ...shift } };
     const days = liveWeekDays(daysAt([other, planned], at(countedAt)), timer, DESK, at(countedAt), at(now), tz);
     assert.deepEqual(busy(days), [["2026-10-20", 120, 0, [120]], ...expected as unknown[]], name);
     assert.equal(total(days), planOf(liveWeekJobs(jobsAt([{ jobId: desk, ...other }, { jobId: desk, ...planned }], at(countedAt)), timer, at(countedAt), at(now), tz, 0).jobs), name);
@@ -318,9 +319,9 @@ test("the daily bars add up to the minutes counted against the week, however the
 
 test("a job's own limit counts the running clock too", () => {
   const countedAt = at("2026-10-22T15:00:00Z");
-  const logged = [{ jobId: desk, startsAt: at("2026-10-20T14:00:00Z"), endsAt: at("2026-10-20T20:00:00Z") }];
+  const logged = [{ jobId: desk, startsAt: at("2026-10-20T14:00:00Z"), endsAt: at("2026-10-20T20:00:00Z"), unpaidBreakMinutes: 0 }];
   const week = jobsAt(logged, countedAt);
-  const live = liveWeekJobs(week, { jobId: desk, startedAt: "2026-10-22T14:00:00Z", adopted: null }, countedAt, at("2026-10-22T16:00:00Z"), tz, 0);
+  const live = liveWeekJobs(week, { jobId: desk, startedAt: "2026-10-22T14:00:00Z", unpaidBreakMinutes: 0, adopted: null }, countedAt, at("2026-10-22T16:00:00Z"), tz, 0);
   const limited = week.map((job) => ({ ...job, ...DESK, limitMinutes: job.id === desk ? 480 : null }));
   const [row] = buildJobLimitRows(withLiveMinutes(limited, live.jobs));
   assert.deepEqual([row.loggedMinutes, row.limitMinutes, row.percent, row.tone], [480, 480, 100, "danger"]);

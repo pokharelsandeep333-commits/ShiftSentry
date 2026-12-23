@@ -10,6 +10,7 @@ import { formatCents } from "@/lib/earnings";
 import { addDays } from "@/lib/pay-period";
 import { weeklyVerdict, entryStatusLabel, timesheetHref, type Timesheet, type TimesheetAmount, type TimesheetScope, type TimesheetWeek } from "@/lib/timesheet";
 import type { TimesheetData } from "@/lib/timesheet-data";
+import { unpaidBreakLabel } from "@/lib/unpaid-break";
 import { cn } from "@/lib/utils";
 
 const MONEY = "text-[var(--success-ink)]";
@@ -218,6 +219,7 @@ export function TimesheetView({ display, data, viewerName, timeZone, generatedAt
               <td className={cn(CELL, "tabular-nums")}>
                 <span className="min-[360px]:whitespace-nowrap">{entry.continuesFromPreviousDay ? "Midnight" : stamp(entry.startsAt, timeZone, "h:mm a")} – {entry.endsAtNextMidnight ? "midnight" : stamp(entry.endsAt, timeZone, "h:mm a")}</span>
                 {showJobColumn && <span className={cn(NARROW, "block text-xs text-[var(--muted-foreground)] [overflow-wrap:anywhere]")}>{entry.jobName}</span>}
+                {entry.unpaidBreakMinutes > 0 && <span className="block text-xs text-[var(--muted-foreground)]">{unpaidBreakLabel(entry.unpaidBreakMinutes)} unpaid break</span>}
                 {(entry.continuesFromPreviousDay || entry.continuesNextDay) && <span className="block text-xs text-[var(--muted-foreground)]">{entry.continuesNextDay ? "Continues the next day" : "Continued from the day before"}</span>}
               </td>
               {showJobColumn && <td className={cn(CELL, WIDE)}><span className="flex min-w-0 items-center gap-2"><span aria-hidden="true" className="timesheet-dot size-2 shrink-0 rounded-full" style={{ background: entry.jobColor }} /><span className="[overflow-wrap:anywhere]">{entry.jobName}</span></span></td>}

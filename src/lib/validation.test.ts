@@ -15,6 +15,7 @@ test("rejects shifts whose end is not after the start", () => {
     jobId: "00000000-0000-0000-0000-000000000000",
     startsAt: new Date("2026-08-25T15:00:00Z"),
     endsAt: new Date("2026-08-25T14:00:00Z"),
+    unpaidBreakMinutes: 0,
     notes: "",
   });
 
@@ -23,7 +24,7 @@ test("rejects shifts whose end is not after the start", () => {
 });
 
 test("a shift note is as long as the box says, line breaks included", () => {
-  const save = (notes: unknown) => shiftSchema.safeParse({ jobId: "00000000-0000-0000-0000-000000000000", startsAt: new Date("2026-08-25T14:00:00Z"), endsAt: new Date("2026-08-25T15:00:00Z"), notes });
+  const save = (notes: unknown) => shiftSchema.safeParse({ jobId: "00000000-0000-0000-0000-000000000000", startsAt: new Date("2026-08-25T14:00:00Z"), endsAt: new Date("2026-08-25T15:00:00Z"), unpaidBreakMinutes: 0, notes });
   // 500 characters in the textarea, posted with each of its 9 line breaks as two.
   const note = `${"x".repeat(49)}\n`.repeat(9) + "x".repeat(50);
   assert.equal(note.length, 500);
@@ -124,7 +125,7 @@ test("job form: a valid form reads into values and pay schedule columns", () => 
   const read = readJobForm(form({ ...validJob, weeklyLimitHours: "20" }));
   assert.equal(read.ok, true);
   if (!read.ok) return;
-  assert.deepEqual({ ...read.data, schedule: read.data.schedule.pay_schedule }, { name: "Campus desk", color: "#6d5ce7", weeklyLimitMinutes: 1200, hourlyRateCents: 1850, taxRateBasisPoints: 700, schedule: "none" });
+  assert.deepEqual({ ...read.data, schedule: read.data.schedule.pay_schedule }, { name: "Campus desk", color: "#6d5ce7", weeklyLimitMinutes: 1200, hourlyRateCents: 1850, taxRateBasisPoints: 700, usualUnpaidBreakMinutes: 0, schedule: "none" });
   const blank = readJobForm(form(validJob));
   assert.equal(blank.ok && blank.data.weeklyLimitMinutes, null);
 });
@@ -214,7 +215,7 @@ test("fileIssues: first message per field wins, an earlier message is kept, unma
 });
 
 test("a shift's dates have to fall between 1900 and 2199", () => {
-  const save = (startsAt: string, endsAt: string) => shiftSchema.safeParse({ jobId: "00000000-0000-0000-0000-000000000000", startsAt: new Date(startsAt), endsAt: new Date(endsAt) });
+  const save = (startsAt: string, endsAt: string) => shiftSchema.safeParse({ jobId: "00000000-0000-0000-0000-000000000000", startsAt: new Date(startsAt), endsAt: new Date(endsAt), unpaidBreakMinutes: 0 });
   assert.equal(save("1900-01-01T00:00:00Z", "1900-01-01T08:00:00Z").success, true);
   assert.equal(save("2199-12-31T12:00:00Z", "2199-12-31T20:00:00Z").success, true);
   for (const [start, end] of [["0026-08-25T14:00:00Z", "0026-08-25T15:00:00Z"], ["2199-12-31T20:00:00Z", "2200-01-01T00:00:00Z"]]) {

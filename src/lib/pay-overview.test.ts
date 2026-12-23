@@ -13,7 +13,7 @@ const library: ScheduledJob = { id: "library", name: "Library", color: "#d97706"
 const jobs = [desk, cafe, library];
 const shift = (job: ScheduledJob, day: string, hours = 4, startHour = "14"): WorkedShift => {
   const startsAt = new Date(`${day}T${startHour}:00:00Z`);
-  return { jobId: job.id, jobName: job.name, jobColor: job.color, startsAt, endsAt: new Date(startsAt.getTime() + hours * 3_600_000), hourlyRateCents: 1333, taxRateBasisPoints: 1275, deductions: [] };
+  return { jobId: job.id, jobName: job.name, jobColor: job.color, startsAt, endsAt: new Date(startsAt.getTime() + hours * 3_600_000), unpaidBreakMinutes: 0, hourlyRateCents: 1333, taxRateBasisPoints: 1275, deductions: [] };
 };
 const build = (shifts: WorkedShift[], weeks = 12) => buildPayOverview({ jobs, shifts, now, timeZone, weeks });
 

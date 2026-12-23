@@ -21,7 +21,7 @@ export type TimesheetData = {
 };
 
 type JobRow = JobPayColumns & { id: string; name: string; color: string; weekly_limit_minutes: number | null };
-type CapRow = { id: string; starts_at: string; ends_at: string };
+type CapRow = { id: string; starts_at: string; ends_at: string; unpaid_break_minutes: number };
 
 type Profile = { id: string; time_zone: string; week_starts_on: number; global_weekly_limit_minutes: number | null };
 
@@ -74,7 +74,7 @@ export async function getTimesheet(profile: Profile, params: TimesheetParams, no
   const [shifts, capRows, breakPeriods] = await Promise.all([
     readPaidShifts(supabase, profile.id, { from: window.periodStart, to: window.periodEnd, jobId: jobOnly ? chosen.row.id : undefined }),
     allPages<CapRow>((from, to) => {
-      let query = supabase.from("shifts").select("id,starts_at,ends_at")
+      let query = supabase.from("shifts").select("id,starts_at,ends_at,unpaid_break_minutes")
         .eq("user_id", profile.id)
         .lt("starts_at", window.weeksEnd.toISOString()).gt("ends_at", window.weeksStart.toISOString());
       if (jobOnly) query = query.eq("job_id", chosen.row.id);
@@ -86,7 +86,7 @@ export async function getTimesheet(profile: Profile, params: TimesheetParams, no
       .order("start_date").order("id").range(from, to)),
   ]);
 
-  const capShifts: CapShift[] = capRows.map((row) => ({ id: row.id, startsAt: new Date(row.starts_at), endsAt: new Date(row.ends_at) }));
+  const capShifts: CapShift[] = capRows.map((row) => ({ id: row.id, startsAt: new Date(row.starts_at), endsAt: new Date(row.ends_at), unpaidBreakMinutes: row.unpaid_break_minutes }));
 
   const sheet = buildTimesheet({
     period,

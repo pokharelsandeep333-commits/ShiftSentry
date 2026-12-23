@@ -1,5 +1,5 @@
 import { formatInTimeZone } from "date-fns-tz";
-import { percentage, weekEndFor, weekStartFor } from "@/lib/time";
+import { paidMinutesWithin, percentage, weekEndFor, weekStartFor, type ShiftSpan } from "@/lib/time";
 import type { LiveTimer } from "@/lib/shift-timer";
 
 /**
@@ -25,12 +25,12 @@ export type WeekMeter = {
   segments: WeekMeterSegment[];
 };
 
-export type WeekMeterShift = { jobId: string; startsAt: Date; endsAt: Date };
+export type WeekMeterShift = { jobId: string } & ShiftSpan;
 
 /** A job that can be clocked into: every active one, with or without hours this week. */
 export type ClockJob = { id: string; name: string; color: string; limitMinutes: number | null };
 /** One of this week's shifts that has not ended yet, as sent to the browser. */
-export type OpenShift = { id: string; jobId: string; startsAt: string; endsAt: string };
+export type OpenShift = { id: string; jobId: string; startsAt: string; endsAt: string; unpaidBreakMinutes: number };
 
 /**
  * What the header meter is drawn from: the server's per-job minutes for the
@@ -49,30 +49,27 @@ export type WeekMeterSource = { jobs: WeekMeterJob[]; limitMinutes: number | nul
 export function weekMeterChanged(shown: WeekMeterSource, latest: WeekMeterSource) {
   const says = ({ jobs, limitMinutes, countedAt, timer, timeZone, weekStartsOn }: WeekMeterSource) => JSON.stringify([
     formatInTimeZone(countedAt, timeZone, "yyyy-MM-dd"), timeZone, weekStartsOn, limitMinutes,
-    timer && [timer.jobId, timer.startedAt, timer.adopted?.shiftId, timer.adopted?.startsAt, timer.adopted?.endsAt],
+    timer && [timer.jobId, timer.startedAt, timer.adopted?.shiftId, timer.adopted?.startsAt, timer.adopted?.endsAt, timer.unpaidBreakMinutes],
     jobs.filter((job) => job.usedMinutes + job.scheduledMinutes > 0).map((job) => [job.id, job.name, job.color, job.usedMinutes, job.scheduledMinutes]).sort(),
   ]);
   return says(shown) !== says(latest);
 }
 
 /**
- * Minutes per job inside the week that contains `now`, rounded per shift
+ * Paid minutes per job inside the week that contains `now`, rounded per shift
  * after clipping to the week, as in the weekly-limit trigger. A shift already
  * started counts as logged.
  */
 export function allocateWeekMinutes<J extends { id: string }>(jobs: J[], shifts: WeekMeterShift[], now: Date, timeZone: string, weekStartsOn: number): (J & { usedMinutes: number; scheduledMinutes: number })[] {
-  const weekStart = weekStartFor(now, timeZone, weekStartsOn).getTime();
-  const weekEnd = weekEndFor(now, timeZone, weekStartsOn).getTime();
+  const weekStart = weekStartFor(now, timeZone, weekStartsOn);
+  const weekEnd = weekEndFor(now, timeZone, weekStartsOn);
   const totals = jobs.map((job) => ({ ...job, usedMinutes: 0, scheduledMinutes: 0 }));
   const lookup = new Map(totals.map((job) => [job.id, job]));
 
   shifts.forEach((shift) => {
     const job = lookup.get(shift.jobId);
     if (!job) return;
-    const from = Math.max(shift.startsAt.getTime(), weekStart);
-    const to = Math.min(shift.endsAt.getTime(), weekEnd);
-    if (to <= from) return;
-    const minutes = Math.round((to - from) / 60_000);
+    const minutes = paidMinutesWithin(shift, weekStart, weekEnd);
     if (shift.startsAt > now) job.scheduledMinutes += minutes;
     else job.usedMinutes += minutes;
   });
@@ -86,12 +83,8 @@ export type CapShift = WeekMeterShift & { job: Pick<CapJob, "id" | "name" | "col
 export function summarizeCapWeek(shifts: CapShift[], now: Date, timeZone: string, weekStartsOn: number, timerJob?: CapShift["job"]) {
   const jobs = new Map(shifts.map((shift) => [shift.jobId, shift.job]));
   if (timerJob) jobs.set(timerJob.id, timerJob);
-  const start = weekStartFor(now, timeZone, weekStartsOn).getTime();
-  const end = Math.min(now.getTime(), weekEndFor(now, timeZone, weekStartsOn).getTime());
-  const workedMinutes = shifts.reduce((total, shift) => {
-    const elapsed = Math.min(end, shift.endsAt.getTime()) - Math.max(start, shift.startsAt.getTime());
-    return total + Math.max(0, Math.round(elapsed / 60_000));
-  }, 0);
+  const start = weekStartFor(now, timeZone, weekStartsOn);
+  const workedMinutes = shifts.reduce((total, shift) => total + paidMinutesWithin(shift, start, now), 0);
   return { jobs: allocateWeekMinutes([...jobs.values()], shifts, now, timeZone, weekStartsOn), workedMinutes };
 }
 

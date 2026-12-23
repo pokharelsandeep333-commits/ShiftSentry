@@ -111,7 +111,7 @@ export function buildEarningsReport({ year, shifts, now, timeZone }: { year: num
   for (const shift of shifts) {
     const earnedEnd = shift.endsAt < now ? shift.endsAt : now;
     if (earnedEnd <= shift.startsAt) continue;
-    for (const allocation of allocateShiftMinutes(shift.startsAt, earnedEnd, timeZone)) {
+    for (const allocation of allocateShiftMinutes(shift, timeZone, shift.startsAt, earnedEnd)) {
       const month = months.get(allocation.date.slice(0, 7));
       if (!month) continue;
       const earned = calculateEarnings(allocation.minutes, shift);

@@ -25,7 +25,7 @@ export function workedWithin(shifts: WorkedShift[], start: Date, end: Date, time
     const first = shift.startsAt > start ? shift.startsAt : start;
     const last = shift.endsAt < end ? shift.endsAt : end;
     if (last <= first) continue;
-    for (const slice of allocateShiftMinutes(first, last, timeZone)) {
+    for (const slice of allocateShiftMinutes(shift, timeZone, first, last)) {
       addWorkedMinutes(total, slice.minutes, { id: shift.jobId, name: shift.jobName, color: shift.jobColor }, shift);
     }
   }
@@ -47,8 +47,8 @@ export function buildDashboardInsights(shifts: DashboardShift[], now: Date, time
     const first = shift.startsAt > start ? shift.startsAt : start;
     const last = shift.endsAt < end ? shift.endsAt : end;
     if (last <= first) continue;
-    const worked = new Map(allocateShiftMinutes(first, last < now ? last : now, timeZone).map((slice) => [slice.date, slice.minutes]));
-    for (const slice of allocateShiftMinutes(first, last, timeZone)) {
+    const worked = new Map(allocateShiftMinutes(shift, timeZone, first, last < now ? last : now).map((slice) => [slice.date, slice.minutes]));
+    for (const slice of allocateShiftMinutes(shift, timeZone, first, last)) {
       const day = lookup.get(slice.date);
       if (!day) continue;
       const minutes = Math.min(slice.minutes, worked.get(slice.date) ?? 0);

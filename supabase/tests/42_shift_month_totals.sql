@@ -4,7 +4,7 @@ begin;
 -- shift_month_totals (20261223140000) against the calculation it took over from.
 -- The cases below are the one list for both: src/lib/period-totals.test.ts reads
 -- them out of this file and expects the same minutes and cents from
--- bucketWorkedShiftsByMonth. A job's pair is its minutes and its net cents.
+-- bucketWorkedShiftsByMonth. A shift's fourth value is its unpaid break. A job's pair is its minutes and its net cents.
 grant usage on schema auth to authenticated;
 insert into auth.users(id,email) values
   ('42000000-0000-4000-8000-000000000001','month-totals@example.com'),
@@ -28,7 +28,11 @@ insert into month_cases values ($cases$
   {"name":"a raise later leaves worked shifts alone","timeZone":"UTC","now":"2026-12-01T00:00:00Z","jobs":{"desk":{"rate":1537,"tax":1050,"deductions":[125,75],"rateNow":9900}},"shifts":[["desk","2026-08-15T09:00:00Z","2026-08-15T14:00:00Z"]],"expected":{"2026-08":{"minutes":300,"gross":7685,"tax":807,"deductions":154,"net":6724,"jobs":{"desk":[300,6724]}}}},
   {"name":"tax and deductions at 100% never go below zero","timeZone":"UTC","now":"2026-12-01T00:00:00Z","jobs":{"desk":{"rate":60,"tax":5000,"deductions":[2500,2500]}},"shifts":[["desk","2026-08-15T09:00:00Z","2026-08-15T09:01:00Z"],["desk","2026-08-16T09:00:00Z","2026-08-16T09:07:00Z"]],"expected":{"2026-08":{"minutes":8,"gross":8,"tax":5,"deductions":4,"net":0,"jobs":{"desk":[8,0]}}}},
   {"name":"seconds: each slice to the nearest minute","timeZone":"UTC","now":"2026-12-01T00:00:00Z","jobs":{"desk":{"rate":1537,"tax":1050,"deductions":[125,75]}},"shifts":[["desk","2026-08-15T09:00:00Z","2026-08-15T09:00:29.999Z"],["desk","2026-08-15T10:00:00Z","2026-08-15T10:10:30Z"]],"expected":{"2026-08":{"minutes":11,"gross":282,"tax":30,"deductions":6,"net":246,"jobs":{"desk":[11,246]}}}},
-  {"name":"two jobs over two years","timeZone":"Europe/London","now":"2027-02-01T00:00:00Z","jobs":{"desk":{"rate":1537,"tax":1050,"deductions":[125,75]},"shop":{"rate":1111,"tax":777,"deductions":[333,1,1000]}},"shifts":[["desk","2025-12-31T20:00:00Z","2026-01-01T04:20:00Z"],["shop","2026-01-02T08:00:00Z","2026-01-02T16:45:00Z"],["shop","2026-10-25T00:30:00Z","2026-10-25T06:00:00Z"],["desk","2027-01-05T08:00:00Z","2027-01-05T09:00:00Z"]],"expected":{"2025-12":{"minutes":240,"gross":6148,"tax":646,"deductions":123,"net":5379,"jobs":{"desk":[240,5379]}},"2026-01":{"minutes":785,"gross":16381,"tax":1454,"deductions":1430,"net":13497,"jobs":{"desk":[260,5828],"shop":[525,7669]}},"2026-10":{"minutes":330,"gross":6111,"tax":475,"deductions":815,"net":4821,"jobs":{"shop":[330,4821]}},"2027-01":{"minutes":60,"gross":1537,"tax":161,"deductions":31,"net":1345,"jobs":{"desk":[60,1345]}}}}
+  {"name":"two jobs over two years","timeZone":"Europe/London","now":"2027-02-01T00:00:00Z","jobs":{"desk":{"rate":1537,"tax":1050,"deductions":[125,75]},"shop":{"rate":1111,"tax":777,"deductions":[333,1,1000]}},"shifts":[["desk","2025-12-31T20:00:00Z","2026-01-01T04:20:00Z"],["shop","2026-01-02T08:00:00Z","2026-01-02T16:45:00Z"],["shop","2026-10-25T00:30:00Z","2026-10-25T06:00:00Z"],["desk","2027-01-05T08:00:00Z","2027-01-05T09:00:00Z"]],"expected":{"2025-12":{"minutes":240,"gross":6148,"tax":646,"deductions":123,"net":5379,"jobs":{"desk":[240,5379]}},"2026-01":{"minutes":785,"gross":16381,"tax":1454,"deductions":1430,"net":13497,"jobs":{"desk":[260,5828],"shop":[525,7669]}},"2026-10":{"minutes":330,"gross":6111,"tax":475,"deductions":815,"net":4821,"jobs":{"shop":[330,4821]}},"2027-01":{"minutes":60,"gross":1537,"tax":161,"deductions":31,"net":1345,"jobs":{"desk":[60,1345]}}}},
+  {"name":"an unpaid break, in the middle of the shift, comes off the month it falls in","timeZone":"America/Chicago","now":"2026-12-01T12:00:00Z","jobs":{"desk":{"rate":1537,"tax":1050,"deductions":[125,75]}},"shifts":[["desk","2026-09-01T03:00:00Z","2026-09-01T09:00:00Z",60]],"expected":{"2026-08":{"minutes":120,"gross":3074,"tax":323,"deductions":61,"net":2690,"jobs":{"desk":[120,2690]}},"2026-09":{"minutes":180,"gross":4611,"tax":484,"deductions":93,"net":4034,"jobs":{"desk":[180,4034]}}}},
+  {"name":"an unpaid break over the month's first midnight comes off both","timeZone":"America/Chicago","now":"2026-12-01T12:00:00Z","jobs":{"desk":{"rate":1537,"tax":1050,"deductions":[125,75]}},"shifts":[["desk","2026-09-01T02:00:00Z","2026-09-01T08:01:00Z",45]],"expected":{"2026-08":{"minutes":158,"gross":4047,"tax":425,"deductions":81,"net":3541,"jobs":{"desk":[158,3541]}},"2026-09":{"minutes":158,"gross":4047,"tax":425,"deductions":81,"net":3541,"jobs":{"desk":[158,3541]}}}},
+  {"name":"a shift under way has had its unpaid break only as far as now","timeZone":"UTC","now":"2026-08-15T11:10:00Z","jobs":{"desk":{"rate":1537,"tax":1050,"deductions":[125,75]}},"shifts":[["desk","2026-08-15T09:00:00Z","2026-08-15T14:00:00Z",60]],"expected":{"2026-08":{"minutes":120,"gross":3074,"tax":323,"deductions":61,"net":2690,"jobs":{"desk":[120,2690]}}}},
+  {"name":"an unpaid break the night the clocks go back, beside a shift without one","timeZone":"America/Chicago","now":"2026-12-01T12:00:00Z","jobs":{"desk":{"rate":1537,"tax":1050,"deductions":[125,75]}},"shifts":[["desk","2026-11-01T03:00:00Z","2026-11-01T12:00:00Z",30],["desk","2026-11-05T15:00:00Z","2026-11-05T19:00:00Z"]],"expected":{"2026-10":{"minutes":120,"gross":3074,"tax":323,"deductions":61,"net":2690,"jobs":{"desk":[120,2690]}},"2026-11":{"minutes":630,"gross":16139,"tax":1695,"deductions":323,"net":14121,"jobs":{"desk":[630,14121]}}}}
 ]
 $cases$);
 
@@ -63,8 +67,8 @@ begin
       ids := ids || jsonb_build_object(job.name, job_id);
     end loop;
     for shift in select jsonb_array_elements(c->'shifts') loop
-      insert into public.shifts (user_id, job_id, starts_at, ends_at)
-        values (me, (ids->>(shift->>0))::uuid, (shift->>1)::timestamptz, (shift->>2)::timestamptz);
+      insert into public.shifts (user_id, job_id, starts_at, ends_at, unpaid_break_minutes)
+        values (me, (ids->>(shift->>0))::uuid, (shift->>1)::timestamptz, (shift->>2)::timestamptz, coalesce((shift->>3)::smallint, 0));
     end loop;
     for job in select key as name, value as pay from jsonb_each(c->'jobs') loop
       update public.jobs set hourly_rate_cents = coalesce((job.pay->>'rateNow')::integer, hourly_rate_cents),
@@ -86,7 +90,7 @@ begin
     delete from public.jobs where user_id = me;
     played := played + 1;
   end loop;
-  if played < 12 then raise exception 'only % cases were played', played; end if;
+  if played < 16 then raise exception 'only % cases were played', played; end if;
 
   set local role postgres;
   if has_function_privilege('anon', 'public.shift_month_totals(text,timestamptz)', 'execute') then raise exception 'signed-out visitors can ask for month totals'; end if;

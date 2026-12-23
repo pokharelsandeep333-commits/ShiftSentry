@@ -4,7 +4,7 @@ import type { CalendarEvent } from "./calendar-clash";
 import { isIgnored, jobForEvent, planShiftSync, resolveMissing, seriesIdOf, withEventIgnored, withSeriesIgnored, workForUnchangedJobs, type LinkedShift, type SyncJob } from "./google-sync-plan";
 
 const now = new Date("2026-09-28T12:00:00.000Z");
-const job = (extra: Partial<SyncJob> = {}): SyncJob => ({ id: "campus", name: "Campus desk", keyword: null, googleColor: null, calendarId: null, wholeCalendar: false, sync: true, ignored: [], ...extra });
+const job = (extra: Partial<SyncJob> = {}): SyncJob => ({ id: "campus", name: "Campus desk", keyword: null, googleColor: null, calendarId: null, wholeCalendar: false, sync: true, ignored: [], usualUnpaidBreakMinutes: 0, ...extra });
 const event = (id: string, title: string, startsAt: string, endsAt: string, extra: Partial<CalendarEvent> = {}): CalendarEvent => ({ id, calendarId: "primary", title, startsAt, endsAt, allDay: false, free: false, declined: false, ...extra });
 const shift = (id: string, startsAt: string, endsAt: string, extra: Partial<LinkedShift> = {}): LinkedShift => ({ id, jobId: "campus", startsAt, endsAt, calendarId: null, eventId: null, adopted: false, ...extra });
 const plan = (input: Partial<Parameters<typeof planShiftSync>[0]>) => planShiftSync({ events: [], jobs: [job()], shifts: [], selectedCalendarIds: ["primary"], failedCalendarIds: [], now, ...input });
@@ -13,7 +13,7 @@ const linked = (id: string, eventId: string, extra: Partial<LinkedShift> = {}) =
 
 test("a new event for a synced job becomes a shift", () => {
   const result = plan({ events: [event("e1", "Campus desk", future.startsAt, future.endsAt)] });
-  assert.deepEqual(result.create, [{ jobId: "campus", ...future, calendarId: "primary", eventId: "e1" }]);
+  assert.deepEqual(result.create, [{ jobId: "campus", ...future, unpaidBreakMinutes: 0, calendarId: "primary", eventId: "e1" }]);
   assert.deepEqual([result.adopt, result.update, result.relink, result.verify, result.issues], [[], [], [], [], []]);
 });
 
@@ -89,7 +89,7 @@ test("a job that takes its whole calendar claims every timed event there, whatev
   const football = job({ id: "football", name: "Football crew", keyword: "Football", calendarId: "sling" });
   assert.equal(jobForEvent(event("g", "Football - DSU", future.startsAt, future.endsAt, { calendarId: "sling" }), [sling, football], ["sling"])?.id, "football");
   assert.equal(jobForEvent(game("h"), [sling, football], ["sling"])?.id, "stream");
-  assert.deepEqual(plan({ jobs: [sling], events: [game("i")] }).create, [{ jobId: "stream", ...future, calendarId: "sling", eventId: "i" }]);
+  assert.deepEqual(plan({ jobs: [sling], events: [game("i")] }).create, [{ jobId: "stream", ...future, unpaidBreakMinutes: 0, calendarId: "sling", eventId: "i" }]);
 });
 
 test("a shift from a whole calendar is detached, not deleted, once the job stops taking that calendar", () => {
@@ -198,7 +198,7 @@ test("an invite on two calendars counts once, by the copy a job claims, whicheve
   const mine = event("inv", "Front desk", future.startsAt, future.endsAt);
   const theirs = { ...mine, calendarId: "work" };
   for (const events of [[mine, theirs], [theirs, mine]]) {
-    assert.deepEqual(plan({ jobs: [work], events, selectedCalendarIds: ["primary", "work"] }).create, [{ jobId: "work", ...future, calendarId: "work", eventId: "inv" }]);
+    assert.deepEqual(plan({ jobs: [work], events, selectedCalendarIds: ["primary", "work"] }).create, [{ jobId: "work", ...future, unpaidBreakMinutes: 0, calendarId: "work", eventId: "inv" }]);
     // The unanswered copy is the user's own; the work calendar's needs no answer from them.
     assert.equal(plan({ jobs: [work], events: events.map((copy) => copy.calendarId === "primary" ? { ...copy, unaccepted: true as const } : copy) }).create.length, 1);
     // Said no on their own calendar: no shift, though the work calendar still lists it.
@@ -257,7 +257,7 @@ test("an event moved on after its shift was worked becomes a new shift, and the 
   const moved = event("e1", "Campus desk", future.startsAt, future.endsAt);
   for (const adopted of [false, true]) {
     const result = plan({ events: [moved], shifts: [worked({ adopted })] });
-    assert.deepEqual([result.release, result.create], [[{ shiftId: "s1", jobId: "campus" }], [{ jobId: "campus", ...future, calendarId: "primary", eventId: "e1" }]]);
+    assert.deepEqual([result.release, result.create], [[{ shiftId: "s1", jobId: "campus" }], [{ jobId: "campus", ...future, unpaidBreakMinutes: 0, calendarId: "primary", eventId: "e1" }]]);
     assert.deepEqual([result.update, result.adopt, result.verify, result.issues], [[], [], [], []]);
   }
   // Let go of already, by this run or an earlier one: still a new shift, not the worked one again.

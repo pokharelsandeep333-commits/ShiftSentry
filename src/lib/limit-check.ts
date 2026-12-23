@@ -1,13 +1,13 @@
 import { breakPeriodForWeek, type BreakPeriod } from "@/lib/break-periods";
 import { addWeeksToLocalDateTime } from "@/lib/shift-date-time";
-import { localToInstant, weekEndFor, weekStartDateFor, weekStartFor } from "@/lib/time";
+import { localToInstant, paidMinutesWithin, weekEndFor, weekStartDateFor, weekStartFor, type ShiftSpan } from "@/lib/time";
 
-export type ExistingShift = { id: string; jobId: string; startsAt: Date; endsAt: Date };
-export type Occurrence = { startsAt: Date; endsAt: Date };
+export type ExistingShift = { id: string; jobId: string } & ShiftSpan;
+export type Occurrence = ShiftSpan;
 
 export type WeekCheck = {
   weekStart: Date;
-  /** Minutes of this shift inside the week. */
+  /** Paid minutes of this shift inside the week. */
   minutes: number;
   /** Totals once this shift is added: every job, and this shift's job. */
   globalAfter: number;
@@ -25,6 +25,8 @@ export type OccurrenceCheck = Occurrence & {
   overlap: ExistingShift | null;
   /** Not after its start, or longer than 24 hours. */
   badSpan: boolean;
+  /** Its unpaid break is as long as the shift, or longer. */
+  badBreak: boolean;
   fits: boolean;
 };
 
@@ -40,27 +42,20 @@ export type PickedTime = { value: string; exact?: string | null };
  * it ends at 3 that night and at 2 on all the others. Null for a week whose
  * date cannot be worked out.
  */
-export function weeklyOccurrences(start: PickedTime, end: PickedTime, weeks: number, timeZone: string): (Occurrence | null)[] {
+export function weeklyOccurrences(start: PickedTime, end: PickedTime, weeks: number, timeZone: string, unpaidBreakMinutes: number): (Occurrence | null)[] {
   return Array.from({ length: weeks }, (_, week) => {
     const startsAt = addWeeksToLocalDateTime(start.value, week);
     const endsAt = addWeeksToLocalDateTime(end.value, week);
-    return startsAt && endsAt ? { startsAt: localToInstant(startsAt, timeZone, start.exact), endsAt: localToInstant(endsAt, timeZone, end.exact) } : null;
+    return startsAt && endsAt ? { startsAt: localToInstant(startsAt, timeZone, start.exact), endsAt: localToInstant(endsAt, timeZone, end.exact), unpaidBreakMinutes } : null;
   });
-}
-
-/** A shift's minutes inside [start, end), rounded per shift the way the trigger rounds them. */
-function minutesWithin(shift: Occurrence, start: Date, end: Date) {
-  const from = Math.max(shift.startsAt.getTime(), start.getTime());
-  const to = Math.min(shift.endsAt.getTime(), end.getTime());
-  return to > from ? Math.round((to - from) / 60_000) : 0;
 }
 
 /**
  * Would these shifts be accepted? An on-screen estimate that mirrors what the
  * database enforces, so the form can say so before Save:
  *
- * - `enforce_shift_weekly_limits` (20261223120000): for every user-local week
- *   the shift touches, existing minutes in that week (every shift, archived
+ * - `enforce_shift_weekly_limits` (20261223210000): for every user-local week
+ *   the shift touches, paid minutes in that week (every shift, archived
  *   jobs' included, the one being edited excluded) plus this shift's minutes
  *   must not be *more than* the limit, overall and for the job. Reaching the
  *   limit exactly is allowed, and so is any edit that adds no minutes to a
@@ -69,7 +64,7 @@ function minutesWithin(shift: Occurrence, start: Date, end: Date) {
  *   trigger's expression.
  * - `shifts_no_overlap`: no two of the user's shifts may overlap, half-open,
  *   so back-to-back shifts are fine.
- * - The 24-hour ceiling.
+ * - The 24-hour ceiling, and an unpaid break shorter than the shift.
  *
  * Occurrences are the shift and its weekly repeats, in order. `createShift`
  * inserts them one at a time and skips any the database refuses, so an
@@ -96,27 +91,28 @@ export function checkOccurrences({ occurrences, jobId, existing, excludeId, time
   occurrences.forEach((occurrence, index) => {
     const span = occurrence.endsAt.getTime() - occurrence.startsAt.getTime();
     const badSpan = span <= 0 || span > DAY_MS;
-    const overlap = badSpan ? null : placed.find((shift) => shift.startsAt < occurrence.endsAt && shift.endsAt > occurrence.startsAt) ?? null;
+    const badBreak = !badSpan && occurrence.unpaidBreakMinutes > 0 && span <= occurrence.unpaidBreakMinutes * 60_000;
+    const overlap = badSpan || badBreak ? null : placed.find((shift) => shift.startsAt < occurrence.endsAt && shift.endsAt > occurrence.startsAt) ?? null;
 
     const weeks: WeekCheck[] = [];
     let over: OccurrenceCheck["over"] = null;
-    if (!badSpan) {
+    if (!badSpan && !badBreak) {
       let weekStart = weekStartFor(occurrence.startsAt, timeZone, weekStartsOn);
       while (weekStart < occurrence.endsAt) {
         const weekEnd = weekEndFor(weekStart, timeZone, weekStartsOn);
-        const minutes = minutesWithin(occurrence, weekStart, weekEnd);
+        const minutes = paidMinutesWithin(occurrence, weekStart, weekEnd);
         if (minutes > 0) {
           let existingGlobal = 0;
           let existingJob = 0;
           for (const shift of placed) {
             if (shift.startsAt >= weekEnd || shift.endsAt <= weekStart) continue;
-            const within = minutesWithin(shift, weekStart, weekEnd);
+            const within = paidMinutesWithin(shift, weekStart, weekEnd);
             existingGlobal += within;
             if (shift.jobId === jobId) existingJob += within;
           }
           const period = breakPeriodForWeek(breakPeriods, weekStartDateFor(weekStart, timeZone, weekStartsOn));
           // What the edited shift already holds of this week, overall and for this job.
-          const own = edited && index === 0 ? minutesWithin(edited, weekStart, weekEnd) : 0;
+          const own = edited && index === 0 ? paidMinutesWithin(edited, weekStart, weekEnd) : 0;
           const ownJob = edited?.jobId === jobId ? own : 0;
           const limit = period?.weekly_limit_minutes ?? globalLimit;
           const globalAfter = existingGlobal + minutes;
@@ -131,9 +127,9 @@ export function checkOccurrences({ occurrences, jobId, existing, excludeId, time
       }
     }
 
-    const fits = !badSpan && !overlap && !over;
-    results.push({ ...occurrence, weeks, over, overlap, badSpan, fits });
-    if (fits) placed.push({ id: `candidate-${index}`, jobId, startsAt: occurrence.startsAt, endsAt: occurrence.endsAt });
+    const fits = !badSpan && !badBreak && !overlap && !over;
+    results.push({ ...occurrence, weeks, over, overlap, badSpan, badBreak, fits });
+    if (fits) placed.push({ id: `candidate-${index}`, jobId, startsAt: occurrence.startsAt, endsAt: occurrence.endsAt, unpaidBreakMinutes: occurrence.unpaidBreakMinutes });
   });
 
   return results;

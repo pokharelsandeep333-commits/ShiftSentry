@@ -29,12 +29,13 @@ export type CopySource = {
   jobId: string;
   startsAt: Date;
   endsAt: Date;
+  unpaidBreakMinutes: number;
   notes: string | null;
   job: { archived: boolean; weeklyLimitMinutes: number | null };
 };
 
-/** Why a shift was not copied. The planner gives the first five; the database can add the rest. */
-export type CopySkipReason = "archived-job" | "past" | "bad-span" | "overlap" | "global-limit" | "job-limit" | "not-saved";
+/** Why a shift was not copied. The planner gives the first six; the database can add the rest. */
+export type CopySkipReason = "archived-job" | "past" | "bad-span" | "bad-break" | "overlap" | "global-limit" | "job-limit" | "not-saved";
 
 export type CopyPlanItem = {
   source: CopySource;
@@ -93,7 +94,7 @@ export function planWeekCopy({ sources, existing, timeZone, weekStartsOn, global
     if (startsAt <= now) return item("past");
 
     const [check] = checkOccurrences({
-      occurrences: [{ startsAt, endsAt }],
+      occurrences: [{ startsAt, endsAt, unpaidBreakMinutes: source.unpaidBreakMinutes }],
       jobId: source.jobId,
       existing: placed,
       timeZone,
@@ -103,11 +104,12 @@ export function planWeekCopy({ sources, existing, timeZone, weekStartsOn, global
       breakPeriods,
     });
     if (check.badSpan) return item("bad-span");
+    if (check.badBreak) return item("bad-break");
     if (check.overlap) return item("overlap");
     if (check.over === "global") return item("global-limit");
     if (check.over === "job") return item("job-limit");
 
-    placed.push({ id: `copy-of-${source.id}`, jobId: source.jobId, startsAt, endsAt });
+    placed.push({ id: `copy-of-${source.id}`, jobId: source.jobId, startsAt, endsAt, unpaidBreakMinutes: source.unpaidBreakMinutes });
     return item(null);
   });
 }
@@ -115,7 +117,7 @@ export function planWeekCopy({ sources, existing, timeZone, weekStartsOn, global
 /** A refused insert as a skip reason. Anything that is not a rule for shifts is "not-saved" rather than a guess. */
 export function copySkipFromDatabase(error: { message: string; code?: string }): CopySkipReason {
   const refusal = refusalOf(error);
-  if (refusal === "global-limit" || refusal === "job-limit" || refusal === "bad-span" || refusal === "overlap") return refusal;
+  if (refusal === "global-limit" || refusal === "job-limit" || refusal === "bad-span" || refusal === "bad-break" || refusal === "overlap") return refusal;
   return refusal === "duplicate" ? "overlap" : "not-saved";
 }
 
@@ -123,6 +125,7 @@ const SKIP_LABELS: Record<CopySkipReason, string> = {
   "archived-job": "Its job is archived",
   past: "That time has already passed",
   "bad-span": "The clock change makes it longer than 24 hours",
+  "bad-break": "The clock change makes it no longer than its unpaid break",
   overlap: "Overlaps a shift already there",
   "global-limit": "Would go over your weekly limit",
   "job-limit": "Would go over this job’s weekly limit",

@@ -1,6 +1,6 @@
 import { addLocalDays } from "./day-track";
 import type { Display } from "./display-preferences";
-import { weekStartDateFor } from "./time";
+import { paidMinutesWithin, weekStartDateFor } from "./time";
 import { weekStartOfLocalDate } from "./week-notes";
 
 /** Weeks loaded per page of the shift log. "Load older weeks" adds another batch. */
@@ -10,10 +10,9 @@ export const WEEKS_PER_PAGE = 8;
 export const MAX_WEEKS = 260;
 
 /**
- * How far back the log is showing. The page reads it from the query string,
- * `deleteShift` from a hidden field, and the way back from the shift form
- * (`returnTarget`) from the page's address. All clamp identically, so a
- * hand-edited value cannot widen the scan by any of them.
+ * How far back the log is showing. The page reads it from the query string, and
+ * so does the way back from the shift form (`returnTarget`) -- both clamp
+ * identically, so a hand-edited value cannot widen the scan either way.
  */
 export function clampWeeks(value: unknown) {
   const requested = Number(value);
@@ -33,9 +32,8 @@ function firstValue(value: unknown) {
 }
 
 /**
- * The log's filters, read the same way from the URL, from `deleteShift`'s hidden
- * fields and from the way back from the shift form, so a delete or a save lands
- * on the same filtered view. Anything
+ * The log's filters, read the same way from the URL and from the way back from
+ * the shift form, so a save lands on the same filtered view. Anything
  * unrecognised means no filter; `job` must look like an id (whether it is one
  * of the viewer's jobs is RLS's business, and a stranger's id just matches
  * nothing).
@@ -71,9 +69,6 @@ export const SHIFT_SAVED_FLAGS = ["created", "skipped", "saved"];
 export function shiftSavedMessage(params: Record<string, string | string[] | undefined>) {
   const saved = firstValue(params.saved);
   if (saved === "shift") return "Shift saved";
-  if (saved === "shift-notes") return "Notes saved";
-  if (saved === "shift-deleted") return "Shift deleted";
-  if (saved === "series-stopped") return "Repeating event removed. Google sync won’t add it again.";
   const created = Number(firstValue(params.created));
   if (!created) return "";
   const added = created === 1 ? "Shift added" : `${created} shifts added`;
@@ -111,13 +106,15 @@ export async function readAllPages<Row, Failure>(page: (from: number, to: number
   }
 }
 
-type LogShift = { starts_at: string; ends_at: string; net_cents: number | null };
+type LogShift = { starts_at: string; ends_at: string; unpaid_break_minutes: number; net_cents: number | null };
 
 /** `key` is the instant the week starts, which is what the open or closed state is remembered under; `weekStart` is its local date. */
 export type WeekGroup<Shift extends LogShift> = { key: string; weekStart: string; shifts: Shift[]; minutes: number };
 
-export function shiftMinutes(shift: Pick<LogShift, "starts_at" | "ends_at">) {
-  return Math.round((new Date(shift.ends_at).getTime() - new Date(shift.starts_at).getTime()) / 60000);
+/** The hours a shift is paid for. */
+export function shiftMinutes(shift: Pick<LogShift, "starts_at" | "ends_at" | "unpaid_break_minutes">) {
+  const [startsAt, endsAt] = [new Date(shift.starts_at), new Date(shift.ends_at)];
+  return paidMinutesWithin({ startsAt, endsAt, unpaidBreakMinutes: shift.unpaid_break_minutes }, startsAt, endsAt);
 }
 
 /** Not started yet. The same line the Upcoming and Worked filters draw. */

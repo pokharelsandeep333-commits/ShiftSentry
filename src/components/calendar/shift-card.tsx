@@ -11,6 +11,8 @@ import type { CalendarItem, CalendarShiftInput } from "@/lib/calendar-layout";
 import { formatCents } from "@/lib/earnings";
 import { withReturn } from "@/lib/return-path";
 import { addWeeksToLocalDateTime } from "@/lib/shift-date-time";
+import { paidMinutesWithin } from "@/lib/time";
+import { unpaidBreakLabel } from "@/lib/unpaid-break";
 import { cn } from "@/lib/utils";
 
 /** Set by `ShiftCard`: shows an item's card beside the block that was pressed. */
@@ -107,10 +109,11 @@ export function ShiftCard({ shifts, items, rangeKey, from, timeZone, serverNow, 
 
 function Details({ titleId, shift, alsoInGoogle, from, timeZone, serverNow, close }: { titleId: string; shift: CalendarShiftInput; alsoInGoogle: boolean; from: string; timeZone: string; serverNow: number; close: () => void }) {
   const { stamp, formatMinutes } = useDisplay();
+  const span = { startsAt: new Date(shift.startsAt), endsAt: new Date(shift.endsAt), unpaidBreakMinutes: shift.unpaidBreakMinutes };
   const planned = Date.parse(shift.startsAt) > useNow(serverNow);
   const overnight = stamp(shift.startsAt, timeZone, "yyyy-MM-dd") !== stamp(shift.endsAt, timeZone, "yyyy-MM-dd");
   const nextWeek = (iso: string) => addWeeksToLocalDateTime(formatInTimeZone(iso, timeZone, "yyyy-MM-dd'T'HH:mm"), 1);
-  const again = new URLSearchParams({ jobId: shift.jobId ?? "", startsAt: nextWeek(shift.startsAt), endsAt: nextWeek(shift.endsAt) });
+  const again = new URLSearchParams({ jobId: shift.jobId ?? "", startsAt: nextWeek(shift.startsAt), endsAt: nextWeek(shift.endsAt), unpaidBreak: String(shift.unpaidBreakMinutes) });
   const button = "h-11 text-sm lg:h-9";
 
   return <div className="relative p-4">
@@ -123,7 +126,7 @@ function Details({ titleId, shift, alsoInGoogle, from, timeZone, serverNow, clos
       </div>
     </div>
     <p className="mt-3 flex items-baseline justify-between gap-3 border-t pt-3 tabular-nums">
-      <span className="text-sm text-[var(--muted-foreground)]">{formatMinutes(Math.round((Date.parse(shift.endsAt) - Date.parse(shift.startsAt)) / 60_000))}{planned && ", planned"}</span>
+      <span className="text-sm text-[var(--muted-foreground)]">{formatMinutes(paidMinutesWithin(span, span.startsAt, span.endsAt))}{planned && ", planned"}{shift.unpaidBreakMinutes > 0 && <span className="block text-xs leading-5">{unpaidBreakLabel(shift.unpaidBreakMinutes)} unpaid break</span>}</span>
       {typeof shift.netCents === "number" && <span className={cn("font-display text-lg font-semibold", planned ? "text-[var(--muted-foreground)]" : "text-[var(--success-ink)]")}><span className="sr-only">Estimated take-home </span>{formatCents(shift.netCents)}</span>}
     </p>
     <div className="mt-3 grid grid-cols-2 gap-2">
