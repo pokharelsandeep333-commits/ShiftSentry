@@ -89,11 +89,9 @@ test("archived jobs and times already past are skipped", () => {
 });
 
 test("database refusals map to the same reasons the planner gives", () => {
-  assert.equal(copySkipFromDatabase("Shift exceeds global weekly limit"), "global-limit");
-  assert.equal(copySkipFromDatabase("Shift exceeds job weekly limit"), "job-limit");
-  assert.equal(copySkipFromDatabase('conflicting key value violates exclusion constraint "shifts_no_overlap"'), "overlap");
-  assert.equal(copySkipFromDatabase('duplicate key value violates unique constraint "shifts_no_duplicate_span"'), "overlap");
-  assert.equal(copySkipFromDatabase("Tax and deductions together cannot exceed 100%."), "not-saved");
+  const skip = (code: string) => copySkipFromDatabase({ code, message: "" });
+  assert.deepEqual(["SH001", "SH002", "SH003", "23P01", "23505"].map(skip), ["global-limit", "job-limit", "bad-span", "overlap", "overlap"]);
+  assert.deepEqual(["SH004", "SH005", "57014", ""].map(skip), ["not-saved", "not-saved", "not-saved", "not-saved"]);
 });
 
 test("every reason has a label, and the summary counts what happened", () => {

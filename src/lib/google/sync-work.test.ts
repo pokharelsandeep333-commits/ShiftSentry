@@ -71,7 +71,7 @@ function database(rows: Row[], { diesAfter = Infinity, how = "drops" as "drops" 
     Object.assign(row, values);
     if (!overlaps(row)) return { rows: 1 };
     Object.assign(row, before);
-    return { refused: 'conflicting key value violates exclusion constraint "shifts_no_overlap"' };
+    return { refused: "overlap" };
   };
   const operations: ShiftWrites = {
     remove: (id) => write(() => { const row = synced(id); if (!row) return { rows: 0 }; rows.splice(rows.indexOf(row), 1); return { rows: 1 }; }),
@@ -80,9 +80,9 @@ function database(rows: Row[], { diesAfter = Infinity, how = "drops" as "drops" 
     relink: ({ shiftId, made, ...values }) => write(() => patch(made ? rows.find((row) => row.id === shiftId && !row.eventId && row.made && row.startsAt > now.toISOString()) : synced(shiftId), { ...values, ...LINKED })),
     adopt: ({ shiftId, calendarId, eventId, from, made }) => write(() => patch(rows.find((row) => row.id === shiftId && (made ? !row.eventId && row.made : from ? row.adopted && row.eventId === from : !row.eventId)), { calendarId, eventId, adopted: !made, ...LINKED })),
     create: (item) => write(() => {
-      if (rows.some((row) => row.eventId === item.eventId && row.calendarId === item.calendarId)) return { refused: "duplicate key value violates unique constraint" };
+      if (rows.some((row) => row.eventId === item.eventId && row.calendarId === item.calendarId)) return { refused: "duplicate" };
       const row: Row = { id: `new-${item.eventId}-${++created}`, jobId: item.jobId, startsAt: item.startsAt, endsAt: item.endsAt, calendarId: item.calendarId, eventId: item.eventId, adopted: false };
-      if (overlaps(row)) return { refused: 'violates exclusion constraint "shifts_no_overlap"' };
+      if (overlaps(row)) return { refused: "overlap" };
       rows.push(row);
       return { rows: 1 };
     }),

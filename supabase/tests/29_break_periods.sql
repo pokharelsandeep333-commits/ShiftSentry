@@ -58,7 +58,7 @@ begin
     insert into public.shifts (user_id, job_id, starts_at, ends_at)
       values (owner_id, desk_id, '2026-12-17 06:00+00', '2026-12-18 04:00+00');
     raise exception 'a week that started outside the break used the break cap';
-  exception when raise_exception then
+  exception when others then
     if sqlerrm <> 'This shift exceeds your global weekly limit.' then raise; end if;
   end;
 
@@ -70,7 +70,7 @@ begin
     insert into public.shifts (user_id, job_id, starts_at, ends_at)
       values (owner_id, desk_id, '2026-12-25 00:00+00', '2026-12-25 00:01+00');
     raise exception 'the break cap accepted a minute over 40 hours';
-  exception when raise_exception then
+  exception when others then
     if sqlerrm <> 'This shift exceeds your global weekly limit.' then raise; end if;
   end;
 
@@ -81,14 +81,14 @@ begin
     insert into public.shifts (user_id, job_id, starts_at, ends_at)
       values (owner_id, shop_id, '2027-01-09 06:00+00', '2027-01-09 08:01+00');
     raise exception 'the break cap bypassed the per-job cap';
-  exception when raise_exception then
+  exception when others then
     if sqlerrm <> 'This shift exceeds the job weekly limit.' then raise; end if;
   end;
   begin
     insert into public.shifts (user_id, job_id, starts_at, ends_at)
       values (owner_id, desk_id, '2027-01-14 06:00+00', '2027-01-15 04:00+00');
     raise exception 'a week after the break used its cap';
-  exception when raise_exception then
+  exception when others then
     if sqlerrm <> 'This shift exceeds your global weekly limit.' then raise; end if;
   end;
 
@@ -104,7 +104,7 @@ begin
     insert into public.shifts (user_id, job_id, starts_at, ends_at)
       values (owner_id, desk_id, '2027-01-11 05:00+00', '2027-01-11 07:00+00');
     raise exception 'the second local week of an overnight shift escaped its cap';
-  exception when raise_exception then
+  exception when others then
     if sqlerrm <> 'This shift exceeds your global weekly limit.' then raise; end if;
   end;
   update public.break_periods set label = 'Winter session' where id = winter_id;

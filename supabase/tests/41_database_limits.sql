@@ -39,7 +39,7 @@ begin
   begin
     insert into public.jobs (user_id, name) values (me, 'One more');
     raise exception 'a 101st job was accepted';
-  exception when check_violation then
+  exception when others then
     get stacked diagnostics refusal = message_text;
     if refusal <> 'You can keep up to 100 jobs.' then raise exception 'unexpected words: %', refusal; end if;
   end;
@@ -49,21 +49,21 @@ begin
   insert into public.jobs (user_id, name) values (me, 'Fits again') returning id into job;
 
   insert into public.job_deductions (job_id, name, rate_basis_points) select job, 'D' || n, 10 from generate_series(1, 20) n;
-  perform pg_temp.refused('a 21st deduction', format('insert into public.job_deductions (job_id, name, rate_basis_points) values (%L, ''x'', 1)', job), '23514');
+  perform pg_temp.refused('a 21st deduction', format('insert into public.job_deductions (job_id, name, rate_basis_points) values (%L, ''x'', 1)', job), 'SH010');
   -- A deduction keeps its job. Its name and rate can be corrected at the limit too.
   perform pg_temp.refused('a deduction moved to a job', format('update public.job_deductions set job_id = %L where job_id = %L', job, job), '42501');
   update public.job_deductions set name = 'Dental', rate_basis_points = 25 where job_id = job and name = 'D1';
   if not exists (select 1 from public.job_deductions where job_id = job and name = 'Dental' and rate_basis_points = 25) then raise exception 'a deduction could not be corrected'; end if;
 
   insert into public.week_notes (user_id, week_start, body) select me, date '1950-01-01' + 7 * n, 'x' from generate_series(1, 5000) n;
-  perform pg_temp.refused('a 5,001st week note', format('insert into public.week_notes (user_id, week_start, body) values (%L, ''2100-01-03'', ''x'')', me), '23514');
+  perform pg_temp.refused('a 5,001st week note', format('insert into public.week_notes (user_id, week_start, body) values (%L, ''2100-01-03'', ''x'')', me), 'SH010');
   -- The app saves a note as an upsert, which must keep working for one already there.
   insert into public.week_notes (user_id, week_start, body) values (me, date '1950-01-08', 'changed')
     on conflict (user_id, week_start) do update set body = excluded.body;
 
   insert into public.break_periods (user_id, start_date, end_date, weekly_limit_minutes)
     select me, date '2000-01-01' + n, date '2000-01-01' + n, 600 from generate_series(1, 500) n;
-  perform pg_temp.refused('a 501st break period', format('insert into public.break_periods (user_id, start_date, end_date, weekly_limit_minutes) values (%L, ''2040-01-01'', ''2040-01-01'', 600)', me), '23514');
+  perform pg_temp.refused('a 501st break period', format('insert into public.break_periods (user_id, start_date, end_date, weekly_limit_minutes) values (%L, ''2040-01-01'', ''2040-01-01'', 600)', me), 'SH010');
 
   -- Everyone has a count of their own.
   perform set_config('request.jwt.claim.sub', other::text, true);
@@ -90,7 +90,7 @@ begin
   perform set_config('request.jwt.claim.sub', me::text, true);
   select id into job from public.jobs where user_id = me limit 1;
   insert into public.shifts (user_id, job_id, starts_at, ends_at) values (me, job, '2030-01-01 10:00+00', '2030-01-01 11:00+00');
-  perform pg_temp.refused('a 20,001st shift', format('insert into public.shifts (user_id, job_id, starts_at, ends_at) values (%L, %L, ''2030-01-02 10:00+00'', ''2030-01-02 11:00+00'')', me, job), '23514');
+  perform pg_temp.refused('a 20,001st shift', format('insert into public.shifts (user_id, job_id, starts_at, ends_at) values (%L, %L, ''2030-01-02 10:00+00'', ''2030-01-02 11:00+00'')', me, job), 'SH010');
   update public.shifts set notes = 'Still editable', ends_at = ends_at + interval '1 hour' where user_id = me and starts_at = '2030-01-01 10:00+00';
   raise notice 'row limits: 20,000 shifts, and a shift at the limit can still be edited';
 end;

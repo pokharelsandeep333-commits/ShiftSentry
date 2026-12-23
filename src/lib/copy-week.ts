@@ -1,4 +1,5 @@
 import type { BreakPeriod } from "./break-periods";
+import { refusalOf } from "./refusal";
 import { checkOccurrences, type ExistingShift } from "./limit-check";
 import { addWeeksToLocalDateTime } from "./shift-date-time";
 import { localReading, localToInstant } from "./time";
@@ -111,18 +112,11 @@ export function planWeekCopy({ sources, existing, timeZone, weekStartsOn, global
   });
 }
 
-/**
- * A refused insert as a skip reason. Matches the same database messages as
- * `shiftDatabaseError` in the shift actions; anything unrecognised is
- * "not-saved" rather than a guess.
- */
-export function copySkipFromDatabase(message: string): CopySkipReason {
-  const normalized = message.toLowerCase();
-  if (normalized.includes("global weekly limit")) return "global-limit";
-  if (normalized.includes("job weekly limit")) return "job-limit";
-  if (normalized.includes("shifts_no_duplicate_span") || normalized.includes("duplicate key") || normalized.includes("shifts_no_overlap") || normalized.includes("exclusion constraint")) return "overlap";
-  if (normalized.includes("longer than zero") || normalized.includes("valid interval")) return "bad-span";
-  return "not-saved";
+/** A refused insert as a skip reason. Anything that is not a rule for shifts is "not-saved" rather than a guess. */
+export function copySkipFromDatabase(error: { message: string; code?: string }): CopySkipReason {
+  const refusal = refusalOf(error);
+  if (refusal === "global-limit" || refusal === "job-limit" || refusal === "bad-span" || refusal === "overlap") return refusal;
+  return refusal === "duplicate" ? "overlap" : "not-saved";
 }
 
 const SKIP_LABELS: Record<CopySkipReason, string> = {

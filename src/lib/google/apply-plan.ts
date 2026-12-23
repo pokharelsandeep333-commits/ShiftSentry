@@ -1,8 +1,9 @@
 import type { ResolvedCheck, SyncIssue, SyncJob, SyncPlan } from "@/lib/google-sync-plan";
+import type { Refusal } from "@/lib/refusal";
 import { SyncBudgetExceeded, pickForRun, type SyncBudget } from "./sync-budget";
 
-/** What the database made of one write: how many rows changed, why it refused, or no answer at all. */
-export type WriteOutcome = { rows: number } | { refused: string } | { unanswered: true };
+/** What the database made of one write: how many rows changed, the rule it was refused under (null for no known rule), or no answer at all. */
+export type WriteOutcome = { rows: number } | { refused: Refusal | null } | { unanswered: true };
 
 type Times = { startsAt: string; endsAt: string };
 type EventLink = { calendarId: string; eventId: string };
@@ -22,14 +23,17 @@ export type ShiftWrites = {
 /** A database that stops answering ends the run after this many tries, rather than using up its time on each. */
 const MAX_UNANSWERED = 3;
 
-function reasonFor(message: string) {
-  const normalized = message.toLowerCase();
-  if (normalized.includes("global weekly limit")) return "over your weekly limit";
-  if (normalized.includes("job weekly limit")) return "over this job's weekly limit";
-  if (normalized.includes("shifts_no_overlap") || normalized.includes("exclusion constraint")) return "overlaps another shift";
-  if (normalized.includes("shifts_no_duplicate_span") || normalized.includes("duplicate key")) return "already logged";
-  if (normalized.includes("24 hours")) return "longer than 24 hours";
-  return "couldn't be saved";
+/** The rules as the Calendar page lists them (SYNC_REASONS in admin-integrations.ts holds the same list). */
+const REASONS: Partial<Record<Refusal, string>> = {
+  "global-limit": "over your weekly limit",
+  "job-limit": "over this job's weekly limit",
+  overlap: "overlaps another shift",
+  duplicate: "already logged",
+  "bad-span": "longer than 24 hours",
+};
+
+function reasonFor(refusal: Refusal | null) {
+  return (refusal && REASONS[refusal]) ?? "couldn't be saved";
 }
 
 /**
@@ -68,7 +72,7 @@ export async function applyPlan(writes: ShiftWrites, budget: SyncBudget, jobs: S
     ...plan.update.map((item): Move => ({ ...item, run: (signal) => writes.move(item, signal) })),
     ...plan.relink.map((item): Move => ({ ...item, run: (signal) => writes.relink(item, signal) })),
   ];
-  const refused = new Map<Move, string>();
+  const refused = new Map<Move, Refusal | null>();
 
   let finished = false;
   try {
@@ -104,6 +108,6 @@ export async function applyPlan(writes: ShiftWrites, budget: SyncBudget, jobs: S
     // Out of room, or the database stopped answering: the rest is for the next run.
     if (!(error instanceof SyncBudgetExceeded)) throw error;
   }
-  for (const [move, message] of refused) report(move, reasonFor(message));
+  for (const [move, refusal] of refused) report(move, reasonFor(refusal));
   return { issues, changed, more: !finished };
 }

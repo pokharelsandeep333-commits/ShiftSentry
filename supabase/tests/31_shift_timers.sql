@@ -104,7 +104,7 @@ begin
   refused := false;
   begin
     insert into public.shifts (user_id, job_id, starts_at, ends_at) values (alice, job, now() - interval '25 hours', now());
-  exception when raise_exception or check_violation then refused := true;
+  exception when sqlstate 'SH003' then refused := true;
   end;
   if not refused then raise exception 'a 25-hour stopped timer was saved as a shift'; end if;
   delete from public.shifts where job_id = job;
@@ -154,7 +154,7 @@ begin
   refused := false;
   begin
     update public.shifts set starts_at = now() - interval '25 hours', ends_at = now() where id = scheduled;
-  exception when raise_exception or check_violation then refused := true;
+  exception when others then refused := true;
   end;
   if not refused then raise exception 'an adopted shift was stretched past 24 hours'; end if;
 
