@@ -14,7 +14,6 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
 import { UNLINKED_SHIFT } from "@/lib/google/unlink";
 import { keywordFromName } from "@/lib/shift-match";
-import { seriesIdOf, withEventIgnored, withSeriesIgnored } from "@/lib/google-sync-plan";
 import { calculateEarnings, paidShiftMinutes, totalDeductionRate, type DeductionSnapshot, type PaySnapshot } from "@/lib/earnings";
 import { SHIFT_NOTE_MAX, breakPeriodConfirmationSchema, breakPeriodImpactWeeksSchema, breakPeriodSchema, foldNewlines, resourceIdSchema, shiftSchema, timerStartedAtSchema, weekNoteSchema } from "@/lib/validation";
 import { refusalOf, rowLimitMessage } from "@/lib/refusal";
@@ -22,7 +21,7 @@ import { isWeekStart } from "@/lib/week-notes";
 import { parseShiftDateTimeInput } from "@/lib/shift-date-time";
 import { weeklyOccurrences, type PickedTime } from "@/lib/limit-check";
 import { RETURN_PARAM, returnTarget, savedHref, withReturn } from "@/lib/return-path";
-import { clampWeeks, readShiftFilters, shiftLogHref } from "@/lib/shift-log";
+import { forgetGoogleEvent } from "@/lib/shift-removal";
 import { emptyTimerState, type FieldErrors, type FormActionState, type SavedFormState, type TimerActionState } from "@/lib/form-state";
 import { readDeductionForm, readJobChanges, readJobForm, readSettingsChanges, readWeeklyLimit } from "@/lib/form-input";
 import { ADOPT_EARLY_MINUTES, adoptableShift, timerEditorHref, timerShift } from "@/lib/shift-timer";
@@ -486,23 +485,6 @@ export async function discardShiftTimer(formData: FormData) {
   revalidateTimer();
 }
 
-export async function deleteShift(formData: FormData) {
-  const profile = await requireUser();
-  const id = resourceId(formData);
-  const wholeSeries = formData.get("scope") === "series";
-  const supabase = await createServerSupabaseClient();
-  // A synced shift the user deletes stays deleted: its event -- or, when they
-  // choose, every occurrence of its repeating event -- goes on the job's ignore
-  // list so the next Google sync does not add it back.
-  const remembered = wholeSeries ? await stopGoogleSeries(supabase, profile.id, id) : await forgetGoogleEvent(supabase, profile.id, id);
-  if (!remembered) fail("Unable to delete the shift. Please try again.");
-  const { error } = await supabase.from("shifts").delete().eq("id", id).eq("user_id", profile.id);
-  if (error) failed("shift.delete", error, "Unable to delete the shift. Please try again.");
-  revalidatePath("/"); revalidatePath("/shifts"); revalidatePath("/calendar");
-  // Back to the same depth and filters the delete was made from.
-  redirect(shiftLogHref(clampWeeks(formData.get("weeks")), readShiftFilters((name) => formData.get(name)), { saved: wholeSeries ? "series-stopped" : "shift-deleted" }));
-}
-
 export async function createJob(_previousState: FormActionState, formData: FormData): Promise<FormActionState> {
   const profile = await requireUser();
   const input = readJobForm(formData);
@@ -754,51 +736,6 @@ export async function saveWeekNote(_previous: SavedFormState, formData: FormData
   if (legacyIds.data.length) await supabase.from("week_notes").delete().in("id", legacyIds.data).eq("user_id", profile.id);
   revalidatePath("/shifts");
   return { message: "", savedAt: Date.now() };
-}
-
-/**
- * Puts a synced shift's event on its job's ignore list, so sync will not add
- * it again. True when there was nothing to remember or it was remembered.
- */
-async function forgetGoogleEvent(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, userId: string, shiftId: string) {
-  const { data: linked, error: linkedError } = await supabase.from("shifts").select("job_id,google_calendar_id,google_event_id,jobs(google_sync_ignored)").eq("id", shiftId).eq("user_id", userId).maybeSingle();
-  if (linkedError) { logFailure("google-ignore.read", linkedError); return false; }
-  if (!linked?.google_calendar_id || !linked.google_event_id) return true;
-  const ignored = withEventIgnored(linked.jobs?.google_sync_ignored ?? [], linked.google_calendar_id, linked.google_event_id);
-  const { error } = await supabase.from("jobs").update({ google_sync_ignored: ignored }).eq("id", linked.job_id).eq("user_id", userId);
-  if (error) logFailure("google-ignore.save", error);
-  return !error;
-}
-
-/**
- * Stops a repeating Google event syncing into its job: the series goes on the
- * job's ignore list, and its other upcoming shifts go with it. Deleting one
- * occurrence only ever ignored that occurrence, so a weekly event kept coming
- * back as sync's eight-week window reached each new week. Occurrences that have
- * started are history and stay; a hand-typed shift that sync adopted is only
- * unlinked, never deleted. The shift itself is deleted by the caller.
- */
-async function stopGoogleSeries(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, userId: string, shiftId: string) {
-  const { data: linked, error: linkedError } = await supabase.from("shifts").select("job_id,google_calendar_id,google_event_id,jobs(google_sync_ignored)").eq("id", shiftId).eq("user_id", userId).maybeSingle();
-  if (linkedError) { logFailure("google-ignore.read", linkedError); return false; }
-  if (!linked?.google_calendar_id || !linked.google_event_id) return true;
-  const seriesId = seriesIdOf({ id: linked.google_event_id });
-  if (!seriesId) return forgetGoogleEvent(supabase, userId, shiftId);
-
-  const ignored = withSeriesIgnored(linked.jobs?.google_sync_ignored ?? [], linked.google_calendar_id, seriesId);
-  const { error } = await supabase.from("jobs").update({ google_sync_ignored: ignored }).eq("id", linked.job_id).eq("user_id", userId);
-  if (error) { logFailure("google-series.stop", error); return false; }
-
-  const { data: upcoming, error: listError } = await supabase.from("shifts").select("id,google_event_id,google_adopted").eq("user_id", userId).eq("job_id", linked.job_id).neq("id", shiftId).not("google_event_id", "is", null).gt("starts_at", new Date().toISOString());
-  if (listError) { logFailure("google-series.stop", listError); return false; }
-  const siblings = (upcoming ?? []).filter((row) => row.google_event_id && seriesIdOf({ id: row.google_event_id }) === seriesId);
-  const removeIds = siblings.filter((row) => !row.google_adopted).map((row) => row.id);
-  const unlinkIds = siblings.filter((row) => row.google_adopted).map((row) => row.id);
-  const removed = removeIds.length ? await supabase.from("shifts").delete().in("id", removeIds).eq("user_id", userId) : null;
-  if (removed?.error) { logFailure("google-series.stop", removed.error); return false; }
-  const unlinked = unlinkIds.length ? await supabase.from("shifts").update(UNLINKED_SHIFT).in("id", unlinkIds).eq("user_id", userId) : null;
-  if (unlinked?.error) { logFailure("google-series.stop", unlinked.error); return false; }
-  return true;
 }
 
 /**

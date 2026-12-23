@@ -10,10 +10,9 @@ export const WEEKS_PER_PAGE = 8;
 export const MAX_WEEKS = 260;
 
 /**
- * How far back the log is showing. The page reads it from the query string,
- * `deleteShift` from a hidden field, and the way back from the shift form
- * (`returnTarget`) from the page's address. All clamp identically, so a
- * hand-edited value cannot widen the scan by any of them.
+ * How far back the log is showing. The page reads it from the query string, and
+ * so does the way back from the shift form (`returnTarget`) -- both clamp
+ * identically, so a hand-edited value cannot widen the scan either way.
  */
 export function clampWeeks(value: unknown) {
   const requested = Number(value);
@@ -33,9 +32,8 @@ function firstValue(value: unknown) {
 }
 
 /**
- * The log's filters, read the same way from the URL, from `deleteShift`'s hidden
- * fields and from the way back from the shift form, so a delete or a save lands
- * on the same filtered view. Anything
+ * The log's filters, read the same way from the URL and from the way back from
+ * the shift form, so a save lands on the same filtered view. Anything
  * unrecognised means no filter; `job` must look like an id (whether it is one
  * of the viewer's jobs is RLS's business, and a stranger's id just matches
  * nothing).
@@ -71,8 +69,6 @@ export const SHIFT_SAVED_FLAGS = ["created", "skipped", "saved"];
 export function shiftSavedMessage(params: Record<string, string | string[] | undefined>) {
   const saved = firstValue(params.saved);
   if (saved === "shift") return "Shift saved";
-  if (saved === "shift-deleted") return "Shift deleted";
-  if (saved === "series-stopped") return "Repeating event removed. Google sync won’t add it again.";
   const created = Number(firstValue(params.created));
   if (!created) return "";
   const added = created === 1 ? "Shift added" : `${created} shifts added`;

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, useTransition, type CSSProperties } from "react";
 import { CopyPlus } from "lucide-react";
 import { copyWeekToNext, previewWeekCopy } from "@/app/actions/work";
+import { useShiftDeletion } from "@/components/shifts/shift-deletion";
 import { Button, PendingLabel } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast-provider";
 import { copySkipLabel, copySummary, type CopyWeekItem } from "@/lib/copy-week";
@@ -22,6 +23,7 @@ type View =
  */
 export function CopyWeekButton({ weekStart, label }: { weekStart: string; label: string }) {
   const { toast } = useToast();
+  const { settle } = useShiftDeletion();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [open, setOpen] = useState(false);
@@ -49,6 +51,8 @@ export function CopyWeekButton({ weekStart, label }: { weekStart: string; label:
     setOpen(true);
     startPreview(async () => {
       try {
+        // A shift just deleted here must not be copied.
+        await settle();
         const result = await previewWeekCopy(weekStart);
         setView(result.status === "ok" ? { step: "preview", targetRange: result.targetRange, items: result.items } : { step: "error", message: result.message });
       } catch {

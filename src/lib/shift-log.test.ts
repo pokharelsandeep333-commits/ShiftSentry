@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { displayFor } from "./display-preferences";
 import { returnTarget, savedHref, withReturn } from "./return-path";
+import { createDeletionQueue, type ShiftDeletion } from "./shift-deletion";
 import { WEEKS_PER_PAGE, arrangeWeeks, clampWeeks, groupByWeek, isFiltered, logWindow, readAllPages, readShiftFilters, shiftLogHref, shiftSavedMessage, weekLabel, weekPay } from "./shift-log";
 
 const job = "11111111-2222-4333-8444-555555555555";
@@ -130,8 +131,59 @@ test("a link to the form carries its page, and a save adds what it did", () => {
 
 test("the page a save goes back to says what it did", () => {
   assert.equal(shiftSavedMessage({ saved: "shift" }), "Shift saved");
-  assert.equal(shiftSavedMessage({ saved: "shift-deleted" }), "Shift deleted");
   assert.equal(shiftSavedMessage({ created: "1" }), "Shift added");
   assert.equal(shiftSavedMessage({ created: "3", skipped: "1" }), "3 shifts added. 1 skipped: they clash with an existing shift or a weekly limit.");
   for (const nothing of [{}, { saved: "job" }, { created: "0" }, { created: "<b>" }]) assert.equal(shiftSavedMessage(nothing), "");
+});
+
+/** A queue whose sends and answers are written down in `log`. */
+function deletions(send: (deletion: ShiftDeletion) => Promise<boolean>) {
+  const log: string[] = [];
+  const queue = createDeletionQueue((deletion) => { log.push(`send ${deletion.id}`); return send(deletion); }, (deletion, deleted) => log.push(`${deletion.id} ${deleted ? "deleted" : "kept"}`), 1000);
+  return { log, queue };
+}
+/** Lets the answers of a mocked send arrive. */
+const answers = async () => { for (let turn = 0; turn < 5; turn += 1) await Promise.resolve(); };
+
+test("a delete waits, and Undo means it was never asked for", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { log, queue } = deletions(async () => true);
+  queue.hold({ id: "a", series: false }, () => log.push("undo gone"));
+  t.mock.timers.tick(999);
+  assert.deepEqual([log, queue.read().get("a")], [[], "held"]);
+  assert.equal(queue.undo("a"), true);
+  t.mock.timers.tick(5000);
+  await answers();
+  assert.deepEqual([log, queue.read().size, queue.undo("a")], [[], 0, false]);
+
+  queue.hold({ id: "a", series: false }, () => log.push("undo gone"));
+  t.mock.timers.tick(1000);
+  assert.equal(queue.undo("a"), false);
+  await answers();
+  // It stays marked, because a page read before the delete can still list it.
+  assert.deepEqual([log, queue.read().get("a")], [["undo gone", "send a", "a deleted"], "sent"]);
+});
+
+test("moving on sends every waiting delete once", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { log, queue } = deletions(async () => true);
+  queue.hold({ id: "a", series: false }, () => {});
+  queue.hold({ id: "b", series: true }, () => {});
+  queue.hold({ id: "a", series: false }, () => {});
+  await queue.flush();
+  t.mock.timers.tick(5000);
+  await queue.flush();
+  assert.deepEqual(log, ["send a", "send b", "a deleted", "b deleted"]);
+});
+
+test("a delete that failed puts the shift back, refused or offline", async () => {
+  for (const send of [async () => false, async () => { throw new Error("offline"); }]) {
+    const { log, queue } = deletions(send);
+    let drawn = 0;
+    const stop = queue.subscribe(() => { drawn += 1; });
+    queue.hold({ id: "a", series: false }, () => {});
+    await queue.flush();
+    stop();
+    assert.deepEqual([log, queue.read().size, drawn], [["send a", "a kept"], 0, 3]);
+  }
 });
