@@ -212,3 +212,14 @@ test("fileIssues: first message per field wins, an earlier message is kept, unma
   assert.equal(message, "lost row");
   assert.deepEqual(fieldErrors, { hourlyRate: "set first", name: "first" });
 });
+
+test("a shift's dates have to fall between 1900 and 2199", () => {
+  const save = (startsAt: string, endsAt: string) => shiftSchema.safeParse({ jobId: "00000000-0000-0000-0000-000000000000", startsAt: new Date(startsAt), endsAt: new Date(endsAt) });
+  assert.equal(save("1900-01-01T00:00:00Z", "1900-01-01T08:00:00Z").success, true);
+  assert.equal(save("2199-12-31T12:00:00Z", "2199-12-31T20:00:00Z").success, true);
+  for (const [start, end] of [["0026-08-25T14:00:00Z", "0026-08-25T15:00:00Z"], ["2199-12-31T20:00:00Z", "2200-01-01T00:00:00Z"]]) {
+    const result = save(start, end);
+    assert.equal(result.success, false);
+    assert.equal(result.error?.issues[0]?.message, "Enter a date between 1900 and 2199.");
+  }
+});

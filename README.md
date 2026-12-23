@@ -157,6 +157,7 @@ flowchart LR
 | Tax plus deductions can't exceed 100% | `checkCombinedRate` in `work.ts` | `enforce_job_compensation_rate` trigger on jobs and deductions |
 | No overlapping shifts | `src/lib/limit-check.ts` | `shifts_no_overlap` exclusion constraint |
 | Latest Terms accepted before any write | server guards | `require_current_legal_agreement` trigger |
+| At most 100 jobs, 20 deductions per job, 20,000 shifts, 5,000 week notes and 500 break periods per account | the database's own message is shown | `enforce_row_limit` triggers |
 | A disabled account stops writing at once | `src/lib/auth.ts` redirect | restrictive `is_account_enabled()` policies |
 
 The user-local week start is written out in more than one place, and the copies must match: `weekStartFor()` in `src/lib/time.ts`, the `enforce_shift_weekly_limits` trigger, and the `change_break_period` and `shift_week_count_before` functions. Unit tests pin the TypeScript copy, and SQL suites pin the trigger and `change_break_period`.
@@ -216,6 +217,7 @@ flowchart LR
 | 📨 Emailed reset and sign-up links never spend their one-time token on a GET: `/auth/confirm` waits for a button press, so mail scanners can't use them up | `src/app/auth/confirm/`, `src/lib/email-link.ts` |
 | 🔐 Google tokens encrypted with AES-256-GCM. Event titles are never stored | `src/lib/google/token-crypto.ts` |
 | 🚦 Per-user rate limits on account export and deletion, terms acceptance, photo uploads, copying a week, the Google routes, the limit, day-shift and calendar reads, and the CSV exports. Account export is also capped in the database, and every Google read goes through a per-user and app-wide budget | `src/lib/rate-limit.ts`, `src/lib/google/read-budget.ts` |
+| 📏 A longest length on every text an account can store, a sane date range on shifts, and table rights cut to what the app uses: signed-out visitors have none on personal data | `supabase/migrations/`, `supabase/tests/41_database_limits.sql` |
 | ✅ Server Action input validated on the server, with Zod schemas for the forms | `src/lib/validation.ts`, `src/app/actions/` |
 | 🖼️ Profile photos checked by their bytes, limited in size and re-encoded before storage, so nothing of the original file is kept. Only the owner can read one | `src/lib/profile-photo.ts`, `src/app/(app)/profile-photo/` |
 | 🎲 Every game write goes through a security-definer RPC. The game's Server Actions never call `.insert()` or `.update()` | `src/app/actions/game.ts`, `supabase/migrations/` |

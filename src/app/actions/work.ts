@@ -33,7 +33,17 @@ import { forgetSession } from "@/lib/session-cache";
 
 function fail(message: string): never { throw new Error(message); }
 /** `fail` for something that broke rather than something typed: its code goes to the server log, never its text. */
-function failed(area: string, error: unknown, message: string): never { logFailure(area, error); return fail(message); }
+function failed(area: string, error: unknown, message: string): never {
+  const full = rowLimitMessage(error);
+  if (full) return fail(full);
+  logFailure(area, error);
+  return fail(message);
+}
+/** The database's own words when an account is at a row limit (`enforce_row_limit`). They are written for the person who reads them. */
+function rowLimitMessage(error: unknown) {
+  const message = error && typeof error === "object" && "message" in error ? String(error.message) : "";
+  return /^(You can keep|A job can have) up to /.test(message) ? message : null;
+}
 const COMBINED_RATE_MESSAGE = "Tax and deductions together cannot exceed 100%.";
 function combinedRateTooHigh(taxRateBasisPoints: number, deductions: DeductionSnapshot[]) { return taxRateBasisPoints + totalDeductionRate(deductions) > 10_000; }
 function checkCombinedRate(taxRateBasisPoints: number, deductions: DeductionSnapshot[]) { if (combinedRateTooHigh(taxRateBasisPoints, deductions)) fail(COMBINED_RATE_MESSAGE); }
@@ -66,6 +76,8 @@ async function changeBreakPeriod(
   }).single();
   if (error?.code === "23P01") return { message: "These dates overlap another break period.", savedAt: null };
   if (error?.code === "P0002") return { message: "This break period could not be found.", savedAt: null };
+  const full = rowLimitMessage(error);
+  if (full) return { message: full, savedAt: null };
   const failure = values.p_start_date ? "Couldn't save the break period. Please try again." : "Couldn't delete the break period. Please try again.";
   if (error || !data) { logFailure("break-period.change", error); return { message: failure, savedAt: null }; }
   if (data.confirmation !== null) {
@@ -166,6 +178,8 @@ function shiftDatabaseError(error: { message: string; code?: string }): ShiftAct
   if (normalized.includes("longer than zero") || normalized.includes("valid interval")) return shiftError("End time must be after start time.", "endsAt");
   if (normalized.includes("shifts_no_duplicate_span") || normalized.includes("duplicate key")) return shiftError("You already logged this exact shift.", "startsAt");
   if (normalized.includes("shifts_no_overlap") || normalized.includes("exclusion constraint")) return shiftError("This overlaps a shift you have already logged.", "startsAt");
+  const full = rowLimitMessage(error);
+  if (full) return shiftError(full);
   logFailure("shift.save", error);
   return shiftError(NOT_SAVED);
 }
