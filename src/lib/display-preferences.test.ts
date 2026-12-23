@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CARDS, DEFAULT_FORMATS, cardsFor, dashboardRows, displayFor, formatsFor, hideCard, moveCard, placeCard, stepCard, type CardId } from "./display-preferences";
+import { CARDS, DEFAULT_FORMATS, DESIGNS, cardsFor, dashboardRows, displayFor, formatsFor, hideCard, moveCard, placeCard, stepCard, type CardId } from "./display-preferences";
 import { parseDurationToMinutes } from "../components/shifts/time-parsing";
-import { dashboardOptionsFor, dashboardOptionsSchema, layoutWidths, missingDashboardOptionsColumn } from "./dashboard-options";
+import { dashboardOptionsFor, designFor, dashboardOptionsSchema, layoutWidths, missingDashboardOptionsColumn } from "./dashboard-options";
 import { dashboardPreviewData } from "./dashboard-preview";
 
 test("defaults preserve the original dashboard and formats", () => {
@@ -11,25 +11,31 @@ test("defaults preserve the original dashboard and formats", () => {
   assert.equal(display.dayLabel("2026-12-18"), "Dec 18, 2026");
   assert.equal(display.formatMinutes(270), "4h 30m");
   assert.equal(display.stamp("2026-12-18T18:00Z", "America/Chicago", "h:mm a"), "12:00 PM");
-  assert.deepEqual(dashboardRows(cardsFor(), true, true, false), [["cap", "climb"], ["next", "payday"], ["earnings", "history"], ["periods"], ["recent"], ["clock"]]);
+  assert.deepEqual(dashboardRows(cardsFor(), true, true, false), [["cap"], ["climb", "next", "payday"], ["earnings", "history"], ["periods"], ["recent"], ["clock"]]);
 });
 
-test("the classic design keeps its own rows and gives every card one place", () => {
-  assert.deepEqual(dashboardRows(cardsFor(), true, true, false, {}, "classic"),
-    [["cap"], ["climb", "next", "payday"], ["earnings", "history"], ["periods"], ["recent"], ["clock"]]);
-  assert.deepEqual(dashboardRows(cardsFor(), true, true, false, {}, "bold"), dashboardRows(cardsFor(), true, true, false));
+test("classic is the design until the viewer picks one", () => {
+  assert.equal(designFor({}), "classic");
+  assert.equal(designFor(dashboardOptionsFor(undefined)), "classic");
+  for (const design of DESIGNS) assert.equal(designFor(dashboardOptionsFor({ design })), design);
+});
+
+test("each design keeps its own rows and gives every card one place", () => {
+  assert.deepEqual(dashboardRows(cardsFor(), true, true, false, {}, "clean"),
+    [["cap", "climb"], ["next", "payday"], ["earnings", "history"], ["periods"], ["recent"], ["clock"]]);
+  assert.deepEqual(dashboardRows(cardsFor(), true, true, false, {}, "bold"), dashboardRows(cardsFor(), true, true, false, {}, "clean"));
   assert.deepEqual(dashboardRows(["climb", "payday", "next"], true, true, false, {}, "classic"), [["climb", "payday"], ["next"]]);
   for (let mask = 1; mask < 2 ** CARDS.length; mask++) {
     const cards: CardId[] = CARDS.filter((_, i) => mask & (1 << i));
-    assert.deepEqual(dashboardRows(cards, true, true, false, {}, "classic").flat(), cards);
+    for (const design of DESIGNS) assert.deepEqual(dashboardRows(cards, true, true, false, {}, design).flat(), cards);
   }
 });
 
-test("a compact cap card takes a full row only in the default design", () => {
-  assert.deepEqual(layoutWidths({ capDetail: "compact", widths: { next: "pair" } }), { next: "pair", cap: "full" });
-  assert.deepEqual(layoutWidths({ capDetail: "compact", widths: { cap: "pair" } }), { cap: "pair" });
-  assert.equal(layoutWidths({ capDetail: "standard" }), undefined);
-  assert.equal(layoutWidths({ capDetail: "compact", design: "classic" }), undefined);
+test("a compact cap card takes a full row only in Clean and Bold", () => {
+  assert.deepEqual(layoutWidths({ design: "clean", capDetail: "compact", widths: { next: "pair" } }), { next: "pair", cap: "full" });
+  assert.deepEqual(layoutWidths({ design: "bold", capDetail: "compact", widths: { cap: "pair" } }), { cap: "pair" });
+  assert.equal(layoutWidths({ design: "clean", capDetail: "standard" }), undefined);
+  assert.equal(layoutWidths({ capDetail: "compact" }), undefined);
 });
 
 test("numeric formats use local dates and 24-hour time without changing date keys", () => {

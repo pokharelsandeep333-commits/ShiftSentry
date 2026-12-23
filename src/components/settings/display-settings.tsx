@@ -6,9 +6,9 @@ import { Check, Monitor, RotateCcw, Smartphone, Undo2 } from "lucide-react";
 import { updateDisplay } from "@/app/actions/work";
 import { Button } from "@/components/ui/button";
 import { AutoSaveStatus, useAutoSave } from "@/components/ui/use-auto-save";
-import { CARDS, DEFAULT_FORMATS, displayFor, type CardId, type Formats } from "@/lib/display-preferences";
+import { CARDS, DEFAULT_FORMATS, displayFor, type CardId, type DashboardDesign, type Formats } from "@/lib/display-preferences";
 import { DashboardLayoutEditor } from "@/components/settings/dashboard-layout-editor";
-import { layoutWidths, type DashboardDesign, type DashboardOptions } from "@/lib/dashboard-options";
+import { designFor, layoutWidths, type DashboardOptions } from "@/lib/dashboard-options";
 import { dashboardPreviewData, type PreviewJob } from "@/lib/dashboard-preview";
 import { useSettingsPaneActive } from "./settings-dialog";
 import { cn } from "@/lib/utils";
@@ -73,11 +73,11 @@ export function DateTimeSettings({ initial }: { initial: Formats }) {
 }
 
 type DashboardConfiguration = { cards: CardId[]; options: DashboardOptions };
-const DESIGNS = [
-  { id: undefined, label: "Clean", detail: "Flat white cards" },
+const DESIGN_CHOICES: { id: DashboardDesign; label: string; detail: string }[] = [
+  { id: "classic", label: "Classic", detail: "The default Overview" },
+  { id: "clean", label: "Clean", detail: "Flat white cards" },
   { id: "bold", label: "Bold", detail: "Your week on a dark panel" },
-  { id: "classic", label: "Previous", detail: "The earlier Overview" },
-] as const;
+];
 
 /** The default cards and card options, in the design already chosen: the
  *  choice of design sits above the layout and is not part of it. */
@@ -125,6 +125,7 @@ export function DashboardSettings({ initial, optionsAvailable, jobs }: { initial
   const [previous, setPrevious] = useState<DashboardConfiguration | null>(null);
   const [notice, setNotice] = useState("");
   const sample = useMemo(() => dashboardPreviewData(jobs ?? []), [jobs]);
+  const design = designFor(value.options);
   const preview = useMemo(() => {
     const selectedJobs = new Set(value.options.historyJobs);
     const series = sample.monthlyJobAllocation.series;
@@ -146,18 +147,15 @@ export function DashboardSettings({ initial, optionsAvailable, jobs }: { initial
   }
 
   function chooseDesign(design: DashboardDesign, label: string) {
-    const options = { ...value.options };
-    if (design) options.design = design;
-    else delete options.design;
-    commit({ ...value, options }, label + " design chosen.");
+    commit({ ...value, options: { ...value.options, design } }, label + " design chosen.");
   }
 
   return <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
     {optionsAvailable && <fieldset className="mb-4">
       <legend className="mb-2 text-sm font-semibold">Design</legend>
       <div className="grid grid-cols-3 gap-2 sm:max-w-xl sm:gap-3">
-        {DESIGNS.map(({ id, label, detail }) => {
-          const selected = value.options.design === id;
+        {DESIGN_CHOICES.map(({ id, label, detail }) => {
+          const selected = design === id;
           return <label key={label} className={cn("grid cursor-pointer content-start gap-2.5 rounded-xl border p-2.5 text-sm focus-within:ring-2 focus-within:ring-[var(--primary)]",
             selected ? "border-[var(--primary)] bg-[var(--primary-soft)]" : "hover:bg-[var(--surface-subtle)]")}>
             <input type="radio" name="dashboard-design" value={label} className="sr-only" checked={selected} onChange={() => chooseDesign(id, label)} />
@@ -202,7 +200,7 @@ export function DashboardSettings({ initial, optionsAvailable, jobs }: { initial
     {active && <DashboardView data={preview} clock={{ timer: null, initialJobId: "job-campus" }} preview={{
       cards: value.cards, options: value.options,
       render: (content) => <DashboardLayoutEditor value={value.cards} onChange={(cards, message) => commit({ ...value, cards }, message)}
-        content={content} toolbar={toolbar} view={view} design={value.options.design} widths={layoutWidths(value.options)} />,
+        content={content} toolbar={toolbar} view={view} design={design} widths={layoutWidths(value.options)} />,
     }} />}
     <span role="status" className="sr-only">{notice}</span>
   </div>;
