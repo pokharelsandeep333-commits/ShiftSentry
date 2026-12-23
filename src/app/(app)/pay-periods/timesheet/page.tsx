@@ -1,5 +1,6 @@
 import { displayFor } from "@/lib/display-preferences";
 import { TimesheetView } from "@/components/pay-periods/timesheet-view";
+import { ShiftSavedToast } from "@/components/shifts/shift-saved-toast";
 import { requireUser } from "@/lib/auth";
 import { readTimesheetParams } from "@/lib/timesheet";
 import { getTimesheet } from "@/lib/timesheet-data";
@@ -14,5 +15,5 @@ export default async function TimesheetPage({ searchParams }: { searchParams: Pr
   const params = await searchParams;
   const generatedAt = new Date();
   const data = await getTimesheet(profile, readTimesheetParams((name) => single(params[name])), generatedAt);
-  return <TimesheetView display={displayFor(profile)} data={data} viewerName={profile.display_name || profile.email} timeZone={profile.time_zone} generatedAt={generatedAt} />;
+  return <><ShiftSavedToast params={params} /><TimesheetView display={displayFor(profile)} data={data} viewerName={profile.display_name || profile.email} timeZone={profile.time_zone} generatedAt={generatedAt} /></>;
 }

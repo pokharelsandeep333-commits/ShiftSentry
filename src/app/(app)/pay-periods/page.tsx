@@ -1,6 +1,7 @@
 import { displayFor } from "@/lib/display-preferences";
 import { EarningsReportView } from "@/components/pay-periods/earnings-report-view";
 import { PayOverviewView } from "@/components/pay-periods/pay-overview";
+import { ShiftSavedToast } from "@/components/shifts/shift-saved-toast";
 import { requireUser } from "@/lib/auth";
 import { getEarningsReport } from "@/lib/earnings-report-data";
 import { getPayOverview } from "@/lib/pay-history";
@@ -17,8 +18,8 @@ export default async function PayPeriodsPage({ searchParams }: { searchParams: P
   if (single(params.view) === "report") {
     const generatedAt = new Date();
     const data = await getEarningsReport(profile, single(params.year), generatedAt);
-    return <EarningsReportView display={displayFor(profile)} data={data} viewerName={profile.display_name || profile.email} timeZone={profile.time_zone} generatedAt={generatedAt} />;
+    return <><ShiftSavedToast params={params} /><EarningsReportView display={displayFor(profile)} data={data} viewerName={profile.display_name || profile.email} timeZone={profile.time_zone} generatedAt={generatedAt} /></>;
   }
   const data = await getPayOverview(profile, single(params.job), clampPayWeeks(single(params.weeks)));
-  return <PayOverviewView display={displayFor(profile)} data={data} />;
+  return <><ShiftSavedToast params={params} /><PayOverviewView display={displayFor(profile)} data={data} /></>;
 }

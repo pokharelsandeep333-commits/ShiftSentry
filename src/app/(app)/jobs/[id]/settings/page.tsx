@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { formatInTimeZone } from "date-fns-tz";
 import { JobEditor } from "@/components/jobs/job-editor";
 import { jobSavedMessage } from "@/components/jobs/saved-messages";
+import { ShiftSavedToast } from "@/components/shifts/shift-saved-toast";
 import { requireUser } from "@/lib/auth";
 import { listCalendars } from "@/lib/google/client";
 import { isGoogleCalendarEnabled } from "@/lib/google/config";
@@ -16,8 +17,8 @@ export const metadata = { title: "Job settings | ShiftSentry" };
 export const dynamic = "force-dynamic";
 
 /** What a job is set to: pay, deductions, Google Calendar and archiving. */
-export default async function JobSettingsPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string | string[] }> }) {
-  const [profile, { id }, { saved }] = await Promise.all([requireUser(), params, searchParams]);
+export default async function JobSettingsPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const [profile, { id }, query] = await Promise.all([requireUser(), params, searchParams]);
   // Not a uuid: no such job, and no reason to send it to Postgres.
   if (!resourceIdSchema.safeParse(id).success) notFound();
   const supabase = await createServerSupabaseClient();
@@ -38,5 +39,5 @@ export default async function JobSettingsPage({ params, searchParams }: { params
 
   const googleCalendars = googleConnection ? (googleAccess?.status === "ok" ? googleAccess.value : []) : null;
   const today = formatInTimeZone(new Date(), profile.time_zone, "yyyy-MM-dd");
-  return <JobEditor archivedOn={null} job={job} googleOn={googleOn} googleCalendars={googleCalendars} otherJobs={otherJobs ?? []} today={today} savedMessage={jobSavedMessage(saved)} />;
+  return <><ShiftSavedToast params={query} /><JobEditor archivedOn={null} job={job} googleOn={googleOn} googleCalendars={googleCalendars} otherJobs={otherJobs ?? []} today={today} savedMessage={jobSavedMessage(query.saved)} /></>;
 }

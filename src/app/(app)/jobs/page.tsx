@@ -14,6 +14,7 @@ import { JobAvatar } from "@/components/jobs/job-summary";
 import { jobSavedMessage } from "@/components/jobs/saved-messages";
 import { LoadError } from "@/components/load-error";
 import { SavedToast } from "@/components/saved-toast";
+import { ShiftSavedToast } from "@/components/shifts/shift-saved-toast";
 import { requireUser } from "@/lib/auth";
 import { formatCents } from "@/lib/earnings";
 import { isGoogleCalendarEnabled } from "@/lib/google/config";
@@ -57,8 +58,9 @@ const addJobLink = <Link href="/jobs/new" className={buttonVariants()}><Plus cla
  * user can see at a glance what a job holds. Nothing here calls Google: the
  * calendar settings live on the job's page, so the list never waits on it.
  */
-export default async function JobsPage({ searchParams }: { searchParams: Promise<{ saved?: string | string[] }> }) {
-  const [profile, { saved }] = await Promise.all([requireUser(), searchParams]);
+export default async function JobsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const [profile, params] = await Promise.all([requireUser(), searchParams]);
+  const { saved } = params;
   const supabase = await createServerSupabaseClient();
   const { data: allJobs, error: jobsError } = await supabase.from("jobs").select(`id,name,color,archived_at,weekly_limit_minutes,hourly_rate_cents,tax_rate_basis_points,google_sync,${JOB_PAY_COLUMNS},job_deductions(id,name,rate_basis_points),shifts(count)`).eq("user_id", profile.id).order("name");
   const jobs = (allJobs ?? []).filter((job) => !job.archived_at);
@@ -75,6 +77,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
 
   return <>
     {savedMessage && <SavedToast message={savedMessage} />}
+    <ShiftSavedToast params={params} />
     {header}
 
     {jobs.length ? <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
