@@ -52,7 +52,8 @@ export type EditorJob = JobPayColumns & {
  *
  * The page (`/jobs/[id]`) loads the data; this only draws it.
  * `googleCalendars` is null when Google is off or not connected, and an empty
- * list when connected but unreachable. `otherJobs` are the other active jobs.
+ * list when connected but unreachable, or when neither could be read.
+ * `otherJobs` are the other active jobs.
  */
 export function JobEditor({ archivedOn, job, googleOn, googleCalendars, otherJobs, today, savedMessage }: { archivedOn: string | null; job: EditorJob; googleOn: boolean; googleCalendars: { id: string; summary: string; primary: boolean }[] | null; otherJobs: JobClaim[]; today: string; savedMessage?: string }) {
   const shifts = job.shifts[0]?.count ?? 0;

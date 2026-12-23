@@ -26,6 +26,10 @@ export function GoogleCalendarCardSkeleton({ plain = false }: { plain?: boolean 
 /** Rendered only when the feature flag is on. `switched`: a reconnect just brought another Google account. */
 export async function GoogleCalendarCard({ userId, plain = false, switched = false }: { userId: string; plain?: boolean; switched?: boolean }) {
   const summary = await getConnectionSummary(userId);
+  // Offering Connect here would tell a connected user to start over.
+  if (summary?.status === "unread") return <SettingsSection id="google-calendar" title="Google Calendar" description={DESCRIPTION} status={<Badge variant="muted">Unreachable</Badge>} plain={plain}>
+    <p className="text-sm text-[var(--muted-foreground)]">Couldn&apos;t read your Google Calendar connection right now. Your settings are kept; try again in a moment.</p>
+  </SettingsSection>;
   const calendars = summary?.status === "active" ? await withCalendarAccess(userId, (token) => listCalendars(token)) : null;
   const needsReconnect = summary?.status === "needs_reconnect" || calendars?.status === "needs_reconnect";
   const status = !summary ? <Badge variant="muted">Not connected</Badge>

@@ -1,4 +1,5 @@
 import { workForUnchangedJobs, type LinkedShift, type SyncIssue, type SyncJob } from "@/lib/google-sync-plan";
+import { logFailure } from "@/lib/log-failure";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { applyPlan } from "./apply-plan";
 import { supabaseShiftWrites } from "./shift-writes";
@@ -65,7 +66,11 @@ const issuesKey = (issues: SyncIssue[]) => JSON.stringify(issues.map((issue) => 
 export async function syncGoogleShifts(profile: { id: string; time_zone: string }, { force = false } = {}): Promise<SyncResult> {
   if (!isGoogleCalendarEnabled()) return nothing("disabled");
   const supabase = await createServerSupabaseClient();
-  const { data: connection } = await supabase.from("google_calendar_connections").select("status,selected_calendar_ids,sync_issues").eq("user_id", profile.id).maybeSingle();
+  const { data: connection, error: readError } = await supabase.from("google_calendar_connections").select("status,selected_calendar_ids,sync_issues").eq("user_id", profile.id).maybeSingle();
+  if (readError) {
+    logFailure("google.sync", readError);
+    return nothing("unavailable");
+  }
   if (!connection) return nothing("not_connected");
   if (connection.status === "needs_reconnect") return nothing("needs_reconnect");
 
