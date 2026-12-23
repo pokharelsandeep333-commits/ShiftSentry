@@ -23,18 +23,22 @@ async function outcomeOf(query: PromiseLike<Answer>): Promise<WriteOutcome> {
  * overlaps and the pay snapshot are enforced by the same triggers as any shift.
  * Every write re-checks in SQL what the plan assumed: this user's shift, linked
  * (or, for an adoption, not yet linked), and -- for anything that moves or
- * removes it -- not started.
+ * removes it -- not started and not typed by the user.
  */
 export function supabaseShiftWrites(supabase: Client, userId: string, now: Date): ShiftWrites {
   const nowIso = now.toISOString();
-  const upcomingLinked = (patch: { job_id?: string; starts_at: string; ends_at: string; google_calendar_id?: string; google_event_id?: string }, shiftId: string, signal: AbortSignal) =>
-    outcomeOf(supabase.from("shifts").update(patch).eq("id", shiftId).eq("user_id", userId).not("google_event_id", "is", null).gt("starts_at", nowIso).select("id").abortSignal(signal));
+  const upcomingSynced = (patch: { job_id?: string; starts_at: string; ends_at: string; google_calendar_id?: string; google_event_id?: string }, shiftId: string, signal: AbortSignal) =>
+    outcomeOf(supabase.from("shifts").update(patch).eq("id", shiftId).eq("user_id", userId).not("google_event_id", "is", null).eq("google_adopted", false).gt("starts_at", nowIso).select("id").abortSignal(signal));
+  const adoptable = (item: { shiftId: string; from?: string; calendarId: string; eventId: string }) => {
+    const shift = supabase.from("shifts").update({ google_calendar_id: item.calendarId, google_event_id: item.eventId, google_adopted: true }).eq("id", item.shiftId).eq("user_id", userId);
+    return item.from ? shift.eq("google_event_id", item.from).eq("google_adopted", true) : shift.is("google_event_id", null);
+  };
   return {
     remove: (shiftId, signal) => outcomeOf(supabase.from("shifts").delete().eq("id", shiftId).eq("user_id", userId).not("google_event_id", "is", null).eq("google_adopted", false).gt("starts_at", nowIso).select("id").abortSignal(signal)),
     unlink: (shiftId, signal) => outcomeOf(supabase.from("shifts").update(UNLINKED_SHIFT).eq("id", shiftId).eq("user_id", userId).not("google_event_id", "is", null).select("id").abortSignal(signal)),
-    move: (item, signal) => upcomingLinked({ job_id: item.jobId, starts_at: item.startsAt, ends_at: item.endsAt }, item.shiftId, signal),
-    relink: (item, signal) => upcomingLinked({ google_calendar_id: item.calendarId, google_event_id: item.eventId, starts_at: item.startsAt, ends_at: item.endsAt }, item.shiftId, signal),
-    adopt: (item, signal) => outcomeOf(supabase.from("shifts").update({ google_calendar_id: item.calendarId, google_event_id: item.eventId, google_adopted: true }).eq("id", item.shiftId).eq("user_id", userId).is("google_event_id", null).select("id").abortSignal(signal)),
+    move: (item, signal) => upcomingSynced({ job_id: item.jobId, starts_at: item.startsAt, ends_at: item.endsAt }, item.shiftId, signal),
+    relink: (item, signal) => upcomingSynced({ google_calendar_id: item.calendarId, google_event_id: item.eventId, starts_at: item.startsAt, ends_at: item.endsAt }, item.shiftId, signal),
+    adopt: (item, signal) => outcomeOf(adoptable(item).select("id").abortSignal(signal)),
     create: (item, signal) => outcomeOf(supabase.from("shifts").insert({ user_id: userId, job_id: item.jobId, starts_at: item.startsAt, ends_at: item.endsAt, google_calendar_id: item.calendarId, google_event_id: item.eventId }).select("id").abortSignal(signal)),
   };
 }

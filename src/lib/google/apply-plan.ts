@@ -13,7 +13,8 @@ export type ShiftWrites = {
   unlink(shiftId: string, signal: AbortSignal): Promise<WriteOutcome>;
   move(item: { shiftId: string; jobId: string } & Times, signal: AbortSignal): Promise<WriteOutcome>;
   relink(item: { shiftId: string } & Times & EventLink, signal: AbortSignal): Promise<WriteOutcome>;
-  adopt(item: { shiftId: string } & EventLink, signal: AbortSignal): Promise<WriteOutcome>;
+  /** Only the link of a typed shift: `from` is the event it is linked to now, if any. */
+  adopt(item: { shiftId: string; from?: string } & EventLink, signal: AbortSignal): Promise<WriteOutcome>;
   create(item: { jobId: string } & Times & EventLink, signal: AbortSignal): Promise<WriteOutcome>;
 };
 

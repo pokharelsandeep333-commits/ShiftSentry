@@ -9,6 +9,10 @@ import { isSameSpan, jobForEvent as claimingJob, spanOf } from "./shift-match";
  *     vanished at the same time (a work app republishing its schedule), else
  *     adopts a matching hand-typed shift of that job, else becomes a new shift;
  *   - an upcoming synced shift follows its event's times and job;
+ *   - a shift the user typed keeps its times, job and pay, and is never
+ *     removed. Adopting one only links it, so its event does not become a
+ *     second shift beside it. It stays linked when the event moves: the shift
+ *     keeps the time typed, and the new time is reported, not added;
  *   - a synced shift that has started is history and is never touched;
  *   - an upcoming synced shift whose event is missing from this fetch is NOT
  *     removed here: missing is not deleted (the window, an unticked calendar, a
@@ -26,14 +30,15 @@ import { isSameSpan, jobForEvent as claimingJob, spanOf } from "./shift-match";
  */
 /** `googleColor`: events with that Google colour are this job's; `wholeCalendar`: every timed event of `calendarId` is (shift-match.ts). */
 export type SyncJob = { id: string; name: string; keyword: string | null; googleColor: number | null; calendarId: string | null; wholeCalendar: boolean; sync: boolean; ignored: string[] };
-/** `adopted`: a hand-typed shift that sync linked to an event. It is never deleted by sync, only unlinked. */
+/** `adopted`: a hand-typed shift that sync linked to an event. Sync writes nothing to it but that link. */
 export type LinkedShift = { id: string; jobId: string; startsAt: string; endsAt: string; calendarId: string | null; eventId: string | null; adopted: boolean };
 export type SyncIssue = { jobName: string; startsAt: string; endsAt: string; reason: string };
 /** `event`: this fetch did hold the event, but no job claims it any more, so there is nothing to ask Google. */
 export type PendingCheck = { shiftId: string; calendarId: string; eventId: string; jobId: string; adopted: boolean; startsAt: string; endsAt: string; event?: CalendarEvent };
 export type SyncPlan = {
   create: { jobId: string; startsAt: string; endsAt: string; calendarId: string; eventId: string }[];
-  adopt: { shiftId: string; calendarId: string; eventId: string; jobId: string; startsAt: string; endsAt: string }[];
+  /** Links a typed shift, `from` the event it was linked to when that one was replaced. The times are the shift's own, for the report. */
+  adopt: { shiftId: string; calendarId: string; eventId: string; jobId: string; startsAt: string; endsAt: string; from?: string }[];
   relink: { shiftId: string; calendarId: string; eventId: string; jobId: string; startsAt: string; endsAt: string }[];
   update: { shiftId: string; jobId: string; startsAt: string; endsAt: string }[];
   verify: PendingCheck[];
@@ -163,6 +168,10 @@ export function planShiftSync({ events, jobs, shifts, selectedCalendarIds, faile
       continue;
     }
     const existing = linkedByEvent.get(event.id);
+    if (existing?.adopted) {
+      if (!event.unaccepted && !started(existing) && !started(event) && !isSameSpan(span, spans.get(existing.id)!)) plan.issues.push({ jobName: job.name, startsAt: event.startsAt, endsAt: event.endsAt, reason: "already logged at the time you typed" });
+      continue;
+    }
     if (existing) {
       const changed = !sameInstant(existing.startsAt, event.startsAt) || !sameInstant(existing.endsAt, event.endsAt) || existing.jobId !== job.id;
       if (changed && !started(existing)) plan.update.push({ shiftId: existing.id, jobId: job.id, startsAt: event.startsAt, endsAt: event.endsAt });
@@ -172,7 +181,9 @@ export function planShiftSync({ events, jobs, shifts, selectedCalendarIds, faile
     const orphanIndex = orphans.findIndex((orphan) => orphan.jobId === job.id && isSameSpan(span, spans.get(orphan.id)!));
     if (orphanIndex !== -1) {
       const [orphan] = orphans.splice(orphanIndex, 1);
-      plan.relink.push({ shiftId: orphan.id, calendarId: event.calendarId, eventId: event.id, jobId: job.id, startsAt: event.startsAt, endsAt: event.endsAt });
+      const link = { shiftId: orphan.id, calendarId: event.calendarId, eventId: event.id, jobId: job.id };
+      if (orphan.adopted) plan.adopt.push({ ...link, startsAt: orphan.startsAt, endsAt: orphan.endsAt, from: orphan.eventId! });
+      else plan.relink.push({ ...link, startsAt: event.startsAt, endsAt: event.endsAt });
       continue;
     }
     if (event.unaccepted) continue;
@@ -185,7 +196,10 @@ export function planShiftSync({ events, jobs, shifts, selectedCalendarIds, faile
     }
   }
 
-  plan.verify = orphans.map((shift) => {
+  // Nothing but the end of its event changes a typed shift, so on a calendar no
+  // longer read it is not worth a question to Google on every run.
+  const read = new Set([...selectedCalendarIds, ...syncJobs.flatMap((job) => job.calendarId ?? [])]);
+  plan.verify = orphans.filter((shift) => !shift.adopted || read.has(shift.calendarId!)).map((shift) => {
     const event = copyOf(shift);
     return { shiftId: shift.id, calendarId: shift.calendarId!, eventId: shift.eventId!, jobId: shift.jobId, adopted: shift.adopted, startsAt: shift.startsAt, endsAt: shift.endsAt, ...(event ? { event } : {}) };
   });
@@ -195,16 +209,24 @@ export function planShiftSync({ events, jobs, shifts, selectedCalendarIds, faile
 /**
  * An upcoming synced shift whose event was missing from the fetch, once Google
  * has answered for that one event. Gone (deleted, cancelled, declined) removes
- * the shift -- or only unlinks it when the user typed it in themselves. Alive
- * and still this job's: follow it wherever it moved. Alive but no longer the
- * job's (keyword edited, calendar unticked): keep the shift, stop following.
+ * the shift. Alive and still this job's: follow it wherever it moved. Alive but
+ * no longer the job's (keyword edited, calendar unticked): keep the shift, stop
+ * following.
+ *
+ * A shift the user typed is unlinked once its event is gone or its series was
+ * stopped, and otherwise left as it is. Unlinking it while the event lives
+ * would let that event back in as a second shift for the same work.
  */
 export function resolveMissing(pending: PendingCheck, event: CalendarEvent | "gone", jobs: SyncJob[], selectedCalendarIds: string[]): MissingResolution {
-  if (event === "gone" || event.declined) return pending.adopted ? { action: "detach" } : { action: "delete" };
+  if (pending.adopted) {
+    const stopped = event !== "gone" && jobs.some((job) => job.id === pending.jobId && isIgnored(job, event));
+    return { action: event === "gone" || stopped ? "detach" : "keep" };
+  }
+  if (event === "gone" || event.declined) return { action: "delete" };
   const job = jobForEvent(event, jobs.filter((candidate) => candidate.sync), selectedCalendarIds, pending.jobId);
   if (!job) return { action: "detach" };
   // Its series was stopped since the shift was made: treat it as gone.
-  if (isIgnored(job, event)) return pending.adopted ? { action: "detach" } : { action: "delete" };
+  if (isIgnored(job, event)) return { action: "delete" };
   if (Date.parse(event.endsAt) - Date.parse(event.startsAt) > DAY_MS) return { action: "detach" };
   const changed = !sameInstant(pending.startsAt, event.startsAt) || !sameInstant(pending.endsAt, event.endsAt) || pending.jobId !== job.id;
   return changed ? { action: "update", jobId: job.id, startsAt: event.startsAt, endsAt: event.endsAt } : { action: "keep" };

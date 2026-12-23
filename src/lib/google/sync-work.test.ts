@@ -37,8 +37,9 @@ function google(t: TestContext, calendars: Record<string, FakeEvent[]>, { broken
       const found = events.find((item) => item.id === eventId);
       return found ? Response.json(asGoogle(found)) : new Response(null, { status: 404 });
     }
+    const inWindow = events.filter((item) => item.to > input.searchParams.get("timeMin")! && item.from < input.searchParams.get("timeMax")!);
     const from = Number(input.searchParams.get("pageToken") ?? 0), size = Number(input.searchParams.get("maxResults"));
-    return Response.json({ items: events.slice(from, from + size).map(asGoogle), ...(from + size < events.length ? { nextPageToken: String(from + size) } : {}) });
+    return Response.json({ items: inWindow.slice(from, from + size).map(asGoogle), ...(from + size < inWindow.length ? { nextPageToken: String(from + size) } : {}) });
   });
   return asked;
 }
@@ -55,7 +56,12 @@ function database(rows: Row[], { diesAfter = Infinity, how = "drops" as "drops" 
     if (how === "loses the reply" && writes === diesAfter + 1) change();
     return { unanswered: true };
   }
-  const upcoming = (id: string) => rows.find((row) => row.id === id && row.eventId && row.startsAt > now.toISOString());
+  const synced = (id: string) => {
+    const row = rows.find((item) => item.id === id && item.eventId && item.startsAt > now.toISOString());
+    // The real writes skip such a shift. The plan should not even try.
+    if (row?.adopted) throw new Error("sync tried to change a shift the user typed");
+    return row;
+  };
   const patch = (row: Row | undefined, values: Partial<Row>): WriteOutcome => {
     if (!row) return { rows: 0 };
     const before = { ...row };
@@ -65,11 +71,11 @@ function database(rows: Row[], { diesAfter = Infinity, how = "drops" as "drops" 
     return { refused: 'conflicting key value violates exclusion constraint "shifts_no_overlap"' };
   };
   const operations: ShiftWrites = {
-    remove: (id) => write(() => { const row = upcoming(id); if (!row || row.adopted) return { rows: 0 }; rows.splice(rows.indexOf(row), 1); return { rows: 1 }; }),
+    remove: (id) => write(() => { const row = synced(id); if (!row) return { rows: 0 }; rows.splice(rows.indexOf(row), 1); return { rows: 1 }; }),
     unlink: (id) => write(() => patch(rows.find((row) => row.id === id && row.eventId), { calendarId: null, eventId: null, adopted: false })),
-    move: ({ shiftId, ...values }) => write(() => patch(upcoming(shiftId), values)),
-    relink: ({ shiftId, calendarId, eventId, startsAt, endsAt }) => write(() => patch(upcoming(shiftId), { calendarId, eventId, startsAt, endsAt })),
-    adopt: ({ shiftId, calendarId, eventId }) => write(() => patch(rows.find((row) => row.id === shiftId && !row.eventId), { calendarId, eventId, adopted: true })),
+    move: ({ shiftId, ...values }) => write(() => patch(synced(shiftId), values)),
+    relink: ({ shiftId, calendarId, eventId, startsAt, endsAt }) => write(() => patch(synced(shiftId), { calendarId, eventId, startsAt, endsAt })),
+    adopt: ({ shiftId, calendarId, eventId, from }) => write(() => patch(rows.find((row) => row.id === shiftId && (from ? row.adopted && row.eventId === from : !row.eventId)), { calendarId, eventId, adopted: true })),
     create: (item) => write(() => {
       if (rows.some((row) => row.eventId === item.eventId && row.calendarId === item.calendarId)) return { refused: "duplicate key value violates unique constraint" };
       const row: Row = { id: `new-${item.eventId}-${++created}`, jobId: item.jobId, startsAt: item.startsAt, endsAt: item.endsAt, calendarId: item.calendarId, eventId: item.eventId, adopted: false };
@@ -256,6 +262,74 @@ test("shifts that trade places directly are both kept and both reported", async 
   const result = await sync(rows);
   assert.deepEqual(rows, before);
   assert.deepEqual([result.issues.map((issue) => issue.reason), result.writes], [["overlaps another shift", "overlaps another shift"], 2], "nothing moved, so there is no second try");
+});
+
+/** A shift typed 20 minutes shorter than its event, before sync has seen it and as an earlier run stored it. */
+const typedRow = (): Row => ({ ...linked(0), startsAt: at(3, 9.25), endsAt: at(3, 11.92), calendarId: null, eventId: null, notes: "typed" });
+const typedAndLinked = (): Row => ({ ...typedRow(), calendarId: "primary", eventId: "e", adopted: true });
+const own = ({ id, jobId, startsAt, endsAt, notes }: Row) => ({ id, jobId, startsAt, endsAt, notes });
+
+test("a typed shift keeps its time, job and place whatever becomes of its event, and gets no second one beside it", async (t) => {
+  const cafe: SyncJob = { ...job, id: "cafe", name: "River cafe" };
+  const other = "already logged at the time you typed";
+  const fates: [string, { events?: FakeEvent[]; jobs?: SyncJob[]; selected?: string[]; reported?: string[]; linkedTo?: string | null }][] = [
+    ["stays as it is", { events: [event("e", "Campus desk", 3, 9, 12)] }],
+    ["moves two hours", { events: [event("e", "Campus desk", 3, 11, 14)], reported: [other] }],
+    ["moves to another day", { events: [event("e", "Campus desk", 6, 9, 12)], reported: [other] }],
+    ["gets an hour longer", { events: [event("e", "Campus desk", 3, 9, 13)], reported: [other] }],
+    ["moves to yesterday", { events: [event("e", "Campus desk", -1, 9, 12)] }],
+    ["moves past the weeks sync reads", { events: [event("e", "Campus desk", 3, 9, 12)].map((item) => ({ ...item, from: at(90, 9), to: at(90, 12) })) }],
+    ["is cancelled", { events: [], linkedTo: null }],
+    ["is cancelled and sent again", { events: [event("again", "Campus desk", 3, 9, 12)], linkedTo: "again" }],
+    ["goes to another job", { events: [event("e", "River cafe", 3, 9, 12)] }],
+    ["goes to another job and time", { events: [event("e", "River cafe", 3, 14, 17)], reported: [other] }],
+    ["gets a name no job looks for", { events: [event("e", "Dentist", 3, 9, 12)] }],
+    ["runs over a day", { events: [event("e", "Campus desk", 3, 9, 40)], reported: ["longer than 24 hours"] }],
+    ["is on a calendar no longer ticked", { events: [event("e", "Campus desk", 3, 14, 17)], selected: ["work"] }],
+    ["has its series stopped", { events: [event("e", "Campus desk", 3, 9, 12)], jobs: [{ ...job, ignored: ["primary:e"] }, cafe], linkedTo: null }],
+  ];
+  for (const [fate, { events = [], jobs = [job, cafe], selected = ["primary"], reported = [], linkedTo = "e" }] of fates) {
+    const rows = [typedAndLinked()];
+    const asked = google(t, { primary: events, work: [] });
+    for (const run of [0, 5]) {
+      const result = await sync(rows, { jobs, selected, run });
+      assert.deepEqual(rows.map(own), [own(typedRow())], fate);
+      assert.deepEqual([rows[0].eventId, result.issues.map((issue) => issue.reason), result.more], [linkedTo, reported, false], fate);
+    }
+    if (!selected.includes("primary")) assert.deepEqual(asked.events, [], "nothing to learn there");
+    t.mock.restoreAll();
+  }
+});
+
+test("a typed shift linked by way of a second calendar, or a calendar read only in part, does not move with its event either", async (t) => {
+  const work: SyncJob = { ...job, calendarId: "work", keyword: "desk" };
+  const busy = Array.from({ length: 2_600 }, (_, id) => event(`busy${id}`, "Class", 1 + Math.floor(id / 100), 0, 1));
+  const both = (item: FakeEvent) => ({ primary: [item], work: [item] });
+  const partly = (item: FakeEvent) => ({ primary: [...busy, item] });
+  for (const [calendars, jobs] of [[both, [work]], [partly, [job]]] as const) {
+    const rows = [typedRow()];
+    const { eventId, adopted } = rows[0];
+    assert.deepEqual([eventId, adopted], [null, false]);
+    const hours: [number, number][] = [[9, 12], [11, 14], [14, 17]];
+    for (const [run, [from, to]] of hours.entries()) {
+      google(t, calendars(event("e", "Campus desk", 3, from, to)));
+      const result = await sync(rows, { jobs: [...jobs], run: run * 5 });
+      assert.deepEqual(rows.map(own), [own(typedRow())]);
+      assert.deepEqual([rows[0].eventId, rows[0].adopted, result.issues.length], ["e", true, run === 0 ? 0 : 1]);
+      t.mock.restoreAll();
+    }
+    google(t, calendars(event("other", "Class", 3, 9, 12)));
+    await sync(rows, { jobs: [...jobs], run: 15 });
+    assert.deepEqual([rows.map(own), rows[0].eventId, rows[0].adopted], [[own(typedRow())], null, false], "its event ended: the shift is the user's alone again");
+    t.mock.restoreAll();
+  }
+});
+
+test("a keyword changed and changed back does not bring the event of a typed shift in as a second one", async (t) => {
+  const rows = [typedAndLinked()];
+  google(t, { primary: [event("e", "Campus desk", 3, 14, 17)] });
+  for (const [run, keyword] of [null, "Night", null].entries()) await sync(rows, { jobs: [{ ...job, keyword }], run: run * 5 });
+  assert.deepEqual(rows.map(own), [own(typedRow())]);
 });
 
 /** A bit of everything: gone, adopted and gone, moved, sliding, republished, typed by hand, new, worked. */
