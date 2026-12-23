@@ -7,6 +7,7 @@ import { NowLine } from "@/components/calendar/now-line";
 import { ScrollToHour } from "@/components/calendar/scroll-to-hour";
 import { SlotKeys } from "@/components/calendar/slot-keys";
 import { itemsOnDay, layoutDay, type CalendarItem } from "@/lib/calendar-layout";
+import { zoneOffsetLabel } from "@/lib/calendar-range";
 import { nearestFreeSlot, quickAddHref, slotIsFree, slotLabel, slotTime, SLOTS_PER_DAY } from "@/lib/calendar-quick-add";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +45,7 @@ const COLUMNS = "grid grid-cols-[3rem_repeat(7,minmax(0,1fr))] [scrollbar-gutter
 export function WeekGrid({ days, today, items, timeZone }: { days: string[]; today: string; items: CalendarItem[]; timeZone: string }) {
   const { is24, dayLabel } = useDisplay();
   const allDay = days.map((day) => itemsOnDay(items, day, timeZone).filter((item) => item.allDay));
-  const zone = formatInTimeZone(new Date(), timeZone, "O");
+  const zone = zoneOffsetLabel(days[0], timeZone);
   const placed = days.map((day) => layoutDay(items, day, timeZone));
   // One slot is the grid's tab stop: today's (else the first day's) free slot
   // nearest 9 AM, moving to a later day if that one is fully booked.

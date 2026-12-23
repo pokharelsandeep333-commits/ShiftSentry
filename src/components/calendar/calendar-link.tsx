@@ -17,14 +17,17 @@ export const CalendarNavigateProvider = CalendarNavigate.Provider;
  * already known) instead of waiting for the server; outside it, or with a
  * modifier key or a middle click, it is an ordinary link. The href is always
  * real, so a new tab, a copied link and no-JS all still work.
+ *
+ * `dateOnClick` is for Today: the date is worked out when the link is pressed,
+ * because the page may have been open since yesterday.
  */
-export function CalendarLink({ view, date, onClick, ...props }: Omit<ComponentProps<typeof Link>, "href"> & CalendarTarget) {
+export function CalendarLink({ view, date, dateOnClick, onClick, ...props }: Omit<ComponentProps<typeof Link>, "href"> & CalendarTarget & { dateOnClick?: () => string }) {
   const navigate = useContext(CalendarNavigate);
   function handleClick(event: MouseEvent<HTMLAnchorElement>) {
     onClick?.(event);
     if (!navigate || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    navigate({ view, date });
+    navigate({ view, date: dateOnClick?.() ?? date });
   }
   return <Link {...props} href={calendarHref({ view, date })} prefetch={false} onClick={handleClick} />;
 }

@@ -9,12 +9,13 @@ import { CalendarLink, CalendarNavigateProvider, calendarHref, type CalendarTarg
 import { CalendarRail } from "@/components/calendar/calendar-rail";
 import { MobileCalendar } from "@/components/calendar/mobile-calendar";
 import { MonthGrid } from "@/components/calendar/month-grid";
+import { useToday } from "@/components/calendar/use-today";
 import { WeekGrid } from "@/components/calendar/week-grid";
 import { GoogleSyncTrigger, SyncNowButton } from "@/components/google-sync-trigger";
 import { buttonVariants } from "@/components/ui/button";
 import { buildCalendarItems, type CalendarShiftInput } from "@/lib/calendar-layout";
 import type { CalendarBase, CalendarGoogleData } from "@/lib/calendar-page-data";
-import { calendarRangeKey, resolveCalendarRange, validDate, type CalendarRange } from "@/lib/calendar-range";
+import { calendarRangeKey, localToday, resolveCalendarRange, validDate, type CalendarRange } from "@/lib/calendar-range";
 import { cn } from "@/lib/utils";
 
 const linkClass = "font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]";
@@ -76,7 +77,10 @@ export function CalendarBoard({ range, base, google, timeZone, weekStartsOn, syn
     ? { ...range, anchor: urlDate, month: urlDate.slice(0, 7) }
     : range, [range, urlView, urlDate]);
   const [isPending, startTransition] = useTransition();
-  const [shown, setShown] = useOptimistic(current);
+  const [target, setShown] = useOptimistic(current);
+  // The range was worked out when the page was read; the day may have changed since.
+  const today = useToday(range.today, timeZone);
+  const shown = useMemo(() => ({ ...target, today }), [target, today]);
   const [googleData, setGoogleData] = useState<CalendarGoogleData | null>(null);
   const serverKey = calendarRangeKey(range);
   const shownKey = calendarRangeKey(shown);
@@ -136,9 +140,9 @@ export function CalendarBoard({ range, base, google, timeZone, weekStartsOn, syn
   const jobs = useMemo(() => base.jobs.map(({ id, name, color }) => ({ id, name, color })), [base.jobs]);
   // A phone's selected day can change while the desktop grid's cells stay the same.
   const desktopGrid = useMemo(() => shown.view === "week"
-    ? <WeekGrid days={shown.days} today={shown.today} items={items} timeZone={timeZone} />
-    : <MonthGrid days={shown.days} today={shown.today} month={shown.month} items={items} timeZone={timeZone} />,
-  [shown.view, shown.days, shown.today, shown.month, items, timeZone]);
+    ? <WeekGrid days={shown.days} today={today} items={items} timeZone={timeZone} />
+    : <MonthGrid days={shown.days} today={today} month={shown.month} items={items} timeZone={timeZone} />,
+  [shown.view, shown.days, today, shown.month, items, timeZone]);
 
   const status = googleData?.status;
   const showSync = syncing && status === "ok";
@@ -157,7 +161,7 @@ export function CalendarBoard({ range, base, google, timeZone, weekStartsOn, syn
         {/* Phones keep their range controls next to the dates. */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-2.5">
           <div className="order-2 hidden min-w-0 items-center gap-1 lg:flex">
-            <CalendarLink view={shown.view} date={shown.today} className={cn(buttonVariants({ variant: "outline" }), "mr-1 h-10 rounded-full px-5 lg:h-9 lg:px-4")}>Today</CalendarLink>
+            <CalendarLink view={shown.view} date={today} dateOnClick={() => localToday(timeZone)} className={cn(buttonVariants({ variant: "outline" }), "mr-1 h-10 rounded-full px-5 lg:h-9 lg:px-4")}>Today</CalendarLink>
             <CalendarLink view={shown.view} date={shown.prev} aria-label={`Previous ${unit}`} className={stepper}><ChevronLeft className="size-5" /></CalendarLink>
             <CalendarLink view={shown.view} date={shown.next} aria-label={`Next ${unit}`} className={stepper}><ChevronRight className="size-5" /></CalendarLink>
             <h2 className="ml-1 min-w-0 truncate font-display text-base font-semibold tabular-nums sm:text-lg">{shown.view === "week" && date_format !== "named" ? dayLabel(shown.days[0]) + " – " + dayLabel(shown.days[6]) : shown.label}</h2>

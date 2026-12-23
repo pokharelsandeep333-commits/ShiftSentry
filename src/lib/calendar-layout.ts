@@ -19,6 +19,8 @@ export type CalendarItem = {
   /** An event that looks like one of the viewer's jobs and has no shift yet: where "Add as shift" goes. */
   importHref: string | null; importJob: string | null;
 };
+/** A month cell as the browser measured it, in pixels: the height its list has, and the height of one item. */
+export type CellRoom = { height: number; item: number };
 export type PlacedItem = { item: CalendarItem; top: number; height: number; lane: number; lanes: number };
 
 /**
@@ -51,6 +53,22 @@ export function buildCalendarItems(shifts: CalendarShiftInput[], events: Calenda
     };
   });
   return [...shiftItems, ...eventItems];
+}
+
+/** The gap between a month cell's items (`space-y-0.5`) and the height of its "+N more" line (`leading-4`). */
+const ITEM_GAP = 2;
+const MORE_LINE = 16;
+
+/**
+ * How many of a day's items its month cell shows; "+N more" stands for the
+ * rest, and only when there is a rest. A cell nobody has measured yet shows all
+ * of them, so a day is never reduced to "+N more" by a guess.
+ */
+export function itemsThatFit(total: number, room: CellRoom | null) {
+  if (!room) return total;
+  const step = room.item + ITEM_GAP;
+  if (total * step - ITEM_GAP <= room.height) return total;
+  return Math.max(0, Math.floor((room.height - MORE_LINE) / step));
 }
 
 function wallMinutes(instant: number, timeZone: string) {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { CalendarEvent } from "./calendar-clash";
-import { buildCalendarItems, itemsOnDay, layoutDay, type CalendarItem } from "./calendar-layout";
+import { buildCalendarItems, itemsOnDay, itemsThatFit, layoutDay, type CalendarItem } from "./calendar-layout";
 
 const tz = "America/Chicago";
 const item = (key: string, startsAt: string, endsAt: string, allDay = false): CalendarItem => ({ key, kind: "event", title: key, startsAt, endsAt, allDay, color: "#000", href: null, overlap: false, alsoInGoogle: false, importHref: null, importJob: null });
@@ -80,4 +80,30 @@ test("a Google event named for a job, with no shift yet, offers to be added as t
   assert.equal(items[0].importJob, "River café");
   assert.equal(items[0].importHref, "/shifts/new?jobId=j-cafe&startsAt=2026-10-03T10%3A00&endsAt=2026-10-03T15%3A00");
   assert.equal(buildCalendarItems([], [event("lab", "2026-10-03T15:00:00.000Z", "2026-10-03T20:00:00.000Z")], new Map(), { jobs: [{ id: "j-cafe", name: "River café" }], timeZone: tz })[0].importHref, null);
+});
+
+test("a month cell shows every item until it has been measured, however it started", () => {
+  // Week to Month: the cell appears empty, then its shifts arrive.
+  assert.equal(itemsThatFit(0, null), 0);
+  assert.equal(itemsThatFit(1, null), 1);
+  assert.equal(itemsThatFit(6, null), 6);
+});
+
+test("a month cell trims to whole items and keeps room for the +N more line", () => {
+  const room = { height: 107, item: 19 };
+  assert.equal(itemsThatFit(1, room), 1);
+  assert.equal(itemsThatFit(5, room), 5); // 5 items and 4 gaps are 103
+  assert.equal(itemsThatFit(6, room), 4); // 4 items with their gaps, then "+2 more": 100
+  assert.equal(itemsThatFit(5, { height: 103, item: 19 }), 5);
+  assert.equal(itemsThatFit(5, { height: 102, item: 19 }), 4);
+  for (let height = 16; height < 200; height++) {
+    const fit = itemsThatFit(9, { height, item: 19 });
+    assert.ok(fit === 9 ? 9 * 21 - 2 <= height : fit * 21 + 16 <= height, `${fit} items in ${height}px`);
+  }
+});
+
+test("a month cell too short for one item says only how many there are", () => {
+  assert.equal(itemsThatFit(3, { height: 20, item: 19 }), 0);
+  assert.equal(itemsThatFit(3, { height: 8, item: 19 }), 0);
+  assert.equal(itemsThatFit(1, { height: 19, item: 19 }), 1);
 });

@@ -41,6 +41,12 @@ export function monthGridDays(month: string, weekStartsOn: number) {
   return Array.from({ length: 42 }, (_, index) => addLocalDays(first, index));
 }
 
+/** The local date right now. */
+export const localToday = (timeZone: string, now = new Date()) => formatInTimeZone(now, timeZone, "yyyy-MM-dd");
+
+/** "GMT-6": the zone's offset at noon on that local day, so a summer week never carries the winter one. */
+export const zoneOffsetLabel = (day: string, timeZone: string) => formatInTimeZone(fromZonedTime(`${day}T12:00:00`, timeZone), timeZone, "O");
+
 export const monthLabel = (month: string) => format(`${month}-01`, "MMMM yyyy");
 export const longDayLabel = (date: string) => format(date, "EEEE, MMMM d");
 
@@ -66,7 +72,7 @@ function weekLabel(first: string, last: string) {
 
 export function resolveCalendarRange(input: { view?: string; date?: string }, now: Date, timeZone: string, weekStartsOn: number): CalendarRange {
   const view: CalendarView = input.view === "month" ? "month" : "week";
-  const today = formatInTimeZone(now, timeZone, "yyyy-MM-dd");
+  const today = localToday(timeZone, now);
   const anchor = validDate(input.date) ?? today;
   let first: string, end: string, prev: string, next: string, label: string;
 

@@ -7,7 +7,7 @@ import { useDisplay } from "@/components/display-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { itemsOnDay, type CalendarItem } from "@/lib/calendar-layout";
-import type { CalendarRange } from "@/lib/calendar-range";
+import { localToday, type CalendarRange } from "@/lib/calendar-range";
 import { cn } from "@/lib/utils";
 
 const rangeArrow = buttonVariants({ variant: "ghost", size: "icon", className: "size-11 rounded-xl" });
@@ -69,7 +69,7 @@ export function MobileCalendar({ range, items, timeZone, weekStartsOn, navigate,
         </SlotKeys>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-2 border-t px-2 py-0.5">
-        <CalendarLink view={view} date={today} className={buttonVariants({ variant: "ghost", className: "px-3 text-[var(--primary)]" })}>Today</CalendarLink>
+        <CalendarLink view={view} date={today} dateOnClick={() => localToday(timeZone)} className={buttonVariants({ variant: "ghost", className: "px-3 text-[var(--primary)]" })}>Today</CalendarLink>
         <Button type="button" variant="ghost" aria-pressed={fullAgenda} aria-controls="mobile-calendar-agenda" className={cn("px-3", fullAgenda ? "bg-[var(--primary-soft)] text-[var(--primary)]" : "text-[var(--muted-foreground)]")} onClick={() => setFullAgendaAt(fullAgenda ? null : agendaKey)}>Full {view} agenda</Button>
       </div>
     </section>
