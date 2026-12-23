@@ -1,7 +1,8 @@
-import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
+import { formatInTimeZone } from "date-fns-tz";
 import { findClashes, type CalendarEvent } from "./calendar-clash";
 import { addLocalDays } from "./calendar-range";
 import { matchEventsToShifts, suggestJob, type MatchJob } from "./shift-match";
+import { startOfLocalDay } from "./time";
 
 /**
  * Shifts and Google events as one kind of item for the calendar page, and where
@@ -77,7 +78,7 @@ function wallMinutes(instant: number, timeZone: string) {
 }
 
 function dayBounds(day: string, timeZone: string) {
-  return { start: fromZonedTime(`${day}T00:00:00`, timeZone).getTime(), end: fromZonedTime(`${addLocalDays(day, 1)}T00:00:00`, timeZone).getTime() };
+  return { start: startOfLocalDay(day, timeZone).getTime(), end: startOfLocalDay(addLocalDays(day, 1), timeZone).getTime() };
 }
 
 export function itemsOnDay(items: CalendarItem[], day: string, timeZone: string) {

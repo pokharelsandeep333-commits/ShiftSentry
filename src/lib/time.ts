@@ -1,5 +1,5 @@
 import { addDays } from "date-fns";
-import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
+import { formatInTimeZone } from "date-fns-tz";
 
 export type MinuteAllocation = { date: string; minutes: number };
 
@@ -7,23 +7,87 @@ function localDate(date: Date, timeZone: string) {
   return formatInTimeZone(date, timeZone, "yyyy-MM-dd");
 }
 
-function midnightUtc(localDay: string, timeZone: string) {
-  return fromZonedTime(`${localDay}T00:00:00`, timeZone);
+const DAY_MS = 86_400_000;
+const clocks = new Map<string, Intl.DateTimeFormat>();
+
+/** The clock on the wall in `timeZone`, to the second, as if its reading were UTC. */
+function wallAt(time: number, timeZone: string) {
+  let clock = clocks.get(timeZone);
+  if (!clock) {
+    clock = new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" });
+    clocks.set(timeZone, clock);
+  }
+  const read: Record<string, number> = {};
+  for (const { type, value } of clock.formatToParts(time)) if (type !== "literal") read[type] = Number(value);
+  // Not Date.UTC, which reads the years 0 to 99 as 1900 to 1999.
+  return new Date(0).setUTCFullYear(read.year, read.month - 1, read.day) + ((read.hour * 60 + read.minute) * 60 + read.second) * 1000;
+}
+
+/**
+ * Every instant at which the clock reads `wall`, earliest first: one on an
+ * ordinary night, two in the hour that repeats when the clocks go back. In the
+ * hour they skip when they go forward there is none, and this gives the one
+ * instant that many minutes past the change: 2:30 becomes 3:30.
+ *
+ * Worked out from the zone's offsets a day either side, never by the machine's
+ * own zone. `fromZonedTime` leans on that zone for exactly these hours, so it
+ * moved a skipped time back an hour, and read a repeated one differently in the
+ * browser and on the server.
+ */
+function instantsReading(wall: number, timeZone: string) {
+  const [before, after] = [wall - DAY_MS, wall + DAY_MS].map((time) => wall - (wallAt(time, timeZone) - time));
+  if (before === after) return [before];
+  const found = [before, after].filter((time) => wallAt(time, timeZone) === wall).sort((a, b) => a - b);
+  return found.length ? found : [Math.max(before, after)];
+}
+
+/** An instant as the local time a person types or reads, `YYYY-MM-DDTHH:mm`. */
+export function localReading(instant: Date, timeZone: string) {
+  return new Date(wallAt(Math.floor(instant.getTime() / 1000) * 1000, timeZone)).toISOString().slice(0, 16);
+}
+
+/**
+ * The instant a local `YYYY-MM-DDTHH:mm[:ss]` means in `timeZone`. This is the
+ * one way a typed, repeated or copied time becomes an instant, in the form's
+ * preview, the limit check and the actions alike, so all of them count the
+ * same hours on the two nights a year the clocks change:
+ *
+ * - A time the clocks skip moves forward with them. 8 PM to 2 AM is still six
+ *   hours; it ends as the clock reads 3.
+ * - A time that comes twice means the first one, unless `exact` says which.
+ *
+ * `exact` is the instant this time was read from (see `exactInstant`). It
+ * counts only while it still reads as `value`, so a changed time is worked out
+ * afresh and an invented one can move nothing.
+ */
+export function localToInstant(value: string, timeZone: string, exact?: string | null) {
+  const wall = Date.parse(`${value}Z`);
+  if (!Number.isFinite(wall)) return new Date(Number.NaN);
+  const known = exact ? new Date(exact) : null;
+  if (known && Number.isFinite(known.getTime()) && localReading(known, timeZone) === value.slice(0, 16)) return known;
+  return new Date(instantsReading(wall, timeZone)[0]);
+}
+
+/**
+ * What has to travel beside an instant's local reading for `localToInstant` to
+ * find it again, or undefined when the reading is enough, as it nearly always
+ * is. It is not for the second pass through a repeated hour: a shift the clock
+ * stopped at the second 1:30 AM must not lose an hour because someone opened it
+ * and added a note.
+ */
+export function exactInstant(instant: Date, timeZone: string) {
+  return localToInstant(localReading(instant, timeZone), timeZone).getTime() === instant.getTime() ? undefined : instant.toISOString();
+}
+
+/** When a local day begins. Where the clocks skip midnight itself, as in Chile, that is 1 AM. */
+export function startOfLocalDay(localDay: string, timeZone: string) {
+  return localToInstant(`${localDay}T00:00:00`, timeZone);
 }
 
 /** Match PostgreSQL's later instant when a local week boundary is skipped or repeated. */
 function weekMidnightUtc(localDay: string, timeZone: string) {
-  const wall = `${localDay}T00:00:00`;
-  const utc = Date.parse(`${wall}Z`);
-  const day = 86_400_000;
-  const wallAt = (time: number) => formatInTimeZone(new Date(time), timeZone, "yyyy-MM-dd'T'HH:mm:ss");
-  const atOffsetOf = (time: number) => utc - (Date.parse(`${wallAt(time)}Z`) - time);
-  const before = atOffsetOf(utc - day);
-  const after = atOffsetOf(utc + day);
-  if (!Number.isFinite(before) || !Number.isFinite(after)) return midnightUtc(localDay, timeZone);
-  if (before === after) return new Date(before);
-  const matching = [before, after].filter((time) => wallAt(time) === wall);
-  return new Date(Math.max(...(matching.length ? matching : [before, after])));
+  const wall = Date.parse(`${localDay}T00:00:00Z`);
+  return new Date(Number.isFinite(wall) ? Math.max(...instantsReading(wall, timeZone)) : Number.NaN);
 }
 
 /**
@@ -53,7 +117,7 @@ export function allocateShiftMinutes(startsAt: Date, endsAt: Date, timeZone: str
 
   while (cursor < endsAt) {
     const cursorDay = localDate(cursor, timeZone);
-    const boundary = midnightUtc(addLocalDays(cursorDay, 1), timeZone);
+    const boundary = startOfLocalDay(addLocalDays(cursorDay, 1), timeZone);
     const segmentEnd = boundary > cursor && boundary < endsAt ? boundary : endsAt;
     allocations.push({ date: cursorDay, minutes: Math.round((segmentEnd.getTime() - cursor.getTime()) / 60_000) });
     cursor = segmentEnd;

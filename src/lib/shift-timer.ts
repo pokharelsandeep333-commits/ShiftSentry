@@ -1,6 +1,6 @@
 import { formatInTimeZone } from "date-fns-tz";
 import { allocateWeekMinutes } from "@/lib/week-meter";
-import { weekEndFor, weekStartFor } from "@/lib/time";
+import { exactInstant, localReading, weekEndFor, weekStartFor } from "@/lib/time";
 
 /**
  * Clock in / clock out. A running timer is a `shift_timers` row
@@ -60,7 +60,12 @@ export function startedLabel(startedAt: Date, now: Date, timeZone: string, is24 
   return formatInTimeZone(startedAt, timeZone, (sameDay ? "" : "EEE ") + (is24 ? "HH:mm" : "h:mm a"));
 }
 
-const LOCAL = "yyyy-MM-dd'T'HH:mm";
+/** A clocked instant for the editor or the limit check, which read local times: `exact` only when the time alone could mean another instant. */
+function clocked(params: URLSearchParams, name: string, exactName: string, instant: Date, timeZone: string) {
+  params.set(name, localReading(instant, timeZone));
+  const exact = exactInstant(instant, timeZone);
+  if (exact) params.set(exactName, exact);
+}
 
 /**
  * The shift editor, filled in with this timer's job and times, for when
@@ -74,12 +79,9 @@ export function timerEditorHref(timer: Pick<RunningTimer, "jobId" | "startedAt">
   const startsAt = floorToMinute(new Date(timer.startedAt));
   const latest = new Date(startsAt.getTime() + MAX_SHIFT_MS);
   const endsAt = floorToMinute(now) < latest ? floorToMinute(now) : latest;
-  const params = new URLSearchParams({
-    jobId: timer.jobId,
-    startsAt: formatInTimeZone(startsAt, timeZone, LOCAL),
-    endsAt: formatInTimeZone(endsAt.getTime() > startsAt.getTime() ? endsAt : new Date(startsAt.getTime() + MINUTE_MS), timeZone, LOCAL),
-    timer: timer.startedAt,
-  });
+  const params = new URLSearchParams({ jobId: timer.jobId, timer: timer.startedAt });
+  clocked(params, "startsAt", "startsAtExact", startsAt, timeZone);
+  clocked(params, "endsAt", "endsAtExact", endsAt.getTime() > startsAt.getTime() ? endsAt : new Date(startsAt.getTime() + MINUTE_MS), timeZone);
   // An adopted shift is corrected where it is edited, so saving updates it
   // rather than adding a second shift beside it.
   if (timer.adopted) { params.delete("jobId"); return `/shifts/${encodeURIComponent(timer.adopted.shiftId)}/edit?${params.toString()}`; }
@@ -196,7 +198,9 @@ export function liveWeekJobs<J extends MeterJob>(jobs: J[], timer: LiveTimer | n
 export function limitCheckQuery(timer: Pick<RunningTimer, "jobId" | "startedAt"> & { adopted?: Pick<AdoptedShift, "shiftId"> | null }, now: Date, timeZone: string) {
   const shift = timerShift(new Date(timer.startedAt), now);
   if (shift.status !== "ok") return null;
-  const params = new URLSearchParams({ job: timer.jobId, start: formatInTimeZone(shift.startsAt, timeZone, LOCAL), end: formatInTimeZone(shift.endsAt, timeZone, LOCAL), repeat: "1" });
+  const params = new URLSearchParams({ job: timer.jobId, repeat: "1" });
+  clocked(params, "start", "startExact", shift.startsAt, timeZone);
+  clocked(params, "end", "endExact", shift.endsAt, timeZone);
   if (timer.adopted) params.set("exclude", timer.adopted.shiftId);
   return params.toString();
 }

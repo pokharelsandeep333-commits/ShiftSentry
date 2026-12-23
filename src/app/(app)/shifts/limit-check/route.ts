@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
-import { fromZonedTime } from "date-fns-tz";
 import { getSignedInProfile } from "@/lib/auth";
 import { readCapShifts } from "@/lib/cap-shifts";
-import { checkOccurrences, type Occurrence } from "@/lib/limit-check";
+import { checkOccurrences, weeklyOccurrences } from "@/lib/limit-check";
 import { createRateLimiter } from "@/lib/rate-limit";
-import { addWeeksToLocalDateTime, parseShiftDateTimeInput } from "@/lib/shift-date-time";
+import { parseShiftDateTimeInput } from "@/lib/shift-date-time";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { weekEndFor, weekStartDateFor, weekStartFor } from "@/lib/time";
 import { resourceIdSchema } from "@/lib/validation";
@@ -24,7 +23,7 @@ const REPEATS = new Set([1, 2, 4, 6, 8, 12]);
  * never hold up Save.
  *
  * Takes the picker's local wall-clock times and builds the repeats exactly as
- * `createShift` does, then reads the viewer's own shifts through RLS. Every
+ * `createShift` does (`weeklyOccurrences`), then reads the viewer's own shifts through RLS. Every
  * shift counts, archived jobs' included, because the trigger counts them.
  * Nothing is written.
  */
@@ -43,13 +42,12 @@ export async function GET(request: Request) {
   if (!start || !end || !job.success || (excludeId && !excludeId.success) || !REPEATS.has(repeat)) return json({ status: "unavailable" }, 400);
 
   const timeZone = profile.time_zone;
-  const occurrences: Occurrence[] = [];
-  for (let week = 0; week < repeat; week += 1) {
-    const startsAt = addWeeksToLocalDateTime(start.value, week);
-    const endsAt = addWeeksToLocalDateTime(end.value, week);
-    if (!startsAt || !endsAt) return json({ status: "unavailable" }, 400);
-    occurrences.push({ startsAt: fromZonedTime(startsAt, timeZone), endsAt: fromZonedTime(endsAt, timeZone) });
-  }
+  const occurrences = weeklyOccurrences(
+    { value: start.value, exact: url.searchParams.get("startExact") },
+    { value: end.value, exact: url.searchParams.get("endExact") },
+    repeat, timeZone,
+  ).filter((occurrence) => occurrence !== null);
+  if (occurrences.length !== repeat) return json({ status: "unavailable" }, 400);
   const last = occurrences[occurrences.length - 1];
   const windowStart = weekStartFor(occurrences[0].startsAt, timeZone, profile.week_starts_on);
   const windowEnd = weekEndFor(weekStartFor(last.endsAt, timeZone, profile.week_starts_on), timeZone, profile.week_starts_on);

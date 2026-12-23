@@ -107,3 +107,11 @@ test("a month cell too short for one item says only how many there are", () => {
   assert.equal(itemsThatFit(3, { height: 8, item: 19 }), 0);
   assert.equal(itemsThatFit(1, { height: 19, item: 19 }), 1);
 });
+
+test("a day whose midnight the clocks skip starts at 1 AM, so the evening before stays on its own day", () => {
+  // Santiago goes from Sat Sep 5, 2026, 11:59 PM straight to Sun 1:00 AM (04:00Z).
+  const santiago = "America/Santiago";
+  const evening = item("e", "2026-09-06T02:30:00.000Z", "2026-09-06T03:59:00.000Z"); // 10:30 to 11:59 PM
+  assert.equal(layoutDay([evening], "2026-09-05", santiago).length, 1);
+  assert.equal(layoutDay([evening], "2026-09-06", santiago).length, 0);
+});

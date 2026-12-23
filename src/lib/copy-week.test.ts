@@ -25,6 +25,12 @@ test("a copy keeps the local wall-clock time across the spring clock change", ()
   assert.equal(shiftLocalByWeeks(at("2026-03-07T15:00:00Z"), tz, 1)?.toISOString(), "2026-03-14T14:00:00.000Z");
 });
 
+test("a copy that ends in the hour the clocks skip ends an hour later, so it is no shorter", () => {
+  // Sat Mar 6, 8 PM to 2 AM CST -> Sat Mar 13, 2027, when 2 AM becomes 3 AM CDT.
+  const [item] = planWeekCopy({ ...base, sources: [source("close", "2027-03-07T02:00:00Z", "2027-03-07T08:00:00Z")] });
+  assert.deepEqual([item.startsAt?.toISOString(), item.endsAt?.toISOString(), item.skip], ["2027-03-14T02:00:00.000Z", "2027-03-14T08:00:00.000Z", null]);
+});
+
 test("an ordinary week moves by exactly seven days", () => {
   assert.equal(shiftLocalByWeeks(at("2026-11-09T15:00:00Z"), tz, 1)?.toISOString(), "2026-11-16T15:00:00.000Z");
 });

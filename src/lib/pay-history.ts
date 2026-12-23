@@ -1,7 +1,8 @@
-import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
+import { formatInTimeZone } from "date-fns-tz";
 import { JOB_PAY_COLUMNS, describePaySchedule, payPeriodsBack, payScheduleFromColumns, summarizePayHistory, type JobPayColumns, type PayPeriodHistoryEntry } from "@/lib/pay-period";
 import type { DeductionSnapshot } from "@/lib/earnings";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { startOfLocalDay } from "@/lib/time";
 
 /** Periods load six at a time; the cap keeps a hand-edited address from asking for decades. */
 export const PAY_HISTORY_STEP = 6;
@@ -49,8 +50,8 @@ export async function getPayHistory(profile: { id: string; time_zone: string }, 
   const now = new Date();
   const today = formatInTimeZone(now, profile.time_zone, "yyyy-MM-dd");
   const periods = payPeriodsBack(today, selected.schedule, count);
-  const windowStart = fromZonedTime(`${periods[periods.length - 1].start}T00:00:00`, profile.time_zone);
-  const windowEnd = fromZonedTime(`${periods[0].end}T00:00:00`, profile.time_zone);
+  const windowStart = startOfLocalDay(periods[periods.length - 1].start, profile.time_zone);
+  const windowEnd = startOfLocalDay(periods[0].end, profile.time_zone);
 
   const rows: ShiftRow[] = [];
   for (let from = 0; ; from += PAGE) {

@@ -1,6 +1,6 @@
-import { fromZonedTime, toZonedTime } from "date-fns-tz";
 import { addLocalDays } from "@/lib/day-track";
 import { combineShiftDateAndTime } from "@/lib/shift-date-time";
+import { exactInstant, localReading, localToInstant } from "@/lib/time";
 import { parseDurationToMinutes, parseTimeOfDay } from "@/components/shifts/time-parsing";
 
 /**
@@ -10,7 +10,13 @@ import { parseDurationToMinutes, parseTimeOfDay } from "@/components/shifts/time
  * focus yet (a tap on a phone does both at once). Pure, so it is tested
  * without a browser.
  */
-export type ShiftDateTimeParts = { date: string; time: string };
+/**
+ * `exact` is the instant these were read from, kept beside them when the
+ * reading alone could mean another one (`exactInstant`): the second 1:30 AM of
+ * the night the clocks go back. It rides along through every change, because it
+ * only counts while the date and time still read as it does.
+ */
+export type ShiftDateTimeParts = { date: string; time: string; exact?: string };
 export type ShiftSchedule = { startsAt: ShiftDateTimeParts; endsAt: ShiftDateTimeParts };
 
 /** Text the schedule has not taken. `refused` says why, once it was tried and could not be read. */
@@ -20,21 +26,31 @@ export type Entries = { start?: Entry; end?: Entry; length?: Entry };
 export const TIME_HELP = "Enter a time such as 5:30 PM, 530pm, or 17:30.";
 const MAX_SHIFT_MINUTES = 24 * 60;
 
-function pad(value: number) {
-  return String(value).padStart(2, "0");
-}
-
 export function partsInZone(instant: Date, timeZone: string): ShiftDateTimeParts {
-  const zoned = toZonedTime(instant, timeZone);
-  return {
-    date: `${zoned.getFullYear()}-${pad(zoned.getMonth() + 1)}-${pad(zoned.getDate())}`,
-    time: `${pad(zoned.getHours())}:${pad(zoned.getMinutes())}`,
-  };
+  const [date, time] = localReading(instant, timeZone).split("T");
+  const exact = exactInstant(instant, timeZone);
+  return exact ? { date, time, exact } : { date, time };
 }
 
 export function instantOf(parts: ShiftDateTimeParts, timeZone: string) {
   const value = combineShiftDateAndTime(parts.date, parts.time);
-  return value ? fromZonedTime(value, timeZone) : null;
+  return value ? localToInstant(value, timeZone, parts.exact) : null;
+}
+
+/** Whole minutes from start to end as the server will store them; zero or less when the end is not after the start. Null until both are set. */
+export function minutesBetween({ startsAt, endsAt }: ShiftSchedule, timeZone: string) {
+  const start = instantOf(startsAt, timeZone);
+  const end = instantOf(endsAt, timeZone);
+  return start && end ? Math.floor((end.getTime() - start.getTime()) / 60_000) : null;
+}
+
+/** The start and end the clocks skip that night, each with the time it is saved as. Empty on every other night. */
+export function skippedTimes({ startsAt, endsAt }: ShiftSchedule, timeZone: string) {
+  return [startsAt, endsAt].flatMap((parts) => {
+    const instant = instantOf(parts, timeZone);
+    if (!instant || localReading(instant, timeZone) === combineShiftDateAndTime(parts.date, parts.time)) return [];
+    return [{ time: parts.time, becomes: partsInZone(instant, timeZone).time }];
+  });
 }
 
 /**
@@ -53,12 +69,12 @@ export function followingEnd(startsAt: ShiftDateTimeParts, endTime: string): Shi
 /** A new start, with the end's date following it unless the person picked one. */
 export function withStart(schedule: ShiftSchedule, startsAt: ShiftDateTimeParts, endDatePicked: boolean): ShiftSchedule {
   const { endsAt } = schedule;
-  return { startsAt, endsAt: endDatePicked && endsAt.date ? endsAt : followingEnd(startsAt, endsAt.time) };
+  return { startsAt, endsAt: endDatePicked && endsAt.date ? endsAt : { ...endsAt, ...followingEnd(startsAt, endsAt.time) } };
 }
 
 /** A new end time, on the picked date or on the one that follows the start. */
 export function withEndTime({ startsAt, endsAt }: ShiftSchedule, time: string, endDatePicked: boolean): ShiftSchedule {
-  return { startsAt, endsAt: endDatePicked && endsAt.date ? { date: endsAt.date, time } : followingEnd(startsAt, time) };
+  return { startsAt, endsAt: { ...endsAt, ...(endDatePicked && endsAt.date ? { time } : followingEnd(startsAt, time)) } };
 }
 
 /**
@@ -102,13 +118,12 @@ export function applyEntries(schedule: ShiftSchedule, entries: Entries, { timeZo
 export type ScheduleProblem = { field: "startsAt" | "endsAt"; message: string };
 
 /** Why this cannot be saved, in the order the fields are read, or null. */
-export function scheduleProblem({ schedule, entries }: { schedule: ShiftSchedule; entries: Entries }): ScheduleProblem | null {
+export function scheduleProblem({ schedule, entries }: { schedule: ShiftSchedule; entries: Entries }, timeZone: string): ScheduleProblem | null {
   if (entries.start) return { field: "startsAt", message: entries.start.refused ?? TIME_HELP };
-  const start = combineShiftDateAndTime(schedule.startsAt.date, schedule.startsAt.time);
-  if (!start) return { field: "startsAt", message: "Enter a valid start date and time." };
+  if (!instantOf(schedule.startsAt, timeZone)) return { field: "startsAt", message: "Enter a valid start date and time." };
   const unread = entries.end ?? entries.length;
   if (unread) return { field: "endsAt", message: unread.refused ?? TIME_HELP };
-  const end = combineShiftDateAndTime(schedule.endsAt.date, schedule.endsAt.time);
-  if (!end) return { field: "endsAt", message: "Enter a valid end date and time." };
-  return end <= start ? { field: "endsAt", message: "End time must be after start time." } : null;
+  const minutes = minutesBetween(schedule, timeZone);
+  if (minutes === null) return { field: "endsAt", message: "Enter a valid end date and time." };
+  return minutes <= 0 ? { field: "endsAt", message: "End time must be after start time." } : null;
 }

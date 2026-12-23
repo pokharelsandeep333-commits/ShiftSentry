@@ -32,7 +32,7 @@ function prefillFromQuery(params: SearchParams, jobs: ShiftFormJob[]) {
   const startsAt = parseShiftDateTimeInput(single(params.startsAt) ?? "");
   const endsAt = parseShiftDateTimeInput(single(params.endsAt) ?? "");
   if (!jobId || !jobs.some((job) => job.id === jobId) || !startsAt || !endsAt) return undefined;
-  return { jobId, startsAt: startsAt.value, endsAt: endsAt.value, notes: (single(params.notes) ?? "").slice(0, 500) || null };
+  return { jobId, startsAt: startsAt.value, endsAt: endsAt.value, startsAtExact: single(params.startsAtExact), endsAtExact: single(params.endsAtExact), notes: (single(params.notes) ?? "").slice(0, 500) || null };
 }
 
 export default async function NewShiftPage({ searchParams }: { searchParams: Promise<SearchParams> }) {

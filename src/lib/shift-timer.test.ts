@@ -74,6 +74,16 @@ test("a forgotten timer's editor link stops at the 24 hours a shift may last", (
   assert.equal(href.searchParams.get("endsAt"), "2026-10-23T09:00");
 });
 
+test("a timer stopped in the second 1:30 AM opens and is checked as that one", () => {
+  // Sat Nov 6, 2027, 6 PM CDT to 1:30 AM CST: 8h 30m, an hour past the first 1:30.
+  const timer = { jobId: desk, startedAt: "2027-11-06T23:00:20Z" };
+  const params = new URL(timerEditorHref(timer, at("2027-11-07T07:30:40Z"), tz), "https://example.test").searchParams;
+  assert.deepEqual([params.get("startsAt"), params.get("endsAt")], ["2027-11-06T18:00", "2027-11-07T01:30"]);
+  assert.deepEqual([params.get("startsAtExact"), params.get("endsAtExact")], [null, "2027-11-07T07:30:00.000Z"]);
+  const query = new URLSearchParams(limitCheckQuery(timer, at("2027-11-07T07:30:40Z"), tz) ?? "");
+  assert.deepEqual([query.get("startExact"), query.get("endExact")], [null, "2027-11-07T07:30:00.000Z"]);
+});
+
 test("the limit check is not asked about a timer under a minute old", () => {
   assert.equal(limitCheckQuery({ jobId: desk, startedAt: "2026-10-22T14:00:10Z" }, at("2026-10-22T14:00:50Z"), tz), null);
   const query = new URLSearchParams(limitCheckQuery({ jobId: desk, startedAt: "2026-10-22T14:00:10Z" }, at("2026-10-22T16:30:50Z"), tz) ?? "");

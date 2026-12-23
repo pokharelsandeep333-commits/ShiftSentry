@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkOccurrences, type ExistingShift } from "./limit-check";
+import { checkOccurrences, weeklyOccurrences, type ExistingShift } from "./limit-check";
 
 // America/Chicago, weeks starting Sunday. 2026-10-18 is a Sunday (CDT, UTC-5).
 const tz = "America/Chicago";
@@ -74,4 +74,25 @@ test("weekly repeats count accepted ones toward the next, and skip refused ones"
   ], globalLimit: 600, jobLimit: null });
   assert.deepEqual(results.map((r) => r.fits), [true, true, false]);
   assert.equal(results[2].weeks[0].globalAfter, 660);
+});
+
+// ---- repeats over the nights the clocks change -----------------------------------------
+
+const hoursOf = (start: string, end: string, weeks: number, exact?: string) =>
+  weeklyOccurrences({ value: start }, { value: end, exact }, weeks, tz).map((occurrence) => occurrence && (occurrence.endsAt.getTime() - occurrence.startsAt.getTime()) / 3_600_000);
+
+test("a weekly repeat keeps the picked times: only the night the clocks go forward ends at 3 AM", () => {
+  // Sat Mar 13, 2027, 8 PM to 2 AM, then the three Saturdays after it: 2 AM exists again on those.
+  assert.deepEqual(hoursOf("2027-03-13T20:00", "2027-03-14T02:00", 4), [6, 6, 6, 6]);
+  assert.deepEqual(weeklyOccurrences({ value: "2027-03-13T20:00" }, { value: "2027-03-14T02:00" }, 2, tz).map((occurrence) => occurrence?.endsAt.toISOString()), ["2027-03-14T08:00:00.000Z", "2027-03-21T07:00:00.000Z"]);
+  // Started a week earlier, so the skipped hour falls on a repeat.
+  assert.deepEqual(hoursOf("2027-03-06T20:00", "2027-03-07T02:00", 4), [6, 6, 6, 6]);
+  // Picked to start inside it: 2:30 AM is 3:30 that Sunday and 2:30 on the others.
+  assert.deepEqual(hoursOf("2027-03-14T02:30", "2027-03-14T10:00", 4), [6.5, 7.5, 7.5, 7.5]);
+});
+
+test("a weekly repeat over the night the clocks go back counts the extra hour once", () => {
+  assert.deepEqual(hoursOf("2027-10-30T22:00", "2027-10-31T06:00", 3), [8, 9, 8]);
+  // The second 1:30 AM belongs to the night it was read on, never to a repeat.
+  assert.deepEqual(hoursOf("2027-11-06T18:00", "2027-11-07T01:30", 2, "2027-11-07T07:30:00.000Z"), [8.5, 7.5]);
 });

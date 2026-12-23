@@ -1,5 +1,6 @@
 import { breakPeriodForWeek, type BreakPeriod } from "@/lib/break-periods";
-import { weekEndFor, weekStartDateFor, weekStartFor } from "@/lib/time";
+import { addWeeksToLocalDateTime } from "@/lib/shift-date-time";
+import { localToInstant, weekEndFor, weekStartDateFor, weekStartFor } from "@/lib/time";
 
 export type ExistingShift = { id: string; jobId: string; startsAt: Date; endsAt: Date };
 export type Occurrence = { startsAt: Date; endsAt: Date };
@@ -25,6 +26,24 @@ export type OccurrenceCheck = Occurrence & {
 };
 
 const DAY_MS = 86_400_000;
+
+/** A picked time: the local reading, and the instant behind it when the reading alone is not enough (`exactInstant`). */
+export type PickedTime = { value: string; exact?: string | null };
+
+/**
+ * A shift and its weekly repeats as instants, for `createShift` and the limit
+ * check alike. Every week is built from the times as picked, never from the
+ * first week's instants: a shift picked to end at 2 AM on the night that skips
+ * it ends at 3 that night and at 2 on all the others. Null for a week whose
+ * date cannot be worked out.
+ */
+export function weeklyOccurrences(start: PickedTime, end: PickedTime, weeks: number, timeZone: string): (Occurrence | null)[] {
+  return Array.from({ length: weeks }, (_, week) => {
+    const startsAt = addWeeksToLocalDateTime(start.value, week);
+    const endsAt = addWeeksToLocalDateTime(end.value, week);
+    return startsAt && endsAt ? { startsAt: localToInstant(startsAt, timeZone, start.exact), endsAt: localToInstant(endsAt, timeZone, end.exact) } : null;
+  });
+}
 
 /** A shift's minutes inside [start, end), rounded per shift the way the trigger rounds them. */
 function minutesWithin(shift: Occurrence, start: Date, end: Date) {

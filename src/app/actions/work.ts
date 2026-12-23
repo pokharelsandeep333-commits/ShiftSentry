@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
+import { formatInTimeZone } from "date-fns-tz";
 import { z } from "zod";
 import { dashboardOptionsSchema, missingDashboardOptionsColumn } from "@/lib/dashboard-options";
 import { CARDS, DATE_FORMATS, TIME_FORMATS, HOURS_FORMATS, displayFor, type Display } from "@/lib/display-preferences";
@@ -15,7 +15,8 @@ import { seriesIdOf, withEventIgnored, withSeriesIgnored } from "@/lib/google-sy
 import { calculateEarnings, totalDeductionRate, type DeductionSnapshot, type PaySnapshot } from "@/lib/earnings";
 import { SHIFT_NOTE_MAX, breakPeriodConfirmationSchema, breakPeriodImpactWeeksSchema, breakPeriodSchema, foldNewlines, resourceIdSchema, shiftSchema, timerStartedAtSchema, weekNoteSchema } from "@/lib/validation";
 import { isWeekStart } from "@/lib/week-notes";
-import { addWeeksToLocalDateTime, parseShiftDateTimeInput } from "@/lib/shift-date-time";
+import { parseShiftDateTimeInput } from "@/lib/shift-date-time";
+import { weeklyOccurrences, type PickedTime } from "@/lib/limit-check";
 import { clampWeeks, readShiftFilters, shiftLogHref } from "@/lib/shift-log";
 import { emptyTimerState, type FieldErrors, type FormActionState, type SavedFormState, type TimerActionState } from "@/lib/form-state";
 import { readDeductionForm, readJobForm, readSettingsForm, readWeeklyLimit } from "@/lib/form-input";
@@ -23,7 +24,7 @@ import { ADOPT_EARLY_MINUTES, adoptableShift, timerEditorHref, timerShift } from
 import { readCapShifts } from "@/lib/cap-shifts";
 import { COPY_WEEK_MAX_SHIFTS, copySkipFromDatabase, planWeekCopy, type CopyPlanItem, type CopySkipReason, type CopySource, type CopyWeekItem, type CopyWeekOutcome, type CopyWeekPreview } from "@/lib/copy-week";
 import { createRateLimiter } from "@/lib/rate-limit";
-import { weekEndFor, weekStartDateFor } from "@/lib/time";
+import { localToInstant, weekEndFor, weekStartDateFor } from "@/lib/time";
 import { weekStartOfLocalDate } from "@/lib/week-notes";
 import { forgetSession } from "@/lib/session-cache";
 
@@ -131,16 +132,22 @@ function shiftError(message: string, field: ShiftActionState["field"] = null): S
   return { message, field };
 }
 
-function parseShiftInput(formData: FormData, timeZone: string): { data: ShiftInput } | { error: ShiftActionState } {
-  const start = parseShiftDateTimeInput(String(formData.get("startsAt") ?? ""));
+/** What the form posts for one end of the shift: its local time and, when that is not enough, the instant it was read from. */
+function pickedTime(formData: FormData, field: "startsAt" | "endsAt"): PickedTime | null {
+  const parsed = parseShiftDateTimeInput(String(formData.get(field) ?? ""));
+  return parsed && { value: parsed.value, exact: String(formData.get(`${field}Exact`) ?? "") };
+}
+
+function parseShiftInput(formData: FormData, timeZone: string): { data: ShiftInput; start: PickedTime; end: PickedTime } | { error: ShiftActionState } {
+  const start = pickedTime(formData, "startsAt");
   if (!start) return { error: shiftError("Enter a valid start date and time.", "startsAt") };
-  const end = parseShiftDateTimeInput(String(formData.get("endsAt") ?? ""));
+  const end = pickedTime(formData, "endsAt");
   if (!end) return { error: shiftError("Enter a valid end date and time.", "endsAt") };
 
-  const startsAt = fromZonedTime(start.value, timeZone);
-  const endsAt = fromZonedTime(end.value, timeZone);
+  const startsAt = localToInstant(start.value, timeZone, start.exact);
+  const endsAt = localToInstant(end.value, timeZone, end.exact);
   const parsed = shiftSchema.safeParse({ jobId: formData.get("jobId"), startsAt, endsAt, notes: formData.get("notes") });
-  if (parsed.success) return { data: parsed.data };
+  if (parsed.success) return { data: parsed.data, start, end };
 
   const issue = parsed.error.issues[0];
   return { error: shiftError(issue?.message ?? "Invalid shift.", issue?.path[0] === "startsAt" ? "startsAt" : issue?.path[0] === "endsAt" ? "endsAt" : null) };
@@ -202,20 +209,6 @@ function repeatWeeksFrom(formData: FormData) {
   return REPEAT_WEEK_CHOICES.has(weeks) ? weeks : 1;
 }
 
-/**
- * The same shift shifted forward by whole weeks, in the viewer's local calendar
- * so the wall-clock hour survives a DST change. Returns null when the bumped
- * value cannot be parsed, so the caller skips that week rather than storing a
- * garbage interval.
- */
-function occurrenceAt(input: ShiftInput, week: number, timeZone: string): ShiftInput | null {
-  if (week === 0) return input;
-  const startsAt = addWeeksToLocalDateTime(formatInTimeZone(input.startsAt, timeZone, "yyyy-MM-dd'T'HH:mm"), week);
-  const endsAt = addWeeksToLocalDateTime(formatInTimeZone(input.endsAt, timeZone, "yyyy-MM-dd'T'HH:mm"), week);
-  if (!startsAt || !endsAt) return null;
-  return { ...input, startsAt: fromZonedTime(startsAt, timeZone), endsAt: fromZonedTime(endsAt, timeZone) };
-}
-
 export async function createShift(_previousState: ShiftActionState, formData: FormData): Promise<ShiftActionState> {
   const profile = await requireUser();
   const input = parseShiftInput(formData, profile.time_zone);
@@ -231,10 +224,9 @@ export async function createShift(_previousState: ShiftActionState, formData: Fo
   let firstCreated = false;
   let firstFailure: ShiftActionState | null = null;
 
-  for (let week = 0; week < weeks; week += 1) {
-    const occurrence = occurrenceAt(input.data, week, profile.time_zone);
+  for (const [week, occurrence] of weeklyOccurrences(input.start, input.end, weeks, profile.time_zone).entries()) {
     if (!occurrence) { firstFailure ??= shiftError("We couldn't schedule one of the repeats."); continue; }
-    const { error } = await supabase.from("shifts").insert({ user_id: profile.id, ...shiftPayload(occurrence, snapshot) });
+    const { error } = await supabase.from("shifts").insert({ user_id: profile.id, ...shiftPayload({ ...input.data, ...occurrence }, snapshot) });
     if (error) firstFailure ??= shiftDatabaseError(error.message);
     else { created += 1; if (week === 0) firstCreated = true; }
   }
