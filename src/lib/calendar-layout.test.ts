@@ -45,7 +45,7 @@ test("itemsOnDay puts all-day items first; layoutDay places only timed ones", ()
 
 test("buildCalendarItems marks both sides of a clash and drops declined events", () => {
   const items = buildCalendarItems(
-    [{ id: "s1", jobName: "Campus desk", color: "#9486ff", startsAt: "2026-09-28T19:00:00.000Z", endsAt: "2026-09-28T23:00:00.000Z" }],
+    [{ id: "s1", jobName: "Campus desk", color: "#9486ff", startsAt: "2026-09-28T19:00:00.000Z", endsAt: "2026-09-28T23:00:00.000Z", unpaidBreakMinutes: 0 }],
     [event("lab", "2026-09-28T20:00:00.000Z", "2026-09-28T21:00:00.000Z"), event("bday", "2026-09-28T05:00:00.000Z", "2026-09-29T05:00:00.000Z", { allDay: true }), event("no", "2026-09-28T20:00:00.000Z", "2026-09-28T21:00:00.000Z", { declined: true })],
     new Map([["primary", "#33b679"]]),
   );
@@ -69,7 +69,7 @@ test("on daylight-saving days items sit at their wall-clock hour", () => {
 
 test("a Google copy of a shift is merged into the shift and never clashes with it", () => {
   const items = buildCalendarItems(
-    [{ id: "s1", jobName: "Campus desk", color: "#9486ff", startsAt: "2026-09-28T19:00:00.000Z", endsAt: "2026-09-28T23:00:00.000Z" }],
+    [{ id: "s1", jobName: "Campus desk", color: "#9486ff", startsAt: "2026-09-28T19:00:00.000Z", endsAt: "2026-09-28T23:00:00.000Z", unpaidBreakMinutes: 0 }],
     [event("copy", "2026-09-28T19:00:00.000Z", "2026-09-28T23:00:00.000Z", { title: "Work" })],
     new Map(),
   );
@@ -132,7 +132,7 @@ test("a day whose midnight the clocks skip starts at 1 AM, so the evening before
 });
 
 test("the totals count what starts in the week or month on screen, earned once started", () => {
-  const paid = (startsAt: string, endsAt: string, netCents: number | null) => ({ id: startsAt, startsAt, endsAt, netCents }) as CalendarShiftInput;
+  const paid = (startsAt: string, endsAt: string, netCents: number | null, unpaidBreakMinutes = 0) => ({ id: startsAt, startsAt, endsAt, unpaidBreakMinutes, netCents }) as CalendarShiftInput;
   const now = new Date("2026-12-23T18:00:00Z");
   const totals = (view: "week" | "month", shifts: CalendarShiftInput[]) => calendarTotals(shifts, resolveCalendarRange({ view, date: "2026-12-23" }, now, tz, 0), tz, now);
   const shifts = [
@@ -149,4 +149,5 @@ test("the totals count what starts in the week or month on screen, earned once s
   assert.deepEqual(totals("month", shifts), { minutes: 1110, earned: 17900, planned: 8000 });
   assert.equal(totals("week", [shifts[0]]), null);
   assert.deepEqual(totals("week", [paid("2026-12-21T14:00:00Z", "2026-12-21T15:00:00Z", null)]), { minutes: 60, earned: 0, planned: null });
+  assert.equal(totals("week", [paid("2026-12-21T14:00:00Z", "2026-12-21T18:00:00Z", 4375, 30)])?.minutes, 210);
 });

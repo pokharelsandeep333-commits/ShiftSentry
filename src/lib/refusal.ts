@@ -1,8 +1,9 @@
 /** The rules the database refuses a write under. What a screen says about one is that screen's own. */
-export type Refusal = "global-limit" | "job-limit" | "bad-span" | "not-your-job" | "over-100-percent" | "row-limit" | "duplicate" | "overlap";
+export type Refusal = "global-limit" | "job-limit" | "bad-span" | "not-your-job" | "over-100-percent" | "bad-break" | "row-limit" | "duplicate" | "overlap";
 
 /**
- * The codes from 20261223200000_refusal_codes.sql, and the two Postgres itself
+ * The codes from 20261223200000_refusal_codes.sql and, for SH006,
+ * 20261223210000_unpaid_breaks.sql, and the two Postgres itself
  * gives a shift logged twice and an overlap. A rule is known by its code, so its
  * wording in the database can change.
  */
@@ -12,6 +13,7 @@ const BY_CODE: Record<string, Refusal> = {
   SH003: "bad-span",
   SH004: "not-your-job",
   SH005: "over-100-percent",
+  SH006: "bad-break",
   SH010: "row-limit",
   "23505": "duplicate",
   "23P01": "overlap",

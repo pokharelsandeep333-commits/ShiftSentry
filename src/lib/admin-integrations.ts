@@ -13,7 +13,7 @@ export type GoogleHealth = {
 };
 
 /** Every reason shift sync writes. The list is on the user's own row, so anything else is counted without its words. */
-const SYNC_REASONS = new Set(["over your weekly limit", "over this job's weekly limit", "overlaps another shift", "already logged", "already logged at the time you typed", "longer than 24 hours", "couldn't be saved", "couldn't be linked to its Google event"]);
+const SYNC_REASONS = new Set(["over your weekly limit", "over this job's weekly limit", "overlaps another shift", "already logged", "already logged at the time you typed", "longer than 24 hours", "no longer than its unpaid break", "couldn't be saved", "couldn't be linked to its Google event"]);
 
 /**
  * Google Calendar's state across all accounts, as counts. Sync issues are

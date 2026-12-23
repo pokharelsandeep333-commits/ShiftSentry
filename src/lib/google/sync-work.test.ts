@@ -9,7 +9,7 @@ import type { LinkedShift, SyncJob } from "../google-sync-plan";
 
 const now = new Date("2026-10-01T00:00:00Z");
 const range = { timeMin: now.toISOString(), timeMax: "2026-11-26T00:00:00Z" };
-const job: SyncJob = { id: "job", name: "Campus desk", keyword: null, googleColor: null, calendarId: null, wholeCalendar: false, sync: true, ignored: [] };
+const job: SyncJob = { id: "job", name: "Campus desk", keyword: null, googleColor: null, calendarId: null, wholeCalendar: false, sync: true, ignored: [], usualUnpaidBreakMinutes: 0 };
 const library: SyncJob = { ...job, id: "library", name: "Library" };
 const HOUR = 60 * 60_000;
 /** Hour `hour` of day `day`, counted from the run. */

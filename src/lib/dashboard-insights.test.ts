@@ -7,7 +7,7 @@ import type { PayPeriodSummary } from "./pay-period";
 const zone = "America/Chicago";
 const at = (local: string) => fromZonedTime(local, zone);
 function shift(start: string, end: string, id = "one"): DashboardShift {
-  return { id, jobId: "desk", jobName: "Desk", jobColor: "#9486ff", startsAt: at(start), endsAt: at(end), hourlyRateCents: 1_200, taxRateBasisPoints: 0, deductions: [] };
+  return { id, jobId: "desk", jobName: "Desk", jobColor: "#9486ff", startsAt: at(start), endsAt: at(end), unpaidBreakMinutes: 0, hourlyRateCents: 1_200, taxRateBasisPoints: 0, deductions: [] };
 }
 
 test("seven local days respect the user's first weekday and mark local today", () => {

@@ -1,6 +1,7 @@
 import { parseMoneyToCents, parsePercentToBasisPoints } from "@/lib/earnings";
 import type { FieldErrors } from "@/lib/form-state";
 import { PAY_FIELDS } from "@/lib/form-values";
+import { readUnpaidBreak } from "@/lib/unpaid-break";
 import { deductionSchema, jobSchema, payScheduleFormSchema, profileSettingsSchema } from "@/lib/validation";
 import { readWeeklyLimit } from "@/lib/weekly-limit";
 
@@ -43,7 +44,7 @@ function failed<T>(message: string, fieldErrors: FieldErrors, fallback: string):
   return { ok: false, message: message || (Object.keys(fieldErrors).length ? "" : fallback), fieldErrors };
 }
 
-const JOB_FIELDS = { name: "name", color: "color", weeklyLimitMinutes: "weeklyLimitHours", hourlyRateCents: "hourlyRate", taxRateBasisPoints: "taxRate" };
+const JOB_FIELDS = { name: "name", color: "color", weeklyLimitMinutes: "weeklyLimitHours", hourlyRateCents: "hourlyRate", taxRateBasisPoints: "taxRate", usualUnpaidBreakMinutes: "usualUnpaidBreak" };
 const PAY_SCHEDULE_FIELDS = { frequency: "payFrequency", anchorDate: "payAnchorDate", monthDay: "payMonthDay", paydayOffsetDays: "paydayOffsetDays" };
 
 type JobInput = {
@@ -52,6 +53,7 @@ type JobInput = {
   weeklyLimitMinutes: number | null;
   hourlyRateCents: number;
   taxRateBasisPoints: number;
+  usualUnpaidBreakMinutes: number;
   /** The pay schedule as `jobs` columns, ready to spread into an insert or update. */
   schedule: ReturnType<typeof payScheduleFormSchema.parse>;
 };
@@ -63,7 +65,7 @@ function readPaySchedule(formData: FormData) {
   return payScheduleFormSchema.safeParse({ frequency: formData.get("payFrequency") ?? "none", anchorDate: formData.get("payAnchorDate"), monthDay: formData.get("payMonthDay"), paydayOffsetDays: formData.get("paydayOffsetDays") });
 }
 
-/** The add-job form, read whole. A form without the pay schedule fields (an older page) means no schedule. */
+/** The add-job form, read whole. A form without the pay schedule fields or the unpaid break (an older page) means none. */
 export function readJobForm(formData: FormData): FormRead<JobInput> {
   const fieldErrors: FieldErrors = {};
   const limit = readWeeklyLimit(formData.get("weeklyLimitHours"));
@@ -75,7 +77,7 @@ export function readJobForm(formData: FormData): FormRead<JobInput> {
 
   // A field that failed above already has its message; the stand-in values
   // only let the schema check the others.
-  const job = jobSchema.safeParse({ name: formData.get("name"), color: formData.get("color"), weeklyLimitMinutes: "error" in limit ? null : limit.minutes, hourlyRateCents: hourlyRateCents ?? 0, taxRateBasisPoints: taxRateBasisPoints ?? 0 });
+  const job = jobSchema.safeParse({ name: formData.get("name"), color: formData.get("color"), weeklyLimitMinutes: "error" in limit ? null : limit.minutes, hourlyRateCents: hourlyRateCents ?? 0, taxRateBasisPoints: taxRateBasisPoints ?? 0, usualUnpaidBreakMinutes: formData.has("usualUnpaidBreak") ? readUnpaidBreak(formData.get("usualUnpaidBreak")) : 0 });
   let message = job.success ? "" : fileIssues(job.error.issues, JOB_FIELDS, fieldErrors);
   const schedule = readPaySchedule(formData);
   if (!schedule.success) message ||= fileIssues(schedule.error.issues, PAY_SCHEDULE_FIELDS, fieldErrors);
@@ -130,6 +132,7 @@ export function readJobChanges(formData: FormData): FormChanges<JobInput> {
       const rate = parsePercentToBasisPoints(String(value ?? ""));
       return rate === null ? { error: TAX_RATE_MESSAGE } : { value: rate };
     } },
+    usualUnpaidBreakMinutes: { input: "usualUnpaidBreak", read: (value) => parsed(fields.usualUnpaidBreakMinutes.safeParse(readUnpaidBreak(value)), "Choose one of the unpaid breaks.") },
   });
   if (!formData.has("payFrequency")) return changes;
   const schedule = readPaySchedule(formData);

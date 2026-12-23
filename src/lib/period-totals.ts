@@ -9,6 +9,7 @@ export type WorkedShift = {
   jobColor: string;
   startsAt: Date;
   endsAt: Date;
+  unpaidBreakMinutes: number;
   hourlyRateCents: number;
   taxRateBasisPoints: number;
   deductions: DeductionSnapshot[];
@@ -77,7 +78,7 @@ export function bucketWorkedShiftsByMonth(shifts: WorkedShift[], now: Date, time
   for (const shift of shifts) {
     const earnedEnd = shift.endsAt < now ? shift.endsAt : now;
     if (earnedEnd <= shift.startsAt) continue;
-    for (const allocation of allocateShiftMinutes(shift.startsAt, earnedEnd, timeZone)) {
+    for (const allocation of allocateShiftMinutes(shift, timeZone, shift.startsAt, earnedEnd)) {
       const key = allocation.date.slice(0, 7);
       const bucket = buckets.get(key) ?? createTotals();
       addWorkedMinutes(bucket, allocation.minutes, { id: shift.jobId, name: shift.jobName, color: shift.jobColor }, shift);

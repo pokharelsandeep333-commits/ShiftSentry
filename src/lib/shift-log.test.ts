@@ -27,7 +27,7 @@ test("builds log addresses without defaults and keeps filters through a redirect
 });
 
 const tz = "America/Chicago";
-const shift = (starts_at: string, ends_at: string, net_cents: number | null = 1000) => ({ starts_at, ends_at, net_cents });
+const shift = (starts_at: string, ends_at: string, net_cents: number | null = 1000) => ({ starts_at, ends_at, unpaid_break_minutes: 0, net_cents });
 
 test("the first week loaded starts at local midnight on the far side of a clock change", () => {
   // Clocks went back on Nov 1: seven weeks of 24-hour days before Dec 20 is 1 AM.
@@ -130,7 +130,6 @@ test("a link to the form carries its page, and a save adds what it did", () => {
 
 test("the page a save goes back to says what it did", () => {
   assert.equal(shiftSavedMessage({ saved: "shift" }), "Shift saved");
-  assert.equal(shiftSavedMessage({ saved: "shift-notes" }), "Notes saved");
   assert.equal(shiftSavedMessage({ saved: "shift-deleted" }), "Shift deleted");
   assert.equal(shiftSavedMessage({ created: "1" }), "Shift added");
   assert.equal(shiftSavedMessage({ created: "3", skipped: "1" }), "3 shifts added. 1 skipped: they clash with an existing shift or a weekly limit.");

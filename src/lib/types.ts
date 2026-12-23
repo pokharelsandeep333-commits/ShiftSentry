@@ -84,6 +84,9 @@ export type ShiftSummary = {
   notes?: string | null;
 };
 
+/** One planned or under way, with its paid minutes. */
+export type PlannedShift = ShiftSummary & { minutes: number };
+
 
 export type DashboardData = {
   weekCap: { jobs: CapJob[]; workedMinutes: number };
@@ -103,9 +106,9 @@ export type DashboardData = {
   scheduledMinutes: number;
   jobs: JobSummary[];
   /** A shift under way right now, if any. */
-  currentShift: ShiftSummary | null;
+  currentShift: PlannedShift | null;
   /** The next few shifts that have not started, however far ahead. */
-  upcomingShifts: ShiftSummary[];
+  upcomingShifts: PlannedShift[];
   totals: DashboardTotals;
   monthlyJobAllocation: MonthlyJobAllocation;
   /** One entry per active job with a pay schedule; empty when none has one. */

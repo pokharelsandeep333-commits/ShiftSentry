@@ -26,7 +26,7 @@ export default async function JobSettingsPage({ params, searchParams }: { params
   // unreachable -- turning sync off must never depend on Google answering.
   const googleOn = isGoogleCalendarEnabled();
   const [jobRead, googleConnection, googleAccess, { data: otherJobs }] = await Promise.all([
-    supabase.from("jobs").select(`id,name,color,archived_at,weekly_limit_minutes,hourly_rate_cents,tax_rate_basis_points,google_keyword,google_color,google_calendar_id,google_whole_calendar,google_sync,${JOB_PAY_COLUMNS},job_deductions(id,name,rate_basis_points),shifts(count)`).eq("id", id).eq("user_id", profile.id).maybeSingle(),
+    supabase.from("jobs").select(`id,name,color,archived_at,weekly_limit_minutes,hourly_rate_cents,tax_rate_basis_points,usual_unpaid_break_minutes,google_keyword,google_color,google_calendar_id,google_whole_calendar,google_sync,${JOB_PAY_COLUMNS},job_deductions(id,name,rate_basis_points),shifts(count)`).eq("id", id).eq("user_id", profile.id).maybeSingle(),
     googleOn ? getConnectionSummary(profile.id) : Promise.resolve(null),
     googleOn ? withCalendarAccess(profile.id, (token) => listCalendars(token)) : Promise.resolve(null),
     // What the other jobs look for, so the keywords can say when two jobs want the same events.

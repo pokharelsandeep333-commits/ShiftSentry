@@ -6,7 +6,7 @@ import { breakPeriodSchema } from "./validation";
 
 const winter = { id: "winter", start_date: "2026-12-16", end_date: "2027-01-04", weekly_limit_minutes: 2_400, label: "Winter break" };
 const base = { jobId: "campus", existing: [], timeZone: "America/Chicago", weekStartsOn: 1, globalLimit: 1_200, jobLimit: null, breakPeriods: [winter] };
-const shift = (start: string, end: string) => ({ startsAt: new Date(start), endsAt: new Date(end) });
+const shift = (start: string, end: string) => ({ startsAt: new Date(start), endsAt: new Date(end), unpaidBreakMinutes: 0 });
 
 test("only the inclusive week-start date chooses the override", () => {
   assert.equal(breakPeriodForWeek([winter], "2026-12-14"), null);

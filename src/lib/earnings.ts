@@ -40,14 +40,19 @@ export function totalDeductionRate(deductions: DeductionSnapshot[]) {
   return deductions.reduce((total, deduction) => total + deduction.rateBasisPoints, 0);
 }
 
+/** The whole minutes a shift is paid for, as `sync_shift_earnings_snapshot` counts them: a part of a minute is not paid. */
+export function paidShiftMinutes(startsAt: Date, endsAt: Date, unpaidBreakMinutes: number) {
+  return Math.max(0, Math.floor((endsAt.getTime() - startsAt.getTime()) / 60_000) - unpaidBreakMinutes);
+}
+
 /** Sum only fitting occurrences, using the same per-shift rounding as createShift. */
-export function repeatPayEstimate(occurrences: readonly { fits: boolean; startsAt: string; endsAt: string }[], snapshot: PaySnapshot) {
+export function repeatPayEstimate(occurrences: readonly { fits: boolean; startsAt: string; endsAt: string }[], snapshot: PaySnapshot, unpaidBreakMinutes: number) {
   let count = 0;
   let minutes = 0;
   let netCents = 0;
   for (const occurrence of occurrences) {
     if (!occurrence.fits) continue;
-    const duration = Math.floor((Date.parse(occurrence.endsAt) - Date.parse(occurrence.startsAt)) / 60_000);
+    const duration = paidShiftMinutes(new Date(occurrence.startsAt), new Date(occurrence.endsAt), unpaidBreakMinutes);
     count += 1;
     minutes += duration;
     netCents += calculateEarnings(duration, snapshot).netCents;

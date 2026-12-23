@@ -46,9 +46,9 @@ type Client = Awaited<ReturnType<typeof createServerSupabaseClient>>;
 
 /** The active jobs by name, so a run is the same whatever order the database keeps them in. Null when they could not be read. */
 async function readJobs(supabase: Client, userId: string): Promise<SyncJob[] | null> {
-  const { data, error } = await supabase.from("jobs").select("id,name,google_keyword,google_color,google_calendar_id,google_whole_calendar,google_sync,google_sync_ignored").eq("user_id", userId).is("archived_at", null).order("name").order("id").abortSignal(AbortSignal.timeout(3_000));
+  const { data, error } = await supabase.from("jobs").select("id,name,google_keyword,google_color,google_calendar_id,google_whole_calendar,google_sync,google_sync_ignored,usual_unpaid_break_minutes").eq("user_id", userId).is("archived_at", null).order("name").order("id").abortSignal(AbortSignal.timeout(3_000));
   if (error) return null;
-  return data.map((job) => ({ id: job.id, name: job.name, keyword: job.google_keyword, googleColor: job.google_color, calendarId: job.google_calendar_id, wholeCalendar: job.google_whole_calendar, sync: job.google_sync, ignored: job.google_sync_ignored }));
+  return data.map((job) => ({ id: job.id, name: job.name, keyword: job.google_keyword, googleColor: job.google_color, calendarId: job.google_calendar_id, wholeCalendar: job.google_whole_calendar, sync: job.google_sync, ignored: job.google_sync_ignored, usualUnpaidBreakMinutes: job.usual_unpaid_break_minutes }));
 }
 
 /**

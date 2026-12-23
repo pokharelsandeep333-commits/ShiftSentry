@@ -20,6 +20,7 @@ import { addWeeksToLocalDateTime } from "@/lib/shift-date-time";
 import { addLocalDays } from "@/lib/day-track";
 import { withReturn } from "@/lib/return-path";
 import { MAX_WEEKS, SHIFT_SAVED_FLAGS, WEEKS_PER_PAGE, arrangeWeeks, clampWeeks, groupByWeek, isFiltered, isUpcoming, logWindow, readAllPages, readShiftFilters, shiftLogHref, shiftMinutes, shiftSavedMessage, weekLabel, weekPay, type ShiftFilters, type WeekGroup } from "@/lib/shift-log";
+import { unpaidBreakLabel } from "@/lib/unpaid-break";
 import { displayFor, type Display } from "@/lib/display-preferences";
 import { GoogleSyncTrigger } from "@/components/google-sync-trigger";
 import { LoadError } from "@/components/load-error";
@@ -35,6 +36,7 @@ export type ShiftRow = {
   google_event_id: string | null;
   starts_at: string;
   ends_at: string;
+  unpaid_break_minutes: number;
   notes: string | null;
   net_cents: number | null;
   jobs: JobRef | JobRef[] | null;
@@ -51,7 +53,7 @@ function nextWeekLocal(value: string, timeZone: string) {
 }
 
 function duplicateHref(shift: ShiftRow, timeZone: string, from: string) {
-  const params = new URLSearchParams({ jobId: shift.job_id, startsAt: nextWeekLocal(shift.starts_at, timeZone), endsAt: nextWeekLocal(shift.ends_at, timeZone) });
+  const params = new URLSearchParams({ jobId: shift.job_id, startsAt: nextWeekLocal(shift.starts_at, timeZone), endsAt: nextWeekLocal(shift.ends_at, timeZone), unpaidBreak: String(shift.unpaid_break_minutes) });
   if (shift.notes) params.set("notes", shift.notes);
   return withReturn(`/shifts/new?${params.toString()}`, from);
 }
@@ -80,7 +82,7 @@ export async function ShiftLog({ searchParams }: { searchParams: Promise<SearchP
   // second query only asks whether anything older exists, so "Load older weeks"
   // never appears when it would do nothing. Both take the same filters.
   const shiftPage = (from: number, to: number) => {
-    let query = supabase.from("shifts").select("id,job_id,starts_at,ends_at,notes,net_cents,google_event_id,jobs(name,color,archived_at)").eq("user_id", profile.id).gte("starts_at", windowStart);
+    let query = supabase.from("shifts").select("id,job_id,starts_at,ends_at,unpaid_break_minutes,notes,net_cents,google_event_id,jobs(name,color,archived_at)").eq("user_id", profile.id).gte("starts_at", windowStart);
     if (filters.job) query = query.eq("job_id", filters.job);
     if (filters.show === "upcoming") query = query.gt("starts_at", now.toISOString());
     if (filters.show === "worked") query = query.lte("starts_at", now.toISOString());
@@ -284,6 +286,7 @@ function ShiftListRow({ display, shift, timeZone, from, weeks, filters, upcoming
       <span className="entry-time">
         <span>{time}</span>
         {overnight && <span>ends {display.stamp(shift.ends_at, timeZone, "EEE")}</span>}
+        {shift.unpaid_break_minutes > 0 && <span>{unpaidBreakLabel(shift.unpaid_break_minutes)} unpaid break</span>}
         {upcoming && <span className="entry-tag">Upcoming</span>}
       </span>
       {shift.notes && <span className="entry-note"><NotebookPen aria-hidden="true" size={12} /><span className="line-clamp-1">{shift.notes}</span></span>}

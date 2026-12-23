@@ -19,7 +19,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const id = resourceIdSchema.safeParse((await params).id);
   if (!id.success) return json({ status: "not_found" }, 404);
   const supabase = await createServerSupabaseClient();
-  const { data: job, error } = await supabase.from("jobs").select(`name,color,hourly_rate_cents,tax_rate_basis_points,weekly_limit_minutes,${JOB_PAY_COLUMNS}`).eq("id", id.data).eq("user_id", profile.id).maybeSingle();
+  const { data: job, error } = await supabase.from("jobs").select(`name,color,hourly_rate_cents,tax_rate_basis_points,weekly_limit_minutes,usual_unpaid_break_minutes,${JOB_PAY_COLUMNS}`).eq("id", id.data).eq("user_id", profile.id).maybeSingle();
   if (error) return json({ status: "unavailable" }, 500);
   return job ? json({ status: "ok", values: jobFormValues(job) }) : json({ status: "not_found" }, 404);
 }

@@ -45,6 +45,6 @@ export function supabaseShiftWrites(supabase: Client, userId: string, now: Date)
     move: (item, signal) => upcomingSynced({ job_id: item.jobId, starts_at: item.startsAt, ends_at: item.endsAt }, item.shiftId, signal),
     relink: (item, signal) => (item.made ? letGoOf : upcomingSynced)({ job_id: item.jobId, google_calendar_id: item.calendarId, google_event_id: item.eventId, starts_at: item.startsAt, ends_at: item.endsAt }, item.shiftId, signal),
     adopt: (item, signal) => outcomeOf(adoptable(item).select("id").abortSignal(signal)),
-    create: (item, signal) => outcomeOf(supabase.from("shifts").insert({ user_id: userId, job_id: item.jobId, starts_at: item.startsAt, ends_at: item.endsAt, google_calendar_id: item.calendarId, google_event_id: item.eventId }).select("id").abortSignal(signal)),
+    create: (item, signal) => outcomeOf(supabase.from("shifts").insert({ user_id: userId, job_id: item.jobId, starts_at: item.startsAt, ends_at: item.endsAt, unpaid_break_minutes: item.unpaidBreakMinutes, google_calendar_id: item.calendarId, google_event_id: item.eventId }).select("id").abortSignal(signal)),
   };
 }

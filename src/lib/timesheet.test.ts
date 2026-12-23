@@ -21,13 +21,13 @@ const at = (local: string) => fromZonedTime(local, ZONE);
 function shift(id: string, start: string, end: string, overrides: Partial<TimesheetShift> = {}): TimesheetShift {
   return {
     id, jobId: "cafe", jobName: "Campus Cafe", jobColor: "#6d5ce7",
-    startsAt: at(start), endsAt: at(end),
+    startsAt: at(start), endsAt: at(end), unpaidBreakMinutes: 0,
     hourlyRateCents: 1_537, taxRateBasisPoints: 1_250, deductions: [{ name: "Union", rateBasisPoints: 175 }],
     ...overrides,
   };
 }
 
-const cap = (shifts: TimesheetShift[]): CapShift[] => shifts.map(({ id, startsAt, endsAt }) => ({ id, startsAt, endsAt }));
+const cap = (shifts: TimesheetShift[]): CapShift[] => shifts.map(({ id, startsAt, endsAt, unpaidBreakMinutes }) => ({ id, startsAt, endsAt, unpaidBreakMinutes }));
 
 function sheetOf(shifts: TimesheetShift[], options: { now?: Date; limitMinutes?: number | null; capShifts?: CapShift[]; breakPeriods?: BreakPeriod[] } = {}) {
   return buildTimesheet({

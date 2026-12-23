@@ -46,11 +46,11 @@ test("allocateWeekMinutes counts only this week's side of an overnight shift and
   const now = new Date("2026-10-14T17:00:00Z");
   const jobs = allocateWeekMinutes([CAMPUS, CAFE], [
     // Sat 10 Oct 22:00 -> Sun 11 Oct 02:00 local: only the 2h after midnight are this week.
-    { jobId: "job-a", startsAt: new Date("2026-10-11T03:00:00Z"), endsAt: new Date("2026-10-11T07:00:00Z") },
+    { jobId: "job-a", startsAt: new Date("2026-10-11T03:00:00Z"), endsAt: new Date("2026-10-11T07:00:00Z"), unpaidBreakMinutes: 0 },
     // Thu 15 Oct 09:00-12:00 local: still to come.
-    { jobId: "job-b", startsAt: new Date("2026-10-15T14:00:00Z"), endsAt: new Date("2026-10-15T17:00:00Z") },
+    { jobId: "job-b", startsAt: new Date("2026-10-15T14:00:00Z"), endsAt: new Date("2026-10-15T17:00:00Z"), unpaidBreakMinutes: 0 },
     // A job not in the list (archived) is ignored.
-    { jobId: "job-archived", startsAt: new Date("2026-10-12T14:00:00Z"), endsAt: new Date("2026-10-12T17:00:00Z") },
+    { jobId: "job-archived", startsAt: new Date("2026-10-12T14:00:00Z"), endsAt: new Date("2026-10-12T17:00:00Z"), unpaidBreakMinutes: 0 },
   ], now, "America/Chicago", 0);
   assert.deepEqual(jobs.map((job) => [job.id, job.usedMinutes, job.scheduledMinutes]), [["job-a", 120, 0], ["job-b", 0, 180]]);
 });
@@ -81,7 +81,7 @@ test("a later count is news only when the week on screen would read differently"
   assert.equal(weekMeterChanged(shown, { ...later, jobs: [shown.jobs[0]] }), false, "a job with no time this week");
   assert.equal(weekMeterChanged(shown, { ...later, jobs: [shown.jobs[1], shown.jobs[0]] }), false, "another order");
 
-  const timer = { jobId: CAMPUS.id, startedAt: "2026-10-14T18:00:00.000Z", adopted: null };
+  const timer = { jobId: CAMPUS.id, startedAt: "2026-10-14T18:00:00.000Z", unpaidBreakMinutes: 0, adopted: null };
   assert.equal(weekMeterChanged(shown, { ...later, timer }), true, "a clock started elsewhere");
   assert.equal(weekMeterChanged({ ...shown, timer }, later), true, "a clock stopped elsewhere");
   assert.equal(weekMeterChanged({ ...shown, timer }, { ...later, timer }), false, "the same clock");
@@ -95,8 +95,8 @@ test("a later count is news only when the week on screen would read differently"
 
 test("overview, header and editor count archived work against the same break-week cap", () => {
   const rows = [
-    { id: "active", jobId: CAMPUS.id, job: { ...CAMPUS, archived: false }, startsAt: new Date("2026-11-16T06:00Z"), endsAt: new Date("2026-11-16T18:00Z") },
-    { id: "archived", jobId: CAFE.id, job: { ...CAFE, archived: true }, startsAt: new Date("2026-11-17T09:00Z"), endsAt: new Date("2026-11-17T13:00Z") },
+    { id: "active", jobId: CAMPUS.id, job: { ...CAMPUS, archived: false }, startsAt: new Date("2026-11-16T06:00Z"), endsAt: new Date("2026-11-16T18:00Z"), unpaidBreakMinutes: 0 },
+    { id: "archived", jobId: CAFE.id, job: { ...CAFE, archived: true }, startsAt: new Date("2026-11-17T09:00Z"), endsAt: new Date("2026-11-17T13:00Z"), unpaidBreakMinutes: 0 },
   ];
   const week = summarizeCapWeek(rows, new Date("2026-11-19T12:00Z"), "UTC", 1);
   const cap = 1200;
@@ -104,7 +104,7 @@ test("overview, header and editor count archived work against the same break-wee
   assert.equal(cap - buildWeekMeter(week.jobs, cap).plannedMinutes, 240);
   assert.equal(week.jobs.find((job) => job.archived)?.usedMinutes, 240);
   const fit = (hours: number) => checkOccurrences({
-    occurrences: [{ startsAt: new Date("2026-11-20T09:00Z"), endsAt: new Date(Date.UTC(2026, 10, 20, 9 + hours)) }],
+    occurrences: [{ startsAt: new Date("2026-11-20T09:00Z"), endsAt: new Date(Date.UTC(2026, 10, 20, 9 + hours)), unpaidBreakMinutes: 0 }],
     existing: rows, jobId: CAMPUS.id, excludeId: null, timeZone: "UTC", weekStartsOn: 1, globalLimit: 600, jobLimit: null,
     breakPeriods: [{ id: "break", label: "Fall break", start_date: "2026-11-16", end_date: "2026-11-20", weekly_limit_minutes: cap }],
   })[0];

@@ -15,7 +15,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { UNLINKED_SHIFT } from "@/lib/google/unlink";
 import { keywordFromName } from "@/lib/shift-match";
 import { seriesIdOf, withEventIgnored, withSeriesIgnored } from "@/lib/google-sync-plan";
-import { calculateEarnings, totalDeductionRate, type DeductionSnapshot, type PaySnapshot } from "@/lib/earnings";
+import { calculateEarnings, paidShiftMinutes, totalDeductionRate, type DeductionSnapshot, type PaySnapshot } from "@/lib/earnings";
 import { SHIFT_NOTE_MAX, breakPeriodConfirmationSchema, breakPeriodImpactWeeksSchema, breakPeriodSchema, foldNewlines, resourceIdSchema, shiftSchema, timerStartedAtSchema, weekNoteSchema } from "@/lib/validation";
 import { refusalOf, rowLimitMessage } from "@/lib/refusal";
 import { isWeekStart } from "@/lib/week-notes";
@@ -29,8 +29,9 @@ import { ADOPT_EARLY_MINUTES, adoptableShift, timerEditorHref, timerShift } from
 import { readCapShifts } from "@/lib/cap-shifts";
 import { COPY_WEEK_MAX_SHIFTS, copySkipFromDatabase, planWeekCopy, type CopyPlanItem, type CopySkipReason, type CopySource, type CopyWeekItem, type CopyWeekOutcome, type CopyWeekPreview } from "@/lib/copy-week";
 import { createRateLimiter } from "@/lib/rate-limit";
-import { localToInstant, weekEndFor, weekStartDateFor } from "@/lib/time";
+import { breakThatFits, localToInstant, weekEndFor, weekStartDateFor } from "@/lib/time";
 import { weekStartOfLocalDate } from "@/lib/week-notes";
+import { UNPAID_BREAK_TOO_LONG, readUnpaidBreak, unpaidBreakLabel } from "@/lib/unpaid-break";
 import { forgetSession } from "@/lib/session-cache";
 
 function fail(message: string): never { throw new Error(message); }
@@ -54,7 +55,7 @@ function resourceId(formData: FormData, name = "id") { const parsed = resourceId
 function newIdFrom(formData: FormData) { const parsed = resourceIdSchema.safeParse(formData.get(NEW_ID)); return parsed.success ? parsed.data : undefined; }
 
 /** `version` is set when the shift had changed since the form was opened: the one the message describes, which a second Save replaces. */
-export type ShiftActionState = { message: string; field: "startsAt" | "endsAt" | null; version?: string };
+export type ShiftActionState = { message: string; field: "startsAt" | "endsAt" | "unpaidBreak" | null; version?: string };
 
 function breakPeriodSaved(): BreakPeriodActionState {
   revalidatePath("/");
@@ -140,7 +141,7 @@ async function attempt(run: () => Promise<void>): Promise<string | null> {
   }
 }
 
-type ShiftInput = { jobId: string; startsAt: Date; endsAt: Date; notes?: string };
+type ShiftInput = { jobId: string; startsAt: Date; endsAt: Date; unpaidBreakMinutes: number; notes?: string };
 
 function shiftError(message: string, field: ShiftActionState["field"] = null): ShiftActionState {
   return { message, field };
@@ -152,7 +153,8 @@ function pickedTime(formData: FormData, field: "startsAt" | "endsAt"): PickedTim
   return parsed && { value: parsed.value, exact: String(formData.get(`${field}Exact`) ?? "") };
 }
 
-function parseShiftInput(formData: FormData, timeZone: string): { data: ShiftInput; start: PickedTime; end: PickedTime } | { error: ShiftActionState } {
+/** `savedBreak`: the unpaid break the shift has already, for a form that does not send one. */
+function parseShiftInput(formData: FormData, timeZone: string, savedBreak = 0): { data: ShiftInput; start: PickedTime; end: PickedTime } | { error: ShiftActionState } {
   const start = pickedTime(formData, "startsAt");
   if (!start) return { error: shiftError("Enter a valid start date and time.", "startsAt") };
   const end = pickedTime(formData, "endsAt");
@@ -160,11 +162,12 @@ function parseShiftInput(formData: FormData, timeZone: string): { data: ShiftInp
 
   const startsAt = localToInstant(start.value, timeZone, start.exact);
   const endsAt = localToInstant(end.value, timeZone, end.exact);
-  const parsed = shiftSchema.safeParse({ jobId: formData.get("jobId"), startsAt, endsAt, notes: formData.get("notes") });
+  const parsed = shiftSchema.safeParse({ jobId: formData.get("jobId"), startsAt, endsAt, notes: formData.get("notes"), unpaidBreakMinutes: formData.has("unpaidBreak") ? readUnpaidBreak(formData.get("unpaidBreak")) : savedBreak });
   if (parsed.success) return { data: parsed.data, start, end };
 
   const issue = parsed.error.issues[0];
-  return { error: shiftError(issue?.message ?? "Invalid shift.", issue?.path[0] === "startsAt" ? "startsAt" : issue?.path[0] === "endsAt" ? "endsAt" : null) };
+  const field = issue?.path[0];
+  return { error: shiftError(issue?.message ?? "Invalid shift.", field === "startsAt" || field === "endsAt" ? field : field === "unpaidBreakMinutes" ? "unpaidBreak" : null) };
 }
 
 const NOT_SAVED = "We couldn't save this shift. Please try again.";
@@ -175,6 +178,7 @@ function shiftDatabaseError(error: { message: string; code?: string }): ShiftAct
     case "global-limit": return shiftError("This shift exceeds your global weekly limit.", "endsAt");
     case "job-limit": return shiftError("This shift exceeds this job's weekly limit.", "endsAt");
     case "bad-span": return shiftError("End time must be after start time.", "endsAt");
+    case "bad-break": return shiftError(UNPAID_BREAK_TOO_LONG, "unpaidBreak");
     case "duplicate": return shiftError("You already logged this exact shift.", "startsAt");
     case "overlap": return shiftError("This overlaps a shift you have already logged.", "startsAt");
     case "row-limit": return shiftError(error.message);
@@ -204,11 +208,12 @@ function paySnapshotFromJob(job: JobPayRow): PaySnapshot {
  * comparable and the form's preview honest.
  */
 function shiftPayload(input: ShiftInput, snapshot: PaySnapshot) {
-  const pay = calculateEarnings(Math.floor((input.endsAt.getTime() - input.startsAt.getTime()) / 60_000), snapshot);
+  const pay = calculateEarnings(paidShiftMinutes(input.startsAt, input.endsAt, input.unpaidBreakMinutes), snapshot);
   return {
     job_id: input.jobId,
     starts_at: input.startsAt.toISOString(),
     ends_at: input.endsAt.toISOString(),
+    unpaid_break_minutes: input.unpaidBreakMinutes,
     notes: input.notes || null,
     hourly_rate_cents: snapshot.hourlyRateCents,
     tax_rate_basis_points: snapshot.taxRateBasisPoints,
@@ -244,7 +249,7 @@ export async function createShift(_previousState: ShiftActionState, formData: Fo
   let firstCreated = false;
   let firstFailure: ShiftActionState | null = null;
 
-  for (const [week, occurrence] of weeklyOccurrences(input.start, input.end, weeks, profile.time_zone).entries()) {
+  for (const [week, occurrence] of weeklyOccurrences(input.start, input.end, weeks, profile.time_zone, input.data.unpaidBreakMinutes).entries()) {
     if (!occurrence) { firstFailure ??= shiftError("We couldn't schedule one of the repeats."); continue; }
     const { error } = await supabase.from("shifts").insert({ user_id: profile.id, ...shiftPayload({ ...input.data, ...occurrence }, snapshot) });
     if (error) firstFailure ??= shiftDatabaseError(error);
@@ -261,17 +266,18 @@ export async function createShift(_previousState: ShiftActionState, formData: Fo
   redirect(savedHref(formData.get(RETURN_PARAM), { created: String(created), skipped: String(weeks - created) }));
 }
 
-type StoredShift = { job_id: string; starts_at: string; ends_at: string; notes: string | null; jobs: { name: string } | null };
+type StoredShift = { job_id: string; starts_at: string; ends_at: string; unpaid_break_minutes: number; notes: string | null; jobs: { name: string } | null };
 
 function sameShift(stored: StoredShift, input: ShiftInput) {
-  return stored.job_id === input.jobId && Date.parse(stored.starts_at) === input.startsAt.getTime() && Date.parse(stored.ends_at) === input.endsAt.getTime() && (stored.notes ?? "") === (input.notes ?? "");
+  return stored.job_id === input.jobId && Date.parse(stored.starts_at) === input.startsAt.getTime() && Date.parse(stored.ends_at) === input.endsAt.getTime() && stored.unpaid_break_minutes === input.unpaidBreakMinutes && (stored.notes ?? "") === (input.notes ?? "");
 }
 
 function changedShiftMessage(stored: StoredShift, input: ShiftInput, profile: Awaited<ReturnType<typeof requireUser>>) {
   const { stamp } = displayFor(profile);
   const times = `${stamp(stored.starts_at, profile.time_zone, "EEE, MMM d, h:mm a")} to ${stamp(stored.ends_at, profile.time_zone, "h:mm a")}`;
+  const unpaidBreak = stored.unpaid_break_minutes === input.unpaidBreakMinutes ? "" : stored.unpaid_break_minutes ? `, with a ${unpaidBreakLabel(stored.unpaid_break_minutes)} unpaid break` : ", without an unpaid break";
   const note = (stored.notes ?? "") === (input.notes ?? "") ? "" : stored.notes ? ", with a different note" : ", without a note";
-  return `This shift was changed in another tab or on another device since you opened it. It is now ${stored.jobs?.name ?? "another job"}, ${times}${note}. Save again to replace that with what you have here.`;
+  return `This shift was changed in another tab or on another device since you opened it. It is now ${stored.jobs?.name ?? "another job"}, ${times}${unpaidBreak}${note}. Save again to replace that with what you have here.`;
 }
 
 export async function updateShift(_previousState: ShiftActionState, formData: FormData): Promise<ShiftActionState> {
@@ -279,13 +285,13 @@ export async function updateShift(_previousState: ShiftActionState, formData: Fo
   const id = resourceIdSchema.safeParse(formData.get("id"));
   if (!id.success) return shiftError("This shift could not be found.");
   const supabase = await createServerSupabaseClient();
-  const { data: existing, error: existingError } = await supabase.from("shifts").select("id,job_id,starts_at,ends_at,notes,hourly_rate_cents,tax_rate_basis_points,deductions_snapshot,google_event_id,updated_at,jobs(name)").eq("id", id.data).eq("user_id", profile.id).maybeSingle();
+  const { data: existing, error: existingError } = await supabase.from("shifts").select("id,job_id,starts_at,ends_at,unpaid_break_minutes,notes,hourly_rate_cents,tax_rate_basis_points,deductions_snapshot,google_event_id,updated_at,jobs(name)").eq("id", id.data).eq("user_id", profile.id).maybeSingle();
   if (existingError) { logFailure("shift.save", existingError); return shiftError(NOT_SAVED); }
   if (!existing) return shiftError("This shift could not be found.");
-  // A synced shift follows its Google event; only its notes are edited here.
+  // A synced shift follows its Google event; only its notes and its unpaid break are edited here.
   if (existing.google_event_id) return shiftError("This shift follows Google Calendar. Choose “Stop following Google” to edit it here.");
 
-  const input = parseShiftInput(formData, profile.time_zone);
+  const input = parseShiftInput(formData, profile.time_zone, existing.unpaid_break_minutes);
   if ("error" in input) return input.error;
   const { data: job, error: jobError } = await supabase.from("jobs").select("id,archived_at,hourly_rate_cents,tax_rate_basis_points,job_deductions(name,rate_basis_points)").eq("id", input.data.jobId).eq("user_id", profile.id).maybeSingle();
   if (jobError) { logFailure("shift.save", jobError); return shiftError(NOT_SAVED); }
@@ -383,6 +389,9 @@ export async function startShiftTimer(_previous: TimerActionState, formData: For
  * an overlap, a span over 24 hours) leaves the clock running and nothing is
  * lost; the card then offers the editor, filled in with these times.
  *
+ * The unpaid break comes off here: the adopted shift's own, or else the job's
+ * usual one, unless the shift is no longer than it.
+ *
  * Both ends are whole minutes (`timerShift`). A second Stop from another
  * device cannot log the shift twice: it finds the timer gone, or its insert
  * overlaps the first and `shifts_no_overlap` refuses it.
@@ -397,7 +406,7 @@ export async function stopShiftTimer(_previous: TimerActionState, formData: Form
 async function stopTimer(shown: string | null): Promise<TimerActionState> {
   const profile = await requireUser();
   const supabase = await createServerSupabaseClient();
-  const { data: timer, error: timerReadError } = await supabase.from("shift_timers").select("job_id,started_at,shift_id,jobs(name)").eq("user_id", profile.id).maybeSingle();
+  const { data: timer, error: timerReadError } = await supabase.from("shift_timers").select("job_id,started_at,shift_id,jobs(name,usual_unpaid_break_minutes)").eq("user_id", profile.id).maybeSingle();
   if (timerReadError) { logFailure("timer.stop", timerReadError); return timerError("We couldn't stop the timer. Please try again."); }
   // Not refusals: the card this was pressed on is about to go, so it is said in a toast.
   const gone = (message: string): TimerActionState => { revalidateTimer(); return { ...emptyTimerState, logged: message, loggedAt: Date.now() }; };
@@ -406,7 +415,7 @@ async function stopTimer(shown: string | null): Promise<TimerActionState> {
 
   // The adopted shift, if it still exists (deleting it sets shift_id to null).
   const { data: adopted, error: adoptedError } = timer.shift_id
-    ? await supabase.from("shifts").select("id,job_id,starts_at,ends_at,notes,hourly_rate_cents,tax_rate_basis_points,deductions_snapshot,google_event_id,jobs(name)").eq("id", timer.shift_id).eq("user_id", profile.id).maybeSingle()
+    ? await supabase.from("shifts").select("id,job_id,starts_at,ends_at,unpaid_break_minutes,notes,hourly_rate_cents,tax_rate_basis_points,deductions_snapshot,google_event_id,jobs(name)").eq("id", timer.shift_id).eq("user_id", profile.id).maybeSingle()
     : { data: null, error: null };
   // Without this read, Stop would log a second shift over the one already there.
   if (adoptedError) { logFailure("timer.stop", adoptedError); return timerError("We couldn't stop the timer. Please try again."); }
@@ -424,8 +433,9 @@ async function stopTimer(shown: string | null): Promise<TimerActionState> {
 
   // An adopted shift may have moved to another job since: it is saved under its own.
   const jobName = (adopted ?? timer).jobs?.name;
+  const unpaidBreakMinutes = breakThatFits(adopted ? adopted.unpaid_break_minutes : timer.jobs?.usual_unpaid_break_minutes ?? 0, shift.minutes);
   if (adopted) {
-    const parsed = shiftSchema.safeParse({ jobId: adopted.job_id, startsAt: shift.startsAt, endsAt: shift.endsAt, notes: adopted.notes ?? "" });
+    const parsed = shiftSchema.safeParse({ jobId: adopted.job_id, startsAt: shift.startsAt, endsAt: shift.endsAt, unpaidBreakMinutes, notes: adopted.notes ?? "" });
     if (!parsed.success) return timerError(parsed.error.issues[0]?.message ?? "Invalid shift.", editHref);
     // Same job, so the snapshot it was logged at carries over untouched, as in
     // updateShift (sync_shift_earnings_snapshot is authoritative).
@@ -438,7 +448,7 @@ async function stopTimer(shown: string | null): Promise<TimerActionState> {
     const { error } = await supabase.from("shifts").update({ ...shiftPayload(parsed.data, snapshot), ...(adopted.google_event_id ? UNLINKED_SHIFT : {}) }).eq("id", adopted.id).eq("user_id", profile.id);
     if (error) return timerError(shiftDatabaseError(error).message, editHref);
   } else {
-    const parsed = shiftSchema.safeParse({ jobId: timer.job_id, startsAt: shift.startsAt, endsAt: shift.endsAt });
+    const parsed = shiftSchema.safeParse({ jobId: timer.job_id, startsAt: shift.startsAt, endsAt: shift.endsAt, unpaidBreakMinutes });
     if (!parsed.success) return timerError(parsed.error.issues[0]?.message ?? "Invalid shift.", editHref);
     const { job, error: jobError } = await jobSnapshot(profile.id, timer.job_id);
     if (jobError) { logFailure("timer.stop", jobError); return timerError("We couldn't stop the timer. Please try again."); }
@@ -454,7 +464,7 @@ async function stopTimer(shown: string | null): Promise<TimerActionState> {
   const { error: clearError } = await supabase.from("shift_timers").delete().eq("user_id", profile.id).eq("started_at", timer.started_at);
   revalidateTimer(); revalidatePath("/calendar");
   if (adopted) revalidatePath(`/shifts/${adopted.id}/edit`);
-  const logged = `Logged ${displayFor(profile).formatMinutes(shift.minutes)}${jobName ? ` at ${jobName}` : ""}`;
+  const logged = `Logged ${displayFor(profile).formatMinutes(shift.minutes - unpaidBreakMinutes)}${jobName ? ` at ${jobName}` : ""}${unpaidBreakMinutes ? `, after a ${unpaidBreakLabel(unpaidBreakMinutes)} unpaid break` : ""}`;
   // Saved, but the clock is still showing: a later Stop would overlap this
   // shift and be refused, so say so rather than leave it to look stuck.
   if (clearError) {
@@ -502,7 +512,7 @@ export async function createJob(_previousState: FormActionState, formData: FormD
   const problem = await attempt(async () => {
     const supabase = await createServerSupabaseClient();
     const newId = newIdFrom(formData);
-    const values = { name: job.name, color: job.color, weekly_limit_minutes: job.weeklyLimitMinutes, hourly_rate_cents: job.hourlyRateCents, tax_rate_basis_points: job.taxRateBasisPoints, ...job.schedule };
+    const values = { name: job.name, color: job.color, weekly_limit_minutes: job.weeklyLimitMinutes, hourly_rate_cents: job.hourlyRateCents, tax_rate_basis_points: job.taxRateBasisPoints, usual_unpaid_break_minutes: job.usualUnpaidBreakMinutes, ...job.schedule };
     const { data: created, error } = await storeOnce(
       () => supabase.from("jobs").insert({ id: newId, user_id: profile.id, ...values }).select("id").single(),
       newId ? () => supabase.from("jobs").update(values).eq("id", newId).eq("user_id", profile.id).select("id").maybeSingle() : null,
@@ -562,6 +572,7 @@ export async function updateJobDetails(_previousState: SavedFormState, formData:
       ...(job.weeklyLimitMinutes !== undefined && { weekly_limit_minutes: job.weeklyLimitMinutes }),
       ...(job.hourlyRateCents !== undefined && { hourly_rate_cents: job.hourlyRateCents }),
       ...(job.taxRateBasisPoints !== undefined && { tax_rate_basis_points: job.taxRateBasisPoints }),
+      ...(job.usualUnpaidBreakMinutes !== undefined && { usual_unpaid_break_minutes: job.usualUnpaidBreakMinutes }),
       ...job.schedule,
     };
     const { data: updated, error } = await supabase.from("jobs").update(changes).eq("id", id).eq("user_id", profile.id).select("id").maybeSingle();
@@ -704,16 +715,17 @@ export async function updateSettings(_previousState: SavedFormState, formData: F
   return savedFields(saved, fieldErrors);
 }
 
-/** Notes are the one thing edited here on a shift that comes from Google Calendar. */
-export async function updateShiftNotes(formData: FormData) {
+/** The notes and the unpaid break are all that is edited here on a shift that comes from Google Calendar, which knows neither. */
+export async function updateSyncedShift(formData: FormData) {
   const profile = await requireUser();
   const id = resourceId(formData);
   const notes = foldNewlines(String(formData.get("notes") ?? "")).trim().slice(0, SHIFT_NOTE_MAX) || null;
+  const unpaidBreak = readUnpaidBreak(formData.get("unpaidBreak"));
   const supabase = await createServerSupabaseClient();
-  const { error } = await supabase.from("shifts").update({ notes }).eq("id", id).eq("user_id", profile.id);
-  if (error) failed("shift.notes", error, "Unable to save the notes. Please try again.");
-  revalidatePath("/shifts"); revalidatePath(`/shifts/${id}/edit`); revalidatePath("/calendar");
-  redirect(savedHref(formData.get(RETURN_PARAM), { saved: "shift-notes" }));
+  const { error } = await supabase.from("shifts").update({ notes, ...(unpaidBreak !== null && { unpaid_break_minutes: unpaidBreak }) }).eq("id", id).eq("user_id", profile.id);
+  if (error) fail(shiftDatabaseError(error).message);
+  revalidatePath("/"); revalidatePath("/shifts"); revalidatePath(`/shifts/${id}/edit`); revalidatePath("/calendar");
+  redirect(savedHref(formData.get(RETURN_PARAM), { saved: "shift" }));
 }
 
 /**
@@ -848,7 +860,7 @@ async function planCopyOfWeek(profile: Awaited<ReturnType<typeof requireUser>>, 
   const windowEnd = weekEndFor(targetEnd, timeZone, weekStartsOn);
 
   const supabase = await createServerSupabaseClient();
-  const { data: rows, error } = await supabase.from("shifts").select("id,job_id,starts_at,ends_at,notes").eq("user_id", profile.id)
+  const { data: rows, error } = await supabase.from("shifts").select("id,job_id,starts_at,ends_at,unpaid_break_minutes,notes").eq("user_id", profile.id)
     .gte("starts_at", sourceStart.toISOString()).lt("starts_at", targetStart.toISOString()).order("starts_at").limit(COPY_WEEK_MAX_SHIFTS + 1);
   if (error) { logFailure("copy-week.read", error); return { error: "We couldn't read this week's shifts. Please try again." } as const; }
   if (!rows.length) return { error: "This week has no shifts to copy." } as const;
@@ -869,7 +881,7 @@ async function planCopyOfWeek(profile: Awaited<ReturnType<typeof requireUser>>, 
   const jobs = new Map<string, CopyJobRow>((jobsResult.data ?? []).map((job) => [job.id, job]));
   const sources: CopySource[] = rows.map((row) => {
     const job = jobs.get(row.job_id);
-    return { id: row.id, jobId: row.job_id, startsAt: new Date(row.starts_at), endsAt: new Date(row.ends_at), notes: row.notes, job: { archived: !job || Boolean(job.archived_at), weeklyLimitMinutes: job?.weekly_limit_minutes ?? null } };
+    return { id: row.id, jobId: row.job_id, startsAt: new Date(row.starts_at), endsAt: new Date(row.ends_at), unpaidBreakMinutes: row.unpaid_break_minutes, notes: row.notes, job: { archived: !job || Boolean(job.archived_at), weeklyLimitMinutes: job?.weekly_limit_minutes ?? null } };
   });
   const plan = planWeekCopy({ sources, existing, timeZone, weekStartsOn, globalLimit: profile.global_weekly_limit_minutes, breakPeriods: breaks.data, now: new Date() });
   const lastDay = new Date(targetEnd.getTime() - 60_000);
@@ -904,7 +916,7 @@ export async function copyWeekToNext(weekStart: string): Promise<CopyWeekOutcome
     const job = jobs.get(item.source.jobId);
     let skip = item.skip;
     if (!skip && job && item.startsAt && item.endsAt) {
-      const parsed = shiftSchema.safeParse({ jobId: item.source.jobId, startsAt: item.startsAt, endsAt: item.endsAt, notes: item.source.notes ?? "" });
+      const parsed = shiftSchema.safeParse({ jobId: item.source.jobId, startsAt: item.startsAt, endsAt: item.endsAt, unpaidBreakMinutes: item.source.unpaidBreakMinutes, notes: item.source.notes ?? "" });
       if (!parsed.success) skip = "bad-span";
       else {
         const problem = await attempt(async () => {

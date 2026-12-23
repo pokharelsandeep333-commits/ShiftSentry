@@ -269,14 +269,14 @@ export function summarizePayPeriods({ jobs, shifts, now, timeZone }: {
     const totalsFor = (day: string) => entry.totals.find(({ period }) => within(day, period));
     if (shift.startsAt < now) {
       const workedEnd = shift.endsAt < now ? shift.endsAt : now;
-      for (const slice of allocateShiftMinutes(shift.startsAt, workedEnd, timeZone)) {
+      for (const slice of allocateShiftMinutes(shift, timeZone, shift.startsAt, workedEnd)) {
         const totals = totalsFor(slice.date);
         if (totals) addWorkedMinutes(totals.worked, slice.minutes, jobRef, shift);
       }
     }
     if (shift.endsAt > now) {
       const scheduledStart = shift.startsAt > now ? shift.startsAt : now;
-      for (const slice of allocateShiftMinutes(scheduledStart, shift.endsAt, timeZone)) {
+      for (const slice of allocateShiftMinutes(shift, timeZone, scheduledStart)) {
         const totals = totalsFor(slice.date);
         if (totals) addWorkedMinutes(totals.scheduled, slice.minutes, jobRef, shift);
       }
@@ -332,14 +332,14 @@ export function summarizePayHistory({ periods, schedule, shifts, now, timeZone }
     const jobRef = { id: shift.jobId, name: shift.jobName, color: shift.jobColor };
     if (shift.startsAt < now) {
       const workedEnd = shift.endsAt < now ? shift.endsAt : now;
-      for (const slice of allocateShiftMinutes(shift.startsAt, workedEnd, timeZone)) {
+      for (const slice of allocateShiftMinutes(shift, timeZone, shift.startsAt, workedEnd)) {
         const entry = entryFor(slice.date);
         if (entry) addWorkedMinutes(entry.worked, slice.minutes, jobRef, shift);
       }
     }
     if (shift.endsAt > now) {
       const scheduledStart = shift.startsAt > now ? shift.startsAt : now;
-      for (const slice of allocateShiftMinutes(scheduledStart, shift.endsAt, timeZone)) {
+      for (const slice of allocateShiftMinutes(shift, timeZone, scheduledStart)) {
         const entry = entryFor(slice.date);
         if (entry) addWorkedMinutes(entry.scheduled, slice.minutes, jobRef, shift);
       }

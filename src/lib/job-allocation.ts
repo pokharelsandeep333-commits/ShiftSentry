@@ -18,6 +18,7 @@ export type MonthlyAllocationShift = {
   jobColor: string;
   startsAt: Date;
   endsAt: Date;
+  unpaidBreakMinutes: number;
   hourlyRateCents: number;
   taxRateBasisPoints: number;
   deductions: DeductionSnapshot[];
@@ -66,7 +67,7 @@ export function buildMonthlyJobAllocation({ shifts, now, timeZone, window }: {
     const earnedEnd = shift.endsAt < now ? shift.endsAt : now;
     if (earnedEnd <= shift.startsAt) return;
 
-    for (const allocation of allocateShiftMinutes(shift.startsAt, earnedEnd, timeZone)) {
+    for (const allocation of allocateShiftMinutes(shift, timeZone, shift.startsAt, earnedEnd)) {
       const monthKey = allocation.date.slice(0, 7);
       if (!monthKeys.has(monthKey)) continue;
       const month = monthTotals.get(monthKey);

@@ -63,7 +63,7 @@ const loadCapWeek = cache(async (userId: string, timeZone: string, weekStartsOn:
   const supabase = await createServerSupabaseClient();
   const [shifts, timer] = await Promise.all([readCapShifts(supabase, userId, start, end), getRunningTimer(userId)]);
   const timerJob = timer ? { id: timer.jobId, name: timer.jobName, color: timer.jobColor, archived: timer.jobArchived } : undefined;
-  const openShifts = shifts.filter((shift) => shift.endsAt > now).map((shift) => ({ id: shift.id, jobId: shift.jobId, startsAt: shift.startsAt.toISOString(), endsAt: shift.endsAt.toISOString() }));
+  const openShifts = shifts.filter((shift) => shift.endsAt > now).map((shift) => ({ id: shift.id, jobId: shift.jobId, startsAt: shift.startsAt.toISOString(), endsAt: shift.endsAt.toISOString(), unpaidBreakMinutes: shift.unpaidBreakMinutes }));
   return { ...summarizeCapWeek(shifts, now, timeZone, weekStartsOn, timerJob), openShifts };
 });
 
@@ -102,7 +102,7 @@ export async function getDashboardData(profile: { id: string; email: string; dis
 
   shifts.forEach((shift) => {
     // A shift still to come gives no slices: it would end before it starts.
-    for (const allocation of allocateShiftMinutes(shift.startsAt, shift.endsAt < now ? shift.endsAt : now, profile.time_zone)) {
+    for (const allocation of allocateShiftMinutes(shift, profile.time_zone, shift.startsAt, shift.endsAt < now ? shift.endsAt : now)) {
       if (allocation.date >= weekStartDate && allocation.date < nextWeekStartDate) addWorkedMinutes(week, allocation.minutes, { id: shift.jobId, name: shift.jobName, color: shift.jobColor }, shift);
     }
   });

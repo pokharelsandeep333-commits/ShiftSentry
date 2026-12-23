@@ -5,7 +5,7 @@ import { breakPeriodForWeek, type BreakPeriod } from "@/lib/break-periods";
 import { csvDocument, csvRow } from "@/lib/csv";
 import { addDays, formatPayDay, formatPayPeriod, isCalendarDate, lastDayOf, payPeriodFor, type PayPeriod, type PaySchedule } from "@/lib/pay-period";
 import { addWorkedMinutes, createTotals, type TotalsAccumulator, type WorkedShift } from "@/lib/period-totals";
-import { allocateShiftMinutes, startOfLocalDay, weekEndFor, weekStartFor } from "@/lib/time";
+import { allocateShiftMinutes, paidMinutesWithin, startOfLocalDay, weekEndFor, weekStartFor, type ShiftSpan } from "@/lib/time";
 import type { EarningsSummary } from "@/lib/types";
 import { formatMinutes } from "@/lib/utils";
 
@@ -72,7 +72,7 @@ export function timesheetPeriodFor(requestedDay: string | undefined, today: stri
 export type TimesheetShift = WorkedShift & { id: string };
 
 /** Any shift, of any job (archived ones included), for the week check only. */
-export type CapShift = { id: string; startsAt: Date; endsAt: Date };
+export type CapShift = { id: string } & ShiftSpan;
 
 export type TimesheetAmount = { minutes: number; earnings: EarningsSummary };
 
@@ -85,6 +85,8 @@ export type TimesheetEntry = {
   /** This day's part of the shift, as instants. */
   startsAt: Date;
   endsAt: Date;
+  /** The part of the shift's unpaid break that falls on this day. */
+  unpaidBreakMinutes: number;
   endsAtNextMidnight: boolean;
   continuesFromPreviousDay: boolean;
   continuesNextDay: boolean;
@@ -143,13 +145,6 @@ export type Timesheet = {
 
 function amountOf(totals: TotalsAccumulator): TimesheetAmount {
   return { minutes: totals.minutes, earnings: { ...totals.earnings } };
-}
-
-/** A shift's minutes inside [start, end), rounded per shift, as the weekly-limit trigger rounds them. */
-function minutesWithin(shift: { startsAt: Date; endsAt: Date }, start: Date, end: Date) {
-  const from = Math.max(shift.startsAt.getTime(), start.getTime());
-  const to = Math.min(shift.endsAt.getTime(), end.getTime());
-  return to > from ? Math.round((to - from) / 60_000) : 0;
 }
 
 /**
@@ -223,6 +218,7 @@ export function buildTimesheet({ period, shifts, capShifts, now, timeZone, weekS
         entry = {
           shiftId: shift.id, jobId: shift.jobId, jobName: shift.jobName, jobColor: shift.jobColor, date,
           startsAt, endsAt,
+          unpaidBreakMinutes: paidMinutesWithin({ ...shift, unpaidBreakMinutes: 0 }, startsAt, endsAt) - paidMinutesWithin(shift, startsAt, endsAt),
           endsAtNextMidnight: endsAt.getTime() === dayEnd.getTime(),
           continuesFromPreviousDay: date > firstDay,
           continuesNextDay: date < lastDay,
@@ -234,7 +230,7 @@ export function buildTimesheet({ period, shifts, capShifts, now, timeZone, weekS
       return entry;
     };
     const add = (part: "worked" | "scheduled", from: Date, to: Date) => {
-      for (const slice of allocateShiftMinutes(from, to, timeZone)) {
+      for (const slice of allocateShiftMinutes(shift, timeZone, from, to)) {
         if (!within(slice.date) || slice.minutes === 0) continue;
         const day = days.get(slice.date) ?? { worked: createTotals(), scheduled: createTotals() };
         days.set(slice.date, day);
@@ -272,8 +268,8 @@ export function buildTimesheet({ period, shifts, capShifts, now, timeZone, weekS
     const inStart = week.startsAt > periodStart ? week.startsAt : periodStart;
     const inEnd = week.endsAt < periodEnd ? week.endsAt : periodEnd;
     for (const shift of capShifts) {
-      minutes += minutesWithin(shift, week.startsAt, week.endsAt);
-      inPeriodMinutes += minutesWithin(shift, inStart, inEnd);
+      minutes += paidMinutesWithin(shift, week.startsAt, week.endsAt);
+      inPeriodMinutes += paidMinutesWithin(shift, inStart, inEnd);
     }
     const breakPeriod = breakPeriodForWeek(breakPeriods, week.start);
     const weekLimit = breakPeriod?.weekly_limit_minutes ?? limitMinutes;
@@ -369,6 +365,8 @@ export function entryStatusLabel(status: TimesheetEntry["status"]) {
 export function timesheetCsv(sheet: Timesheet, meta: { title: string; scopeLabel: string; timeZone: string; generatedAt: Date }) {
   const time = (date: Date) => formatInTimeZone(date, meta.timeZone, "HH:mm");
   const money = (amount: TimesheetAmount) => [centsDecimal(amount.earnings.grossCents), centsDecimal(amount.earnings.taxCents), centsDecimal(amount.earnings.deductionCents), centsDecimal(amount.earnings.netCents)];
+  // Only a timesheet with an unpaid break in it has a column for them, so every other file reads as it always has.
+  const breaks = sheet.days.some((day) => day.entries.some((entry) => entry.unpaidBreakMinutes > 0));
   const lines = [
     csvRow(["ShiftSentry timesheet"]),
     csvRow(["Pay period", formatPayPeriod(sheet.period, true)]),
@@ -387,13 +385,14 @@ export function timesheetCsv(sheet: Timesheet, meta: { title: string; scopeLabel
     csvRow(["Estimates from each shift's saved pay rate, tax rate and deductions. Pay is counted for worked time only."]),
     "",
     csvRow(["Shifts"]),
-    csvRow(["date", "weekday", "job", "start", "end", "note", "status", "worked_minutes", "worked_hours", "planned_minutes", "hourly_rate", "gross", "tax", "deductions", "net"]),
+    csvRow(["date", "weekday", "job", "start", "end", ...(breaks ? ["unpaid_break_minutes"] : []), "note", "status", "worked_minutes", "worked_hours", "planned_minutes", "hourly_rate", "gross", "tax", "deductions", "net"]),
     ...sheet.days.flatMap((day) => day.entries.map((entry) => csvRow([
       entry.date,
       formatInTimeZone(entry.startsAt, meta.timeZone, "EEE"),
       entry.jobName,
       time(entry.startsAt),
       entry.endsAtNextMidnight ? "24:00" : time(entry.endsAt),
+      ...(breaks ? [entry.unpaidBreakMinutes] : []),
       [entry.continuesFromPreviousDay && "continued from previous day", entry.continuesNextDay && "continues next day"].filter(Boolean).join("; "),
       entryStatusLabel(entry.status),
       entry.worked.minutes,

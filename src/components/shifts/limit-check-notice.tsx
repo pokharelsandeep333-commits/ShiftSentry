@@ -12,6 +12,7 @@ type OccurrenceResult = {
   fits: boolean;
   over: "global" | "job" | null;
   badSpan: boolean;
+  badBreak: boolean;
   overlap: { jobName: string; startsAt: string; endsAt: string } | null;
   weeks: WeekResult[];
 };
@@ -32,7 +33,7 @@ function reason(occurrence: OccurrenceResult, check: LimitCheck, timeZone: strin
   const week = occurrence.weeks.find((candidate) => ((occurrence.over === "global" ? candidate.globalRoom : candidate.jobRoom) ?? 0) < 0);
   if (occurrence.over === "global" && week && week.globalLimit !== null) return `puts that week at ${formatMinutes(week.globalAfter)}, over your ${formatMinutes(week.globalLimit)} weekly limit`;
   if (occurrence.over === "job" && week && check.jobLimit !== null) return `puts ${check.jobName} at ${formatMinutes(week.jobAfter)} that week, over its ${formatMinutes(check.jobLimit)} limit`;
-  return "is not a valid span";
+  return occurrence.badBreak ? "is no longer than its unpaid break" : "is not a valid span";
 }
 
 /**
@@ -40,15 +41,15 @@ function reason(occurrence: OccurrenceResult, check: LimitCheck, timeZone: strin
  * returning only the result for the current inputs. The footer distinguishes
  * incomplete inputs, pending checks and failures. Save rechecks the series.
  */
-export function useLimitCheck({ start, end, startExact = "", endExact = "", jobId, repeatWeeks, excludeId }: { start: string | null; end: string | null; startExact?: string; endExact?: string; jobId: string; repeatWeeks: number; excludeId?: string }) {
+export function useLimitCheck({ start, end, startExact = "", endExact = "", jobId, unpaidBreakMinutes, repeatWeeks, excludeId }: { start: string | null; end: string | null; startExact?: string; endExact?: string; jobId: string; unpaidBreakMinutes: number; repeatWeeks: number; excludeId?: string }) {
   const [state, setState] = useState<CheckState>({ key: "", status: "unavailable" });
-  const key = `${start}|${end}|${startExact}|${endExact}|${jobId}|${repeatWeeks}|${excludeId ?? ""}`;
+  const key = `${start}|${end}|${startExact}|${endExact}|${jobId}|${unpaidBreakMinutes}|${repeatWeeks}|${excludeId ?? ""}`;
 
   useEffect(() => {
     if (!start || !end || !jobId) return;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
-      const query = new URLSearchParams({ start, end, job: jobId, repeat: String(repeatWeeks) });
+      const query = new URLSearchParams({ start, end, job: jobId, repeat: String(repeatWeeks), unpaidBreak: String(unpaidBreakMinutes) });
       if (startExact) query.set("startExact", startExact);
       if (endExact) query.set("endExact", endExact);
       if (excludeId) query.set("exclude", excludeId);
@@ -62,7 +63,7 @@ export function useLimitCheck({ start, end, startExact = "", endExact = "", jobI
       }
     }, 400);
     return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [start, end, startExact, endExact, jobId, repeatWeeks, excludeId, key]);
+  }, [start, end, startExact, endExact, jobId, unpaidBreakMinutes, repeatWeeks, excludeId, key]);
 
   if (!start || !end || !jobId) return { status: "incomplete", check: null } as const;
   if (state.key !== key) return { status: "checking", check: null } as const;
@@ -104,7 +105,7 @@ export function LimitCheckNotice({ check, jobId, timeZone }: { check: LimitCheck
     <OctagonAlert aria-hidden="true" />
     <div className="min-w-0">
       <p className="font-semibold">This shift {reason(first, state, timeZone, display)}.</p>
-      <p className="mt-0.5 text-[var(--muted-foreground)]">{first.overlap ? "Change the times, or edit the other shift first." : <>Change the times, or raise the limit in <Link href={first.over === "job" ? `/jobs/${jobId}/settings` : "/settings#week"} className="font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">{first.over === "job" ? state.jobName : "Settings"}</Link>.</>}</p>
+      <p className="mt-0.5 text-[var(--muted-foreground)]">{first.badBreak ? "Pick a shorter one, or change the times." : first.overlap ? "Change the times, or edit the other shift first." : <>Change the times, or raise the limit in <Link href={first.over === "job" ? `/jobs/${jobId}/settings` : "/settings#week"} className="font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">{first.over === "job" ? state.jobName : "Settings"}</Link>.</>}</p>
     </div>
   </div>;
 

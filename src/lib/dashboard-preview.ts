@@ -38,7 +38,7 @@ export function dashboardPreviewData(jobs: PreviewJob[]): DashboardData {
       jobs: [{ ...demo.jobs[0], schedule: { kind: "monthly_day", monthDay: 1, paydayOffsetDays: 5 } }],
       shifts: demo.recentShifts.map((shift) => ({
         ...shift, startsAt: new Date(shift.startsAt), endsAt: new Date(shift.endsAt),
-        hourlyRateCents: 1_250, taxRateBasisPoints: 1_200, deductions: [],
+        unpaidBreakMinutes: 0, hourlyRateCents: 1_250, taxRateBasisPoints: 1_200, deductions: [],
       })),
     }),
   };
