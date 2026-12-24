@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildPayOverview, clampPayWeeks, olderPayWeeks, payDate, payOverviewPeriods, type ScheduledJob } from "./pay-overview";
+import { buildPayOverview, clampPayWeeks, olderPayWeeks, partlyListedMonth, payDate, payMonths, payOverviewPeriods, type ScheduledJob } from "./pay-overview";
 import { summarizePayPeriods } from "./pay-period";
 import type { WorkedShift } from "./period-totals";
 
@@ -64,6 +64,24 @@ test("a paycheck reads the same to the cent as on the Overview", () => {
   const deskNext = next.find((row) => row.job.id === "desk")!;
   assert.deepEqual(deskNext.period.worked, overview.find((summary) => summary.jobId === "desk")!.current.worked);
   assert.equal(deskNext.period.scheduled.minutes, 60);
+});
+
+test("paychecks are grouped by the month they arrive in, with what each month brings", () => {
+  const { rows } = build([shift(desk, "2026-12-15"), shift(cafe, "2026-12-15"), shift(cafe, "2026-12-29"), shift(cafe, "2026-11-24"), shift(library, "2026-12-02")]);
+  const months = payMonths(rows, null);
+  // Café work of the last days of November arrives in December.
+  assert.deepEqual(months.map((group) => [group.month, group.rows.map((row) => row.job.id), group.whole]), [["2026-12", ["desk", "library", "cafe", "cafe"], true]]);
+  assert.equal(months[0].netCents, rows.reduce((total, row) => total + row.period.worked.netCents, 0));
+  assert.deepEqual(payMonths([], null), []);
+});
+
+test("a month that can still miss older paychecks is marked, so it shows no sum", () => {
+  // Twelve weeks back is September 30. The first periods left out pay on
+  // August 31 (library), September 24 (desk) and October 1 (café).
+  assert.equal(partlyListedMonth([library], today, 12), "2026-08");
+  assert.equal(partlyListedMonth(jobs, today, 12), "2026-10");
+  const { rows } = build([shift(library, "2026-10-05"), shift(library, "2026-11-05")]);
+  assert.deepEqual(payMonths(rows, "2026-10").map((group) => [group.month, group.whole]), [["2026-11", true], ["2026-10", false]]);
 });
 
 test("load older goes one step, or as far as the next paycheck after a long gap", () => {

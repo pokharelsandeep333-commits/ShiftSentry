@@ -5,8 +5,8 @@ import { Check, ChevronDown, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDismissable } from "@/components/ui/use-dismissable";
 
-/** `search`: other words this option is found by, never shown. */
-export type SelectOption = { value: string; label: string; search?: string };
+/** `search`: other words this option is found by, never shown. `short`: what the closed control says instead of `label`. */
+export type SelectOption = { value: string; label: string; search?: string; short?: string };
 
 type PremiumSelectProps = {
   name: string;
@@ -23,12 +23,22 @@ type PremiumSelectProps = {
   describedBy?: string;
   /** For a long list: a search box above the options, which also gives phones a way to type. Its placeholder. */
   searchLabel?: string;
+  /**
+   * Drawn as the last button of a segmented switch, with no arrow: a mouse
+   * opens the list by resting on it, a press takes the choice it names and
+   * opens the list too. The keyboard contract is the same. `pressed` is
+   * whether the switch is on it.
+   */
+  segment?: { pressed: boolean };
 };
 
 /** How long consecutive keystrokes keep building one typeahead query. */
 const TYPEAHEAD_RESET_MS = 500;
 /** Panel height cap, matched to `max-h-64`, used to decide whether to drop upwards. */
 const PANEL_MAX_HEIGHT = 256;
+/** A segment under a mouse: a pass across it opens nothing, and the way to the list may leave it for a moment. */
+const HOVER_OPEN_MS = 90;
+const HOVER_CLOSE_MS = 260;
 
 const plainWords = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}+-]+/gu, " ").trim();
 
@@ -61,7 +71,7 @@ export function searchOptions<Option extends SelectOption>(options: Option[], qu
  * The value reaches the form through a hidden input, exactly as Radix's own
  * hidden control did.
  */
-export function PremiumSelect({ name, defaultValue, options, labelledBy, required = false, className, onValueChange, invalid = false, describedBy, searchLabel }: PremiumSelectProps) {
+export function PremiumSelect({ name, defaultValue, options, labelledBy, required = false, className, onValueChange, invalid = false, describedBy, searchLabel, segment }: PremiumSelectProps) {
   const reactId = useId();
   const triggerId = `${reactId}-trigger`;
   const listboxId = `${reactId}-listbox`;
@@ -71,6 +81,7 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const typeaheadRef = useRef({ query: "", timer: undefined as number | undefined });
+  const hoverTimer = useRef<number | undefined>(undefined);
 
   const [value, setValue] = useState(defaultValue);
   const [open, setOpen] = useState(false);
@@ -80,7 +91,7 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
   const shown = searchLabel ? searchOptions(options, query) : options;
 
   const selectedIndex = options.findIndex((option) => option.value === value);
-  const selectedLabel = options[selectedIndex]?.label ?? "";
+  const selectedLabel = options[selectedIndex]?.short ?? options[selectedIndex]?.label ?? "";
 
   const dismiss = useCallback((restoreFocus: boolean) => {
     setOpen(false);
@@ -94,7 +105,26 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
     listRef.current?.querySelector<HTMLElement>("[data-active]")?.scrollIntoView({ block: "nearest" });
   }, [activeIndex, open]);
 
-  useEffect(() => () => window.clearTimeout(typeaheadRef.current.timer), []);
+  useEffect(() => () => { window.clearTimeout(typeaheadRef.current.timer); window.clearTimeout(hoverTimer.current); }, []);
+
+  function hover(event: React.PointerEvent, inside: boolean) {
+    if (!segment || event.pointerType === "touch") return;
+    window.clearTimeout(hoverTimer.current);
+    if (inside === open) return;
+    hoverTimer.current = window.setTimeout(inside ? openList : () => setOpen(false), inside ? HOVER_OPEN_MS : HOVER_CLOSE_MS);
+  }
+
+  function press(event: React.MouseEvent) {
+    window.clearTimeout(hoverTimer.current);
+    // A key press (`detail` 0) only opens the list, as it does on any other select.
+    if (segment && !segment.pressed && event.detail > 0) {
+      onValueChange?.(value);
+      if (!open) openList();
+      return;
+    }
+    if (open) dismiss(false);
+    else openList();
+  }
 
   function openList() {
     setQuery("");
@@ -114,7 +144,8 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
     if (!option) return;
     setValue(option.value);
     onValueChange?.(option.value);
-    dismiss(true);
+    // A list opened by hover took no focus, so it has none to hand back.
+    dismiss(!segment);
   }
 
   function moveActive(next: number) {
@@ -178,7 +209,7 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
     }
   }
 
-  return <div ref={rootRef} className="relative">
+  return <div ref={rootRef} className={cn("relative", segment && "min-w-0")} onPointerEnter={(event) => hover(event, true)} onPointerLeave={(event) => hover(event, false)}>
     <input type="hidden" name={name} value={value} />
     <button
       ref={triggerRef}
@@ -193,20 +224,21 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
       aria-required={required || undefined}
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
-      className={cn("field-control group flex items-center justify-between gap-3 text-left text-sm font-medium", !selectedLabel && "text-[var(--muted-foreground)]", className)}
-      onClick={() => (open ? dismiss(false) : openList())}
+      className={cn(!segment && "field-control group flex items-center justify-between gap-3 text-left text-sm font-medium", !selectedLabel && "text-[var(--muted-foreground)]", className)}
+      onClick={press}
       onKeyDown={handleKeyDown}
     >
       <span className="truncate">{selectedLabel}</span>
-      <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-lg bg-[var(--primary-soft)] text-[var(--primary)]">
+      {!segment && <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-lg bg-[var(--primary-soft)] text-[var(--primary)]">
         <ChevronDown className={cn("size-4 transition-transform duration-300", open && "rotate-180")} />
-      </span>
+      </span>}
     </button>
     {open && <div
       className={cn(
-        "absolute inset-x-0 z-50 flex max-h-64 flex-col overflow-hidden rounded-[1.15rem] border border-[color-mix(in_srgb,var(--primary)_24%,var(--border))] bg-[var(--card)] text-[var(--foreground)] shadow-2xl shadow-black/20 outline-none",
+        "absolute z-50 flex max-h-64 flex-col overflow-hidden rounded-[1.15rem] border border-[color-mix(in_srgb,var(--primary)_24%,var(--border))] bg-[var(--card)] text-[var(--foreground)] shadow-2xl shadow-black/20 outline-none",
         "animate-[select-in_220ms_cubic-bezier(0.16,1,0.3,1)]",
-        searchLabel && "max-h-80",
+        segment ? "right-0 w-52 max-w-[calc(100vw-3rem)]" : "inset-x-0",
+        (searchLabel || segment) && "max-h-80",
         dropUp ? "bottom-full mb-2" : "top-full mt-2",
       )}
     >

@@ -26,6 +26,7 @@ export type PeriodJobTotal = {
   id: string;
   name: string;
   color: string;
+  taxCents: number;
   netCents: number;
   minutes: number;
 };
@@ -99,6 +100,8 @@ export type DashboardData = {
   weekForecast: { remainingMinutes: number; remainingNetCents: number; remainingShiftCount: number };
   recentShifts: RecentCompletedShift[];
   weekComparison: { previous: PeriodTotals; throughLabel: string };
+  /** The whole of last week, and what its figures and this month's compare with. */
+  earlier: { lastWeek: PeriodTotals; weekBefore: PeriodTotals; lastMonthByNow: PeriodTotals };
   viewer: { email: string; name: string | null; timeZone: string; weekStartsOn: number };
   globalLimitMinutes: number | null;
   activeBreakLabel: string | null;

@@ -1,6 +1,6 @@
 import "server-only";
 import { formatInTimeZone } from "date-fns-tz";
-import { buildPayOverview, olderPayWeeks, payOverviewPeriods, type PayJob, type PayRow, type ScheduledJob } from "@/lib/pay-overview";
+import { buildPayOverview, olderPayWeeks, partlyListedMonth, payOverviewPeriods, type PayJob, type PayRow, type ScheduledJob } from "@/lib/pay-overview";
 import { JOB_PAY_COLUMNS, payScheduleFromColumns } from "@/lib/pay-period";
 import { readPaidShifts } from "@/lib/shifts-read";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -12,7 +12,11 @@ export type PayOverview = {
   /** The job the list is narrowed to, when the address names one of them. */
   jobId: string | null;
   next: PayRow[];
+  /** Every listed paycheck, whatever the list is narrowed to. */
+  all: PayRow[];
   rows: PayRow[];
+  /** The last month that can still miss older paychecks, or null when nothing is older. */
+  partlyListed: string | null;
   /** What "Load older" asks for, or null when there is nothing older. */
   olderWeeks: number | null;
   today: string;
@@ -36,7 +40,7 @@ export async function getPayOverview(profile: { id: string; time_zone: string },
     return schedule ? [{ id: row.id, name: row.name, color: row.color, schedule }] : [];
   });
   const jobs = scheduled.map(({ id, name, color }) => ({ id, name, color }));
-  if (!scheduled.length) return { jobs, jobId: null, next: [], rows: [], olderWeeks: null, today };
+  if (!scheduled.length) return { jobs, jobId: null, next: [], all: [], rows: [], partlyListed: null, olderWeeks: null, today };
   const jobId = jobs.find((job) => job.id === requestedJobId)?.id ?? null;
 
   const periods = payOverviewPeriods(scheduled, today, weeks);
@@ -51,9 +55,13 @@ export async function getPayOverview(profile: { id: string; time_zone: string },
   ]);
   if (beforeError) throw beforeError;
 
-  const { next, rows } = buildPayOverview({ jobs: scheduled, shifts, now, timeZone, weeks });
+  const { next, rows: all } = buildPayOverview({ jobs: scheduled, shifts, now, timeZone, weeks });
   // One job's list can start later than another's; what was read before it is older too.
   const day = (date: Date | string) => formatInTimeZone(date, timeZone, "yyyy-MM-dd");
   const older = [...before.map((shift) => day(shift.starts_at)), ...shifts.filter((shift) => listed.includes(shift.jobId) && day(shift.startsAt) < firstDay(shift.jobId)).map((shift) => day(shift.startsAt))].sort();
-  return { jobs, jobId, next, rows: rows.filter((row) => !jobId || row.job.id === jobId), olderWeeks: olderPayWeeks(weeks, older.at(-1) ?? null, today), today };
+  const olderWeeks = olderPayWeeks(weeks, older.at(-1) ?? null, today);
+  return {
+    jobs, jobId, next, all, rows: all.filter((row) => !jobId || row.job.id === jobId), olderWeeks, today,
+    partlyListed: olderWeeks === null ? null : partlyListedMonth(scheduled.filter((job) => listed.includes(job.id)), today, weeks),
+  };
 }

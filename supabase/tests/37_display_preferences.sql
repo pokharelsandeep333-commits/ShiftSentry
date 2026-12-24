@@ -31,6 +31,7 @@ begin
   if not (public.export_account_data()->'profile') @> prefs then raise exception 'incomplete export'; end if;
   update public.profiles set dashboard_options='{"design":"bold"}' where id=alice;
   update public.profiles set dashboard_options='{"design":"clean"}' where id=alice;
+  update public.profiles set dashboard_options='{"design":"flow"}' where id=alice;
   update public.profiles set time_format='24h' where id=bob;
   if found then raise exception 'updated another user'; end if;
   for bad in select unnest(array['{}','{cap,cap}','{other}','{clock,NULL}'])::text[] loop

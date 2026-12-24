@@ -11,8 +11,9 @@ export function designFor({ design }: DashboardOptions): DashboardDesign {
 
 /** The compact cap card is a single line, so it takes its own row instead of
  *  stretching to the pay card's height. A width the viewer chose still wins.
- *  The classic design always gives the cap card its own row. */
+ *  Classic and Flow always give the cap card its own row. */
 export function layoutWidths(options: DashboardOptions): CardWidths | undefined {
   const { widths, capDetail } = options;
-  return designFor(options) !== "classic" && capDetail === "compact" && (widths?.cap ?? "auto") === "auto" ? { ...widths, cap: "full" } : widths;
+  const design = designFor(options);
+  return (design === "clean" || design === "bold") && capDetail === "compact" && (widths?.cap ?? "auto") === "auto" ? { ...widths, cap: "full" } : widths;
 }

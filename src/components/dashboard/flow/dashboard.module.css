@@ -1,0 +1,158 @@
+/* Flow: one column of cards, with what comes next beside it. Everything answers
+   to the width it is given (container queries), so the Settings preview draws
+   the phone and the computer layout with these same rules. */
+.frame { container: flow / inline-size; min-width: 0; }
+.grid, .withSide { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 20px; }
+.grid > *, .withSide > * { min-width: 0; }
+.side { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); align-items: start; gap: 20px; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+@container flow (min-width: 44rem) {
+  .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container flow (min-width: 52rem) {
+  .withSide { grid-template-columns: minmax(0, 1fr) 300px; }
+  .withSide > * { grid-column: 1; }
+  .withSide > .lead { grid-column: 1 / -1; }
+  .withSide > .side { grid-column: 2; grid-row: var(--side-row); }
+}
+@container flow (min-width: 62rem) {
+  .withSide { grid-template-columns: minmax(0, 1fr) 348px; }
+}
+/* Stays in view beside the longer column, on a window tall enough to show it
+   whole, and never once it is in the column itself. */
+@media (min-height: 44rem) {
+  @container flow (min-width: 52rem) {
+    .withSide > .side { position: sticky; top: 16px; }
+  }
+}
+
+.card { min-width: 0; padding: 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--card); }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.title { font-family: var(--font-display); font-size: 1.125rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.02em; }
+.sub { font-size: 0.875rem; line-height: 1.5; color: var(--muted-foreground); }
+.dot { display: inline-block; width: 10px; height: 10px; flex: none; border-radius: 999px; }
+.money { font-weight: 600; color: var(--success-ink); }
+.plan { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+.link { display: inline-flex; min-height: 44px; flex: none; align-items: center; gap: 4px; margin-inline: -8px; padding-inline: 8px; border-radius: 999px; font-size: 0.8125rem; font-weight: 600; color: var(--primary); transition: background-color 160ms var(--ease-out); }
+.link:hover { background: var(--primary-soft); }
+.link svg { width: 14px; height: 14px; }
+.link:focus-visible, .segment:focus-visible, .month:focus-visible, .recent:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* A switch: the pressed button is the one showing. */
+.switch { display: inline-flex; max-width: 100%; padding: 3px; border: 1px solid var(--border); border-radius: 999px; }
+.segment { min-width: 0; min-height: 44px; max-width: 100%; padding: 0 14px; border-radius: 999px; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; color: var(--muted-foreground); transition: color 160ms var(--ease-out), background-color 160ms var(--ease-out); }
+.segment:hover, .segment[aria-expanded="true"] { color: var(--foreground); }
+.segment[aria-pressed="true"], .segmentOn, .segmentOn:hover, .segmentOn[aria-expanded="true"] { background: var(--primary-soft); color: var(--primary-ink); }
+
+/* The pay line. Positions are shares of the plot, for the stretched drawing
+   and for the labels laid over it alike. */
+.badge { display: inline-flex; min-height: 28px; align-items: center; padding: 0 12px; border-radius: 999px; background: color-mix(in srgb, var(--success) 12%, var(--card)); font-size: 0.75rem; font-weight: 600; white-space: nowrap; color: var(--success-ink); }
+.amount, .earnAmount { font-family: var(--font-display); font-weight: 600; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; color: var(--success-ink); }
+.amount { margin: 8px 0; font-size: 3rem; }
+.earnAmount { margin: 6px 0 10px; font-size: 2.75rem; }
+.amount.quiet, .earnAmount.quiet { color: var(--muted-foreground); }
+.plot { position: relative; height: 190px; margin-top: 18px; cursor: ew-resize; touch-action: pan-y; }
+.plot:has(input:focus-visible) { border-radius: 8px; outline: 2px solid var(--primary); outline-offset: 6px; }
+.plot input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.drawn { position: absolute; inset: 0; animation: flow-draw 1000ms var(--ease-out) both; }
+/* The negative insets leave a label at either edge whole. */
+@keyframes flow-draw { from { clip-path: inset(-48px 100% -16px -48px); } to { clip-path: inset(-48px -48px -16px -48px); } }
+.drawn svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.areaEarned { fill: color-mix(in srgb, var(--success) 18%, transparent); }
+.areaPlanned { fill: color-mix(in srgb, var(--success) 6%, transparent); }
+.baseline { stroke: var(--border); stroke-width: 1; }
+.lineEarned { fill: none; stroke: var(--success-ink); stroke-width: 3; stroke-linejoin: round; }
+.linePlanned { fill: none; stroke: color-mix(in srgb, var(--success) 70%, var(--card)); stroke-width: 2.5; stroke-dasharray: 6 6; }
+.step { position: absolute; display: inline-flex; height: 26px; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--success-ink); transform: translate(-50%, -100%); }
+.step i { width: 8px; height: 8px; border-radius: 999px; }
+.stepPlanned { color: var(--muted-foreground); }
+.cursor { position: absolute; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--foreground) 26%, transparent); pointer-events: none; }
+.cursor i { position: absolute; top: var(--dot); left: -8px; width: 17px; height: 17px; margin-top: -8px; border: 3px solid var(--card); border-radius: 999px; background: var(--success-ink); box-shadow: 0 0 0 5px color-mix(in srgb, var(--success) 20%, transparent); }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 10px; text-align: center; }
+.days span { display: block; font-size: 0.8125rem; color: var(--muted-foreground); }
+.days b { font-family: var(--font-display); font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.days .today span, .days .today b { color: var(--primary); }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 0.875rem; color: var(--muted-foreground); }
+
+/* Classic's Up next, with a hairline between the later shifts. */
+.next ul > li + li { border-top: 1px solid var(--border); }
+.paychecks > li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding-block: 11px; }
+.paychecks > li + li { border-top: 1px solid var(--border); }
+.paychecks > li:last-child { padding-bottom: 0; }
+.paychecks b { font-weight: 600; font-size: 0.875rem; }
+.paychecks small { display: block; font-size: 0.8125rem; line-height: 1.4; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.paychecks .paycheck { font-family: var(--font-display); font-size: 1.0625rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.paychecks > li:first-child .paycheck { font-size: 1.5rem; }
+
+/* Earnings beside its receipt, torn off at the foot. */
+.earnBox { container: earnings / inline-size; margin-top: 18px; }
+.earn { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 32px; }
+.split { display: flex; height: 10px; gap: 3px; margin: 16px 0 6px; }
+.split i { min-width: 3px; flex: 1 1 0; border-radius: 4px; }
+.byJob > li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding-block: 7px; font-size: 0.875rem; }
+.byJob b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.receipt { --tooth: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%; align-self: start; padding: 16px 18px 24px; border-radius: 12px 12px 0 0; background: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; -webkit-mask: var(--tooth); mask: var(--tooth); --muted-foreground: var(--muted-strong); }
+.receipt > div { display: flex; justify-content: space-between; gap: 12px; padding-block: 5px; }
+.receipt dt { min-width: 0; overflow-wrap: anywhere; color: var(--muted-foreground); }
+.receipt dd { white-space: nowrap; }
+.receipt .receiptTotal { margin-top: 8px; padding-top: 11px; border-top: 1px dashed color-mix(in srgb, var(--foreground) 28%, transparent); font-weight: 600; }
+.receiptTotal dt { color: var(--foreground); }
+@container earnings (min-width: 30rem) {
+  .earn { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+}
+
+/* Six months of bars. */
+.chart { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; margin-top: 20px; }
+.axis { position: relative; height: 230px; font-size: 0.8125rem; line-height: 1; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+.axis span { position: absolute; right: 0; transform: translateY(50%); }
+/* The widest label holds the column open. */
+.axis span:first-child { position: static; visibility: hidden; }
+.months { position: relative; display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+.lines { position: absolute; inset: 0 0 auto; height: 230px; }
+.lines i { position: absolute; inset-inline: 0; height: 1px; background: var(--border); }
+.month { position: relative; display: grid; justify-items: center; border-radius: 8px; font-size: 0.8125rem; color: var(--muted-foreground); }
+.month > span:nth-child(2) { padding-top: 8px; }
+.bar { display: flex; width: min(56px, 62%); height: 230px; flex-direction: column; justify-content: flex-end; }
+.bar i { border-bottom: 2px solid var(--card); }
+.bar i:first-child { border-radius: 7px 7px 0 0; }
+.bar i:last-child { border-bottom: 0; }
+.month[aria-pressed="true"] { color: var(--foreground); font-weight: 600; }
+.tip { position: absolute; bottom: 55%; left: 50%; z-index: 5; width: max-content; min-width: 11rem; max-width: 15rem; padding: 11px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); box-shadow: 0 12px 28px -12px rgb(16 24 40 / 0.35); opacity: 0; pointer-events: none; transform: translateX(-50%); transition: opacity 140ms; }
+.tipLeft { right: 0; left: auto; transform: none; }
+.month:hover .tip, .month:focus-visible .tip { opacity: 1; }
+.breakdown { display: grid; gap: 5px; text-align: left; font-size: 0.8125rem; font-variant-numeric: tabular-nums; color: var(--foreground); }
+.breakdown > span { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+
+/* One stub a job. Each draws its right and bottom hairline as a shadow, which
+   the card clips at its edges. */
+.stubs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); margin: 16px -20px -20px; border-top: 1px solid var(--border); }
+.stubs a { display: flex; height: 100%; flex-direction: column; padding: 16px 20px; box-shadow: 1px 0 0 var(--border), 0 1px 0 var(--border); font-size: 0.875rem; outline: none; transition: background-color 160ms var(--ease-out); }
+.stubs a:hover { background: color-mix(in srgb, var(--surface-subtle) 60%, var(--card)); }
+.stubs a:focus-visible { box-shadow: inset 0 0 0 2px var(--primary); }
+.stubs b { margin: 8px 0 2px; font-family: var(--font-display); font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+
+.recent { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; margin-inline: -12px; padding: 9px 12px; border-radius: 14px; font-size: 0.875rem; transition: background-color 160ms var(--ease-out); }
+.recent:hover { background: var(--surface-subtle); }
+.tile { display: grid; width: 46px; height: 48px; flex: none; place-content: center; justify-items: center; gap: 4px; border-radius: 12px; background: var(--muted); line-height: 1; }
+.recent:hover .tile { background: var(--card); }
+.tile span { font-size: 0.6875rem; font-weight: 600; color: var(--muted-foreground); }
+.tile b { font-family: var(--font-display); font-size: 1.125rem; font-weight: 600; letter-spacing: -0.02em; }
+.recentHours { display: none; font-variant-numeric: tabular-nums; text-align: right; color: var(--muted-foreground); }
+
+/* The card's own bottom margin is for the pages where it stands alone. */
+.clock > section { margin-bottom: 0; border-radius: 16px; }
+
+@media (min-width: 40rem) {
+  .link { min-height: 32px; }
+  .segment { min-height: 32px; }
+}
+@container flow (min-width: 36rem) {
+  .card { padding: 24px; }
+  .amount { font-size: 3.75rem; }
+  .earnAmount { font-size: 3.25rem; }
+  .plot { height: 250px; }
+  .stubs { margin: 18px -24px -24px; }
+  .stubs a { padding-inline: 24px; }
+  .recent { grid-template-columns: auto minmax(0, 1fr) 4.5rem 5.5rem; }
+  .recentHours { display: block; }
+}

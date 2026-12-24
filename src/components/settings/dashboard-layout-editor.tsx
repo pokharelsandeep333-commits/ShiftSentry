@@ -6,6 +6,7 @@ import { CARDS, dashboardRows, hideCard, placeCard, stepCard, type CardId, type 
 import type { CardWidths } from "@/lib/dashboard-options";
 import { DashboardGrid as ClassicGrid } from "@/components/dashboard/classic/dashboard-grid";
 import { DashboardGrid } from "@/components/dashboard/dashboard-grid";
+import { FlowGrid } from "@/components/dashboard/flow/dashboard-grid";
 import { cn } from "@/lib/utils";
 import styles from "./dashboard-layout-editor.module.css";
 
@@ -76,7 +77,7 @@ export function DashboardLayoutEditor({ value, onChange, content, toolbar, desig
   const shown = draft ?? value;
   const hidden = CARDS.filter((id) => !shown.includes(id));
   const rows = dashboardRows(shown, true, true, false, widths, design);
-  const Grid = design === "classic" ? ClassicGrid : DashboardGrid;
+  const Grid = design === "classic" ? ClassicGrid : design === "flow" ? FlowGrid : DashboardGrid;
 
   const root = useRef<HTMLDivElement>(null);
   const floating = useRef<HTMLDivElement>(null);

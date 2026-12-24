@@ -1,5 +1,6 @@
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
-import { addDays, type Paycheck, type PayPeriodSummary } from "@/lib/pay-period";
+import { shiftMonthKey } from "@/lib/earnings-range";
+import { addDays, isCalendarDate, type Paycheck, type PayPeriodSummary } from "@/lib/pay-period";
 import { addWorkedMinutes, createTotals, finalizeTotals, type WorkedShift } from "@/lib/period-totals";
 import { allocateShiftMinutes, weekStartFor, weekEndFor } from "@/lib/time";
 import type { PeriodJobTotal, ShiftSummary } from "@/lib/types";
@@ -73,6 +74,10 @@ export function buildDashboardInsights(shifts: DashboardShift[], now: Date, time
   // Shift local dates, not 168 hours: DST must not move the comparison by an hour.
   const previousStart = fromZonedTime(`${addDays(firstDay, -7)}T00:00:00`, timeZone);
   const previousThrough = fromZonedTime(`${addDays(today, -7)}T${formatInTimeZone(now, timeZone, "HH:mm:ss.SSS")}`, timeZone);
+  // The same day and time last month, or that month's last day when it is shorter.
+  const lastMonth = shiftMonthKey(today.slice(0, 7), -1);
+  const sameDay = `${lastMonth}-${today.slice(8)}`;
+  const lastMonthThrough = isCalendarDate(sameDay) ? fromZonedTime(`${sameDay}T${formatInTimeZone(now, timeZone, "HH:mm:ss.SSS")}`, timeZone) : fromZonedTime(`${today.slice(0, 7)}-01T00:00:00`, timeZone);
   const remaining = workedWithin(shifts, now, end, timeZone);
   return {
     snapshotAt: now.toISOString(),
@@ -88,6 +93,11 @@ export function buildDashboardInsights(shifts: DashboardShift[], now: Date, time
     weekComparison: {
       previous: workedWithin(shifts, previousStart, previousThrough, timeZone),
       throughLabel: formatInTimeZone(now, timeZone, "EEEE, h:mm a"),
+    },
+    earlier: {
+      lastWeek: workedWithin(shifts, previousStart, start, timeZone),
+      weekBefore: workedWithin(shifts, fromZonedTime(`${addDays(firstDay, -14)}T00:00:00`, timeZone), previousStart, timeZone),
+      lastMonthByNow: workedWithin(shifts, fromZonedTime(`${lastMonth}-01T00:00:00`, timeZone), lastMonthThrough, timeZone),
     },
   };
 }

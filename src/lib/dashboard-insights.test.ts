@@ -57,6 +57,24 @@ test("comparison rounds each local day through the shared earnings accumulator",
   assert.equal(data.weekComparison.previous.earnings.netCents, 34);
 });
 
+test("the spans the Flow Overview compares with: last week, the one before, last month by this day", () => {
+  const data = buildDashboardInsights([
+    shift("2026-09-20T09:00", "2026-09-20T10:00", "month"), // in last month by the 21st, too early for either week
+    shift("2026-09-21T11:00", "2026-09-21T14:00", "cut"), // cut at noon on the 21st
+    shift("2026-09-25T09:00", "2026-09-25T17:00", "after"),
+    shift("2026-10-10T23:00", "2026-10-11T02:00", "both"), // over the line between the two weeks
+    shift("2026-10-16T09:00", "2026-10-16T14:00", "last"),
+    shift("2026-10-19T09:00", "2026-10-19T11:00", "now"),
+  ], at("2026-10-21T12:00"), zone, 0);
+  assert.deepEqual([data.earlier.lastWeek.minutes, data.earlier.weekBefore.minutes, data.earlier.lastMonthByNow.minutes], [7 * 60, 60, 2 * 60]);
+  assert.equal(data.earlier.lastWeek.earnings.netCents, 8_400);
+});
+
+test("a day last month did not have compares with all of that month", () => {
+  const data = buildDashboardInsights([shift("2026-09-30T20:00", "2026-09-30T23:00")], at("2026-10-31T09:00"), zone, 0);
+  assert.equal(data.earlier.lastMonthByNow.minutes, 180);
+});
+
 const PAYROLL_TODAY = "2026-10-21";
 
 function payroll(id: string, previousDate: string | null, currentDate: string | null): PayPeriodSummary {
@@ -140,7 +158,7 @@ test("recent overnight pay uses per-day rounding and includes work ending exactl
 });
 
 test("job take-home rates derive from earned money and worked minutes, with safe zero states", () => {
-  const jobs = [{ id: "A", name: "A", color: "#9486ff", netCents: 900, minutes: 30 }, { id: "B", name: "B", color: "#32d583", netCents: 1_200, minutes: 60 }];
+  const jobs = [{ id: "A", name: "A", color: "#9486ff", taxCents: 0, netCents: 900, minutes: 30 }, { id: "B", name: "B", color: "#32d583", taxCents: 0, netCents: 1_200, minutes: 60 }];
   const rows = jobEarningsBreakdown(jobs);
   assert.deepEqual(rows.map((row) => [row.id, row.netPerHourCents, row.sharePercent]), [["B", 1_200, 57], ["A", 1_800, 43]]);
   assert.equal(jobs[0].id, "A");

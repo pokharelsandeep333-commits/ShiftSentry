@@ -55,6 +55,9 @@ test("applies tax and deductions to every slice and nets them out", () => {
   assert.equal(months[0].earnings.taxCents, 300);
   assert.equal(months[0].earnings.deductionCents, 100);
   assert.equal(months[0].earnings.netCents, 1_600);
+  // A job's own tax, for the receipt that lists it by job.
+  assert.equal(months[0].jobs[0].taxCents, 300);
+  assert.equal(combineMonthTotals([months[0], months[0]]).jobs[0].taxCents, 600);
 });
 
 test("splits a shift that crosses a month boundary into both months", () => {
