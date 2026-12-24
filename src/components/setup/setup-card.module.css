@@ -1,0 +1,5 @@
+/* The accent wash of the weekly limit card, for the one thing left to do. */
+.left.left {
+  border-color: color-mix(in srgb, var(--primary) 26%, var(--border));
+  background: radial-gradient(ellipse 60% 170% at 100% 0, color-mix(in srgb, var(--primary) 24%, transparent), transparent 98%) var(--card);
+}

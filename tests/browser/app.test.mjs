@@ -40,12 +40,12 @@ async function eventually(what, sql, values, expected) {
   assert.deepEqual(row, expected, what);
 }
 
-/** Someone who has agreed to the Terms. Weeks start on Sunday. */
-async function person(limitHours = null) {
+/** Someone who has agreed to the Terms, unless told otherwise. Weeks start on Sunday. */
+async function person(limitHours = null, agreed = true) {
   const id = crypto.randomUUID();
   const email = `${id.slice(0, 8)}@example.com`;
   await db.query("insert into auth.users (id, email) values ($1, $2)", [id, email]);
-  await db.query("insert into public.legal_acceptances (user_id, version) select $1, version from public.legal_versions order by published_at desc limit 1", [id]);
+  if (agreed) await db.query("insert into public.legal_acceptances (user_id, version) select $1, version from public.legal_versions order by published_at desc limit 1", [id]);
   await db.query("update public.profiles set time_zone = $2, week_starts_on = 0, global_weekly_limit_minutes = $3 where id = $1", [id, ZONE, limitHours && limitHours * 60]);
   return { id, email };
 }
@@ -139,12 +139,12 @@ test("a long job name fits every Overview design on a small phone", async () => 
   }
 });
 
-test("Flow is the Overview until a design is picked, and a new account starts with its first steps", async () => {
+test("Flow is the Overview until a design is picked, and a new account is offered its setup", async () => {
   const drawn = () => document.querySelector("h1, h2") && !document.querySelector("[aria-busy=true]");
   // Only Flow's pay line can be run along.
   const isFlow = () => document.querySelector("[aria-labelledby=pay-climb-title] input[type=range]") !== null;
   const page = await signIn(await person(), COMPUTER);
-  await page.until("the first steps", () => document.querySelector('main a[href="/jobs/new"]') !== null && document.body.innerText.includes("Add your first job"));
+  await page.until("the steps left", () => ["you", "job", "limit"].every((step) => document.querySelector(`main li a[href="/setup?step=${step}"]`)));
   for (const design of [null, "classic"]) {
     const user = await person();
     await shift(user, await job(user, "Campus desk"), `${nextWeek(1)} 09:00`, `${nextWeek(1)} 13:00`);
@@ -153,6 +153,91 @@ test("Flow is the Overview until a design is picked, and a new account starts wi
     await overview.until("the Overview to draw", drawn);
     assert.equal(await overview.evaluate(isFlow), design === null, `picked: ${design}`);
   }
+});
+
+const SETUP_ON = "form ~ div button[type=submit]";
+const SETUP_ALERT = "main [role=alert]:not(:empty)";
+const setupOf = (user) => one("select display_name as name, week_starts_on as week, global_weekly_limit_minutes as limit, (select json_agg(json_build_array(name, hourly_rate_cents, tax_rate_basis_points)) from public.jobs where user_id = profiles.id) as jobs from public.profiles where id = $1", [user.id]);
+const setupStep = (page, step) => page.until(`the ${step} step`, (wanted) => new URLSearchParams(location.search).get("step") === wanted, step);
+
+test("a new account agrees, answers four questions and has its first week, once, though answers get lost", async () => {
+  const user = await person(null, false);
+  const page = await open(PHONE);
+  // The account takes its zone from the device.
+  await page.send("Emulation.setTimezoneOverride", { timezoneId: ZONE });
+  await page.go("/login?next=%2F");
+  await page.type("#email", user.email);
+  await page.type("#password", PASSWORD);
+  await page.press("form button:not([type=button])");
+  await page.arrives("/accept-terms");
+  await page.press("[name=agreed]");
+  await page.press("[name=eligible]");
+  await page.press("form button[type=submit]");
+  await page.arrives("/setup");
+
+  await page.type("[name=displayName]", "Sam Lee");
+  await page.press(SETUP_ON);
+  await setupStep(page, "job");
+  await page.type("[name=name]", "Campus desk");
+  await page.press(SETUP_ON);
+  await page.find(SETUP_ALERT);
+  await page.type("[name=hourlyRate]", "16.50");
+  await page.type("[name=taxRate]", "10");
+  await page.losePostAnswers(true);
+  await page.press(SETUP_ON);
+  await page.until("the lost answer to be told", (alert) => /connection/i.test(document.querySelector(alert)?.innerText ?? ""), SETUP_ALERT);
+  await page.losePostAnswers(false);
+  await page.press(SETUP_ON);
+  await setupStep(page, "limit");
+  await page.type("[name=globalWeeklyLimitHours]", "8");
+  await page.press(SETUP_ON);
+  await setupStep(page, "shifts");
+  const beyond = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert.ok(beyond <= 0, `the setup is ${beyond} pixels too wide`);
+
+  // Next week, on its Monday, Tuesday and Wednesday: 12 hours, and the limit is 8.
+  await page.press("[aria-pressed]", "^next week$");
+  for (const day of [1, 2, 3]) await page.press(`[data-date]:nth-child(${day + 1})`);
+  await page.press("[aria-pressed]", "^morning");
+  await page.press(SETUP_ON);
+  await page.find(SETUP_ALERT);
+  assert.deepEqual(await shiftsOf(user), []);
+  await page.press("[data-date]:nth-child(4)");
+  await page.losePostAnswers(true);
+  await page.press(SETUP_ON);
+  await page.until("the lost answer to be told", (alert) => /connection/i.test(document.querySelector(alert)?.innerText ?? ""), SETUP_ALERT);
+  await page.losePostAnswers(false);
+  await page.press(SETUP_ON);
+  await setupStep(page, "done");
+  page.problems = page.problems.filter((problem) => !/ERR_CONNECTION_RESET/.test(problem));
+  assert.deepEqual(await shiftsOf(user), [1, 2].map((day) => ({ start: `${nextWeek(day)} 08:00`, end: `${nextWeek(day)} 12:00`, net: 5940 })));
+  assert.deepEqual(await setupOf(user), { name: "Sam Lee", week: 0, limit: 480, jobs: [["Campus desk", 1650, 1000]] });
+
+  await page.press("form ~ div a[href='/']");
+  await page.arrives("/");
+  await page.until("the Overview without its setup", () => document.querySelector("main h2") && !document.querySelector("a[href^='/setup']"));
+});
+
+test("Finish later keeps what was answered, and the Overview goes on from there", async () => {
+  const user = await person();
+  const page = await signIn(user, COMPUTER, "/setup");
+  await page.type("[name=displayName]", "Sam");
+  await page.press("[aria-label=Monday]");
+  await page.press("button", "^finish later");
+  await page.arrives("/");
+  assert.deepEqual(await setupOf(user), { name: "Sam", week: 1, limit: null, jobs: null });
+
+  await page.press("main a[href='/setup?step=job']", "continue");
+  await setupStep(page, "job");
+  // Half a job is said before it is left out.
+  await page.type("[name=name]", "Campus desk");
+  await page.press("button", "^finish later");
+  await page.find(SETUP_ALERT);
+  await page.type("[name=hourlyRate]", "15");
+  await page.press("button", "^finish later");
+  await page.arrives("/");
+  await page.until("two steps left", () => document.querySelector("main a[href='/setup?step=limit']") && !document.querySelector("main [aria-busy=true]"));
+  assert.deepEqual(await setupOf(user), { name: "Sam", week: 1, limit: null, jobs: [["Campus desk", 1500, 0]] });
 });
 
 test("cards moved, sized and hidden on the canvas are saved, and the Overview is drawn that way", async () => {

@@ -10,7 +10,7 @@ import type { DashboardOptions } from "@/lib/dashboard-options";
 import { useId } from "react";
 import Link from "next/link";
 import { formatInTimeZone } from "date-fns-tz";
-import { ArrowRight, ArrowUpRight, CalendarCheck, ChevronDown } from "lucide-react";
+import { ArrowUpRight, CalendarCheck, ChevronDown } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { NextShiftCard } from "@/components/dashboard/next-shift-card";
 import { WeekCard } from "@/components/dashboard/week-card";
@@ -21,13 +21,13 @@ import { PayClimb } from "@/components/dashboard/pay-climb";
 import { PaydaySummary } from "@/components/dashboard/payday-summary";
 import { RecentShifts } from "@/components/dashboard/recent-shifts";
 import { Amount, earnedTone } from "@/components/dashboard/money-tone";
-import { ArchivedJobsOnly, DashboardHeading, FIRST_RUN_STEPS, breakdownFor, isClockOnly, payPeriodsPreference, useClockAnchor, useEarningsRange, useHistory, usePayPeriodsOpen, weekRangeLabel, withheld, type DashboardRange, type DashboardViewProps, type HistoryMetric, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
+import { ArchivedJobsOnly, DashboardHeading, breakdownFor, isClockOnly, payPeriodsPreference, useClockAnchor, useEarningsRange, useHistory, usePayPeriodsOpen, weekRangeLabel, withheld, type DashboardRange, type DashboardViewProps, type HistoryMetric, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
+import { SetupCard } from "@/components/setup/setup-card";
 import { LatePart } from "@/components/ui/late-part";
 import { NearScreen } from "@/components/ui/near-screen";
 import { PremiumSelect } from "@/components/ui/premium-select";
 import { formatCents } from "@/lib/earnings";
 import { daysBetween, type PayPeriodSummary } from "@/lib/pay-period";
-import { withReturn } from "@/lib/return-path";
 import { cn } from "@/lib/utils";
 import type { DashboardData, DashboardTotals, MonthlyJobAllocation, PeriodJobTotal } from "@/lib/types";
 import styles from "./dashboard.module.css";
@@ -51,7 +51,7 @@ export function CurrentDashboardView({ data, timer = null, clock, preview, bold 
   // dashboard here is a wall of zeros -- an empty hero, four $0.00 metrics, two
   // blank charts and three separate empty states -- which says what is missing
   // without saying what to do about it.
-  if (!timer && !data.isDemo && data.jobs.length === 0 && !live.jobs.some((job) => job.usedMinutes + job.scheduledMinutes > 0)) return <div className={root}><DashboardHeading data={data} />{data.hasAnyShift ? <ArchivedJobsOnly /> : <FirstRun />}</div>;
+  if (!timer && !data.isDemo && data.jobs.length === 0 && !live.jobs.some((job) => job.usedMinutes + job.scheduledMinutes > 0)) return <div className={root}><DashboardHeading data={data} />{data.hasAnyShift ? <ArchivedJobsOnly /> : <SetupCard data={data} />}</div>;
 
   const jobs = withLiveMinutes(data.jobs, live.jobs);
   const days = liveWeekDays(data.weekDays, timer, live.jobs.find((job) => job.id === timer?.jobId), new Date(data.snapshotAt), live.now, data.viewer.timeZone);
@@ -74,17 +74,10 @@ export function CurrentDashboardView({ data, timer = null, clock, preview, bold 
     <ShiftClock timer={clock.timer} jobs={data.jobs} initialJobId={clock.initialJobId} timeZone={data.viewer.timeZone} weekStartsOn={data.viewer.weekStartsOn} snapshotAt={data.snapshotAt} />
   </div>;
   if (!data.hasAnyShift && data.jobs.length > 0 && !timer) {
-    const job = data.jobs[0];
     return <div className={root}>
       <DashboardHeading data={data} />
-      {cards.includes("cap") && capCard}
-      <section className="premium-card mt-5 flex flex-wrap items-center justify-between gap-4 p-[var(--gutter)]">
-        <div className="min-w-0">
-          <h2 className={cn(styles.title, "break-words")}>{job.name} is ready</h2>
-          <p className="mt-1 text-sm text-[var(--muted-foreground)]">Choose a date and time to see how your shift fits this week.</p>
-        </div>
-        <Link href={withReturn(`/shifts/new?jobId=${encodeURIComponent(job.id)}`, "/")} className={buttonVariants()}>Plan your first shift<ArrowRight aria-hidden="true" className="size-4" /></Link>
-      </section>
+      <SetupCard data={data} />
+      {cards.includes("cap") && <div className="mt-5">{capCard}</div>}
       {cards.includes("clock") && <div className="mt-5">{clockCard}</div>}
     </div>;
   }
@@ -325,19 +318,5 @@ function HistoryChart({ allocation }: { allocation: MonthlyJobAllocation }) {
           tooltip's lift shadow. */}
       {coarsePointer && readout && <MonthBreakdown {...readout} isEarnings={isEarnings} className="mt-4 bg-[var(--surface-subtle)] shadow-none" />}
     </> : <p className="py-20 text-center text-sm text-[var(--muted-foreground)]">No worked shifts in this six-month period.</p>}
-  </section>;
-}
-
-function FirstRun() {
-  return <section aria-labelledby="first-run-title" className={cn("premium-card", styles.card)}>
-    <h2 id="first-run-title" className={styles.title}>Three steps to your first forecast</h2>
-    <p className={cn(styles.sub, "mt-1")}>Nothing is tracked yet. This takes about a minute.</p>
-    <ol className="mt-6 grid gap-6 md:grid-cols-3 md:gap-0">
-      {FIRST_RUN_STEPS.map((step, index) => <li key={step.href} className="flex flex-col border-t pt-6 first:border-t-0 first:pt-0 md:border-l md:border-t-0 md:px-6 md:pt-0 md:first:border-l-0 md:first:pl-0 md:last:pr-0">
-        <p className="text-base font-semibold">{index + 1}. {step.title}</p>
-        <p className={cn(styles.sub, "mt-2 flex-1")}>{step.body}</p>
-        <Link href={step.href} className={cn(buttonVariants({ size: "sm", variant: index === 0 ? "default" : "outline" }), "mt-4 self-start")}>{step.cta}<ArrowRight aria-hidden="true" className="size-4" /></Link>
-      </li>)}
-    </ol>
   </section>;
 }

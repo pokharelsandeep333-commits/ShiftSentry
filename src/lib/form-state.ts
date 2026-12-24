@@ -16,6 +16,9 @@ export type FieldErrors = Partial<Record<string, string>>;
 
 export const emptyFormState: FormActionState = { message: "" };
 
+/** The setup's job step: `jobId` once the job is stored, for the steps after it. */
+export type SetupJobState = FormActionState & { jobId: string | null };
+
 /**
  * For forms that stay on the page after a successful write.
  *

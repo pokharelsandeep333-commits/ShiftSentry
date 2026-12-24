@@ -9,7 +9,7 @@ import type { DashboardOptions } from "@/lib/dashboard-options";
 import { useId } from "react";
 import Link from "next/link";
 import { formatInTimeZone } from "date-fns-tz";
-import { ArrowRight, ArrowUpRight, CalendarCheck, ChevronDown } from "lucide-react";
+import { ArrowUpRight, CalendarCheck, ChevronDown } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NextShiftCard } from "@/components/dashboard/classic/next-shift-card";
@@ -21,14 +21,14 @@ import { PayClimb } from "@/components/dashboard/classic/pay-climb";
 import { PaydaySummary } from "@/components/dashboard/classic/payday-summary";
 import { RecentShifts } from "@/components/dashboard/classic/recent-shifts";
 import { moneyText } from "@/components/dashboard/classic/money-tone";
-import { ArchivedJobsOnly, DashboardHeading, FIRST_RUN_STEPS, breakdownFor, isClockOnly, payPeriodsPreference, useClockAnchor, useEarningsRange, useHistory, usePayPeriodsOpen, weekRangeLabel, withheld, type DashboardRange, type DashboardViewProps, type HistoryMetric, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
+import { ArchivedJobsOnly, DashboardHeading, breakdownFor, isClockOnly, payPeriodsPreference, useClockAnchor, useEarningsRange, useHistory, usePayPeriodsOpen, weekRangeLabel, withheld, type DashboardRange, type DashboardViewProps, type HistoryMetric, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
+import { SetupCard } from "@/components/setup/setup-card";
 import { LatePart } from "@/components/ui/late-part";
 import { NearScreen } from "@/components/ui/near-screen";
 import { PremiumSelect } from "@/components/ui/premium-select";
 import { Reveal } from "@/components/ui/reveal";
 import { formatCents } from "@/lib/earnings";
 import { daysBetween, type PayPeriodSummary } from "@/lib/pay-period";
-import { withReturn } from "@/lib/return-path";
 import { cn } from "@/lib/utils";
 import type { DashboardData, DashboardTotals, MonthlyJobAllocation, PeriodJobTotal } from "@/lib/types";
 import styles from "./dashboard.module.css";
@@ -55,7 +55,7 @@ export function ClassicDashboardView({ data, timer = null, clock, preview }: Das
   // dashboard here is a wall of zeros -- an empty hero, four $0.00 metrics, two
   // blank charts and three separate empty states -- which says what is missing
   // without saying what to do about it.
-  if (!timer && !data.isDemo && data.jobs.length === 0 && !live.jobs.some((job) => job.usedMinutes + job.scheduledMinutes > 0)) return <div className={styles.root}><DashboardHeading data={data} />{data.hasAnyShift ? <ArchivedJobsOnly /> : <FirstRun />}</div>;
+  if (!timer && !data.isDemo && data.jobs.length === 0 && !live.jobs.some((job) => job.usedMinutes + job.scheduledMinutes > 0)) return <div className={styles.root}><DashboardHeading data={data} />{data.hasAnyShift ? <ArchivedJobsOnly /> : <SetupCard data={data} />}</div>;
 
   const upcomingShifts = data.weekDays.flatMap((day) => day.shifts)
     .filter((shift) => Date.parse(shift.startsAt) > Date.parse(data.snapshotAt));
@@ -74,17 +74,10 @@ export function ClassicDashboardView({ data, timer = null, clock, preview }: Das
     <ShiftClock timer={clock.timer} jobs={data.jobs} initialJobId={clock.initialJobId} timeZone={data.viewer.timeZone} weekStartsOn={data.viewer.weekStartsOn} snapshotAt={data.snapshotAt} />
   </div>;
   if (!data.hasAnyShift && data.jobs.length > 0 && !timer) {
-    const job = data.jobs[0];
     return <div className={styles.root}>
       <DashboardHeading data={data} />
-      {cards.includes("cap") && capCard}
-      <section className="premium-card mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-[var(--card)] p-5">
-        <div className="min-w-0">
-          <h2 className="break-words font-display text-lg font-semibold">{job.name} is ready</h2>
-          <p className="mt-1 text-sm text-[var(--muted-foreground)]">Choose a date and time to see how your shift fits this week.</p>
-        </div>
-        <Link href={withReturn(`/shifts/new?jobId=${encodeURIComponent(job.id)}`, "/")} className={buttonVariants()}>Plan your first shift<ArrowRight aria-hidden="true" className="size-4" /></Link>
-      </section>
+      <SetupCard data={data} />
+      {cards.includes("cap") && <div className="mt-5">{capCard}</div>}
       {cards.includes("clock") && <div className="mt-5">{clockCard}</div>}
     </div>;
   }
@@ -354,27 +347,4 @@ function HistoryChart({ allocation }: { allocation: MonthlyJobAllocation }) {
       {coarsePointer && readout && <MonthBreakdown {...readout} isEarnings={isEarnings} className="mt-4 bg-[var(--surface-subtle)] shadow-none" />}
     </> : <p className="py-20 text-center text-sm text-[var(--muted-foreground)]">No worked shifts in this six-month period.</p>}</CardContent>
   </Card>;
-}
-
-function FirstRun() {
-  return <Reveal delay={0.05}>
-    <Card className="overflow-hidden border-[color-mix(in_srgb,var(--primary)_28%,var(--border))] bg-[linear-gradient(135deg,color-mix(in_srgb,var(--primary)_12%,var(--card)),var(--card)_60%)]">
-      <CardHeader>
-        <CardTitle>Three steps to your first forecast</CardTitle>
-        <CardDescription className="mt-2">Nothing is tracked yet. This takes about a minute.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <ol className="grid gap-6 md:grid-cols-3 md:gap-0">
-          {FIRST_RUN_STEPS.map((step, index) => {
-            return <li key={step.href} className="flex flex-col md:border-l md:px-6 md:first:border-l-0 md:first:pl-0 md:last:pr-0">
-              <span className="mb-2 text-sm font-semibold text-[var(--primary)]">Step {index + 1}</span>
-              <p className="font-display text-lg font-semibold">{step.title}</p>
-              <p className="mt-2 flex-1 text-sm leading-6 text-[var(--muted-foreground)]">{step.body}</p>
-              <Link href={step.href} className={cn(buttonVariants({ size: "sm", variant: index === 0 ? "default" : "outline" }), "mt-4")}>{step.cta}<ArrowRight className="size-4" /></Link>
-            </li>;
-          })}
-        </ol>
-      </CardContent>
-    </Card>
-  </Reveal>;
 }
