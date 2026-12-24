@@ -14,15 +14,15 @@ const ACCOUNT_LINKS: { href: string; icon: LucideIcon; title: string; descriptio
 ];
 
 export function AccountLinks() {
-  return <ul className="-mx-2 grid gap-1">
+  return <ul className="divide-y overflow-clip rounded-2xl border">
     {ACCOUNT_LINKS.map((item) => {
       const Icon = item.icon;
       return <li key={item.href}>
-        <Link href={item.href} className="press group flex min-h-14 items-center gap-3.5 rounded-xl px-2 py-2.5 outline-none hover:bg-[var(--surface-subtle)] focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]">
-          <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", item.danger ? "bg-[color-mix(in_srgb,var(--danger)_12%,transparent)] text-[var(--danger)]" : "bg-[var(--surface-subtle)] text-[var(--muted-foreground)] group-hover:text-[var(--foreground)]")}><Icon className="size-4" aria-hidden="true" /></span>
+        <Link href={item.href} className="group flex min-h-18 items-center gap-3.5 px-4 py-3 transition-colors hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--primary)]">
+          <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", item.danger ? "bg-[color-mix(in_srgb,var(--danger)_12%,transparent)] text-[var(--danger)]" : "bg-[var(--surface-subtle)] text-[var(--muted-foreground)] group-hover:text-[var(--foreground)]")}><Icon className="size-4" aria-hidden="true" /></span>
           <span className="min-w-0 flex-1">
             <span className={cn("block text-sm font-semibold", item.danger && "text-[var(--danger)]")}>{item.title}</span>
-            <span className="block text-xs leading-5 text-[var(--muted-foreground)]">{item.description}</span>
+            <span className="block text-[13px] leading-5 text-[var(--muted-foreground)]">{item.description}</span>
           </span>
           <ChevronRight className="size-4 shrink-0 text-[var(--muted-foreground)] transition-[translate] group-hover:translate-x-0.5" aria-hidden="true" />
         </Link>

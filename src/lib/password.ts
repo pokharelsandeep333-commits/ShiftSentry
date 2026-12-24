@@ -11,6 +11,13 @@
 /** The sign-up rule, as an HTML `pattern`: 8+ characters with a lowercase letter, an uppercase letter and a number. */
 export const PASSWORD_PATTERN = "(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,}";
 export const PASSWORD_RULE = "At least 8 characters, including an uppercase letter, a lowercase letter and a number.";
+/** The same rule a part at a time, to tick off while typing. */
+export const PASSWORD_CHECKS = [
+  { label: "At least 8 characters", test: /^[^]{8,}$/ },
+  { label: "An uppercase letter", test: /[A-Z]/ },
+  { label: "A lowercase letter", test: /[a-z]/ },
+  { label: "A number", test: /[0-9]/ },
+] as const;
 
 const PASSWORD_REGEX = new RegExp(`^${PASSWORD_PATTERN}$`, "s");
 

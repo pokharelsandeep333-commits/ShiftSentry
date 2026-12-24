@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Camera } from "lucide-react";
 import { removeProfilePhoto, saveProfilePhoto } from "@/app/actions/photo";
 import { ProfileAvatar } from "@/components/profile-avatar";
-import { SettingRow } from "@/components/settings/setting-row";
+import { Button } from "@/components/ui/button";
 import { AutoSaveStatus } from "@/components/ui/use-auto-save";
 import { emptySavedFormState, type SavedFormState } from "@/lib/form-state";
 import { saveFailure } from "@/lib/save-failure";
@@ -46,8 +46,8 @@ async function shrinkForUpload(file: File): Promise<Blob> {
 }
 
 /**
- * Settings > Profile and week: the photo row. The avatar is the button that
- * opens the file picker, and a pick uploads at once, like every other setting
+ * Settings > Profile: the photo. The avatar and the button beside it open the
+ * file picker, and a pick uploads at once, like every other setting
  * there (no Save). The new photo shows while it uploads. Remove appears only
  * when there is a photo.
  */
@@ -100,23 +100,28 @@ export function ProfilePhotoField({ version, initials }: { version: string | nul
 
   const hasPhoto = Boolean(preview ?? version);
 
-  return <SettingRow label="Profile photo" labelId={`${hintId}-label`} hint="JPG, PNG, WebP, GIF or HEIC, up to 10 MB. Only you see it." hintId={hintId} wide>
-    <div className="flex items-center justify-end gap-3">
-      {!(state.message && !pending) && <span id={statusId}><AutoSaveStatus state={state} pending={pending} queued={false} /></span>}
-      {hasPhoto && <button type="button" onClick={() => void send(removeProfilePhoto)} disabled={pending} className="inline-flex min-h-11 items-center rounded-full px-3 text-xs font-semibold text-[var(--muted-foreground)] transition-colors hover:text-[var(--danger)] disabled:opacity-50 sm:min-h-9">Remove</button>}
-      <button
-        type="button"
-        onClick={() => inputRef.current?.click()}
-        disabled={pending}
-        aria-label={hasPhoto ? "Change profile photo" : `Add profile photo, ${initials}`}
-        aria-describedby={`${hintId} ${statusId}`}
-        className={cn("group relative size-11 shrink-0 rounded-full sm:size-10 outline-none transition-[filter] focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] disabled:cursor-wait", pending && "opacity-70")}
-      >
-        <ProfileAvatar version={version} src={preview} initials={initials} className="size-full text-sm" />
-        <span aria-hidden="true" className="absolute inset-0 grid place-items-center rounded-full bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"><Camera className="size-4" /></span>
-      </button>
-      <input ref={inputRef} type="file" accept={ACCEPT} className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(event) => { void choose(event.target.files?.[0]); event.target.value = ""; }} />
+  return <div role="group" aria-labelledby={`${hintId}-label`} className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3">
+    <span id={`${hintId}-label`} className="sr-only">Profile photo</span>
+    <button
+      type="button"
+      onClick={() => inputRef.current?.click()}
+      disabled={pending}
+      aria-label={hasPhoto ? "Change profile photo" : `Add profile photo, ${initials}`}
+      aria-describedby={`${hintId} ${statusId}`}
+      className={cn("group relative size-20 shrink-0 rounded-full outline-none transition-[filter] focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] disabled:cursor-wait", pending && "opacity-70")}
+    >
+      <ProfileAvatar version={version} src={preview} initials={initials} className="size-full text-2xl" />
+      <span aria-hidden="true" className="absolute inset-0 grid place-items-center rounded-full bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"><Camera className="size-6" /></span>
+    </button>
+    <div className="min-w-0 flex-1 basis-52">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" disabled={pending} onClick={() => inputRef.current?.click()} aria-describedby={hintId} className="h-11 gap-2 sm:h-10"><Camera className="size-4" aria-hidden="true" />{hasPhoto ? "Change photo" : "Add photo"}</Button>
+        {hasPhoto && <Button type="button" variant="ghost" disabled={pending} onClick={() => void send(removeProfilePhoto)} className="h-11 sm:h-10">Remove</Button>}
+        {!(state.message && !pending) && <span id={statusId}><AutoSaveStatus state={state} pending={pending} queued={false} /></span>}
+      </div>
+      <p id={hintId} className="mt-1.5 text-[13px] leading-5 text-[var(--muted-foreground)]">JPG, PNG, WebP, GIF or HEIC, up to 10 MB. Only you see it.</p>
+      {state.message && !pending && <p id={statusId} role="alert" className="mt-1 text-sm text-[var(--danger)]">{state.message}</p>}
     </div>
-    {state.message && !pending && <p id={statusId} role="alert" className="mt-2 text-right text-sm text-[var(--danger)]">{state.message}</p>}
-  </SettingRow>;
+    <input ref={inputRef} type="file" accept={ACCEPT} className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(event) => { void choose(event.target.files?.[0]); event.target.value = ""; }} />
+  </div>;
 }

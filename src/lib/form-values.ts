@@ -1,6 +1,6 @@
 import type { FormValues, PartialSave } from "@/lib/auto-saver";
 import { parseMoneyToCents, parsePercentToBasisPoints } from "@/lib/earnings";
-import { payFrequencyOf, payScheduleFromColumns, type JobPayColumns } from "@/lib/pay-period";
+import { isCalendarDate, payFrequencyOf, payScheduleFromColumns, type JobPayColumns, type PaySchedule } from "@/lib/pay-period";
 import { readWeeklyLimit } from "@/lib/weekly-limit";
 
 /**
@@ -41,6 +41,32 @@ export function jobFormValues(job: JobRow): FormValues {
     ...(schedule?.kind === "every_n_weeks" ? { payAnchorDate: schedule.anchorDate } : {}),
     ...(schedule?.kind === "monthly_day" ? { payMonthDay: String(schedule.monthDay) } : {}),
     ...(schedule ? { paydayOffsetDays: String(schedule.paydayOffsetDays ?? "") } : {}),
+  };
+}
+
+/** The pay schedule the inputs describe, or null while there is none or it is incomplete. A payday that can't be read is left out. */
+export function scheduleOfValues(values: FormValues): PaySchedule | null {
+  const frequency = values.payFrequency;
+  const offset = (values.paydayOffsetDays ?? "").trim();
+  const paydayOffsetDays = /^\d{1,2}$/.test(offset) && Number(offset) <= 31 ? Number(offset) : null;
+  if (!frequency || frequency === "none") return null;
+  if (frequency === "monthly") return { kind: "monthly_day", monthDay: Number(values.payMonthDay ?? "1"), paydayOffsetDays };
+  const anchorDate = values.payAnchorDate ?? "";
+  return isCalendarDate(anchorDate) ? { kind: "every_n_weeks", intervalWeeks: Number(frequency.slice(0, -1)), anchorDate, paydayOffsetDays } : null;
+}
+
+/**
+ * The values a job's page posts: everything but the pay inputs its schedule
+ * doesn't use. The page keeps those, so going back to a schedule finds them.
+ */
+export function postedJobValues(values: FormValues): FormValues {
+  const { payAnchorDate, payMonthDay, paydayOffsetDays, ...rest } = values;
+  const frequency = values.payFrequency;
+  if (frequency === "none") return rest;
+  return {
+    ...rest,
+    ...(frequency === "monthly" ? { payMonthDay: payMonthDay ?? "1" } : { payAnchorDate: payAnchorDate ?? "" }),
+    paydayOffsetDays: paydayOffsetDays ?? "",
   };
 }
 

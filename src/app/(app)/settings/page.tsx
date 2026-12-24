@@ -5,7 +5,7 @@ import { AccountLinks } from "@/components/settings/account-links";
 import { BreakPeriodsForm } from "@/components/settings/break-periods-form";
 import { GoogleCalendarCard, GoogleCalendarCardSkeleton } from "@/components/settings/google-calendar-card";
 import { SETTINGS_SECTIONS, type SettingsSectionId } from "@/components/settings/sections";
-import { SettingsForm } from "@/components/settings/settings-form";
+import { ProfileForm, WeekForm } from "@/components/settings/settings-form";
 import { getProfilePhotoVersion } from "@/lib/profile-photo-server";
 import { SettingsDialog } from "@/components/settings/settings-dialog";
 import { SettingsSection } from "@/components/settings/settings-section";
@@ -88,23 +88,17 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     : null;
 
   const content: Record<SettingsSectionId, ReactNode> = {
-    week: <SettingsSection plain id="week" title="Profile and week" description="Your name, and how your week and its limit are counted.">
-      <SettingsForm
-        email={profile.email}
-        displayName={profile.display_name ?? ""}
-        timeZone={profile.time_zone}
-        timeZones={timeZoneOptions(profile.time_zone)}
-        weekStartsOn={profile.week_starts_on}
-        globalWeeklyLimitMinutes={profile.global_weekly_limit_minutes}
-        photoVersion={photoVersion}
-        hasShifts={hasShifts}
-      />
+    profile: <SettingsSection plain id="profile" title="Profile" description="Your photo and name. The email is the account you sign in with.">
+      <ProfileForm email={profile.email} displayName={profile.display_name ?? ""} photoVersion={photoVersion} />
     </SettingsSection>,
-    "break-periods": <SettingsSection plain id="break-periods" title="Break periods" description="When the first day of your workweek falls within these dates, the break limit applies for the whole week. Both dates count. Limits on single jobs still apply.">
+    week: <SettingsSection plain id="week" title="Week and limit" description="How your week is counted, and the most hours you want in it.">
+      <WeekForm timeZone={profile.time_zone} timeZones={timeZoneOptions(profile.time_zone)} weekStartsOn={profile.week_starts_on} globalWeeklyLimitMinutes={profile.global_weekly_limit_minutes} hasShifts={hasShifts} />
+    </SettingsSection>,
+    "break-periods": <SettingsSection plain id="break-periods" title="Break periods" description="Dates with their own weekly limit. It applies to a whole week when that week starts inside the dates. Both dates count, and limits on single jobs still apply.">
       {periods ? <BreakPeriodsForm periods={periods} today={formatInTimeZone(new Date(), profile.time_zone, "yyyy-MM-dd")} bare /> : <p role="alert" className="text-sm text-[var(--danger)]">Couldn&apos;t load break periods. Refresh to try again.</p>}
     </SettingsSection>,
     "google-calendar": <Suspense fallback={<GoogleCalendarCardSkeleton plain />}><GoogleCalendarCard userId={profile.id} plain switched={saved === "google-switched"} /></Suspense>,
-    "date-time": <SettingsSection plain id="date-time" title="Date and time" description="Choose how your schedule and work hours appear across devices. Your time zone stays the same.">
+    "date-time": <SettingsSection plain id="date-time" title="Date and time" description="How dates, times and hours read on all your devices. Your time zone stays the same.">
       <DateTimeSettings initial={formatsFor(profile)} />
     </SettingsSection>,
     dashboard: <SettingsSection plain id="dashboard" title="Dashboard" description="Move or hide cards on Overview. A running shift clock stays visible.">
@@ -112,14 +106,16 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         optionsAvailable={profile.dashboard_options !== undefined} jobs={dashboardJobs} />
     </SettingsSection>,
     appearance: <SettingsSection plain id="appearance" title="Appearance" description="How ShiftSentry looks on this device. The moon and sun in the header switch light and dark too.">
-      <ThemeChoice />
-      <AccentChoice />
-      <InstallNote />
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-6 sm:grid-cols-2">
+        <ThemeChoice />
+        <AccentChoice />
+        <InstallNote />
+      </div>
     </SettingsSection>,
-    password: <SettingsSection plain id="password" title="Password" description={hasPassword ? "Change the password you sign in with. Other devices signed in to your account are signed out afterwards." : "How you sign in to ShiftSentry."}>
+    password: <SettingsSection plain id="password" title="Password" description={hasPassword ? "Changing it signs out your other devices." : "How you sign in to ShiftSentry."}>
       <PasswordSettings email={profile.email} hasPassword={hasPassword} captchaSiteKey={turnstileSiteKey()} />
     </SettingsSection>,
-    account: <SettingsSection plain id="account" title="Account and privacy" description="These tools open on their own page and work even when the workspace is locked.">
+    account: <SettingsSection plain id="account" title="Account and privacy" description="These open on their own page and work even when the workspace is locked.">
       <AccountLinks />
     </SettingsSection>,
   };

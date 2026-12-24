@@ -35,15 +35,15 @@ export function ThemeChoice() {
     return surfaces ? { page: surfaces.background, card: surfaces.card, line: surfaces.border } : base;
   };
 
-  return <div role="radiogroup" aria-labelledby="theme-choice-label" className="grid gap-3">
-    <p id="theme-choice-label" className="text-sm font-semibold">Theme <span className="font-normal text-[var(--muted-foreground)]">· saved on this device</span></p>
-    <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+  return <div role="radiogroup" aria-labelledby="theme-choice-label" className="grid gap-2">
+    <p id="theme-choice-label" className="text-sm font-semibold">Theme</p>
+    <div className="grid grid-cols-2 gap-2">
       {CHOICES.map((choice) => {
         const selected = theme === choice.value;
         const Icon = choice.icon;
         return <label key={choice.value} className={cn("press group relative grid cursor-pointer gap-2.5 rounded-2xl border p-2.5 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-[var(--primary-soft)]", selected ? "border-[var(--primary)] bg-[var(--primary-soft)]" : "hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--border))]")}>
           <input type="radio" name="theme" value={choice.value} checked={selected} onChange={() => setTheme(choice.value)} className="sr-only" />
-          <span aria-hidden="true" className="grid h-16 grid-cols-[1.1rem_1fr] gap-1.5 rounded-xl border p-1.5" style={{ background: surfacesFor(choice.value).page, borderColor: surfacesFor(choice.value).line }}>
+          <span aria-hidden="true" className="grid h-24 grid-cols-[1.1rem_1fr] gap-1.5 rounded-xl border p-1.5" style={{ background: surfacesFor(choice.value).page, borderColor: surfacesFor(choice.value).line }}>
             <span className="rounded-md" style={{ background: surfacesFor(choice.value).card }} />
             <span className="grid content-start gap-1.5 rounded-md p-1.5" style={{ background: surfacesFor(choice.value).card }}>
               <span className="h-1.5 w-2/3 rounded-full" style={{ background: accent[choice.value] }} />

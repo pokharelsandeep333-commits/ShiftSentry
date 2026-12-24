@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
  * One setting as a row, as in a desktop settings window: the label and one
  * short hint on the left, the control in a fixed column on the right; stacked
  * on phones. Rows sit in a `divide-y` parent for the hairline between them.
- * Used by Settings and the job pages.
+ * Used by the new-job form.
  *
  * `labelFor` labels a native input; `labelId` is for a control that points at
  * its label itself (`PremiumSelect`'s `labelledBy`, a `role="group"`). `wide`
@@ -34,6 +34,15 @@ export function SettingRow({ label, labelFor, labelId, hint, hintId, error, erro
       {children}
       {errorId && <FieldError id={errorId} message={error} />}
     </div>
+  </div>;
+}
+
+/** A label over its control, with a hint under it. `labelFor` names a native input; `labelId` is for a group. */
+export function CardField({ label, labelFor, labelId, hint, hintId, children }: { label: string; labelFor?: string; labelId?: string; hint?: ReactNode; hintId?: string; children: ReactNode }) {
+  return <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-1.5">
+    {labelFor ? <label htmlFor={labelFor} className="text-sm font-semibold">{label}</label> : <p id={labelId} className="text-sm font-semibold">{label}</p>}
+    {children}
+    {hint && <p id={hintId} className="text-[13px] leading-5 text-[var(--muted-foreground)]">{hint}</p>}
   </div>;
 }
 

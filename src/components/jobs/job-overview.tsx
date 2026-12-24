@@ -71,7 +71,7 @@ export function JobOverviewView({ display, job, data, timeZone, weekStartsOn }: 
             </> : <>
               <p className={cn("text-sm", quiet)}>This pay period</p>
               <p className="mt-2 text-sm leading-6">Say when this job pays to see each paycheck here.</p>
-              <Link href={`${settings}#details`} className="-mb-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--primary)] transition-colors hover:text-[var(--primary-ink)]">Set the pay period<ChevronRight className="size-4" aria-hidden="true" /></Link>
+              <Link href={`${settings}#pay-period`} className="-mb-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--primary)] transition-colors hover:text-[var(--primary-ink)]">Set the pay period<ChevronRight className="size-4" aria-hidden="true" /></Link>
             </>}
           </section>
           <section aria-label="This week" className="min-w-0 px-5 py-4 sm:px-6 sm:py-5"><JobWeekFigure week={week} clock={timer && { timer, countedAt, timeZone, weekStartsOn }} /></section>

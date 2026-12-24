@@ -15,7 +15,7 @@ export const SETTINGS_WINDOW_CLASS = "settings-window relative flex h-full w-ful
 
 export const SETTINGS_HEADER_CLASS = "flex h-16 shrink-0 items-center justify-between gap-4 border-b px-5 lg:px-6";
 export const SETTINGS_NAV_CLASS = "min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[var(--background)] p-5 max-lg:[@media(max-height:30rem)]:py-3 lg:w-60 lg:flex-none lg:border-r lg:bg-[var(--surface-subtle)] lg:p-3";
-export const SETTINGS_NAV_LIST_CLASS = "mx-auto max-w-3xl rounded-2xl border bg-[var(--card)] max-lg:overflow-hidden lg:flex lg:flex-col lg:gap-0.5 lg:rounded-none lg:border-0 lg:bg-transparent";
+export const SETTINGS_NAV_LIST_CLASS = "mx-auto max-w-3xl rounded-2xl border bg-[var(--card)] max-lg:overflow-hidden lg:isolate lg:flex lg:flex-col lg:gap-0.5 lg:rounded-none lg:border-0 lg:bg-transparent";
 export const SETTINGS_NAV_ROW_HEIGHT = "min-h-16 max-lg:[@media(max-height:30rem)]:min-h-14";
 
 /** The pane content column inside the window. */

@@ -3,7 +3,6 @@
 import { useSyncExternalStore, type CSSProperties } from "react";
 import { Check } from "lucide-react";
 import { ACCENTS, accentPreference, applyAccent, type AccentId } from "@/lib/accent";
-import { cn } from "@/lib/utils";
 
 /**
  * The colour theme: what buttons, links, selection and the active nav item
@@ -25,12 +24,12 @@ export function AccentChoice() {
     applyAccent(next);
   }
 
-  return <div role="radiogroup" aria-labelledby="accent-choice-label" className="mt-6 grid gap-3 border-t pt-6">
-    <p id="accent-choice-label" className="text-sm font-semibold">Color theme <span className="font-normal text-[var(--muted-foreground)]">· saved on this device</span></p>
-    <div className="flex flex-wrap gap-2.5">
+  return <div role="radiogroup" aria-labelledby="accent-choice-label" className="grid gap-2">
+    <p id="accent-choice-label" className="text-sm font-semibold">Color</p>
+    <div className="grid grid-cols-4 gap-2">
       {ACCENTS.map((option) => {
         const selected = accent === option.id;
-        return <label key={option.id} className={cn("press group relative inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-full border py-1.5 pl-1.5 pr-4 text-sm font-semibold has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-[var(--primary-soft)]", selected ? "border-[var(--primary)] bg-[var(--primary-soft)]" : "hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--border))]")}>
+        return <label key={option.id} className="choice-tile press min-h-20 flex-col gap-1.5 px-1 py-2.5 text-[13px]">
           <input type="radio" name="accent" value={option.id} checked={selected} onChange={() => choose(option.id)} className="sr-only" />
           <span aria-hidden="true" className="accent-swatch grid size-8 place-items-center rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.12)]" style={{ "--swatch-a": option.swatch[0], "--swatch-b": option.swatch[1] } as CSSProperties}>
             {selected && <Check className="size-4" strokeWidth={3} />}

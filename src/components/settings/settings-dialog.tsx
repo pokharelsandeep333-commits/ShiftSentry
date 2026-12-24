@@ -2,14 +2,15 @@
 
 import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Clock3, KeyRound, LayoutDashboard, Palette, ShieldCheck, X, type LucideIcon } from "lucide-react";
+import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Clock3, Gauge, KeyRound, LayoutDashboard, Palette, ShieldCheck, UserRound, X, type LucideIcon } from "lucide-react";
 import type { SETTINGS_SECTIONS, SettingsSectionId } from "@/components/settings/sections";
 import { confirmLeaving } from "@/components/settings/use-settings-form-dirty";
 import { cn } from "@/lib/utils";
 import { SETTINGS_HEADER_CLASS, SETTINGS_NAV_CLASS, SETTINGS_NAV_LIST_CLASS, SETTINGS_NAV_ROW_HEIGHT, SETTINGS_PANE_CLASS, SETTINGS_WINDOW_CLASS } from "@/components/settings/window-frame";
 
 const ICONS: Record<SettingsSectionId, LucideIcon> = {
-  week: CalendarClock,
+  profile: UserRound,
+  week: Gauge,
   "break-periods": CalendarRange,
   "google-calendar": CalendarDays,
   "date-time": Clock3,
@@ -18,6 +19,9 @@ const ICONS: Record<SettingsSectionId, LucideIcon> = {
   password: KeyRound,
   account: ShieldCheck,
 };
+
+/** The width from which the menu and a section stand side by side. */
+const WIDE = "(min-width: 64rem)";
 
 const SettingsPaneActive = createContext(true);
 
@@ -54,6 +58,31 @@ function replaceSectionHash(id?: SettingsSectionId) {
   window.history.replaceState(null, "", url);
 }
 
+const EASE_OUT = "cubic-bezier(0.16, 1, 0.3, 1)";
+
+/**
+ * The parts of a pane that arrive one after another: its heading, then each
+ * group of controls (the children of the innermost single wrapper).
+ */
+function partsOf(pane: Element) {
+  const [heading, ...rest] = pane.querySelector("section")?.children ?? [];
+  let body: Element[] = rest;
+  while (body.length === 1 && body[0].children.length && !body[0].matches("ul, fieldset")) body = [...body[0].children];
+  return [heading, ...body].filter((part): part is HTMLElement => part instanceof HTMLElement && part.offsetHeight > 0);
+}
+
+/**
+ * The animations here are made by hand (Web Animations), so they also run with
+ * the computer's own animations turned off, and they end with nothing left on
+ * the elements: a transform that stayed would trap the lists that open inside.
+ */
+function arrive(pane: Element, from: { x?: number; y?: number }) {
+  partsOf(pane).forEach((part, index) => part.animate(
+    [{ opacity: 0, transform: `translate(${from.x ?? 0}px, ${from.y ?? 0}px)` }, { opacity: 1, transform: "none" }],
+    { duration: 520, delay: 80 + Math.min(index, 6) * 55, easing: EASE_OUT, fill: "backwards" },
+  ));
+}
+
 type SettingsPane = (typeof SETTINGS_SECTIONS)[number] & { content: ReactNode };
 
 /**
@@ -82,7 +111,7 @@ export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; init
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
+  const paneRefs = useRef(new Map<SettingsSectionId, HTMLDivElement>());
   const navRef = useRef<HTMLElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   // The pane you opened, once known. `undefined` means nothing has picked one
@@ -100,7 +129,20 @@ export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; init
     if (initial) setChosen(initial);
   }
   const section = chosen !== undefined ? chosen : hashPane ?? initial;
-  const active = section ?? "week";
+  const active = section ?? "profile";
+  // The pane on its way out, drawn over the new one until it is gone (lg).
+  const [leaving, setLeaving] = useState<SettingsSectionId | null>(null);
+  // What was open before the last move someone made; null when the pane was
+  // picked by the address or the server, which moves nothing.
+  const movedFrom = useRef<{ section: SettingsSectionId | null; active: SettingsSectionId } | null>(null);
+  const shown = useRef({ section, active });
+  useLayoutEffect(() => { shown.current = { section, active }; });
+  const show = useCallback((next: SettingsSectionId | null) => {
+    if (next === shown.current.section) return;
+    movedFrom.current = shown.current;
+    setLeaving(next && next !== shown.current.active && window.matchMedia(WIDE).matches ? shown.current.active : null);
+    setChosen(next);
+  }, []);
 
   useEffect(() => {
     // Something else changed the hash while Settings is open (an in-app link
@@ -108,11 +150,11 @@ export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; init
     // pane; Back is the only way out of one.
     function follow() {
       const next = paneFromHash(paneIds);
-      if (next) setChosen(next);
+      if (next) show(next);
     }
     window.addEventListener("hashchange", follow);
     return () => window.removeEventListener("hashchange", follow);
-  }, [paneIds]);
+  }, [paneIds, show]);
 
   const close = useCallback(() => {
     if (!confirmLeaving()) return;
@@ -144,14 +186,38 @@ export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; init
   }, []);
 
   useLayoutEffect(() => {
-    contentRef.current?.scrollTo({ top: 0 });
-  }, [section]);
+    const pane = paneRefs.current.get(active);
+    pane?.scrollTo({ top: 0 });
+    const from = movedFrom.current;
+    movedFrom.current = null;
+    if (!from || !pane) return;
+    // Back on a section that was still leaving.
+    pane.getAnimations().forEach((animation) => animation.cancel());
+    if (!window.matchMedia(WIDE).matches) {
+      // One screen at a time: a section comes in from the right, the list from the left.
+      if (section) arrive(pane, { x: 36 });
+      else navRef.current?.animate([{ opacity: 0, transform: "translateX(-28px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: EASE_OUT });
+      return;
+    }
+    if (from.active === active) return;
+    // Further down the menu comes from below, and the other way round.
+    const order = paneIds.split(" ");
+    const way = order.indexOf(active) > order.indexOf(from.active) ? 1 : -1;
+    arrive(pane, { y: 56 * way });
+    const old = paneRefs.current.get(from.active);
+    old?.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: `translateY(${-44 * way}px)` }], { duration: 170, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" })
+      .finished.then((animation) => { setLeaving((id) => (id === from.active ? null : id)); requestAnimationFrame(() => animation.cancel()); }, () => {});
+    // The menu's highlight belongs to the open section's row; it sets off from the row it was on.
+    const row = (id: string) => navRef.current?.querySelector<HTMLElement>(`a[href="#${id}"]`);
+    const distance = (row(from.active)?.getBoundingClientRect().top ?? 0) - (row(active)?.getBoundingClientRect().top ?? 0);
+    row(active)?.querySelector("[data-highlight]")?.animate([{ transform: `translateY(${distance}px)` }, { transform: "none" }], { duration: 420, easing: EASE_OUT });
+  }, [section, active, paneIds]);
 
   function choose(event: MouseEvent<HTMLAnchorElement>, id: SettingsSectionId) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    setChosen(id);
-    if (id === section) contentRef.current?.scrollTo({ top: 0 });
+    show(id);
+    if (id === section) paneRefs.current.get(id)?.scrollTo({ top: 0 });
     replaceSectionHash(id);
     requestAnimationFrame(() => {
       if (backRef.current?.offsetWidth) document.getElementById(id)?.focus({ preventScroll: true });
@@ -159,7 +225,7 @@ export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; init
   }
 
   function showSections() {
-    setChosen(null);
+    show(null);
     replaceSectionHash();
     requestAnimationFrame(() => {
       navRef.current?.querySelector<HTMLAnchorElement>(`a[href="#${section}"]`)?.focus();
@@ -200,12 +266,13 @@ export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; init
                     aria-current={current ? "page" : undefined}
                     className={cn(
                       SETTINGS_NAV_ROW_HEIGHT,
-                      "press flex items-center gap-3 px-3.5 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--primary)] max-lg:hover:bg-[var(--surface-subtle)] lg:min-h-10 lg:rounded-xl lg:px-3 lg:py-0",
-                      current ? "lg:bg-[var(--card)] lg:font-semibold lg:shadow-[0_0_0_1px_var(--border)]" : "lg:font-medium lg:text-[var(--muted-foreground)] lg:hover:bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)] lg:hover:text-[var(--foreground)]",
+                      "press relative flex items-center gap-3 px-3.5 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--primary)] max-lg:hover:bg-[var(--surface-subtle)] lg:min-h-10 lg:rounded-xl lg:px-3 lg:py-0",
+                      current ? "lg:font-semibold" : "lg:font-medium lg:text-[var(--muted-foreground)] lg:hover:bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)] lg:hover:text-[var(--foreground)]",
                     )}
                   >
-                    <Icon className={cn("size-5 shrink-0 max-lg:text-[var(--muted-foreground)] lg:size-[1.05rem]", current && "lg:text-[var(--primary)]")} aria-hidden="true" />
-                    <span className="min-w-0 flex-1">
+                    {current && <span data-highlight aria-hidden="true" className="absolute inset-0 hidden rounded-xl bg-[var(--card)] shadow-[0_0_0_1px_var(--border)] lg:block" />}
+                    <Icon className={cn("relative z-[1] size-5 shrink-0 max-lg:text-[var(--muted-foreground)] lg:size-[1.05rem]", current && "lg:text-[var(--primary)]")} aria-hidden="true" />
+                    <span className="relative z-[1] min-w-0 flex-1">
                       <span className="block max-lg:text-[0.9375rem] max-lg:font-semibold">{pane.label}</span>
                       <span className="mt-0.5 block text-xs leading-5 text-[var(--muted-foreground)] lg:hidden">{pane.summary}</span>
                     </span>
@@ -216,9 +283,18 @@ export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; init
             })}
           </ul>
         </nav>
-        <div ref={contentRef} className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-6 pb-8 sm:px-8 lg:py-7", active === "dashboard" && "px-3.5 sm:px-5 lg:py-5", !section && "max-lg:hidden")}>
-          {panes.map((pane) => <div key={pane.id} hidden={pane.id !== active} className={SETTINGS_PANE_CLASS}>
-            <SettingsPaneActive.Provider value={pane.id === active}>{pane.content}</SettingsPaneActive.Provider>
+        {/* Each section has the whole space to itself and scrolls only if it must. */}
+        <div className={cn("relative min-h-0 min-w-0 flex-1", !section && "max-lg:hidden")}>
+          {panes.map((pane) => <div
+            key={pane.id}
+            ref={(element) => { if (element) paneRefs.current.set(pane.id, element); else paneRefs.current.delete(pane.id); }}
+            hidden={pane.id !== active && pane.id !== leaving}
+            inert={pane.id !== active}
+            className={cn("absolute inset-0 overflow-y-auto overscroll-contain px-5 pt-6 pb-8 sm:px-8 lg:py-6", pane.id === "dashboard" && "px-3.5 sm:px-5 lg:py-5", pane.id !== active && "pointer-events-none")}
+          >
+            <div className={SETTINGS_PANE_CLASS}>
+              <SettingsPaneActive.Provider value={pane.id === active || pane.id === leaving}>{pane.content}</SettingsPaneActive.Provider>
+            </div>
           </div>)}
         </div>
       </div>

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { formValues } from "./auto-saver";
 import { readJobChanges } from "./form-input";
-import { jobFormValues, sameFieldValue, settingsFormValues } from "./form-values";
+import { jobFormValues, postedJobValues, sameFieldValue, scheduleOfValues, settingsFormValues } from "./form-values";
 
 const job = { name: "Desk", color: "#3b82f6", hourly_rate_cents: 1850, tax_rate_basis_points: 700, weekly_limit_minutes: 1230, usual_unpaid_break_minutes: 30, pay_schedule: "none", pay_interval_weeks: null, pay_anchor_date: null, pay_month_day: null, payday_offset_days: null };
 
@@ -40,4 +40,23 @@ test("one value in two spellings is the same, and an unreadable one is not", () 
   const different = [["hourlyRate", "18", "18.01"], ["weeklyLimitHours", "20-", "20"], ["weeklyLimitHours", "20-", ""], ["globalWeeklyLimitHours", "", "20"], ["name", "Desk", "desk"]];
   for (const [name, left, right] of different) assert.equal(sameFieldValue(name, left, right), false, `${name} ${left}`);
   assert.equal(sameFieldValue("payAnchorDate", undefined, ""), false);
+});
+
+test("a schedule reads from its inputs only once it is complete", () => {
+  assert.equal(scheduleOfValues({ payFrequency: "none", payAnchorDate: "2026-10-15" }), null);
+  assert.equal(scheduleOfValues({ payFrequency: "2w", payAnchorDate: "" }), null);
+  assert.deepEqual(scheduleOfValues({ payFrequency: "2w", payAnchorDate: "2026-10-15", paydayOffsetDays: " 7 " }), { kind: "every_n_weeks", intervalWeeks: 2, anchorDate: "2026-10-15", paydayOffsetDays: 7 });
+  assert.deepEqual(scheduleOfValues({ payFrequency: "monthly", payMonthDay: "15", paydayOffsetDays: "32" }), { kind: "monthly_day", monthDay: 15, paydayOffsetDays: null });
+});
+
+test("a job posts only the pay inputs its schedule uses, and all of them are accepted", () => {
+  const values = { ...jobFormValues(job), payAnchorDate: "2026-10-15", payMonthDay: "21", paydayOffsetDays: "6" };
+  const payOf = (payFrequency: string) => {
+    const sent = postedJobValues({ ...values, payFrequency });
+    assert.deepEqual(readJobChanges(posted(sent)).fieldErrors, {}, payFrequency);
+    return Object.keys(sent).filter((name) => name.startsWith("pay")).sort();
+  };
+  assert.deepEqual(payOf("none"), ["payFrequency"]);
+  assert.deepEqual(payOf("2w"), ["payAnchorDate", "payFrequency", "paydayOffsetDays"]);
+  assert.deepEqual(payOf("monthly"), ["payFrequency", "payMonthDay", "paydayOffsetDays"]);
 });

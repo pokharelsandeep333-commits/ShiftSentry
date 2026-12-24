@@ -69,3 +69,31 @@ export function animateScrollLeft(el: HTMLElement, to: number, options: ScrollAn
 
   return () => finish(false);
 }
+
+/**
+ * Glides the page until `el` sits `offset` pixels below the top of the screen.
+ * The target is read on every frame, so content that grows on the way does not
+ * leave it short. A wheel, a touch or a key hands the page back to the reader.
+ */
+export function glidePageTo(el: HTMLElement, offset = 0): () => void {
+  const from = window.scrollY;
+  const target = () => Math.max(0, Math.min(window.scrollY + el.getBoundingClientRect().top - offset, document.documentElement.scrollHeight - window.innerHeight));
+  const duration = scrollDurationFor(target() - from, window.innerHeight);
+  const startedAt = performance.now();
+  const interrupts = ["wheel", "touchstart", "keydown"] as const;
+  let frame = 0;
+
+  const stop = () => {
+    window.cancelAnimationFrame(frame);
+    for (const name of interrupts) window.removeEventListener(name, stop);
+  };
+  const tick = () => {
+    const elapsed = performance.now() - startedAt;
+    window.scrollTo({ top: scrollPositionAt(from, target(), elapsed, duration), behavior: "instant" });
+    if (elapsed >= duration) stop();
+    else frame = window.requestAnimationFrame(tick);
+  };
+  for (const name of interrupts) window.addEventListener(name, stop, { passive: true });
+  frame = window.requestAnimationFrame(tick);
+  return stop;
+}

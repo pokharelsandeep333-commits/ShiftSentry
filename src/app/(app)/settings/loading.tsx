@@ -3,7 +3,7 @@ import { SETTINGS_SECTIONS } from "@/components/settings/sections";
 import { SETTINGS_HEADER_CLASS, SETTINGS_NAV_CLASS, SETTINGS_NAV_LIST_CLASS, SETTINGS_NAV_ROW_HEIGHT, SETTINGS_PANE_CLASS, SETTINGS_WINDOW_CLASS } from "@/components/settings/window-frame";
 import { cn } from "@/lib/utils";
 
-/** The section list on smaller screens and the full window on desktop. */
+/** The section list on smaller screens and the full window, open on Profile, on desktop. */
 export default function Loading() {
   return <div aria-busy="true" aria-live="polite" className="fixed inset-0 z-[60] lg:flex lg:items-center lg:justify-center">
     <span className="sr-only">Loading settings</span>
@@ -22,10 +22,11 @@ export default function Loading() {
             </div>)}
           </div>
         </div>
-        <div className="hidden flex-1 px-8 py-7 lg:block">
+        <div className="hidden flex-1 px-8 py-6 lg:block">
           <div className={`${SETTINGS_PANE_CLASS} grid gap-5`}>
-            <Skeleton className="h-6 w-48" /><Skeleton className="h-4 w-80 max-w-full" />
-            {[0, 1, 2, 3].map((field) => <div key={field}><Skeleton className="mb-2 h-3.5 w-32" /><Skeleton className="h-11 w-full rounded-xl" /></div>)}
+            <div><Skeleton className="h-8 w-40" /><Skeleton className="mt-2 h-4 w-80 max-w-full" /></div>
+            <div className="flex items-center gap-5"><Skeleton className="size-20 rounded-full" /><div><Skeleton className="h-10 w-32 rounded-xl" /><Skeleton className="mt-2 h-4 w-72" /></div></div>
+            <div className="grid grid-cols-2 gap-6">{[0, 1].map((field) => <div key={field}><Skeleton className="mb-2 h-4 w-28" /><Skeleton className="h-11 w-full rounded-xl" /></div>)}</div>
           </div>
         </div>
       </div>

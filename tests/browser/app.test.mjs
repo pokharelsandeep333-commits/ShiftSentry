@@ -254,6 +254,7 @@ test("the weekly limit saves by itself, and a typing slip is never read as no li
   const user = await person(20);
   const LIMIT = "select global_weekly_limit_minutes as limit, time_zone as zone from public.profiles where id = $1";
   const page = await signIn(user, COMPUTER, "/settings");
+  await page.press("a[href='#week']");
   await page.type("[name=globalWeeklyLimitHours]", "2o");
   await page.leave();
   await page.find("#settings-weekly-limit-error, form:has([name=globalWeeklyLimitHours]) [role=alert]");
@@ -262,8 +263,35 @@ test("the weekly limit saves by itself, and a typing slip is never read as no li
   await page.leave();
   await eventually("the new limit", LIMIT, [user.id], { limit: 1050, zone: ZONE });
   await page.go("/settings");
+  await page.press("a[href='#week']");
   await page.find("[name=globalWeeklyLimitHours]");
   assert.equal(await page.value("[name=globalWeeklyLimitHours]"), "17.5");
+});
+
+test("a job's pay period is clicked on a calendar, and deductions come and go in place", async () => {
+  const user = await person();
+  const desk = await job(user, "Campus desk", 2000, 1000);
+  const PAY = "select pay_schedule as kind, pay_interval_weeks as weeks, pay_anchor_date::text as start, pay_month_day as day, payday_offset_days as payday from public.jobs where id = $1";
+  const CUTS = "select coalesce(string_agg(name || ' ' || rate_basis_points, ', ' order by name), '') as cuts from public.job_deductions where job_id = $1";
+  const page = await signIn(user, COMPUTER, `/jobs/${desk}/settings`);
+  await page.press("label:has([name=payFrequency][value='2w'])");
+  const start = await page.until("a day of the calendar", () => [...document.querySelectorAll("[data-day]")][8]?.dataset.day);
+  await page.press(`[data-day='${start}']`);
+  await eventually("the clicked day", PAY, [desk], { kind: "every_n_weeks", weeks: 2, start, day: null, payday: null });
+  await page.press("label:has([name=payFrequency][value=monthly])");
+  await eventually("a monthly schedule", PAY, [desk], { kind: "monthly_day", weeks: null, start: null, day: 1, payday: null });
+
+  await page.press("#deductions button", "add deduction");
+  await page.type("#deduction-name", "Union dues");
+  await page.type("#deduction-rate", "95");
+  await page.press("form:has(#deduction-name) button[type=submit], form:has(#deduction-name) button:not([type])");
+  await page.find("#deduction-rate-error");
+  assert.deepEqual(await one(CUTS, [desk]), { cuts: "" }, "tax and deductions together never pass 100%");
+  await page.type("#deduction-rate", "2.5");
+  await page.press("form:has(#deduction-name) button[type=submit], form:has(#deduction-name) button:not([type])");
+  await eventually("the deduction", CUTS, [desk], { cuts: "Union dues 250" });
+  await page.press("button[aria-label='Remove Union dues']");
+  await eventually("no deduction", CUTS, [desk], { cuts: "" });
 });
 
 test("clocking in and out logs the time in between", async () => {
