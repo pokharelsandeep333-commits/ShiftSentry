@@ -41,15 +41,6 @@ export const JOB_PAY_COLUMNS = "pay_schedule,pay_interval_weeks,pay_anchor_date,
 export const PAY_FREQUENCIES = ["none", "1w", "2w", "3w", "4w", "monthly"] as const;
 export type PayFrequency = typeof PAY_FREQUENCIES[number];
 
-export const PAY_FREQUENCY_OPTIONS: { value: PayFrequency; label: string }[] = [
-  { value: "none", label: "No pay schedule" },
-  { value: "1w", label: "Every week" },
-  { value: "2w", label: "Every 2 weeks" },
-  { value: "3w", label: "Every 3 weeks" },
-  { value: "4w", label: "Every 4 weeks" },
-  { value: "monthly", label: "Monthly, on a set day" },
-];
-
 export function payFrequencyOf(schedule: PaySchedule | null): PayFrequency {
   if (!schedule) return "none";
   return schedule.kind === "monthly_day" ? "monthly" : `${schedule.intervalWeeks}w` as PayFrequency;
