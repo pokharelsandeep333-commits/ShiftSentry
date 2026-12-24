@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { Check, LayoutDashboard, RotateCcw } from "lucide-react";
+import { Check, LayoutDashboard, RotateCcw, Undo2 } from "lucide-react";
 import { updateDisplay } from "@/app/actions/work";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { AutoSaveProblem, AutoSaveStatus, useAutoSave } from "@/components/ui/use-auto-save";
@@ -10,7 +10,7 @@ import { CARDS, DEFAULT_FORMATS, dashboardRows, displayFor, type CardId, type Da
 import { ChoiceTiles } from "@/components/ui/choice-tiles";
 import { PaneStatus } from "@/components/settings/settings-section";
 import { ARRANGE_HREF } from "@/components/dashboard/canvas/use-arranging";
-import { designFor, layoutWidths } from "@/lib/dashboard-design";
+import { DESIGN_NAMES, designFor, isArranged, layoutWidths, resetDesign, switchDesign, type DashboardConfiguration } from "@/lib/dashboard-design";
 import type { DashboardOptions } from "@/lib/dashboard-options";
 import { arrangedCards, COLUMNS, startingLayout } from "@/lib/dashboard-layout";
 import { splitValues, type FormValues } from "@/lib/auto-saver";
@@ -64,12 +64,11 @@ export function DateTimeSettings({ initial }: { initial: Formats }) {
   </div>;
 }
 
-type DashboardConfiguration = { cards: CardId[]; options: DashboardOptions };
-const DESIGN_CHOICES: { id: DashboardDesign; label: string; detail: string }[] = [
-  { id: "classic", label: "Classic", detail: "The original Overview" },
-  { id: "clean", label: "Clean", detail: "Flat white cards" },
-  { id: "bold", label: "Bold", detail: "Your week on a dark panel" },
-  { id: "flow", label: "Flow", detail: "Default, next shifts beside" },
+const DESIGN_CHOICES: { id: DashboardDesign; detail: string }[] = [
+  { id: "classic", detail: "The original Overview" },
+  { id: "clean", detail: "Flat white cards" },
+  { id: "bold", detail: "Your week on a dark panel" },
+  { id: "flow", detail: "Default, next shifts beside" },
 ];
 
 /** A small sketch of each design, drawn from the app's own tokens. */
@@ -120,24 +119,39 @@ export function DashboardSettings({ initial, optionsAvailable }: { initial: Dash
     cards: names.includes("dashboard_cards") ? splitValues(values.dashboard_cards) as CardId[] : before.cards,
     options: names.includes("dashboard_options") ? JSON.parse(values.dashboard_options) as DashboardOptions : before.options,
   }));
+  // What a reset just took away, for as long as nothing else is changed.
+  const [beforeReset, setBeforeReset] = useState<DashboardConfiguration | null>(null);
   if (!optionsAvailable) return null;
   const design = designFor(value.options);
+  const name = DESIGN_NAMES[design];
   const saving = save.pending || save.queued;
   const hidden = CARDS.length - value.cards.length;
+  const arranged = isArranged(value);
+  const undoable = beforeReset && !arranged;
+
+  function pick(next: DashboardDesign) {
+    setBeforeReset(null);
+    change(switchDesign(value, next));
+  }
+  function reset() {
+    setBeforeReset(undoable ? null : value);
+    change(undoable ? beforeReset : resetDesign(value));
+  }
 
   return <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
     <fieldset className="min-w-0">
       <legend className="mb-2 text-sm font-semibold">Design</legend>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-        {DESIGN_CHOICES.map(({ id, label, detail }) => {
+        {DESIGN_CHOICES.map(({ id, detail }) => {
           const selected = design === id;
-          return <label key={label} className={cn("grid cursor-pointer content-start gap-2.5 rounded-xl border p-2.5 text-sm focus-within:ring-2 focus-within:ring-[var(--primary)]",
+          const own = selected ? arranged : Boolean(value.options.otherDesigns?.[id]);
+          return <label key={id} className={cn("grid cursor-pointer content-start gap-2.5 rounded-xl border p-2.5 text-sm focus-within:ring-2 focus-within:ring-[var(--primary)]",
             selected ? "border-[var(--primary)] bg-[var(--primary-soft)]" : "hover:bg-[var(--surface-subtle)]")}>
-            <input type="radio" name="dashboard-design" value={label} className="sr-only" checked={selected} onChange={() => change({ ...value, options: { ...value.options, design: id } })} />
+            <input type="radio" name="dashboard-design" value={DESIGN_NAMES[id]} className="sr-only" checked={selected} onChange={() => pick(id)} />
             <DesignSketch design={id} />
             <span className="px-0.5">
-              <span className={cn("flex items-center justify-between gap-1 font-semibold", selected && "text-[var(--primary-ink)]")}>{label}{selected && <Check aria-hidden="true" className="size-4 shrink-0" />}</span>
-              <span className={cn("mt-0.5 block text-xs leading-5", selected ? "text-[var(--muted-strong)]" : "text-[var(--muted-foreground)]")}>{detail}</span>
+              <span className={cn("flex items-center justify-between gap-1 font-semibold", selected && "text-[var(--primary-ink)]")}>{DESIGN_NAMES[id]}{selected && <Check aria-hidden="true" className="size-4 shrink-0" />}</span>
+              <span className={cn("mt-0.5 block text-xs leading-5", selected ? "text-[var(--muted-strong)]" : "text-[var(--muted-foreground)]")}>{own ? "Your own layout" : detail}</span>
             </span>
           </label>;
         })}
@@ -146,12 +160,15 @@ export function DashboardSettings({ initial, optionsAvailable }: { initial: Dash
     <div className="flex min-w-0 flex-col gap-4 rounded-2xl border p-3 sm:flex-row sm:items-center sm:gap-5 sm:pr-5">
       <LayoutSketch {...value} />
       <div className="min-w-0 sm:flex-1">
-        <h3 className="text-sm font-semibold">Cards and layout</h3>
-        <p className="mt-1 text-sm leading-6 text-[var(--muted-strong)]">Move, resize and hide the cards on your Overview, full screen.{hidden > 0 && ` ${hidden} hidden now.`}</p>
+        <h3 className="text-sm font-semibold">{arranged ? `Your ${name} layout` : `${name} layout`}</h3>
+        <p className="mt-1 text-sm leading-6 text-[var(--muted-strong)]">Move, resize and hide its cards, full screen. The other designs keep their own.{hidden > 0 && ` ${hidden} hidden now.`}</p>
       </div>
-      {/* Waits for the design just picked to be saved: the canvas opens in it. */}
-      {saving ? <Button type="button" className="shrink-0" disabled><LayoutDashboard aria-hidden="true" className="size-4" />Arrange cards</Button>
-        : <Link href={ARRANGE_HREF} replace className={cn(buttonVariants(), "shrink-0")}><LayoutDashboard aria-hidden="true" className="size-4" />Arrange cards</Link>}
+      <div className="flex shrink-0 gap-2 max-sm:flex-wrap sm:flex-col">
+        {/* Waits for the design just picked to be saved: the canvas opens in it. */}
+        {saving ? <Button type="button" className="max-sm:flex-1" disabled><LayoutDashboard aria-hidden="true" className="size-4" />Arrange {name}</Button>
+          : <Link href={ARRANGE_HREF} replace className={cn(buttonVariants(), "max-sm:flex-1")}><LayoutDashboard aria-hidden="true" className="size-4" />Arrange {name}</Link>}
+        <Button type="button" variant="ghost" disabled={!arranged && !undoable} onClick={reset}>{undoable ? <Undo2 aria-hidden="true" className="size-4" /> : <RotateCcw aria-hidden="true" className="size-4" />}{undoable ? "Undo reset" : `Reset ${name}`}</Button>
+      </div>
     </div>
     {!saving && save.state.message && <AutoSaveProblem {...save} />}
     <PaneStatus><AutoSaveStatus {...save} /></PaneStatus>

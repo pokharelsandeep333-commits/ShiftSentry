@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { formatInTimeZone } from "date-fns-tz";
 import { z } from "zod";
-import { dashboardOptionsSchema, missingDashboardOptionsColumn } from "@/lib/dashboard-options";
+import { dashboardOptionsSchema, missingDashboardOptionsColumn, OPTIONS_MAX_LENGTH } from "@/lib/dashboard-options";
 import { CARDS, DATE_FORMATS, TIME_FORMATS, HOURS_FORMATS, displayFor, type Display } from "@/lib/display-preferences";
 import { NEW_ID, storeOnce } from "@/lib/add-once";
 import { requireUser } from "@/lib/auth";
@@ -720,7 +720,7 @@ export async function updateDisplay(_previous: SavedFormState, form: FormData): 
   const rawOptions = form.get("dashboard_options");
   let options: unknown;
   if (rawOptions !== null) {
-    if (typeof rawOptions !== "string" || rawOptions.length > 3000) return { message: "Check your dashboard choices and try again.", savedAt: null };
+    if (typeof rawOptions !== "string" || rawOptions.length > OPTIONS_MAX_LENGTH) return { message: "Check your dashboard choices and try again.", savedAt: null };
     try { options = JSON.parse(rawOptions); } catch { return { message: "Check your dashboard choices and try again.", savedAt: null }; }
   }
   const sent = (name: string) => (form.has(name) ? form.get(name) : undefined);

@@ -7,7 +7,7 @@ import { ClassicCard } from "@/components/dashboard/classic/dashboard-grid";
 import { CurrentCard } from "@/components/dashboard/dashboard-grid";
 import { FlowCard } from "@/components/dashboard/flow/dashboard-grid";
 import grid from "@/components/dashboard/layout-grid.module.css";
-import { designFor, layoutWidths } from "@/lib/dashboard-design";
+import { DESIGN_NAMES, designFor, layoutWidths } from "@/lib/dashboard-design";
 import { add, COLUMNS, drop, fit, GAP, hasLevels, heightOf, hiddenCards, inOrder, LEVELS, levelFor, MIN_WIDTH, nudge, resize, ROW, settle, startingLayout, staysInView, stepsFor, type Direction, type Edge, type LevelCard, type Placed } from "@/lib/dashboard-layout";
 import type { DashboardOptions } from "@/lib/dashboard-options";
 import { dashboardRows, hideCard, placeCard, type CardId } from "@/lib/display-preferences";
@@ -491,7 +491,7 @@ export function LayoutCanvas(props: LayoutCanvasProps) {
     onPointerDownCapture={noteInput} onPointerMoveCapture={noteInput}
     onCancel={(event) => { if (event.target === dialog.current) { event.preventDefault(); askToLeave(); } }}
     onClose={(event) => { if (event.target === dialog.current && dialog.current?.isConnected) dialog.current.showModal(); }}>
-    <CanvasHeader {...props} view={view} onView={roomy ? (next) => { setView(next); setSelected(null); } : undefined} zoom={zoom} onZoom={setZoom} widest={Math.min(1, widest)} hint={hint + samples} notice={notice} onClose={askToLeave} />
+    <CanvasHeader {...props} design={DESIGN_NAMES[design]} view={view} onView={roomy ? (next) => { setView(next); setSelected(null); } : undefined} zoom={zoom} onZoom={setZoom} widest={Math.min(1, widest)} hint={hint + samples} notice={notice} onClose={askToLeave} />
     <div ref={stage} className={styles.stage} onPointerDown={(event) => { if (event.target === event.currentTarget || event.target === surface.current) setSelected(null); }}>
       <p id={instructions} className="sr-only">
         Arrow keys move the card. {view === "computer" && "Shift and an arrow key change its size. "}Delete hides it. Control Z undoes.
@@ -524,7 +524,7 @@ export function LayoutCanvas(props: LayoutCanvasProps) {
         })}
       </div>
     </div>
-    <CanvasDock ref={dock} hidden={hidden} live={live && { id: live.id, over: live.over, resizing: live.edge !== null, fromDock: !cards.includes(live.id) }} canHide={cards.length > 1} onReset={saving ? undefined : props.onReset}
+    <CanvasDock ref={dock} design={DESIGN_NAMES[design]} hidden={hidden} live={live && { id: live.id, over: live.over, resizing: live.edge !== null, fromDock: !cards.includes(live.id) }} canHide={cards.length > 1} onReset={saving ? undefined : props.onReset}
       onPress={(event, id) => begin(event, id, null, true)} pointer={pointer} onShow={(id) => { if (!suppressClick.current && !saving) show(id); }} />
     <LeaveDialog ref={leaving} onLeave={onLeave} />
   </dialog>;

@@ -5,10 +5,11 @@ import { updateDisplay } from "@/app/actions/work";
 import { DesignedDashboard } from "@/components/dashboard/dashboard-view";
 import type { DashboardViewProps } from "@/components/dashboard/dashboard-shared";
 import { useToast } from "@/components/ui/toast-provider";
+import { DESIGN_NAMES, designFor, resetDesign } from "@/lib/dashboard-design";
 import { savedLayout, type Placed } from "@/lib/dashboard-layout";
 import type { DashboardOptions } from "@/lib/dashboard-options";
 import { dashboardPreviewData } from "@/lib/dashboard-preview";
-import { CARDS, type CardId } from "@/lib/display-preferences";
+import type { CardId } from "@/lib/display-preferences";
 import { keepForm } from "@/lib/save-failure";
 import { LayoutCanvas } from "./layout-canvas";
 import { stopArranging } from "./use-arranging";
@@ -71,11 +72,11 @@ export function ArrangeOverview({ initial, ...props }: DashboardViewProps & { in
     const { message } = await save({ message: "", savedAt: null }, form);
     setSaving(false);
     if (message) { setProblem(message); return; }
-    toast("Overview saved");
+    toast(`${DESIGN_NAMES[designFor(options)]} layout saved`);
     stopArranging();
   }
 
-  const reset: Draft = { cards: [...CARDS], items: null, options: { design: options.design, earningsDefault: options.earningsDefault, historyJobs: options.historyJobs } };
+  const reset: Draft = { ...resetDesign({ cards: draft.cards, options }), items: null };
 
   return <DesignedDashboard {...props} data={shown} timer={sampled ? null : props.timer} preview={{
     cards: draft.cards, options,

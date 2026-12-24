@@ -10,7 +10,9 @@ import styles from "./canvas.module.css";
 const ZOOMS = [0.4, 0.5, 0.6, 0.75, 0.9, 1];
 
 /** What is being done, how it is looked at, and the way out, saved or not. */
-export function CanvasHeader({ view, onView, zoom, onZoom, widest, hint, notice, onClose, changed, canUndo, canRedo, onUndo, onRedo, saving, problem, onSave }: Pick<LayoutCanvasProps, "changed" | "canUndo" | "canRedo" | "onUndo" | "onRedo" | "saving" | "problem" | "onSave"> & {
+export function CanvasHeader({ design, view, onView, zoom, onZoom, widest, hint, notice, onClose, changed, canUndo, canRedo, onUndo, onRedo, saving, problem, onSave }: Pick<LayoutCanvasProps, "changed" | "canUndo" | "canRedo" | "onUndo" | "onRedo" | "saving" | "problem" | "onSave"> & {
+  /** The name of the design being arranged. */
+  design: string;
   view: CanvasView;
   onView?: (view: CanvasView) => void;
   zoom: number;
@@ -25,7 +27,7 @@ export function CanvasHeader({ view, onView, zoom, onZoom, widest, hint, notice,
   const larger = zoom < widest - 0.01 ? Math.min(ZOOMS.find((step) => step > zoom + 0.01) ?? 1, widest) : undefined;
   return <header className={styles.header}>
     <div className={styles.heading}>
-      <h2 id="canvas-title" className="text-base font-semibold leading-tight tracking-[-0.01em] sm:text-lg">Arrange your Overview</h2>
+      <h2 id="canvas-title" className="text-base font-semibold leading-tight tracking-[-0.01em] sm:text-lg">Arrange {design}</h2>
       {problem ? <p role="alert" className="text-sm font-medium text-[var(--danger)]">{problem}</p> : <p className="text-xs text-[var(--muted-strong)] sm:text-sm">{hint}</p>}
       <p className="sr-only" role="status">{notice}</p>
     </div>
@@ -52,8 +54,9 @@ export function CanvasHeader({ view, onView, zoom, onZoom, widest, hint, notice,
 }
 
 /** The cards that aren't on the Overview. Dragged or tapped on to it, and a card dropped here is hidden. */
-export function CanvasDock({ ref, hidden, live, canHide, onReset, onPress, pointer, onShow }: {
+export function CanvasDock({ ref, design, hidden, live, canHide, onReset, onPress, pointer, onShow }: {
   ref: Ref<HTMLDivElement>;
+  design: string;
   hidden: CardId[];
   live: { id: CardId; over: "canvas" | "dock"; resizing: boolean; fromDock: boolean } | null;
   canHide: boolean;
@@ -74,7 +77,7 @@ export function CanvasDock({ ref, hidden, live, canHide, onReset, onPress, point
           <Icon aria-hidden="true" />{name}<Plus aria-hidden="true" className={styles.chipPlus} />
         </button></li>;
       })}</ul>}
-      <Button variant="ghost" size="sm" className="ml-auto shrink-0" disabled={!onReset} onClick={onReset}><RotateCcw aria-hidden="true" className="size-4" /><span className="max-sm:sr-only">Reset layout</span></Button>
+      <Button variant="ghost" size="sm" className="ml-auto shrink-0" disabled={!onReset} onClick={onReset}><RotateCcw aria-hidden="true" className="size-4" /><span className="max-sm:sr-only">Reset {design}</span></Button>
     </div>
   </div>;
 }
