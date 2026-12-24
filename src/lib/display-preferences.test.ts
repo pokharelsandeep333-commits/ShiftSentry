@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CARDS, DEFAULT_FORMATS, DESIGNS, cardsFor, dashboardRows, displayFor, formatsFor, hideCard, placeCard, type CardId } from "./display-preferences";
 import { parseDurationToMinutes } from "../components/shifts/time-parsing";
-import { designFor, layoutWidths } from "./dashboard-design";
+import { designFor, isArranged, layoutWidths, resetDesign, switchDesign } from "./dashboard-design";
 import { dashboardOptionsFor, dashboardOptionsSchema, missingDashboardOptionsColumn } from "./dashboard-options";
 import { dashboardPreviewData } from "./dashboard-preview";
 
@@ -109,6 +109,35 @@ test("dashboard preferences accept only known controls and restore legacy defaul
   assert.deepEqual(dashboardOptionsFor(undefined), {});
   for (const value of [{ design: "new" }, { capDetail: "short" }, { widths: { unknown: "full" } }, { recentCount: 11 }, { historyJobs: ["other"] }]) {
     assert.equal(dashboardOptionsSchema.safeParse(value).success, false);
+  }
+});
+
+test("each design keeps its own cards, layout and detail", () => {
+  const original = { cards: [...CARDS], options: {} };
+  const flow = { cards: CARDS.filter((id) => id !== "recent"), options: { layout: { cap: [0, 0, 6, 13] as [number, number, number, number] }, capDetail: "compact" as const, earningsDefault: "week" as const } };
+  assert.equal(isArranged(original), false);
+  assert.equal(isArranged({ cards: [...CARDS], options: { design: "bold", earningsDefault: "week" } }), false);
+  assert.equal(isArranged(flow), true);
+
+  // Another design opens as it comes, and shares only what is no arrangement.
+  const classic = switchDesign(flow, "classic");
+  assert.deepEqual(classic.cards, [...CARDS]);
+  assert.equal(isArranged(classic), false);
+  assert.deepEqual(classic.options, { design: "classic", earningsDefault: "week", otherDesigns: { flow: { cards: flow.cards, layout: flow.options.layout, capDetail: "compact" } } });
+
+  // Arranging it, or putting it back, leaves the first alone, which comes back as it was left.
+  const arranged = { cards: ["clock", "cap"] as CardId[], options: { ...classic.options, recentCount: 10 } };
+  const back = switchDesign(arranged, "flow");
+  assert.deepEqual(back, { cards: flow.cards, options: { ...flow.options, design: "flow", otherDesigns: { classic: { cards: ["clock", "cap"], recentCount: 10 } } } });
+  assert.deepEqual(switchDesign(back, "classic"), arranged);
+  assert.deepEqual(switchDesign(resetDesign(back), "classic").options, { design: "classic", earningsDefault: "week", recentCount: 10 });
+  assert.deepEqual(resetDesign(arranged), classic);
+
+  // Whatever is made this way can be stored, and picking the design in use changes nothing.
+  for (const { options } of [classic, arranged, back, switchDesign(back, "bold")]) assert.deepEqual(dashboardOptionsFor(JSON.parse(JSON.stringify(options))), options);
+  assert.deepEqual(switchDesign(original, "flow"), { cards: [...CARDS], options: { design: "flow" } });
+  for (const otherDesigns of [{ other: {} }, { flow: { cards: [] } }, { flow: { cards: ["cap", "cap"] } }, { flow: { design: "bold" } }, { flow: { recentCount: 11 } }]) {
+    assert.equal(dashboardOptionsSchema.safeParse({ otherDesigns }).success, false);
   }
 });
 

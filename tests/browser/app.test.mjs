@@ -24,6 +24,8 @@ afterEach(async (context) => {
   for (const page of pages.splice(0)) await page.close();
   const log = readFileSync(process.env.SITE_LOG, "utf8");
   problems.push(...log.slice(logRead).split("\n").filter((line) => /^\[(?:request failed|failure)\]/.test(line)));
+  // Next.js itself can fail a request before the app is asked, and says so in words of its own.
+  if (problems.length > 0 || !context.passed) console.error(`The app's log during "${context.name}":\n${log.slice(logRead) || "(nothing)"}`);
   logRead = log.length;
   assert.deepEqual(problems, [], "nothing goes wrong behind the page");
 });
@@ -289,6 +291,55 @@ test("cards moved, sized and hidden on the canvas are saved, and the Overview is
   assert.notEqual(after.cards[0], cards[0]);
   assert.deepEqual([...after.cards].sort(), [...cards].sort());
   assert.deepEqual(after.options.layout, options.layout);
+});
+
+test("arranging one design leaves the others alone, and a reset puts back only the one in use", async () => {
+  const user = await person(20);
+  const desk = await job(user, "Campus desk");
+  await shift(user, desk, `${nextWeek(2)} 09:00`, `${nextWeek(2)} 13:00`);
+  const SAVED = "select dashboard_cards as cards, dashboard_options as options from public.profiles where id = $1";
+  const saved = () => one(SAVED, [user.id]);
+  const page = await signIn(user);
+  /** Sizes one card of the design in use and hides another, on the canvas opened from Settings. */
+  const arrange = async (name, card) => {
+    await page.go("/settings#dashboard");
+    await page.press("a[href='/#arrange']", `^arrange ${name}$`);
+    await page.drag("dialog[open] [data-card=climb] [data-edge=right]", { x: -220 });
+    await page.press(`dialog[open] [data-card=${card}] button[title]`);
+    await page.press("dialog[open] header button", "^save");
+    await page.until("the canvas to close", () => !document.querySelector("dialog[open]") && !location.hash);
+  };
+  const pick = async (name) => {
+    await page.press("label:has([name=dashboard-design])", `^${name}`);
+    await page.until(`${name} to be saved`, (wanted) => [...document.querySelectorAll("a[href='/#arrange']")].some((link) => link.textContent === `Arrange ${wanted}`), name);
+  };
+
+  await arrange("flow", "recent");
+  const flow = await saved();
+  assert.ok(!flow.cards.includes("recent") && flow.options.layout);
+
+  // Classic is still as it comes, and what is done to it stays in it.
+  await page.go("/settings#dashboard");
+  await pick("Classic");
+  const classic = await saved();
+  assert.ok(classic.cards.includes("recent") && !classic.options.layout);
+  await arrange("classic", "history");
+  await page.go("/settings#dashboard");
+  await pick("Flow");
+  const back = await saved();
+  assert.deepEqual([back.cards, back.options.layout], [flow.cards, flow.options.layout]);
+  assert.ok(!back.options.otherDesigns.classic.cards.includes("history"));
+
+  // Reset, undone and done again.
+  await page.press("button", "^reset flow$");
+  await eventually("Flow as it comes", `select cardinality(cards) as cards, options->'layout' as layout, options ? 'otherDesigns' as others from (${SAVED}) saved`, [user.id], { cards: 9, layout: null, others: true });
+  await page.press("button", "^undo reset$");
+  await eventually("Flow as it was", `select to_jsonb(cards) as cards, options->'layout' as layout from (${SAVED}) saved`, [user.id], { cards: flow.cards, layout: flow.options.layout });
+  await page.press("button", "^reset flow$");
+  await eventually("Flow as it comes again", `select options->'layout' as layout from (${SAVED}) saved`, [user.id], { layout: null });
+  await pick("Classic");
+  const last = await saved();
+  assert.ok(!last.cards.includes("history") && last.options.layout && !last.options.otherDesigns);
 });
 
 test("a job is added, and its page saves only the field that changed", async () => {
