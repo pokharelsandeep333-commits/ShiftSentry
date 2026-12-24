@@ -24,6 +24,8 @@ afterEach(async (context) => {
   for (const page of pages.splice(0)) await page.close();
   const log = readFileSync(process.env.SITE_LOG, "utf8");
   problems.push(...log.slice(logRead).split("\n").filter((line) => /^\[(?:request failed|failure)\]/.test(line)));
+  // Next.js itself can fail a request before the app is asked, and says so in words of its own.
+  if (problems.length > 0 || !context.passed) console.error(`The app's log during "${context.name}":\n${log.slice(logRead) || "(nothing)"}`);
   logRead = log.length;
   assert.deepEqual(problems, [], "nothing goes wrong behind the page");
 });
