@@ -264,14 +264,12 @@ function RailHelp() {
  * Where you are. A section's own page shows its name as the page's heading,
  * here rather than in the page, so it is in place before the page has loaded.
  * A page within a section carries its own heading, so this is only the small
- * way back to the section, from lg. Settings is a window with its own heading
- * over this one, hence the plain paragraph.
+ * way back to the section, from lg. Settings is a window with its own heading,
+ * so nothing is named behind it.
  */
 function PageTitle({ section, pathname }: { section: NavigationItem; pathname: string }) {
-  if (pathname === section.href) {
-    const Heading = section.href === "/settings" ? "p" : "h1";
-    return <Heading className="page-title truncate py-0.5 font-display text-[1.75rem] font-semibold leading-9 tracking-[-0.03em]">{section.label}</Heading>;
-  }
+  if (section.href === "/settings") return null;
+  if (pathname === section.href) return <h1 className="page-title truncate py-0.5 font-display text-[1.75rem] font-semibold leading-9 tracking-[-0.03em]">{section.label}</h1>;
   return <p className="hidden min-w-0 items-center gap-1.5 text-sm font-medium lg:flex print:hidden">
     <Link href={section.href} className="truncate rounded-md py-1 text-[var(--muted-foreground)] outline-none transition-colors hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-[var(--primary)]">{section.label}</Link>
     <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[var(--muted-foreground)]" />
