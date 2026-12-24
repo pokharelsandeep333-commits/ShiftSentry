@@ -13,7 +13,6 @@ import { AccentChoice } from "@/components/settings/accent-choice";
 import { DateTimeSettings, DashboardSettings } from "@/components/settings/display-settings";
 import { formatsFor, cardsFor } from "@/lib/display-preferences";
 import { dashboardOptionsFor } from "@/lib/dashboard-options";
-import type { PreviewJob } from "@/lib/dashboard-preview";
 import { InstallNote } from "@/components/settings/install-note";
 import { ThemeChoice } from "@/components/settings/theme-choice";
 import { PasswordSettings } from "@/components/settings/password-settings";
@@ -57,19 +56,6 @@ async function signsInWithPassword() {
   return !error && hasPasswordSignIn(data?.claims);
 }
 
-async function loadDashboardJobs(userId: string): Promise<PreviewJob[] | null> {
-  const supabase = await createServerSupabaseClient();
-  const jobs: PreviewJob[] = [];
-  const pageSize = 1_000;
-  for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await supabase.from("jobs").select("id,name,color")
-      .eq("user_id", userId).is("archived_at", null).order("name").order("id").range(offset, offset + pageSize - 1);
-    if (error) return null;
-    jobs.push(...data);
-    if (data.length < pageSize) return jobs;
-  }
-}
-
 /** Whether a new time zone would change how saved shifts read. When in doubt, it says so. */
 async function hasAnyShift(userId: string) {
   const { data, error } = await (await createServerSupabaseClient()).from("shifts").select("id").eq("user_id", userId).limit(1);
@@ -81,7 +67,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const savedMessage = typeof saved === "string" ? SAVED_MESSAGES[saved] : undefined;
   const googleProblem = typeof google === "string" ? GOOGLE_PROBLEMS[google] : undefined;
   const googleOn = isGoogleCalendarEnabled();
-  const [periods, photoVersion, dashboardJobs, hasPassword, hasShifts] = await Promise.all([loadBreakPeriods(profile.id), getProfilePhotoVersion(), loadDashboardJobs(profile.id), signsInWithPassword(), hasAnyShift(profile.id)]);
+  const [periods, photoVersion, hasPassword, hasShifts] = await Promise.all([loadBreakPeriods(profile.id), getProfilePhotoVersion(), signsInWithPassword(), hasAnyShift(profile.id)]);
   /* Return to the relevant pane after saving or coming back from Google. */
   const initial: SettingsSectionId | null = googleOn && (googleProblem || (typeof saved === "string" && saved.startsWith("google")))
     ? "google-calendar"
@@ -101,9 +87,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     "date-time": <SettingsSection plain id="date-time" title="Date and time" description="How dates, times and hours read on all your devices. Your time zone stays the same.">
       <DateTimeSettings initial={formatsFor(profile)} />
     </SettingsSection>,
-    dashboard: <SettingsSection plain id="dashboard" title="Dashboard" description="Move or hide cards on Overview. A running shift clock stays visible.">
+    dashboard: <SettingsSection plain id="dashboard" title="Dashboard" description="How Overview looks, and where its cards sit.">
       <DashboardSettings initial={{ cards: cardsFor(profile.dashboard_cards), options: dashboardOptionsFor(profile.dashboard_options) }}
-        optionsAvailable={profile.dashboard_options !== undefined} jobs={dashboardJobs} />
+        optionsAvailable={profile.dashboard_options !== undefined} />
     </SettingsSection>,
     appearance: <SettingsSection plain id="appearance" title="Appearance" description="How ShiftSentry looks on this device. The moon and sun in the header switch light and dark too.">
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-6 sm:grid-cols-2">

@@ -20,7 +20,9 @@ import type { PayPeriodSummary } from "@/lib/pay-period";
 import { withReturn } from "@/lib/return-path";
 import { withLiveMinutes } from "@/lib/shift-timer";
 import { cn } from "@/lib/utils";
-import { FlowGrid } from "./dashboard-grid";
+import { FlowCard, FlowGrid } from "./dashboard-grid";
+import { LayoutGrid } from "@/components/dashboard/layout-grid";
+import { arrangedCards } from "@/lib/dashboard-layout";
 import { EarningsCard } from "./earnings-card";
 import { HistoryCard } from "./history-card";
 import { PayClimb } from "./pay-climb";
@@ -64,9 +66,11 @@ export function FlowDashboardView(props: DashboardViewProps) {
   };
   if (preview) return <>{preview.render(content)}</>;
   const rows = dashboardRows(cards, data.payPeriods.length > 0, !!clock && (!!timer || data.jobs.length > 0), !!timer, options.widths, "flow");
+  const arranged = arrangedCards(options.layout, rows);
   return <>
     <DashboardHeading data={data} />
-    {rows.length ? <FlowGrid rows={rows} content={content} widths={options.widths} />
+    {arranged ? <LayoutGrid items={arranged} cards={rows.flat()} content={content} Card={FlowCard} keepSide />
+      : rows.length ? <FlowGrid rows={rows} content={content} widths={options.widths} />
       : <Link className={buttonVariants({ variant: "outline" })} href="/settings#dashboard">Choose dashboard cards</Link>}
   </>;
 }

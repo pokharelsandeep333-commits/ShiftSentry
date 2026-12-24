@@ -31,7 +31,7 @@ import type { DashboardData, DashboardTotals, MonthlyJobAllocation, PeriodTotals
  * `timer` is the viewer's running timer, which the cap card counts as it
  * ticks, as the header meter does. `clock` is the Clock in card's data: the
  * card defaults to the bottom of Overview under the header's #clock link. The
- * demo has no clock. `preview` is the Settings editor drawing its own copy.
+ * demo has no clock. `preview` is the canvas drawing the cards itself.
  */
 export type DashboardViewProps = {
   data: DashboardData;

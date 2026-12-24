@@ -32,6 +32,9 @@ begin
   update public.profiles set dashboard_options='{"design":"bold"}' where id=alice;
   update public.profiles set dashboard_options='{"design":"clean"}' where id=alice;
   update public.profiles set dashboard_options='{"design":"flow"}' where id=alice;
+  update public.profiles set dashboard_options='{"design":"flow","layout":{"cap":[0,0,12,13],"next":[8,13,4,22],"clock":[0,4000,1,200]}}' where id=alice;
+  prefs := public.get_session_context()->'profile';
+  if prefs->'dashboard_options'->'layout'->'next' is distinct from '[8,13,4,22]'::jsonb then raise exception 'layout not kept'; end if;
   update public.profiles set time_format='24h' where id=bob;
   if found then raise exception 'updated another user'; end if;
   for bad in select unnest(array['{}','{cap,cap}','{other}','{clock,NULL}'])::text[] loop
@@ -41,9 +44,13 @@ begin
     exception when check_violation then null; end;
   end loop;
   for bad_options in select unnest(array[
-    'null', '[]', '{"unknown":true}', '{"design":"new"}', '{"design":null}', '{"nextCount":5}', '{"recentCount":"10"}',
+    'null', '[]', '{"unknown":true}', '{"design":"new"}', '{"design":null}', '{"nextCount":5}', '{"nextCount":0}', '{"recentCount":2}', '{"recentCount":11}', '{"recentCount":"10"}',
     '{"widths":{"recent":"wide"}}', '{"widths":{"unknown":"full"}}', '{"widths":{"recent":null}}',
-    '{"historyJobs":"all"}', '{"historyJobs":["not-a-job-id"]}', '{"historyJobs":[1]}'
+    '{"historyJobs":"all"}', '{"historyJobs":["not-a-job-id"]}', '{"historyJobs":[1]}',
+    '{"layout":null}', '{"layout":[]}', '{"layout":{"other":[0,0,6,10]}}', '{"layout":{"cap":null}}', '{"layout":{"cap":{"x":0}}}',
+    '{"layout":{"cap":[0,0,6]}}', '{"layout":{"cap":[0,0,6,10,1]}}', '{"layout":{"cap":[[0],0,6,10]}}', '{"layout":{"cap":["0",0,6,10]}}', '{"layout":{"cap":[0,null,6,10]}}',
+    '{"layout":{"cap":[0.5,0,6,10]}}', '{"layout":{"cap":[-1,0,6,10]}}', '{"layout":{"cap":[0,4001,6,10]}}', '{"layout":{"cap":[7,0,6,10]}}',
+    '{"layout":{"cap":[0,0,0,10]}}', '{"layout":{"cap":[0,0,6,0]}}', '{"layout":{"cap":[0,0,6,201]}}', '{"layout":{"next":[0,0,6,10],"cap":[0,0,13,10]}}'
   ]::jsonb[]) loop
     begin
       update public.profiles set dashboard_options=bad_options where id=alice;

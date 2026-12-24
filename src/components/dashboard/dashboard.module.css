@@ -34,11 +34,9 @@
 .cardGrid { gap: 16px; }
 @media (min-width: 40rem) { .cardGrid, .heroGrid, .earningsGrid, .pairGrid { gap: 20px; } }
 @media (min-width: 80rem) {
-  .cardGrid:not([data-preview]) .heroGrid, .cardGrid:not([data-preview]) .earningsGrid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
-  .cardGrid:not([data-preview]) .pairGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cardGrid .heroGrid, .cardGrid .earningsGrid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .cardGrid .pairGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.cardGrid[data-preview="desktop"] .heroGrid, .cardGrid[data-preview="desktop"] .earningsGrid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
-.cardGrid[data-preview="desktop"] .pairGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 /* Weekly cap */
 .compactCap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 16px var(--gutter); }
@@ -210,17 +208,23 @@
    everything drawn inside re-inks itself. Side by side they join into one
    panel; apart, or in the Settings editor, each is its own. */
 .bold { --on-ink-accent: color-mix(in oklab, var(--primary) 40%, white); }
-.bold .cardGrid:not([data-preview]) .heroGrid, .bold [data-ink] {
+.bold .cardGrid .heroGrid, .bold [data-ink] {
   --card: #0e1524; --foreground: #f4f6fb; --muted-foreground: #9aa6bd; --muted-strong: #b6c0d3; --border: #263149;
   --surface-subtle: #1a2336; --primary: var(--on-ink-accent); --primary-ink: var(--on-ink-accent); --success-ink: #5fe0a2; --warning-ink: #ffc36f; --danger-ink: #ffa19a;
   --line: var(--border); --line-soft: color-mix(in srgb, var(--border) 70%, transparent); --track: color-mix(in srgb, var(--foreground) 12%, transparent);
   background: var(--card); color: var(--foreground);
 }
-:global(.dark) .bold .cardGrid:not([data-preview]) .heroGrid, :global(.dark) .bold [data-ink] { --card: #1a2438; --border: #2f3c57; --surface-subtle: #243049; }
+:global(.dark) .bold .cardGrid .heroGrid, :global(.dark) .bold [data-ink] { --card: #1a2438; --border: #2f3c57; --surface-subtle: #243049; }
 /* The phone's tab bar is light glass, and over this panel its labels all but
    vanish, so there its wash is nearly solid. */
 :global(html:not(.dark)) body:has(.bold) :global(.app-tab-bar) { background: color-mix(in srgb, var(--card) 88%, transparent); }
-.bold .cardGrid:not([data-preview]) .heroGrid { gap: 0; overflow: hidden; border-radius: 14px; }
-.bold .cardGrid:not([data-preview]) .heroGrid [data-ink] { border: 0; border-radius: 0; background: transparent; }
-.bold .cardGrid:not([data-preview]) .heroGrid > * + * { border-top: 1px solid var(--border); }
-@media (min-width: 80rem) { .bold .cardGrid:not([data-preview]) .heroGrid > * + * { border-top: 0; border-left: 1px solid var(--border); } }
+.bold .cardGrid .heroGrid { gap: 0; overflow: hidden; border-radius: 14px; }
+.bold .cardGrid .heroGrid [data-ink] { border: 0; border-radius: 0; background: transparent; }
+.bold .cardGrid .heroGrid > * + * { border-top: 1px solid var(--border); }
+@media (min-width: 80rem) { .bold .cardGrid .heroGrid > * + * { border-top: 0; border-left: 1px solid var(--border); } }
+
+/* A narrow card in a layout of the viewer's own (layout-grid.tsx): Recent shifts as on a phone. */
+@container (max-width: 34rem) {
+  .recentRow { grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 14px; }
+  .recentHours { display: none; }
+}

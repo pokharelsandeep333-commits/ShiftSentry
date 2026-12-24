@@ -5,7 +5,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { layoutWidths } from "@/lib/dashboard-design";
 import { dashboardRows } from "@/lib/display-preferences";
 import { cn } from "@/lib/utils";
-import { DashboardGrid } from "./dashboard-grid";
+import { CurrentCard, DashboardGrid } from "./dashboard-grid";
+import { LayoutGrid } from "@/components/dashboard/layout-grid";
+import { arrangedCards } from "@/lib/dashboard-layout";
 import styles from "./dashboard.module.css";
 
 /** Matches the week's cap and pay cards, the up-next strip, the earnings row and the shift table. */
@@ -35,8 +37,10 @@ export function CurrentDashboardSkeleton() {
     recent: <div className={card}><Skeleton className="h-5 w-32" />{lines(5)}</div>,
     clock: <div className="premium-card p-[var(--gutter)]"><Skeleton className="h-10 w-full" /></div>,
   };
+  const rows = dashboardRows(cards, true, true, false, widths, "clean");
+  const arranged = arrangedCards(dashboardOptions.layout, rows);
   return <div className={cn(styles.root, dashboardOptions.design === "bold" && styles.bold)}>
     <Skeleton className="mb-5 h-6 w-80 max-w-full sm:mb-6" />
-    <DashboardGrid rows={dashboardRows(cards, true, true, false, widths, "clean")} content={content} widths={widths} />
+    {arranged ? <LayoutGrid items={arranged} cards={rows.flat()} content={content} Card={CurrentCard} /> : <DashboardGrid rows={rows} content={content} widths={widths} />}
   </div>;
 }

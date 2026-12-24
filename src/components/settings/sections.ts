@@ -15,7 +15,7 @@ export const SETTINGS_SECTIONS = [
   { id: "break-periods", label: "Break periods", summary: "Dates with their own weekly limit", group: 0 },
   { id: "google-calendar", label: "Google Calendar", summary: "Connection and calendar access", group: 1 },
   { id: "date-time", label: "Date and time", summary: "Date format, clock and hours", group: 1 },
-  { id: "dashboard", label: "Dashboard", summary: "Visible cards and their order on Overview", group: 1 },
+  { id: "dashboard", label: "Dashboard", summary: "Overview design and card layout", group: 1 },
   { id: "appearance", label: "Appearance", summary: "Theme and accent color", group: 1 },
   { id: "password", label: "Password", summary: "Change the password you sign in with", group: 2 },
   { id: "account", label: "Account and privacy", summary: "Data, agreements, and account deletion", group: 2 },

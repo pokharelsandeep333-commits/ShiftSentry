@@ -1,0 +1,33 @@
+/* The Overview the viewer arranged on the canvas (layout-grid.tsx). Its cards
+   take the twelve columns where the page is as wide as a computer's; narrower,
+   they are one column in the phone's order. Nothing is ever cut off: a card
+   whose content outgrows its size makes its rows taller. */
+.frame { container: overview / inline-size; min-width: 0; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr); }
+.side, .sideCards { display: contents; }
+
+/* A card fills its place, whatever it is built from. The canvas draws its cards in this too. */
+.fill { container-type: inline-size; display: grid; min-width: 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.fill > * { min-width: 0; }
+/* The shift clock is laid out for a whole row; in a narrow card its parts go under each other. */
+.fill :global(#clock) { display: grid; grid-template-columns: minmax(0, 1fr); }
+.fill :global(#clock) > section { margin-bottom: 0; }
+@container (max-width: 34rem) {
+  .fill :global(#clock) form, .fill :global(#clock) form > div { flex-wrap: wrap; gap: 12px; }
+}
+.cell { order: var(--order); padding-bottom: 20px; }
+
+@container overview (min-width: 49rem) {
+  .grid { grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: minmax(20px, auto); column-gap: 20px; }
+  .cell { grid-area: var(--row) / var(--column) / span var(--height) / span var(--width); }
+
+  /* Up next and Payday in Flow, in view while the rest scrolls: see SideCards
+     in flow/dashboard-grid.tsx, whose movement this repeats. */
+  .side { display: block; min-width: 0; grid-area: var(--row) / var(--column) / span var(--height) / span var(--width); view-timeline: --placed-side; }
+  .sideCards { display: grid; grid-template-columns: minmax(0, 1fr); position: sticky; top: 16px; }
+  .side .cell { grid-area: auto; min-height: calc(var(--height) * 20px); }
+  @supports (animation-timeline: view()) {
+    .sideCards { animation: placed-side linear both; animation-timeline: --placed-side; animation-range: contain; }
+  }
+}
+@keyframes placed-side { from { top: 16px; } to { top: min(16px, calc(100dvh + 4px - var(--side-height, 0px))); } }

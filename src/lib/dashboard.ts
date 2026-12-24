@@ -16,6 +16,8 @@ import { readMonthTotals, readNextShifts, readPaidShifts, readRecentShifts } fro
 type JobRow = JobPayColumns & { id: string; name: string; color: string; weekly_limit_minutes: number | null };
 /** How many shifts the Up next card can show (`nextCount` in dashboard-options.ts). */
 const NEXT_SHIFTS = 4;
+/** The most the Recent shifts card can show (`recentCount`): the canvas needs them all to grow the card. */
+const RECENT_SHIFTS = 10;
 
 /**
  * The header meter's numbers, for every signed-in page. One shift query for
@@ -88,7 +90,7 @@ export async function getDashboardData(profile: { id: string; email: string; dis
     // What can lie outside that window has a small read of its own: every month
     // since the first shift, the last few finished shifts and the next few.
     readMonthTotals(supabase, now, profile.time_zone),
-    readRecentShifts(supabase, profile.id, now, profile.time_zone, options.recentCount ?? 5),
+    readRecentShifts(supabase, profile.id, now, profile.time_zone, RECENT_SHIFTS),
     readNextShifts(supabase, profile.id, now, NEXT_SHIFTS),
     loadWeekBreak(profile.id, weekStartDate),
     loadCapWeek(profile.id, profile.time_zone, profile.week_starts_on),

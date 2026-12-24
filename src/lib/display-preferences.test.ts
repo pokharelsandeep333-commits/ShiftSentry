@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CARDS, DEFAULT_FORMATS, DESIGNS, cardsFor, dashboardRows, displayFor, formatsFor, hideCard, moveCard, placeCard, stepCard, type CardId } from "./display-preferences";
+import { CARDS, DEFAULT_FORMATS, DESIGNS, cardsFor, dashboardRows, displayFor, formatsFor, hideCard, placeCard, type CardId } from "./display-preferences";
 import { parseDurationToMinutes } from "../components/shifts/time-parsing";
 import { designFor, layoutWidths } from "./dashboard-design";
 import { dashboardOptionsFor, dashboardOptionsSchema, missingDashboardOptionsColumn } from "./dashboard-options";
@@ -59,13 +59,9 @@ test("decimal hours preserve every editable minute when parsed", () => {
   for (let minutes = 0; minutes <= 1440; minutes++) assert.equal(parseDurationToMinutes(display.formatMinutes(minutes)), minutes);
 });
 
-test("saved cards are ordered, validated and movable without mutating defaults", () => {
+test("saved cards are ordered and validated", () => {
   for (const invalid of [[], ["cap", "cap"], ["other"], ["constructor"]]) assert.deepEqual(cardsFor(invalid), CARDS);
-  const cards = cardsFor(["recent", "clock", "cap"]);
-  assert.deepEqual(moveCard(cards, 1, -1), ["clock", "recent", "cap"]);
-  assert.deepEqual(moveCard(cards, 0, -1), cards);
-  assert.deepEqual(moveCard(cards, 2, 1), cards);
-  assert.deepEqual(cards, ["recent", "clock", "cap"]);
+  assert.deepEqual(cardsFor(["recent", "clock", "cap"]), ["recent", "clock", "cap"]);
 });
 
 test("rows keep every visible card exactly once and keep a running clock reachable", () => {
@@ -78,7 +74,7 @@ test("rows keep every visible card exactly once and keep a running clock reachab
   }
 });
 
-test("the layout editor places, hides and steps cards without losing or doubling one", () => {
+test("the canvas adds and hides cards without losing or doubling one", () => {
   const cards: CardId[] = ["cap", "climb", "next", "recent"];
   assert.deepEqual(placeCard(cards, "recent", 0), ["recent", "cap", "climb", "next"]);
   assert.deepEqual(placeCard(cards, "cap", 3), ["climb", "next", "recent", "cap"]);
@@ -89,9 +85,6 @@ test("the layout editor places, hides and steps cards without losing or doubling
   assert.deepEqual(hideCard(cards, "climb"), ["cap", "next", "recent"]);
   assert.deepEqual(hideCard(cards, "earnings"), cards);
   assert.deepEqual(hideCard(["clock"], "clock"), ["clock"]);
-  assert.deepEqual(stepCard(cards, "next", -1), ["cap", "next", "climb", "recent"]);
-  assert.deepEqual(stepCard(cards, "cap", -1), cards);
-  assert.deepEqual(stepCard(cards, "recent", 1), cards);
   assert.deepEqual(cards, ["cap", "climb", "next", "recent"]);
   for (const id of CARDS) for (let index = -1; index <= CARDS.length + 1; index++) {
     const placed = placeCard(cards, id, index);

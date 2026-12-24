@@ -1,6 +1,6 @@
 /* Flow: one column of cards, with what comes next beside it. Everything answers
-   to the width it is given (container queries), so the Settings preview draws
-   the phone and the computer layout with these same rules. */
+   to the width it is given (container queries), so the canvas that arranges the
+   Overview draws the phone and the computer with these same rules. */
 .frame { container: flow / inline-size; min-width: 0; }
 .grid, .withSide { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 20px; }
 .grid > *, .withSide > * { min-width: 0; }
@@ -180,4 +180,19 @@
   .stubs a { padding-inline: 24px; }
   .recent { grid-template-columns: auto minmax(0, 1fr) 4.5rem 5.5rem; }
   .recentHours { display: block; }
+}
+
+/* A card in a layout of the viewer's own (layout-grid.tsx) goes by its own
+   width, and its drawing takes the height the card was given. */
+.placed { container: flow / inline-size; display: grid; min-width: 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.placed > * { min-width: 0; }
+.placed > :global(#clock), .placed > :global(#clock) > section { display: grid; grid-template-columns: minmax(0, 1fr); }
+.placed > .card { display: flex; flex-direction: column; }
+.placed .plot { height: auto; min-height: 190px; flex: 1; }
+.placed .stubs { flex: 1; }
+.placed .chart { --bars: calc(100cqh - 30px); container-type: size; min-height: 200px; flex: 1; }
+.placed .axis, .placed .lines, .placed .bar { height: var(--bars); }
+@container flow (max-width: 34rem) {
+  .placed .recent { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .placed .recentHours { display: none; }
 }

@@ -3,7 +3,9 @@
 import { useDisplay } from "@/components/display-provider";
 import { Skeleton } from "@/components/ui/skeleton";
 import { dashboardRows } from "@/lib/display-preferences";
-import { FlowGrid } from "./dashboard-grid";
+import { FlowCard, FlowGrid } from "./dashboard-grid";
+import { LayoutGrid } from "@/components/dashboard/layout-grid";
+import { arrangedCards } from "@/lib/dashboard-layout";
 import styles from "./dashboard.module.css";
 
 /** Matches the limit card, then the pay line and the cards under it with Up next and Payday beside them. */
@@ -27,8 +29,10 @@ export function FlowDashboardSkeleton() {
     recent: card("w-32", lines(5)),
     clock: <Skeleton className="h-20 w-full rounded-2xl" />,
   };
+  const rows = dashboardRows(cards, true, true, false, dashboardOptions.widths, "flow");
+  const arranged = arrangedCards(dashboardOptions.layout, rows);
   return <>
     <Skeleton className="mb-5 h-6 w-80 max-w-full sm:mb-6" />
-    <FlowGrid rows={dashboardRows(cards, true, true, false, dashboardOptions.widths, "flow")} content={content} widths={dashboardOptions.widths} />
+    {arranged ? <LayoutGrid items={arranged} cards={rows.flat()} content={content} Card={FlowCard} keepSide /> : <FlowGrid rows={rows} content={content} widths={dashboardOptions.widths} />}
   </>;
 }

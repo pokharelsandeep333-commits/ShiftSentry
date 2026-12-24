@@ -155,6 +155,57 @@ test("Flow is the Overview until a design is picked, and a new account starts wi
   }
 });
 
+test("cards moved, sized and hidden on the canvas are saved, and the Overview is drawn that way", async () => {
+  const user = await person(20);
+  const desk = await job(user, "Campus desk");
+  await shift(user, desk, `${nextWeek(2)} 09:00`, `${nextWeek(2)} 13:00`);
+  const saved = async () => (await one("select dashboard_cards as cards, dashboard_options as options from public.profiles where id = $1", [user.id]));
+  const canvas = "dialog[open] [data-card]";
+  const width = (page) => page.evaluate(() => parseFloat(document.querySelector("dialog [data-card=climb]").style.width));
+  const save = async (page) => {
+    await page.press("dialog[open] header button", "^save");
+    await page.until("the canvas to close", () => !document.querySelector("dialog[open]") && location.pathname === "/" && !location.hash);
+  };
+
+  const page = await signIn(user);
+  await page.go("/settings#dashboard");
+  await page.press("a[href='/#arrange']");
+  await page.find(canvas);
+  const before = await width(page);
+  await page.drag("[data-card=climb] [data-edge=right]", { x: -220 });
+  await page.until("the card to get narrower", (was) => parseFloat(document.querySelector("dialog [data-card=climb]").style.width) < was, before);
+  await page.drag("[data-card=climb] [data-edge=bottom]", { y: 90 });
+  await page.press("[data-card=recent] button[title]");
+  await page.until("the card to go", () => !document.querySelector("dialog [data-card=recent]"));
+  assert.deepEqual((await saved()).options, {}, "nothing is stored before Save");
+  await save(page);
+  const { cards, options } = await saved();
+  assert.ok(!cards.includes("recent") && cards.length === 8);
+  assert.deepEqual(Object.keys(options.layout).sort(), [...cards].sort());
+  const beyond = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert.ok(beyond <= 0, `the Overview is ${beyond} pixels too wide`);
+
+  // Opened again it is as it was left, and leaving without a change asks nothing.
+  await page.go("/settings#dashboard");
+  await page.press("a[href='/#arrange']");
+  await page.find(canvas);
+  assert.ok(await width(page) < before);
+  assert.equal(await page.evaluate(() => Boolean(document.querySelector("dialog [data-card=recent]"))), false);
+  await page.press("dialog[open] header button", "^close$");
+  await page.until("the canvas to close", () => !document.querySelector("dialog[open]"));
+
+  // A phone has an order of its own, and leaves the computer's layout alone.
+  const phone = await signIn(user, PHONE);
+  await phone.go("/settings#dashboard");
+  await phone.press("a[href='/#arrange']");
+  await phone.drag(`${canvas}[data-card=${cards[0]}]`, { y: 260 });
+  await save(phone);
+  const after = await saved();
+  assert.notEqual(after.cards[0], cards[0]);
+  assert.deepEqual([...after.cards].sort(), [...cards].sort());
+  assert.deepEqual(after.options.layout, options.layout);
+});
+
 test("a job is added, and its page saves only the field that changed", async () => {
   const user = await person();
   const page = await signIn(user, PHONE, "/jobs/new");

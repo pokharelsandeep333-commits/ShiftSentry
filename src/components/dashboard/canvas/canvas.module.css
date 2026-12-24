@@ -1,0 +1,121 @@
+/* The full-screen canvas that arranges the Overview (layout-canvas.tsx). All of
+   its movement plays whatever the device says about animations. */
+.dialog {
+  position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  background: var(--background); color: var(--foreground); overflow: hidden; outline: none;
+  opacity: 1; scale: 1; transition: opacity 220ms var(--ease-out), scale 320ms var(--ease-out);
+}
+.dialog[open] { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
+@starting-style { .dialog[open] { opacity: 0; scale: 0.985; } }
+/* Only the canvas scrolls. */
+:global(body):has(.dialog[open]) { overflow: hidden; }
+.dialog::backdrop { background: var(--background); }
+.dialog[data-gesture="move"], .dialog[data-gesture="move"] * { cursor: grabbing !important; }
+.dialog[data-gesture="left"] *, .dialog[data-gesture="right"] * { cursor: ew-resize !important; }
+.dialog[data-gesture="bottom"] * { cursor: ns-resize !important; }
+.dialog[data-gesture="corner"] * { cursor: nwse-resize !important; }
+
+/* ---- The bar at the top ---- */
+.header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); border-bottom: 1px solid var(--border); background: var(--card); }
+.heading { min-width: 0; flex: 1 1 14rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.tools { display: flex; align-items: center; gap: 8px; }
+.finish { display: flex; align-items: center; gap: 8px; }
+.switch, .group { display: flex; align-items: center; height: 40px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.switch { padding: 3px; gap: 2px; background: var(--surface-subtle); }
+.switch button { display: inline-flex; align-items: center; gap: 6px; height: 100%; padding: 0 12px; border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--muted-strong); transition: background-color 160ms, color 160ms, box-shadow 160ms; }
+.switch button:hover { color: var(--foreground); }
+.switch button[aria-pressed="true"] { background: var(--card); color: var(--primary-ink); box-shadow: 0 1px 3px rgb(0 0 0 / 0.14); }
+.switch svg, .group svg { width: 16px; height: 16px; }
+.group { font-size: 13px; font-weight: 600; }
+.group button { display: grid; place-items: center; width: 38px; height: 100%; border-radius: 11px; color: var(--muted-strong); transition: background-color 160ms, color 160ms; }
+.group button:hover:not(:disabled) { background: var(--primary-soft); color: var(--primary-ink); }
+.group button:disabled { opacity: 0.35; }
+.group span { min-width: 42px; text-align: center; }
+.switch button:focus-visible, .group button:focus-visible, .chip:focus-visible, .hide:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* ---- The canvas ---- */
+.stage { position: relative; overflow: auto; overscroll-behavior: contain; padding: 24px 32px; background-color: var(--background); background-image: radial-gradient(color-mix(in srgb, var(--foreground) 13%, transparent) 1px, transparent 1.2px); background-size: 20px 20px; background-attachment: local; }
+.surface { position: relative; margin-inline: auto; }
+.columns { position: absolute; inset: -12px 0 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; opacity: 0; transition: opacity 200ms var(--ease-out); pointer-events: none; }
+.surface[data-view="phone"] .columns { grid-template-columns: minmax(0, 1fr); }
+.columns span { border-radius: 10px; background: color-mix(in srgb, var(--primary) 7%, transparent); }
+.dialog[data-gesture] .columns { opacity: 1; }
+
+.landing { position: absolute; top: 0; left: 0; border: 2px dashed color-mix(in srgb, var(--primary) 65%, transparent); border-radius: 18px; background: color-mix(in srgb, var(--primary) 10%, transparent); transition: transform 200ms var(--ease-out), width 200ms var(--ease-out), height 200ms var(--ease-out); }
+
+.tile { position: absolute; top: 0; left: 0; transition: transform 300ms var(--ease-out), width 300ms var(--ease-out), height 300ms var(--ease-out); }
+.surface[data-still] .tile { transition: none; }
+.tile[data-held] { z-index: 5; transition: none; }
+.shell { position: absolute; inset: 0; border-radius: 18px; transition: scale 200ms var(--ease-out), box-shadow 200ms var(--ease-out), opacity 200ms var(--ease-out); }
+.tile[data-held="move"] .shell { scale: 1.015; box-shadow: 0 24px 60px -16px rgb(0 0 0 / 0.38); opacity: 0.94; }
+.content { pointer-events: none; user-select: none; }
+.surface[data-measuring] .content { height: auto !important; grid-template-rows: auto; }
+
+/* The whole card is what is dragged: one button over it. */
+.control { position: absolute; inset: 0; z-index: 1; border-radius: 18px; cursor: grab; touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: 0 solid transparent; outline-offset: 0; transition: box-shadow 140ms; }
+.tile:hover .control { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--primary) 45%, transparent); }
+.tile[data-selected] .control, .tile[data-held] .control, .control:focus-visible { box-shadow: 0 0 0 2px var(--primary); }
+
+.tag { position: absolute; z-index: 3; left: 12px; top: -13px; max-width: calc(100% - 64px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 10px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; font-weight: 600; line-height: 18px; opacity: 0; translate: 0 4px; transition: opacity 140ms, translate 200ms var(--ease-out); pointer-events: none; }
+.tile:hover .tag, .tile[data-selected] .tag, .tile[data-held] .tag, .tile:focus-within .tag { opacity: 1; translate: 0; }
+.dialog[data-gesture] .tile:not([data-held]) :is(.tag, .hide, .handle) { opacity: 0; }
+
+.hide { position: absolute; z-index: 4; right: -10px; top: -12px; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--muted-strong); box-shadow: 0 3px 10px rgb(0 0 0 / 0.16); opacity: 0; scale: 0.85; transition: opacity 140ms, scale 200ms var(--ease-out), color 140ms; }
+.hide svg { width: 16px; height: 16px; }
+.hide:hover { color: var(--danger); }
+.hide:disabled { cursor: not-allowed; color: var(--muted-foreground); }
+.tile:hover .hide, .tile[data-selected] .hide, .tile:focus-within .hide { opacity: 1; scale: 1; }
+.tile[data-held] .hide { opacity: 0; }
+
+.handle { position: absolute; z-index: 2; display: grid; place-items: center; touch-action: none; opacity: 0; transition: opacity 140ms; }
+.handle i { display: block; border-radius: 999px; background: var(--card); border: 2px solid var(--primary); box-shadow: 0 1px 4px rgb(0 0 0 / 0.18); transition: scale 160ms var(--ease-out); }
+.handle:hover i { scale: 1.2; }
+.handle[data-edge="left"], .handle[data-edge="right"] { top: 24px; bottom: 28px; width: 20px; cursor: ew-resize; }
+.handle[data-edge="left"] { left: -10px; }
+.handle[data-edge="right"] { right: -10px; }
+.handle[data-edge="left"] i, .handle[data-edge="right"] i { width: 10px; height: 36px; }
+.handle[data-edge="bottom"] { left: 24px; right: 28px; bottom: -10px; height: 20px; cursor: ns-resize; }
+.handle[data-edge="bottom"] i { width: 36px; height: 10px; }
+.handle[data-edge="corner"] { right: -12px; bottom: -12px; width: 32px; height: 32px; cursor: nwse-resize; }
+.handle[data-edge="corner"] i { width: 16px; height: 16px; }
+/* The corner always shows a little, so it can be seen that cards have a size. */
+.handle[data-edge="corner"] { opacity: 0.6; }
+.tile:hover .handle, .tile[data-selected] .handle, .tile[data-held] .handle, .tile:focus-within .handle { opacity: 1; }
+.dialog[data-gesture] .tile:not([data-held]) .handle { opacity: 0; }
+
+/* A finger has no hover: a card's edges and its hide button come with a tap on it, and are a finger wide.
+   What was used last decides, not (hover: none), which some laptops with a touch screen report for their mouse. */
+.dialog[data-touch] .tile:not([data-selected]):not([data-held]) .handle { pointer-events: none; }
+.dialog[data-touch] .tile:not([data-selected]) .hide { pointer-events: none; }
+.dialog[data-touch] .hide { width: 44px; height: 44px; right: -14px; top: -20px; }
+.dialog[data-touch] .handle:is([data-edge="left"], [data-edge="right"]) { width: 44px; }
+.dialog[data-touch] .handle[data-edge="left"] { left: -22px; }
+.dialog[data-touch] .handle[data-edge="right"] { right: -22px; }
+.dialog[data-touch] .handle[data-edge="bottom"] { height: 44px; bottom: -22px; }
+.dialog[data-touch] .handle[data-edge="corner"] { width: 48px; height: 48px; right: -22px; bottom: -22px; }
+
+/* ---- The hidden cards, at the foot ---- */
+.dock { position: relative; border-top: 1px solid var(--border); background: var(--card); padding: 8px max(16px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+.dockRow { display: flex; align-items: center; gap: 12px; min-height: 40px; transition: opacity 160ms; }
+.dock[data-hiding] .dockRow { opacity: 0; }
+.dockLabel { flex-shrink: 0; font-size: 13px; font-weight: 600; color: var(--muted-strong); }
+.chips { display: flex; min-width: 0; gap: 8px; overflow-x: auto; padding: 3px; scrollbar-width: none; }
+.chip { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: grab; touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: border-color 160ms, background-color 160ms, opacity 160ms; }
+.chip:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)); background: var(--primary-soft); }
+.chip[data-taken] { opacity: 0.35; }
+.chip svg { width: 16px; height: 16px; color: var(--muted-strong); }
+.chip .chipPlus { color: var(--primary); }
+.dropHere { position: absolute; inset: 6px 12px; z-index: 1; display: grid; place-items: center; border: 2px dashed color-mix(in srgb, var(--danger) 45%, transparent); border-radius: 12px; color: var(--danger); font-size: 14px; font-weight: 600; transition: background-color 160ms; pointer-events: none; }
+.dock[data-hiding="over"] .dropHere { border-style: solid; background: color-mix(in srgb, var(--danger) 12%, transparent); }
+
+@media (max-width: 899px) { .zoom { display: none; } }
+@media (max-width: 639px) {
+  .header { gap: 4px 8px; padding-block: max(8px, env(safe-area-inset-top)) 8px; }
+  .heading { flex: 1 1 100%; }
+  .finish { margin-left: auto; }
+  .switch, .group { height: 44px; }
+  .group button { width: 44px; }
+  .chip { height: 44px; }
+  .stage { padding: 24px 16px; }
+  .dockLabel:has(+ ul) { max-width: 4rem; }
+}

@@ -1,7 +1,9 @@
 "use client";
 
 import { useDisplay } from "@/components/display-provider";
-import { DashboardGrid } from "./dashboard-grid";
+import { CurrentCard, DashboardGrid } from "./dashboard-grid";
+import { LayoutGrid } from "@/components/dashboard/layout-grid";
+import { arrangedCards } from "@/lib/dashboard-layout";
 import { dashboardRows } from "@/lib/display-preferences";
 import { layoutWidths } from "@/lib/dashboard-design";
 import type { DashboardOptions } from "@/lib/dashboard-options";
@@ -88,6 +90,7 @@ export function CurrentDashboardView({ data, timer = null, clock, preview, bold 
   }
   const widths = layoutWidths(options);
   const rows = dashboardRows(cards, data.payPeriods.length > 0, !!clock && (!!timer || data.jobs.length > 0), !!timer, widths, "clean");
+  const arranged = arrangedCards(options.layout, rows);
   const content = {
     cap: capCard,
     climb: <PayClimb steps={data.payClimb} days={data.weekDays} jobs={cards.includes("cap") && options.capDetail !== "compact" ? [] : jobs} weekStartsAt={data.weekStartsAt} weekEndsAt={data.weekEndsAt} snapshotAt={data.snapshotAt} timeZone={data.viewer.timeZone} rangeLabel={rangeLabel} remainingShiftCount={data.weekForecast.remainingShiftCount} />,
@@ -103,7 +106,8 @@ export function CurrentDashboardView({ data, timer = null, clock, preview, bold 
   if (preview) return <div className={root}>{preview.render(content)}</div>;
   return <div className={root}>
     <DashboardHeading data={data} />
-    {rows.length ? <DashboardGrid rows={rows} content={content} widths={widths} />
+    {arranged ? <LayoutGrid items={arranged} cards={rows.flat()} content={content} Card={CurrentCard} />
+      : rows.length ? <DashboardGrid rows={rows} content={content} widths={widths} />
       : <Link className={buttonVariants({ variant: "outline" })} href="/settings#dashboard">Choose dashboard cards</Link>}
   </div>;
 }
@@ -128,7 +132,7 @@ function EarningsCard({ totals, comparison, periods, openingRange = "remember", 
       <p id={`${pickerId}-job`} className="mb-1.5 text-[0.8125rem] font-medium">Pay period job</p>
       <PremiumSelect name="earnings-job" labelledBy={`${pickerId}-job`} defaultValue={period.jobId} options={periods.map(({ jobId, jobName }) => ({ value: jobId, label: jobName }))} onValueChange={setPeriodJob} />
     </div>}
-    {preset === "custom" && custom && <div className="mt-4 grid gap-3 sm:grid-cols-2">
+    {preset === "custom" && custom && <div className="mt-4 grid gap-3 sm:grid-cols-2 @max-sm:grid-cols-1">
       <div>
         <p id={`${pickerId}-from`} className="mb-1.5 text-[0.8125rem] font-medium text-[var(--muted-foreground)]">From</p>
         <PremiumSelect name="earnings-range-from" labelledBy={`${pickerId}-from`} defaultValue={custom.from} options={monthOptions} onValueChange={(value) => changeRange({ preset, custom: { from: value, to: custom.to } })} />
