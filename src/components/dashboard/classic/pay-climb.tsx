@@ -5,39 +5,13 @@ import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { IntentLink } from "@/components/ui/intent-link";
 import type { PayClimbStep, WorkDay } from "@/lib/dashboard-insights";
 import { formatCents } from "@/lib/earnings";
+import { climbPoints, type ClimbPoint } from "@/lib/pay-climb";
 import { withReturn } from "@/lib/return-path";
 import type { JobSummary } from "@/lib/types";
 import { buildJobLimitRows } from "@/lib/week-meter";
 import { cn } from "@/lib/utils";
 import { TONE_TEXT } from "./week-card";
 import styles from "./dashboard.module.css";
-
-type Point = { t: number; cents: number };
-
-/**
- * The week's pay as a line over time: flat between shifts, rising across each
- * one. Everything before now is earned; the rest is what the planned shifts
- * would add. A shift under way gets a point at now, so the line turns from
- * solid to dashed exactly where the earned figure stops.
- */
-function climbPoints(steps: PayClimbStep[], weekStart: number, weekEnd: number, now: number) {
-  const points: Point[] = [{ t: weekStart, cents: 0 }];
-  let cents = 0;
-  for (const step of steps) {
-    const start = Date.parse(step.startsAt);
-    const end = Date.parse(step.endsAt);
-    points.push({ t: start, cents });
-    if (start < now && now < end) points.push({ t: now, cents: cents + step.earnedNetCents });
-    cents += step.earnedNetCents + step.plannedNetCents;
-    points.push({ t: end, cents });
-  }
-  points.push({ t: weekEnd, cents });
-  const split = points.findIndex((point) => point.t >= now);
-  const earned = steps.reduce((total, step) => total + step.earnedNetCents, 0);
-  if (split === -1) return { past: points, future: [] };
-  if (points[split].t !== now) points.splice(split, 0, { t: now, cents: earned });
-  return { past: points.slice(0, split + 1), future: points.slice(split) };
-}
 
 type PayClimbProps = {
   steps: PayClimbStep[];
@@ -69,8 +43,8 @@ export function PayClimb({ steps, days, jobs, weekStartsAt, weekEndsAt, snapshot
   const scale = Math.max(projected, 1);
   const x = (t: number) => ((t - weekStart) / (weekEnd - weekStart)) * 100;
   const y = (cents: number) => 94 - (cents / scale) * 70;
-  const line = (points: Point[]) => points.map((point, index) => `${index === 0 ? "M" : "L"}${(x(point.t) * 10).toFixed(2)},${y(point.cents).toFixed(2)}`).join(" ");
-  const area = (points: Point[]) => points.length < 2 ? "" : `${line(points)} L${(x(points[points.length - 1].t) * 10).toFixed(2)},94 L${(x(points[0].t) * 10).toFixed(2)},94 Z`;
+  const line = (points: ClimbPoint[]) => points.map((point, index) => `${index === 0 ? "M" : "L"}${(x(point.t) * 10).toFixed(2)},${y(point.cents).toFixed(2)}`).join(" ");
+  const area = (points: ClimbPoint[]) => points.length < 2 ? "" : `${line(points)} L${(x(points[points.length - 1].t) * 10).toFixed(2)},94 L${(x(points[0].t) * 10).toFixed(2)},94 Z`;
   const next = steps.find((step) => Date.parse(step.endsAt) > now && step.plannedNetCents > 0);
   const lastDay = days[days.length - 1];
   const endDay = lastDay ? formatInTimeZone(`${lastDay.date}T12:00:00Z`, "UTC", "EEEE") : "the end of the week";

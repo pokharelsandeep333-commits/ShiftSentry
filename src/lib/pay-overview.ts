@@ -1,5 +1,5 @@
 import { formatInTimeZone } from "date-fns-tz";
-import { addDays, daysBetween, lastDayOf, payPeriodFor, previousPayPeriod, summarizePayHistory, type PayPeriod, type PayPeriodHistoryEntry, type PaySchedule } from "@/lib/pay-period";
+import { addDays, daysBetween, lastDayOf, paydayFor, payPeriodFor, previousPayPeriod, summarizePayHistory, type PayPeriod, type PayPeriodHistoryEntry, type PaySchedule } from "@/lib/pay-period";
 import type { WorkedShift } from "@/lib/period-totals";
 
 /** The list goes back twelve weeks, and "Load older" adds twelve more. The cap keeps a hand-edited address from asking for decades. */
@@ -59,6 +59,35 @@ export function buildPayOverview({ jobs, shifts, now, timeZone, weeks }: { jobs:
     next: next.sort((left, right) => payDate(left).localeCompare(payDate(right))),
     rows: byJob.flat().filter(hasTime).sort((left, right) => payDate(right).localeCompare(payDate(left)) || right.period.start.localeCompare(left.period.start)),
   };
+}
+
+export type PayMonth = { month: string; rows: PayRow[]; netCents: number; whole: boolean };
+
+/**
+ * The list by the month each paycheck arrives in, with what that month brings
+ * in: payday months line up across jobs where their pay periods do not. A
+ * month up to `partlyListed` can still have older paychecks that are not
+ * loaded, so its sum is not the month's.
+ */
+export function payMonths(rows: PayRow[], partlyListed: string | null): PayMonth[] {
+  const months: PayMonth[] = [];
+  for (const row of rows) {
+    const month = payDate(row).slice(0, 7);
+    let group = months.at(-1);
+    if (group?.month !== month) months.push(group = { month, rows: [], netCents: 0, whole: !partlyListed || month > partlyListed });
+    group.rows.push(row);
+    group.netCents += row.period.worked.netCents;
+  }
+  return months;
+}
+
+/** The latest month an unlisted period of any of these jobs pays in. */
+export function partlyListedMonth(jobs: ScheduledJob[], today: string, weeks: number) {
+  const periods = payOverviewPeriods(jobs, today, weeks);
+  return jobs.map(({ id, schedule }) => {
+    const before = previousPayPeriod(periods.get(id)!.at(-1)!, schedule);
+    return (paydayFor(before, schedule) ?? lastDayOf(before)).slice(0, 7);
+  }).sort().at(-1) ?? null;
 }
 
 /** How many weeks "Load older" asks for: at least one more step, and enough to reach the next paycheck back when there is a long gap before it. Null once the page can go no further. */

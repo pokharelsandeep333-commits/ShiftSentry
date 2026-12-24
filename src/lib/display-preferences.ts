@@ -64,20 +64,22 @@ export function stepCard(cards: CardId[], id: CardId, step: -1 | 1) {
 }
 
 /** The Overview designs, in the order Settings lists them. */
-export const DESIGNS = ["classic", "clean", "bold"] as const;
+export const DESIGNS = ["classic", "clean", "bold", "flow"] as const;
 export type DashboardDesign = typeof DESIGNS[number];
 /** What Overview shows until the viewer picks a design. */
 export const DEFAULT_DESIGN: DashboardDesign = "classic";
 
 const PAIRS: [CardId, CardId][] = [["cap", "climb"], ["next", "payday"], ["earnings", "history"]];
 const CLASSIC_PAIRS: [CardId, CardId][] = [["climb", "next"], ["climb", "payday"], ["next", "payday"], ["earnings", "history"]];
+/** Flow stacks its cards in one column; only these two share its side column. */
+const FLOW_PAIRS: [CardId, CardId][] = [["next", "payday"], ["payday", "next"]];
 
 // Preserve the paired desktop rows when adjacent. Every other arrangement
 // flows in the chosen reading order, including when cards are unavailable.
 export function dashboardRows(saved: CardId[], hasPeriods: boolean, hasClock: boolean, running: boolean, widths: CardWidths = {}, design = DEFAULT_DESIGN) {
   const ids = saved.filter((id) => (id !== "periods" || hasPeriods) && (id !== "clock" || hasClock));
   if (running && hasClock && !ids.includes("clock")) ids.unshift("clock");
-  const pairs = design === "classic" ? CLASSIC_PAIRS : PAIRS;
+  const pairs = design === "classic" ? CLASSIC_PAIRS : design === "flow" ? FLOW_PAIRS : PAIRS;
   const rows: CardId[][] = [];
   for (let index = 0; index < ids.length;) {
     const id = ids[index];

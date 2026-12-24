@@ -44,7 +44,8 @@ export function addWorkedMinutes(totals: TotalsAccumulator, minutes: number, job
   totals.earnings.deductionCents += earned.deductionCents;
   totals.earnings.netCents += earned.netCents;
 
-  const existing = totals.jobs.get(job.id) ?? { id: job.id, name: job.name, color: job.color, netCents: 0, minutes: 0 };
+  const existing = totals.jobs.get(job.id) ?? { id: job.id, name: job.name, color: job.color, taxCents: 0, netCents: 0, minutes: 0 };
+  existing.taxCents += earned.taxCents;
   existing.netCents += earned.netCents;
   existing.minutes += minutes;
   totals.jobs.set(job.id, existing);
@@ -109,7 +110,7 @@ export function monthTotalsFromRows(rows: readonly MonthJobRow[], now: Date, tim
     bucket.earnings.taxCents += row.taxCents;
     bucket.earnings.deductionCents += row.deductionCents;
     bucket.earnings.netCents += row.netCents;
-    bucket.jobs.set(row.jobId, { id: row.jobId, name: row.jobName, color: row.jobColor, netCents: row.netCents, minutes: row.minutes });
+    bucket.jobs.set(row.jobId, { id: row.jobId, name: row.jobName, color: row.jobColor, taxCents: row.taxCents, netCents: row.netCents, minutes: row.minutes });
     buckets.set(row.month, bucket);
   }
   return fillMonths(buckets, now, timeZone);
@@ -146,7 +147,8 @@ export function combineMonthTotals(months: readonly MonthTotals[]): PeriodTotals
     combined.earnings.deductionCents += month.earnings.deductionCents;
     combined.earnings.netCents += month.earnings.netCents;
     for (const job of month.jobs) {
-      const existing = combined.jobs.get(job.id) ?? { ...job, netCents: 0, minutes: 0 };
+      const existing = combined.jobs.get(job.id) ?? { ...job, taxCents: 0, netCents: 0, minutes: 0 };
+      existing.taxCents += job.taxCents;
       existing.netCents += job.netCents;
       existing.minutes += job.minutes;
       combined.jobs.set(job.id, existing);

@@ -18,13 +18,13 @@ import { combineMonthTotals } from "@/lib/period-totals";
 import { withReturn } from "@/lib/return-path";
 import type { LiveTimer, RunningTimer } from "@/lib/shift-timer";
 import { weekEndFor, weekStartFor } from "@/lib/time";
-import type { DashboardData, DashboardTotals, MonthlyJobAllocation } from "@/lib/types";
+import type { DashboardData, DashboardTotals, MonthlyJobAllocation, PeriodTotals } from "@/lib/types";
 
 /**
  * What the Overview designs share: their figures, remembered choices and
- * wording. The drawing lives in `classic/` (Classic, the default) and
- * `current-dashboard-view.tsx` (Clean and Bold), so a fix to a figure here
- * reaches all three.
+ * wording. The drawing lives in `classic/` (Classic, the default),
+ * `current-dashboard-view.tsx` (Clean and Bold) and `flow/` (Flow), so a fix to
+ * a figure here reaches all four.
  */
 
 /**
@@ -174,7 +174,8 @@ export function withheld(cents: number) {
   return cents === 0 ? formatCents(0) : `−${formatCents(cents)}`;
 }
 
-export type DashboardRange = EarningsRangePreset | "payPeriod";
+/** `lastWeek` is only on the Flow design's switch; the others read it as this week. */
+export type DashboardRange = EarningsRangePreset | "payPeriod" | "lastWeek";
 type StoredEarningsRange = { preset: DashboardRange; custom: { from: string; to: string } | null };
 
 const DEFAULT_EARNINGS_RANGE: StoredEarningsRange = { preset: "week", custom: null };
@@ -182,7 +183,7 @@ const DEFAULT_EARNINGS_RANGE: StoredEarningsRange = { preset: "week", custom: nu
 function reviveEarningsRange(parsed: unknown): StoredEarningsRange | null {
   if (!parsed || typeof parsed !== "object") return null;
   const value = parsed as Partial<StoredEarningsRange>;
-  const preset = value.preset === "payPeriod" ? value.preset : EARNINGS_RANGE_PRESETS.find((entry) => entry.key === value.preset)?.key;
+  const preset = value.preset === "payPeriod" || value.preset === "lastWeek" ? value.preset : EARNINGS_RANGE_PRESETS.find((entry) => entry.key === value.preset)?.key;
   if (!preset) return null;
   const custom = value.custom && typeof value.custom.from === "string" && typeof value.custom.to === "string" ? { from: value.custom.from, to: value.custom.to } : null;
   return { preset, custom };
@@ -205,7 +206,7 @@ function useStoredEarningsRange() {
 }
 
 /** What the Earnings card shows for its chosen range, and the picker's choices. */
-export function useEarningsRange({ totals, periods, openingRange, preview, clockRunning }: { totals: DashboardTotals; periods: PayPeriodSummary[]; openingRange: NonNullable<DashboardOptions["earningsDefault"]>; preview: boolean; clockRunning: boolean }) {
+export function useEarningsRange({ totals, periods, openingRange, preview, clockRunning, lastWeek }: { totals: DashboardTotals; lastWeek?: PeriodTotals; periods: PayPeriodSummary[]; openingRange: NonNullable<DashboardOptions["earningsDefault"]>; preview: boolean; clockRunning: boolean }) {
   const { formatPayPeriod } = useDisplay();
   const months = totals.months;
   const { range: stored, hydrated, setRange } = useStoredEarningsRange();
@@ -214,7 +215,7 @@ export function useEarningsRange({ totals, periods, openingRange, preview, clock
   const remember = openingRange === "remember" && !preview;
   const { preset: requested, custom: chosen } = remember ? stored : choice ?? { preset: openingRange === "remember" ? "week" : openingRange, custom: null };
   const period = periods.find((entry) => entry.jobId === periodJob) ?? periods[0];
-  const preset = requested === "payPeriod" ? (period ? requested : "week") : (!months.length ? "week" : requested);
+  const preset = requested === "payPeriod" ? (period ? requested : "week") : !months.length || (requested === "lastWeek" && !lastWeek) ? "week" : requested;
   const worked = preset === "payPeriod" ? period?.current.worked : undefined;
   // A remembered span outlives the data it described: archiving a job moves the
   // first month worked. Months outside the history read as its nearest end, in
@@ -223,7 +224,7 @@ export function useEarningsRange({ totals, periods, openingRange, preview, clock
   const changeRange = remember ? setRange : setChoice;
 
   const span = useMemo(() => {
-    const selection = preset === "week" || preset === "payPeriod" ? null : preset === "custom" ? custom : monthRangeForPreset(preset, months);
+    const selection = preset === "week" || preset === "payPeriod" || preset === "lastWeek" ? null : preset === "custom" ? custom : monthRangeForPreset(preset, months);
     if (!selection || !months.length) return null;
     // Ordered here rather than policed at the picker, so choosing an end month
     // before the start one reads as the span between them instead of emptying
@@ -233,8 +234,8 @@ export function useEarningsRange({ totals, periods, openingRange, preview, clock
   }, [custom, months, preset]);
 
   const summary = useMemo(
-    () => preset === "week" ? totals.week : combineMonthTotals(span ? selectMonths(months, span.from, span.to) : []),
-    [months, preset, span, totals.week],
+    () => preset === "week" ? totals.week : preset === "lastWeek" && lastWeek ? lastWeek : combineMonthTotals(span ? selectMonths(months, span.from, span.to) : []),
+    [lastWeek, months, preset, span, totals.week],
   );
 
   /**
@@ -258,6 +259,7 @@ export function useEarningsRange({ totals, periods, openingRange, preview, clock
 
   const description = worked ? `${period.jobName} · ${formatPayPeriod(period.current)}`
     : preset === "week" ? (clockRunning ? "Worked so far. The running clock adds its pay when you stop it." : "Worked so far, including a shift under way.")
+    : preset === "lastWeek" ? "Everything you worked last week."
     : !span ? "Nothing has been logged yet."
     : span.from === span.to ? `Everything you worked in ${monthKeyLabel(span.from)}.`
     : `Everything you worked from ${monthKeyLabel(span.from)} to ${monthKeyLabel(span.to)}.`;

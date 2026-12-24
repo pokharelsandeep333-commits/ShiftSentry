@@ -10,7 +10,7 @@ export const EARNINGS_DEFAULTS = ["remember", "week", "thisMonth", "payPeriod"] 
 export const dashboardOptionsSchema = z.strictObject({
   /** The Overview design the viewer picked: `classic` is the default,
    *  `clean` the flat redesign, `bold` that one with the week on an
-   *  ink panel. Left out until they pick; read it with `designFor`. */
+   *  ink panel, `flow` one column with the next shifts beside it. Left out until they pick; read it with `designFor`. */
   design: z.enum(DESIGNS).optional(),
   widths: z.partialRecord(z.enum(CARDS), z.enum(CARD_WIDTHS)).optional(),
   capDetail: z.enum(["compact", "standard", "detailed"]).optional(),

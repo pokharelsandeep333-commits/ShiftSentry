@@ -25,6 +25,9 @@ test("each design keeps its own rows and gives every card one place", () => {
   assert.deepEqual(dashboardRows(cardsFor(), true, true, false, {}, "clean"),
     [["cap", "climb"], ["next", "payday"], ["earnings", "history"], ["periods"], ["recent"], ["clock"]]);
   assert.deepEqual(dashboardRows(cardsFor(), true, true, false, {}, "bold"), dashboardRows(cardsFor(), true, true, false, {}, "clean"));
+  // Flow has one column of cards, with only Up next and Payday together beside it.
+  assert.deepEqual(dashboardRows(cardsFor(), true, true, false, {}, "flow"), [["cap"], ["climb"], ["next", "payday"], ["earnings"], ["history"], ["periods"], ["recent"], ["clock"]]);
+  assert.deepEqual(dashboardRows(["payday", "next", "cap"], true, true, false, {}, "flow"), [["payday", "next"], ["cap"]]);
   assert.deepEqual(dashboardRows(["climb", "payday", "next"], true, true, false, {}, "classic"), [["climb", "payday"], ["next"]]);
   for (let mask = 1; mask < 2 ** CARDS.length; mask++) {
     const cards: CardId[] = CARDS.filter((_, i) => mask & (1 << i));
@@ -37,6 +40,7 @@ test("a compact cap card takes a full row only in Clean and Bold", () => {
   assert.deepEqual(layoutWidths({ design: "bold", capDetail: "compact", widths: { cap: "pair" } }), { cap: "pair" });
   assert.equal(layoutWidths({ design: "clean", capDetail: "standard" }), undefined);
   assert.equal(layoutWidths({ capDetail: "compact" }), undefined);
+  assert.equal(layoutWidths({ design: "flow", capDetail: "compact" }), undefined);
 });
 
 test("numeric formats use local dates and 24-hour time without changing date keys", () => {

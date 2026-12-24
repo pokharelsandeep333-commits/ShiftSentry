@@ -1,0 +1,107 @@
+/* The Pay periods page answers to its own width, not the window's: the sidebar
+   can be open or folded. */
+.page { container: pay / inline-size; min-width: 0; }
+.heading { font-family: var(--font-display); font-size: 1.125rem; font-weight: 600; line-height: 1.5; letter-spacing: -0.02em; }
+.dot { display: inline-block; width: 10px; height: 10px; flex: none; border-radius: 999px; background: var(--job); }
+.small { display: block; font-size: 0.8125rem; line-height: 1.4; color: var(--muted-foreground); }
+.tile { display: grid; width: 46px; height: 48px; flex: none; place-content: center; justify-items: center; gap: 4px; border-radius: 12px; background: var(--muted); line-height: 1; }
+.tile span { font-size: 0.6875rem; font-weight: 600; color: var(--muted-foreground); }
+.tile b { font-family: var(--font-display); font-size: 1.125rem; font-weight: 600; letter-spacing: -0.02em; }
+
+/* The chosen paycheck, as a stub in its job's colour, torn along a dashed line. */
+.hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; margin-bottom: 20px; scroll-margin-top: 12px; }
+.stubBox { container: stub / inline-size; min-width: 0; }
+.stub { display: grid; height: 100%; grid-template-columns: minmax(0, 1fr); border-radius: 20px; background: linear-gradient(140deg, color-mix(in srgb, var(--job) 19%, var(--card)), color-mix(in srgb, var(--job) 6%, var(--card))); }
+.stubMain, .stubSide { display: flex; min-width: 0; flex-direction: column; padding: 20px; }
+.stubSide { border-top: 2px dashed color-mix(in srgb, var(--job) 42%, var(--border)); }
+.stubDate { margin-top: 6px; font-family: var(--font-display); font-size: 1.375rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.03em; }
+.stubDate span { font-family: var(--font-sans); font-size: 0.875rem; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; color: var(--muted-strong); }
+.stubAmount { margin: 22px 0 6px; font-family: var(--font-display); font-size: min(3.375rem, 15cqi); font-weight: 600; line-height: 1; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+.stubSide dl > div { display: flex; justify-content: space-between; gap: 12px; padding-block: 5px; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.stubSide dt { color: var(--muted-strong); }
+.stubSide dd { text-align: right; }
+.stubSide .stubTotal { margin-top: 6px; padding-top: 11px; border-top: 1px solid color-mix(in srgb, var(--job) 35%, var(--border)); font-weight: 600; }
+.stubTotal dt { color: var(--foreground); }
+@container stub (min-width: 34rem) {
+  /* The two notches sit where the parts meet. */
+  .stub {
+    --cut: calc(100% - 248px);
+    min-height: 276px;
+    grid-template-columns: minmax(0, 1fr) 248px;
+    -webkit-mask: radial-gradient(circle 11px at var(--cut) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 11px at var(--cut) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+    mask: radial-gradient(circle 11px at var(--cut) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 11px at var(--cut) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+  }
+  .stubMain, .stubSide { padding: 26px 28px; }
+  .stubSide { padding-inline: 22px; border-top: 0; border-left: 2px dashed color-mix(in srgb, var(--job) 42%, var(--border)); }
+  .stubAmount { margin-top: auto; font-size: min(4.125rem, 9cqi); }
+}
+.nextList { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 12px; }
+.nextRow { display: grid; width: 100%; height: 100%; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--card); text-align: left; transition: border-color 160ms var(--ease-out); }
+.nextRow:hover, .nextRow[aria-pressed="true"] { border-color: var(--job); }
+.nextRow[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--job); }
+.nextRow:focus-visible, .period:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* The timeline: a lane a job, a set width a day (paychecks.tsx). */
+.timeline { overflow: hidden; border: 1px solid var(--border); border-radius: 16px; background: var(--card); }
+.lanes { --lane-height: 104px; --first: 56px; position: relative; margin-top: 16px; border-top: 1px solid var(--border); }
+.names { position: absolute; z-index: 2; top: 0; left: 0; padding-top: 33px; pointer-events: none; }
+.names li { display: flex; height: var(--lane-height); max-width: 14rem; align-items: flex-start; gap: 9px; padding-left: 14px; font-size: 0.8125rem; font-weight: 600; line-height: 18px; }
+.names .dot { margin-top: 4px; }
+.names span { overflow: hidden; padding-right: 6px; border-radius: 6px; background: var(--card); text-overflow: ellipsis; white-space: nowrap; }
+/* Reversed, so it counts its scroll from the right, where today is. */
+.road { display: flex; flex-direction: row-reverse; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.track { position: relative; min-width: 100%; height: calc(var(--first) + var(--lanes) * var(--lane-height) - 6px); flex: none; }
+.month { position: absolute; top: 0; bottom: 0; padding: 9px 0 0 10px; border-left: 1px solid var(--border); font-size: 0.8125rem; font-weight: 600; color: var(--muted-foreground); }
+.bar { --top: calc(var(--first) + var(--lane) * var(--lane-height)); }
+.period { position: absolute; z-index: 1; top: var(--top); height: 38px; overflow: hidden; border-radius: 10px; background: color-mix(in srgb, var(--job) 20%, var(--card)); font-size: 0.8125rem; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; transition: background-color 160ms var(--ease-out); }
+/* A finger gets the full 44 pixels. */
+.period::after { position: absolute; inset: -3px 0; content: ""; }
+.period:hover { background: color-mix(in srgb, var(--job) 34%, var(--card)); }
+.period[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--job); }
+.period b { position: relative; font-weight: 600; }
+.passed { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--job) 22%, transparent); }
+.elbow { position: absolute; top: calc(var(--top) + 38px); height: 16px; border: solid color-mix(in srgb, var(--job) 60%, var(--border)); border-width: 0 0 1.5px 1.5px; border-radius: 0 0 0 8px; }
+.payday { position: absolute; z-index: 1; top: calc(var(--top) + 48px); display: grid; justify-items: center; gap: 2px; font-size: 0.8125rem; line-height: 1.3; white-space: nowrap; color: var(--muted-foreground); transform: translateX(-50%); }
+.payday span { padding-inline: 3px; border-radius: 5px; background: var(--card); font-variant-numeric: tabular-nums; }
+.paydayShown { font-weight: 600; color: var(--foreground); }
+.now { position: absolute; top: 32px; bottom: 14px; width: 2px; margin-left: -1px; background: var(--primary); pointer-events: none; }
+.now b { position: absolute; top: -25px; left: 50%; padding: 2px 10px; border-radius: 999px; background: var(--primary); font-size: 0.8125rem; font-weight: 600; color: var(--primary-foreground); transform: translateX(-50%); }
+
+/* Paychecks by the month they arrive in; the month stays in view beside its rows. */
+.monthGroup { margin-bottom: 20px; }
+.monthHead { position: sticky; z-index: 3; top: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; padding: 10px 4px; background: var(--background); }
+.monthHead h3 { font-family: var(--font-display); font-size: 1.5rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.035em; }
+.monthTotal { font-family: var(--font-display); font-size: 1.125rem; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.monthRows { overflow: hidden; border: 1px solid var(--border); border-radius: 16px; background: var(--card); }
+.monthRows li + li { border-top: 1px solid var(--border); }
+.paycheck { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 2px 14px; padding: 11px 16px; font-variant-numeric: tabular-nums; transition: background-color 160ms var(--ease-out); }
+.paycheck:hover { background: var(--surface-subtle); }
+.paycheck:hover .tile { background: var(--card); }
+.paycheck:focus-visible { border-radius: 15px; outline: 2px solid var(--primary); outline-offset: -2px; }
+.paycheck > .tile { grid-row: 1 / 3; }
+.paycheckPeriod { grid-column: 2; grid-row: 2; font-size: 0.8125rem; color: var(--muted-foreground); }
+.paycheckAmount { grid-column: 3; grid-row: 1 / 3; text-align: right; }
+.paycheckHours, .paycheck > svg { display: none; }
+
+@container pay (min-width: 44rem) {
+  .lanes { --lane-height: 92px; --first: 44px; display: grid; grid-template-columns: 148px minmax(0, 1fr); }
+  .names { position: static; padding-top: 34px; }
+  .names li { max-width: none; padding: 14px 12px 0 24px; font-size: 0.875rem; line-height: 1.4; }
+  .names .dot { margin-top: 5px; }
+  .names span { display: -webkit-box; max-height: 4.2em; padding: 0; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow-wrap: anywhere; white-space: normal; }
+  .paycheck { grid-template-columns: 46px minmax(0, 1.2fr) minmax(0, 1fr) 4.5rem 8.25rem 18px; gap: 16px; padding: 11px 20px; }
+  .paycheck > .tile, .paycheckPeriod, .paycheckAmount { grid-column: auto; grid-row: auto; }
+  .paycheckPeriod, .paycheckHours { font-size: 0.875rem; }
+  .paycheckHours { display: block; text-align: right; color: var(--muted-foreground); }
+  .paycheck > svg { display: block; }
+}
+@container pay (min-width: 56rem) {
+  .monthGroup { display: grid; grid-template-columns: 196px minmax(0, 1fr); align-items: start; gap: 28px; }
+  .monthHead { top: 16px; display: block; }
+  .monthHead h3 { font-size: 1.625rem; }
+  .monthTotal { margin-top: 6px; }
+}
+@container pay (min-width: 62rem) {
+  .heroBeside { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+  .heroBeside .nextList { grid-template-columns: minmax(0, 1fr); }
+}

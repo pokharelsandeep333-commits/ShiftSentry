@@ -1,8 +1,11 @@
 import { useDisplay } from "@/components/display-provider";
 import { ClassicDashboardSkeleton } from "@/components/dashboard/classic/dashboard-skeleton";
 import { CurrentDashboardSkeleton } from "@/components/dashboard/dashboard-skeleton";
+import { FlowDashboardSkeleton } from "@/components/dashboard/flow/dashboard-skeleton";
+import pay from "@/components/pay-periods/pay-periods.module.css";
 import { designFor } from "@/lib/dashboard-design";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 /**
  * The placeholder shapes `(app)/loading.tsx` picks between by path. Each one
@@ -19,7 +22,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 /** The loading view in the design the viewer chose. */
 export function DashboardSkeleton() {
-  return designFor(useDisplay().dashboardOptions) === "classic" ? <ClassicDashboardSkeleton /> : <CurrentDashboardSkeleton />;
+  const design = designFor(useDisplay().dashboardOptions);
+  return design === "classic" ? <ClassicDashboardSkeleton /> : design === "flow" ? <FlowDashboardSkeleton /> : <CurrentDashboardSkeleton />;
 }
 
 /**
@@ -66,32 +70,27 @@ export function CalendarSkeleton() {
 }
 
 /** `PageIntro`: the sentence under the section's name, which the shell has already drawn. */
-function IntroSkeleton({ action = false }: { action?: boolean }) {
-  return <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-    <div className="flex h-6 items-center"><Skeleton className="h-4 w-[28rem] max-w-full" /></div>
-    {action && <Skeleton className="h-10 w-32 rounded-xl" />}
-  </div>;
+function IntroSkeleton() {
+  return <div className="mb-6 flex h-6 items-center"><Skeleton className="h-4 w-[28rem] max-w-full" /></div>;
 }
 
-/** The sentence (from sm), the Periods and Report switch with Timesheet beside it on a phone, the next paychecks, then one card of rows. */
+/** The Periods and Report switch with Timesheet beside it, the stub with each job's next paycheck, the timeline, then a month of rows. */
 export function PayPeriodsSkeleton() {
-  return <div>
-    <div className="hidden sm:block"><IntroSkeleton action /></div>
-    <div className="mb-5 flex items-center justify-between gap-3"><Skeleton className="h-12 w-40 rounded-full sm:h-9" /><Skeleton className="h-11 w-32 rounded-xl sm:hidden" /></div>
-    <Skeleton className="mb-3 h-7 w-36" />
-    <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">{[0, 1].map((job) => <div key={job} className="flex items-center justify-between gap-4 rounded-2xl border bg-[var(--card)] px-5 py-4 sm:block sm:py-5">
-      <div><Skeleton className="h-4 w-28" /><Skeleton className="mt-2 h-3.5 w-24 sm:hidden" /></div>
-      <Skeleton className="h-7 w-24 sm:mt-4" />
-      <div className="mt-5 hidden border-t pt-4 sm:block"><Skeleton className="h-4 w-32" /></div>
-    </div>)}</div>
+  return <div className={pay.page}>
+    <div className="mb-5 flex items-center justify-between gap-3"><Skeleton className="h-12 w-40 rounded-full sm:h-9" /><Skeleton className="h-11 w-32 rounded-xl sm:h-9" /></div>
+    <div className={cn(pay.hero, pay.heroBeside)}>
+      <Skeleton className="h-[26rem] rounded-[20px] sm:h-[17.25rem]" />
+      <div className={pay.nextList}>{[0, 1, 2].map((job) => <div key={job} className={pay.nextRow}>
+        <Skeleton className="h-12 w-[46px] rounded-xl" /><div><Skeleton className="h-4 w-24 max-w-full" /><Skeleton className="mt-2 h-3.5 w-20 max-w-full" /></div><Skeleton className="h-6 w-20" />
+      </div>)}</div>
+    </div>
+    <div className={cn(pay.timeline, "p-5 sm:p-6")}><Skeleton className="h-6 w-44" /><Skeleton className="mt-2 h-4 w-96 max-w-full" /><Skeleton className="mt-6 h-64 w-full" /></div>
     <Skeleton className="mb-3 mt-8 h-7 w-32" />
-    <div className="overflow-hidden rounded-2xl border bg-[var(--card)]">
-      {[0, 1, 2, 3, 4, 5].map((row) => <div key={row} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 border-b px-5 py-3.5 last:border-b-0 sm:grid-cols-[7.5rem_minmax(0,1fr)_5rem_7rem] sm:px-6">
-        <div><Skeleton className="h-4 w-28 max-w-full" /><Skeleton className="mt-2 h-3.5 w-24 sm:hidden" /></div>
-        <Skeleton className="hidden h-4 w-36 sm:block" />
-        <Skeleton className="hidden h-4 w-12 sm:block" />
-        <Skeleton className="h-5 w-20 justify-self-end" />
-      </div>)}
+    <div className={pay.monthGroup}>
+      <div className={pay.monthHead}><Skeleton className="h-8 w-32" /><Skeleton className="h-6 w-24 sm:mt-2" /></div>
+      <div className={pay.monthRows}>{[0, 1, 2, 3, 4, 5].map((row) => <div key={row} className="flex items-center justify-between gap-4 border-b px-5 py-[11px] last:border-b-0">
+        <Skeleton className="h-12 w-[46px] rounded-xl" /><div className="flex-1"><Skeleton className="h-4 w-28 max-w-full" /></div><Skeleton className="h-5 w-20" />
+      </div>)}</div>
     </div>
   </div>;
 }

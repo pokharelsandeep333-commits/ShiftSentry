@@ -42,10 +42,13 @@
 }
 .root .previewPage :global(aside) > div { gap: 20px; }
 .root .previewPage :global(aside) .slot { border: 0; }
-.previewPage :global(aside) .slot .previewContent {
+.previewPage :global(aside.premium-card) .slot .previewContent {
   border: 1px solid var(--border);
   background: var(--card);
 }
+
+/* Flow's side column stays in view on Overview; here it would slide under a drag. */
+.root .previewPage :global(aside) { position: static; }
 
 /* Keep the controls at their actual tap size even in the scaled preview. */
 .slot {

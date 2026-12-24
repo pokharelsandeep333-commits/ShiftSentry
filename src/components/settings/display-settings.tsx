@@ -83,6 +83,7 @@ const DESIGN_CHOICES: { id: DashboardDesign; label: string; detail: string }[] =
   { id: "classic", label: "Classic", detail: "The default Overview" },
   { id: "clean", label: "Clean", detail: "Flat white cards" },
   { id: "bold", label: "Bold", detail: "Your week on a dark panel" },
+  { id: "flow", label: "Flow", detail: "What's next stays beside your pay" },
 ];
 
 /** The default cards and card options, in the design already chosen: the
@@ -94,9 +95,15 @@ function defaultDashboard({ options: { design } }: DashboardConfiguration): Dash
 /** A small sketch of each design, drawn from the app's own tokens. */
 function DesignSketch({ design }: { design: DashboardDesign }) {
   const card = "rounded-[5px] border bg-[var(--card)]";
+  const wash = <span className="h-5 rounded-[5px] border bg-[color-mix(in_srgb,var(--primary)_16%,var(--card))]" />;
+  if (design === "flow") return <span aria-hidden="true" className="grid grid-cols-[1.9fr_1fr] content-start gap-1 rounded-lg border bg-[var(--background)] p-1.5 [&>:first-child]:col-span-2">
+    {wash}
+    <span className="grid gap-1"><span className={cn("h-7", card)} /><span className={cn("h-6", card)} /></span>
+    <span className="grid content-start gap-1"><span className={cn("h-5", card)} /><span className={cn("h-4", card)} /></span>
+  </span>;
   return <span aria-hidden="true" className="grid gap-1 rounded-lg border bg-[var(--background)] p-1.5">
     {design === "classic" ? <>
-      <span className="h-5 rounded-[5px] border bg-[color-mix(in_srgb,var(--primary)_16%,var(--card))]" />
+      {wash}
       <span className="grid h-7 grid-cols-[1.6fr_1fr] gap-1"><span className={card} /><span className={card} /></span>
     </> : <>
       {design === "bold"
@@ -162,7 +169,7 @@ export function DashboardSettings({ initial, optionsAvailable, jobs }: { initial
   return <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
     {optionsAvailable && <fieldset className="mb-4">
       <legend className="mb-2 text-sm font-semibold">Design</legend>
-      <div className="grid grid-cols-3 gap-2 sm:max-w-xl sm:gap-3">
+      <div className="grid grid-cols-2 gap-2 sm:max-w-3xl sm:grid-cols-4 sm:gap-3">
         {DESIGN_CHOICES.map(({ id, label, detail }) => {
           const selected = design === id;
           return <label key={label} className={cn("grid cursor-pointer content-start gap-2.5 rounded-xl border p-2.5 text-sm focus-within:ring-2 focus-within:ring-[var(--primary)]",
