@@ -22,9 +22,9 @@ import type { DashboardData, DashboardTotals, MonthlyJobAllocation, PeriodTotals
 
 /**
  * What the Overview designs share: their figures, remembered choices and
- * wording. The drawing lives in `classic/` (Classic, the default),
- * `current-dashboard-view.tsx` (Clean and Bold) and `flow/` (Flow), so a fix to
- * a figure here reaches all four.
+ * wording. The drawing lives in `flow/` (Flow, the default),
+ * `classic/` (Classic) and `current-dashboard-view.tsx` (Clean and Bold), so a
+ * fix to a figure here reaches all four.
  */
 
 /**

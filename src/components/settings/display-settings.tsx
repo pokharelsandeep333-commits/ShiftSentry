@@ -69,10 +69,10 @@ export function DateTimeSettings({ initial }: { initial: Formats }) {
 
 type DashboardConfiguration = { cards: CardId[]; options: DashboardOptions };
 const DESIGN_CHOICES: { id: DashboardDesign; label: string; detail: string }[] = [
-  { id: "classic", label: "Classic", detail: "The default Overview" },
+  { id: "classic", label: "Classic", detail: "The original Overview" },
   { id: "clean", label: "Clean", detail: "Flat white cards" },
   { id: "bold", label: "Bold", detail: "Your week on a dark panel" },
-  { id: "flow", label: "Flow", detail: "What's next stays beside your pay" },
+  { id: "flow", label: "Flow", detail: "The default, with what's next beside your pay" },
 ];
 
 /** The default cards and card options, in the design already chosen: the

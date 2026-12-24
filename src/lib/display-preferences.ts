@@ -67,7 +67,7 @@ export function stepCard(cards: CardId[], id: CardId, step: -1 | 1) {
 export const DESIGNS = ["classic", "clean", "bold", "flow"] as const;
 export type DashboardDesign = typeof DESIGNS[number];
 /** What Overview shows until the viewer picks a design. */
-export const DEFAULT_DESIGN: DashboardDesign = "classic";
+export const DEFAULT_DESIGN: DashboardDesign = "flow";
 
 const PAIRS: [CardId, CardId][] = [["cap", "climb"], ["next", "payday"], ["earnings", "history"]];
 const CLASSIC_PAIRS: [CardId, CardId][] = [["climb", "next"], ["climb", "payday"], ["next", "payday"], ["earnings", "history"]];

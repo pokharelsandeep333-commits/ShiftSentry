@@ -18,13 +18,14 @@
 //   3. Headless Edge or Chrome over the DevTools protocol (set BROWSER to a
 //      Chromium binary if neither default path exists). Before each load the
 //      page gets `theme` and `shiftsentry:accent` in localStorage and the same
-//      pinned clock. Desktop is 1440x887 (a height that ends in the gap below
-//      the pay and Up next row, so no card is cut), phone 390x844, both at 1x.
+//      pinned clock. Desktop is 1440x935 (a height that ends in the gap below
+//      the week's pay in Flow, the default design, so no card is cut), phone
+//      390x844, each at 1x and again at 2x.
 //   4. Every colour theme in ACCENTS (src/lib/accent.ts) x light/dark x
 //      desktop/phone, named by `captureName`: WebP quality 82 and AVIF quality
-//      70, effort 6, 4:4:4, each with a `.json` sidecar. The desktop shot also
-//      gets a 720px-wide copy (`SMALL_CAPTURE_SUFFIX`) that phones load through
-//      the landing's srcset.
+//      70, effort 6, 4:4:4, each with a `.json` sidecar. The 2x shots carry
+//      `SHARP_CAPTURE_SUFFIX`; the desktop one also gets a 1080px-wide copy
+//      (`SMALL_CAPTURE_SUFFIX`) that phones load through the landing's srcset.
 //
 // Run through tsx (the npm script does) so it can import the theme list from
 // accent.ts. `sharp` is the copy Next already installs, not a declared
@@ -35,7 +36,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
-import { ACCENTS, captureName, DEFAULT_ACCENT, SMALL_CAPTURE_SUFFIX, SMALL_CAPTURE_WIDTH } from "../src/lib/accent.ts";
+import { ACCENTS, captureName, DEFAULT_ACCENT, SHARP_CAPTURE_SUFFIX, SMALL_CAPTURE_SUFFIX, SMALL_CAPTURE_WIDTH } from "../src/lib/accent.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_DIR = join(ROOT, "public", "welcome");
@@ -45,14 +46,14 @@ const PORT = 3100;
 const BASE = `http://localhost:${PORT}/`;
 const CLOCK = "2026-11-19T18:00:00Z";
 const SIZES = {
-  desktop: { width: 1440, height: 887, mobile: false },
+  desktop: { width: 1440, height: 935, mobile: false },
   mobile: { width: 390, height: 844, mobile: true },
 };
 const MODES = ["light", "dark"];
 const WEBP = { quality: 82 };
 const AVIF = { quality: 70, effort: 6, chromaSubsampling: "4:4:4" };
-// After the load event: fonts, the bootstrap's theme, and the chart's entry
-// animation (Recharts, isAnimationActive) need to settle.
+// After the load event: fonts, the bootstrap's theme, and the pay line's
+// entry animation need to settle.
 const SETTLE_MS = 2500;
 
 const DEMO_ENV = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: "", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "", NEXT_TELEMETRY_DISABLED: "1" };
@@ -101,14 +102,15 @@ try {
   const createdAt = new Date().toISOString();
   let count = 0;
   for (const [size, metrics] of Object.entries(SIZES)) for (const accent of ACCENTS) for (const mode of MODES) {
-    const png = await capture(cdp, metrics, accent.id, mode);
+    const [png, sharpPng] = await capture(cdp, metrics, accent.id, mode);
     const stem = captureName(size, accent.id, mode);
     const what = `${metrics.width}x${metrics.height} in the ${accent.id} colour theme, ${mode} mode`;
     await encode(png, stem, what, createdAt);
+    await encode(sharpPng, `${stem}${SHARP_CAPTURE_SUFFIX}`, `${what}, at 2x`, createdAt);
     if (size === "desktop") {
-      const small = await sharp(png).resize({ width: SMALL_CAPTURE_WIDTH, kernel: "lanczos3" }).png().toBuffer();
+      const small = await sharp(sharpPng).resize({ width: SMALL_CAPTURE_WIDTH, kernel: "lanczos3" }).png().toBuffer();
       const { height } = await sharp(small).metadata();
-      await encode(small, `${stem}${SMALL_CAPTURE_SUFFIX}`, `${what}, downscaled to ${SMALL_CAPTURE_WIDTH}x${height} (lanczos3) for phones`, createdAt);
+      await encode(small, `${stem}${SMALL_CAPTURE_SUFFIX}`, `${what}, at 2x and downscaled to ${SMALL_CAPTURE_WIDTH}x${height} (lanczos3) for phones`, createdAt);
     }
     count += 1;
     console.log("wrote", stem);
@@ -123,7 +125,7 @@ try {
   }
 }
 
-/** Loads the demo dashboard with one theme and mode, and returns a PNG of the viewport. */
+/** Loads the demo dashboard with one theme and mode, and returns PNGs of the viewport at 1x and 2x. */
 async function capture(cdp, metrics, accent, mode) {
   const { identifier } = await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
     source: `(() => {
@@ -150,8 +152,14 @@ async function capture(cdp, metrics, accent, mode) {
     });
     const state = JSON.parse(result.value);
     if (state.accent !== accent || state.dark !== (mode === "dark")) throw new Error(`Page shows ${JSON.stringify(state)}, expected ${accent} ${mode}.`);
-    const { data } = await cdp.send("Page.captureScreenshot", { format: "png" });
-    return Buffer.from(data, "base64");
+    const shots = [];
+    for (const deviceScaleFactor of [1, 2]) {
+      await cdp.send("Emulation.setDeviceMetricsOverride", { width: metrics.width, height: metrics.height, deviceScaleFactor, mobile: metrics.mobile });
+      await sleep(400);
+      const { data } = await cdp.send("Page.captureScreenshot", { format: "png" });
+      shots.push(Buffer.from(data, "base64"));
+    }
+    return shots;
   } finally {
     await cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
   }

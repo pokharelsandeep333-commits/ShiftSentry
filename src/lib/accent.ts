@@ -165,11 +165,13 @@ export const ACCENT_CSS = `@media screen{${DEFAULT_THEME.renderFilter ? `:root:n
 ${THEMED.map((accent) => `:root[data-accent="${accent.id}"]:not(.dark) .welcome-shot[data-shot="${accent.id}-light"],:root.dark[data-accent="${accent.id}"] .welcome-shot[data-shot="${accent.id}-dark"]{display:block}`).join("\n")}`;
 
 /**
- * The desktop capture's half-width copy (720px wide) carries this suffix, for
+ * The desktop capture's smaller copy (1080px wide) carries this suffix, for
  * phones in the landing's `srcset`; `scripts/capture-dashboard.mjs` writes it.
  */
-export const SMALL_CAPTURE_WIDTH = 720;
+export const SMALL_CAPTURE_WIDTH = 1080;
 export const SMALL_CAPTURE_SUFFIX = `-${SMALL_CAPTURE_WIDTH}`;
+/** Every capture's copy at twice the pixels, for sharp screens and the README. */
+export const SHARP_CAPTURE_SUFFIX = "-2x";
 
 /** The landing capture's file stem for a theme and mode. Every theme is named, so changing the default renames no file. */
 export function captureName(size: "desktop" | "mobile", accent: AccentId, mode: "light" | "dark") {
