@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { USUAL_HOURS, areTrackHours, cityOf, dragHours, opensOnNextWeek, planWeek, setupProgress, setupStepFor, shiftOn, shortClock, weekDaysFrom } from "./setup";
+import { areTrackHours, cityOf, dragHours, opensOnNextWeek, planWeek, setupProgress, setupStepFor, shiftOn, shortClock, weekDaysFrom } from "./setup";
 
 const ZONE = "America/Chicago";
 const PAY = { hourlyRateCents: 1600, taxRateBasisPoints: 1000, deductions: [] };
@@ -65,7 +65,7 @@ test("dragging keeps quarter hours, the track's ends and half an hour", () => {
   assert.deepEqual(dragHours({ from: 540, to: 780 }, "from", 9999), { from: 750, to: 780 });
   assert.deepEqual(dragHours({ from: 540, to: 780 }, "to", 38), { from: 540, to: 825 });
   assert.deepEqual(dragHours({ from: 540, to: 780 }, "all", 9999), { from: 1560, to: 1800 });
-  assert.ok(USUAL_HOURS.every(areTrackHours));
+  assert.ok([{ from: 360, to: 1800 }, { from: 540, to: 780 }, { from: 1320, to: 1800 }].every(areTrackHours));
   for (const hours of [{ from: 345, to: 780 }, { from: 540, to: 555 }, { from: 541, to: 780 }, { from: 540, to: 1815 }, { from: Number.NaN, to: 780 }]) assert.equal(areTrackHours(hours), false);
 });
 

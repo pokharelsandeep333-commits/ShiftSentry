@@ -82,7 +82,10 @@ try {
   supabase = await startSupabase({ pool, port: SUPABASE_PORT });
   if (await building) throw new Error(`The build failed.\n${readFileSync(BUILD_LOG, "utf8")}`);
   // The tests read this log: a page that hides a failure still fails its test.
-  site = next(["start", "-H", "127.0.0.1", "-p", String(SITE_PORT)], db.url, SITE_LOG);
+  // On 0.0.0.0, as in the image: on 127.0.0.1 Next takes the signed-out rewrite
+  // of `/` for another site's address and calls itself over HTTP, and a reset of
+  // that call is a 500 production never gives.
+  site = next(["start", "-H", "0.0.0.0", "-p", String(SITE_PORT)], db.url, SITE_LOG);
   for (let tries = 0; ; tries += 1) {
     if (await fetch(`${SITE}/api/health`).then((answer) => answer.ok, () => false)) break;
     if (tries > 120 || site.exitCode !== null) throw new Error("The app did not start.");

@@ -198,9 +198,9 @@ test("a new account agrees, answers four questions and has its first week, once,
   assert.ok(beyond <= 0, `the setup is ${beyond} pixels too wide`);
 
   // Next week, on its Monday, Tuesday and Wednesday: 12 hours, and the limit is 8.
-  await page.press("[aria-pressed]", "^next week$");
+  const opensOnThisWeek = await page.evaluate(() => /plan next week/i.test(document.querySelector("form").innerText));
+  if (opensOnThisWeek) await page.press("form button", "^plan next week$");
   for (const day of [1, 2, 3]) await page.press(`[data-date]:nth-child(${day + 1})`);
-  await page.press("[aria-pressed]", "^morning");
   await page.press(SETUP_ON);
   await page.find(SETUP_ALERT);
   assert.deepEqual(await shiftsOf(user), []);
@@ -212,7 +212,7 @@ test("a new account agrees, answers four questions and has its first week, once,
   await page.press(SETUP_ON);
   await setupStep(page, "done");
   page.problems = page.problems.filter((problem) => !/ERR_CONNECTION_RESET/.test(problem));
-  assert.deepEqual(await shiftsOf(user), [1, 2].map((day) => ({ start: `${nextWeek(day)} 08:00`, end: `${nextWeek(day)} 12:00`, net: 5940 })));
+  assert.deepEqual(await shiftsOf(user), [1, 2].map((day) => ({ start: `${nextWeek(day)} 09:00`, end: `${nextWeek(day)} 13:00`, net: 5940 })));
   assert.deepEqual(await setupOf(user), { name: "Sam Lee", week: 0, limit: 480, jobs: [["Campus desk", 1650, 1000]] });
 
   await page.press("form ~ div a[href='/']");
@@ -220,12 +220,12 @@ test("a new account agrees, answers four questions and has its first week, once,
   await page.until("the Overview without its setup", () => document.querySelector("main h2") && !document.querySelector("a[href^='/setup']"));
 });
 
-test("Finish later keeps what was answered, and the Overview goes on from there", async () => {
+test("Skip setup keeps what was answered, and the Overview goes on from there", async () => {
   const user = await person();
   const page = await signIn(user, COMPUTER, "/setup");
   await page.type("[name=displayName]", "Sam");
   await page.press("[aria-label=Monday]");
-  await page.press("button", "^finish later");
+  await page.press("button", "^skip setup");
   await page.arrives("/");
   assert.deepEqual(await setupOf(user), { name: "Sam", week: 1, limit: null, jobs: null });
 
@@ -233,10 +233,10 @@ test("Finish later keeps what was answered, and the Overview goes on from there"
   await setupStep(page, "job");
   // Half a job is said before it is left out.
   await page.type("[name=name]", "Campus desk");
-  await page.press("button", "^finish later");
+  await page.press("button", "^skip setup");
   await page.find(SETUP_ALERT);
   await page.type("[name=hourlyRate]", "15");
-  await page.press("button", "^finish later");
+  await page.press("button", "^skip setup");
   await page.arrives("/");
   await page.until("two steps left", () => document.querySelector("main a[href='/setup?step=limit']") && !document.querySelector("main [aria-busy=true]"));
   assert.deepEqual(await setupOf(user), { name: "Sam", week: 1, limit: null, jobs: [["Campus desk", 1500, 0]] });

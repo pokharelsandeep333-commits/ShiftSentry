@@ -15,7 +15,7 @@ function ThemeButton() {
 
 /** The screen of the agreement and of the setup after it: a question on the left, the week it fills in on the right. */
 export function SetupFrame({ stage, scrollRef, children }: { stage: ReactNode; scrollRef?: Ref<HTMLDivElement>; children: ReactNode }) {
-  return <div className={styles.screen}>
+  return <div className={styles.screen} data-one-screen>
     <header className={styles.top}>
       <Brand size="compact" />
       <ThemeButton />

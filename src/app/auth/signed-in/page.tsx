@@ -24,7 +24,7 @@ export default async function SignedInPage({ searchParams }: { searchParams: Pro
   return <AuthCard icon={UserRoundCheck} title="You're signed in" description={<>This link signed you in as <span className="wrap-anywhere font-semibold text-[var(--foreground)]">{email}</span>. If that isn&apos;t your account, sign out.</>}>
     <div className="flex flex-wrap gap-3">
       <Link href={legalDestination(typeof next === "string" ? next : null)} className={buttonVariants()}>Continue</Link>
-      <SignOutButton variant="outline" />
+      <SignOutButton />
     </div>
   </AuthCard>;
 }

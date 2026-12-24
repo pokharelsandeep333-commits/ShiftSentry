@@ -12,6 +12,7 @@ import { legalDestination, LEGAL_VERSION } from "@/lib/legal";
 import { weekDaysFrom } from "@/lib/setup";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/utils";
 import { SignOutButton } from "@/components/sign-out-button";
 
 export const metadata = { title: "Review Terms | ShiftSentry", description: "Review the agreement and eligibility requirements before using ShiftSentry.", robots: { index: false, follow: false }, alternates: { canonical: "/accept-terms" } };
@@ -51,7 +52,7 @@ export default async function AcceptTermsPage({ searchParams }: { searchParams: 
         {email && <p className="break-words">You&apos;re signed in as <span className="font-semibold text-[var(--foreground)]">{email}</span>.</p>}
         <p>You can decline and still <Link className={legalLink} href="/account">export or delete your account</Link>. <span className="whitespace-nowrap tabular-nums">Agreement version {LEGAL_VERSION}.</span></p>
       </div>
-      <div className="-ml-3 mt-1 flex flex-wrap gap-1"><Link href="/account" className={buttonVariants({ variant: "ghost" })}>Account tools</Link>{!demo && <SignOutButton variant="ghost" />}</div>
+      <div className="mt-3 flex flex-wrap gap-2"><Link href="/account" className={cn(buttonVariants({ variant: "outline" }), "border-[color-mix(in_srgb,var(--primary)_35%,var(--border))] bg-[color-mix(in_srgb,var(--primary)_9%,var(--card))] text-[var(--primary-ink)] shadow-none hover:border-[var(--primary)]")}>Account tools</Link>{!demo && <SignOutButton className="border-[color-mix(in_srgb,var(--danger)_35%,var(--border))] bg-[color-mix(in_srgb,var(--danger)_9%,var(--card))] text-[var(--danger-ink)] shadow-none hover:border-[var(--danger)] hover:bg-[color-mix(in_srgb,var(--danger)_14%,var(--card))]" />}</div>
     </div>
   </SetupFrame>;
 }

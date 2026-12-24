@@ -152,6 +152,11 @@
 html {
   overflow-y: scroll;
 }
+/* The agreement and the first setup fill the window and have no menu to open,
+   so an empty track down their side is only clutter. */
+html:has([data-one-screen]) {
+  overflow-y: auto;
+}
 
 body {
   min-height: 100vh;
