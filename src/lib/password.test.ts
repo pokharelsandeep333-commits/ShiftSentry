@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { RECOVERY_WINDOW_MS, hasFreshRecovery, hasPasswordSignIn, newPasswordProblem, passwordUpdateMessage, resetRequestMessage } from "./password";
+import { PASSWORD_CHECKS, RECOVERY_WINDOW_MS, hasFreshRecovery, hasPasswordSignIn, newPasswordProblem, passwordUpdateMessage, resetRequestMessage } from "./password";
 
 const now = Date.UTC(2026, 11, 20, 12, 0, 0);
 const seconds = (ms: number) => Math.floor(ms / 1000);
@@ -44,4 +44,10 @@ test("auth errors become plain messages without the server's text", () => {
   assert.equal(resetRequestMessage(null), null);
   assert.match(resetRequestMessage({ code: "over_email_send_rate_limit" }) ?? "", /Too many/);
   assert.doesNotMatch(resetRequestMessage({ code: "user_not_found", message: "User not found" }) ?? "", /not found/i);
+});
+
+test("the ticked-off parts of the rule are met together exactly when the rule is", () => {
+  for (const password of ["", "Abcdefg1", "abcdefg1", "ABCDEFG1", "Abcdefgh", "Abcde1", "  Ab 1\n  ", "Ünïcode1x"]) {
+    assert.equal(PASSWORD_CHECKS.every(({ test: check }) => check.test(password)), newPasswordProblem(password, password) === null, JSON.stringify(password));
+  }
 });

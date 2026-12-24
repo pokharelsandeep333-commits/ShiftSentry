@@ -10,7 +10,8 @@
  * client reference, not as the array.
  */
 export const SETTINGS_SECTIONS = [
-  { id: "week", label: "Profile and week", summary: "Name, time zone, and weekly limit", group: 0 },
+  { id: "profile", label: "Profile", summary: "Photo, name and email", group: 0 },
+  { id: "week", label: "Week and limit", summary: "Weekly limit, first day and time zone", group: 0 },
   { id: "break-periods", label: "Break periods", summary: "Dates with their own weekly limit", group: 0 },
   { id: "google-calendar", label: "Google Calendar", summary: "Connection and calendar access", group: 1 },
   { id: "date-time", label: "Date and time", summary: "Date format, clock and hours", group: 1 },

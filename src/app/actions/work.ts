@@ -566,10 +566,11 @@ export async function updateJobDetails(_previousState: SavedFormState, formData:
   return savedFields(saved, fieldErrors);
 }
 
-export async function addJobDeduction(_previousState: FormActionState, formData: FormData): Promise<FormActionState> {
+/** Answers with state, not a redirect: the job page is long, and moving to its address again would take it back to the top. */
+export async function addJobDeduction(_previousState: SavedFormState, formData: FormData): Promise<SavedFormState> {
   const profile = await requireUser();
   const input = readDeductionForm(formData);
-  if (!input.ok) return rejected(input);
+  if (!input.ok) return { ...rejected(input), savedAt: null };
   const deduction = input.data;
   const jobId = deduction.jobId;
   let rateTooHigh = false;
@@ -591,9 +592,10 @@ export async function addJobDeduction(_previousState: FormActionState, formData:
     );
     if (error) failed("deduction.add", error, "Unable to add the deduction. Please try again.");
   });
-  if (problem) return { message: problem };
-  if (rateTooHigh) return { message: "", fieldErrors: { rate: COMBINED_RATE_MESSAGE } };
-  revalidatePath("/jobs"); revalidateJob(jobId); redirect(`/jobs/${jobId}/settings?saved=deduction-added`);
+  if (problem) return { message: problem, savedAt: null };
+  if (rateTooHigh) return { message: "", savedAt: null, fieldErrors: { rate: COMBINED_RATE_MESSAGE } };
+  revalidatePath("/jobs"); revalidateJob(jobId);
+  return { message: "", savedAt: Date.now() };
 }
 
 /**
@@ -606,16 +608,19 @@ export async function addJobDeduction(_previousState: FormActionState, formData:
  * into "could not be found" instead of the cheerful "deduction removed" that a
  * zero-row delete reports.
  */
-export async function deleteJobDeduction(formData: FormData) {
+export async function deleteJobDeduction(_previousState: SavedFormState, formData: FormData): Promise<SavedFormState> {
   const profile = await requireUser();
-  const id = resourceId(formData);
-  const supabase = await createServerSupabaseClient();
-  const { data: owned, error: lookupError } = await supabase.from("job_deductions").select("id,job_id,jobs!inner(user_id)").eq("id", id).eq("jobs.user_id", profile.id).maybeSingle();
-  if (lookupError) failed("deduction.delete", lookupError, "Unable to delete the deduction. Please try again.");
-  if (!owned) fail("This deduction could not be found.");
-  const { error } = await supabase.from("job_deductions").delete().eq("id", owned.id);
-  if (error) failed("deduction.delete", error, "Unable to delete the deduction. Please try again.");
-  revalidatePath("/jobs"); revalidateJob(owned.job_id); redirect(`/jobs/${owned.job_id}/settings?saved=deduction-removed`);
+  const problem = await attempt(async () => {
+    const id = resourceId(formData);
+    const supabase = await createServerSupabaseClient();
+    const { data: owned, error: lookupError } = await supabase.from("job_deductions").select("id,job_id,jobs!inner(user_id)").eq("id", id).eq("jobs.user_id", profile.id).maybeSingle();
+    if (lookupError) failed("deduction.delete", lookupError, "Unable to delete the deduction. Please try again.");
+    if (!owned) fail("This deduction could not be found.");
+    const { error } = await supabase.from("job_deductions").delete().eq("id", owned.id);
+    if (error) failed("deduction.delete", error, "Unable to delete the deduction. Please try again.");
+    revalidatePath("/jobs"); revalidateJob(owned.job_id);
+  });
+  return problem ? { message: problem, savedAt: null } : { message: "", savedAt: Date.now() };
 }
 
 export async function archiveJob(formData: FormData) { const profile = await requireUser(); const id = resourceId(formData); const supabase = await createServerSupabaseClient(); const { error } = await supabase.from("jobs").update({ archived_at: new Date().toISOString() }).eq("id", id).eq("user_id", profile.id); if (error) failed("job.archive", error, "Unable to archive the job. Please try again."); revalidatePath("/"); revalidatePath("/jobs"); revalidatePath(`/jobs/${id}`); redirect("/jobs?saved=job-archived"); }
@@ -675,7 +680,7 @@ export async function updateDisplay(_previous: SavedFormState, form: FormData): 
   return { message: "", savedAt: Date.now() };
 }
 
-/** Saves the changed fields of the Profile and week pane, in place, on every change. */
+/** Saves the changed fields of the Profile and the Week and limit panes, in place, on every change. */
 export async function updateSettings(_previousState: SavedFormState, formData: FormData): Promise<SavedFormState> {
   const profile = await requireUser();
   const { data: settings, saved, fieldErrors } = readSettingsChanges(formData);

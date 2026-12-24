@@ -9,7 +9,7 @@ import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { listCalendars } from "@/lib/google/client";
 import { getConnectionSummary, withCalendarAccess } from "@/lib/google/connection";
 
-const DESCRIPTION = "Read-only. ShiftSentry warns you when a shift overlaps an event and shows what's coming up. It never changes your calendar.";
+const DESCRIPTION = "Read-only. ShiftSentry warns you when a shift overlaps an event, and never changes your calendar.";
 
 /** A link, not a form: form-action 'self' would block the redirect to Google. */
 function ConnectLink({ label }: { label: string }) {
@@ -19,7 +19,7 @@ function ConnectLink({ label }: { label: string }) {
 /** Streams in under Suspense: listing calendars waits on Google, and the rest of Settings -- and its Save -- must not. */
 export function GoogleCalendarCardSkeleton({ plain = false }: { plain?: boolean }) {
   return <SettingsSection id="google-calendar" title="Google Calendar" description={DESCRIPTION} plain={plain}>
-    <div className="grid gap-3"><div className="skeleton h-5 w-56" /><div className="skeleton h-11" /><div className="skeleton h-11" /></div>
+    <div className="grid gap-3"><div className="skeleton h-5 w-56" /><div className="grid gap-2 sm:grid-cols-2"><div className="skeleton h-12 rounded-xl" /><div className="skeleton h-12 rounded-xl" /></div></div>
   </SettingsSection>;
 }
 
@@ -46,8 +46,8 @@ export async function GoogleCalendarCard({ userId, plain = false, switched = fal
       </ul>
       <div><ConnectLink label="Connect Google Calendar" /></div>
     </div> : <div className="grid grid-cols-1 gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--surface-subtle)] px-3.5 py-3">
-        <p className="min-w-0 wrap-anywhere text-sm">Connected as <b>{summary.googleEmail}</b></p>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5">
+        <p className="min-w-0 wrap-anywhere text-sm">Connected as <b className="font-semibold">{summary.googleEmail}</b></p>
         <ActionForm action={disconnectGoogleCalendar}><ConfirmSubmit label="Disconnect" confirmLabel="Disconnect Google Calendar?" variant="outline" size="sm" /></ActionForm>
       </div>
       {switched && !needsReconnect && <div role="note" className="grid gap-1 rounded-xl border px-3.5 py-3 text-sm leading-6">
@@ -63,7 +63,7 @@ export async function GoogleCalendarCard({ userId, plain = false, switched = fal
       </div>}
       {calendars?.status === "unavailable" && <p className="text-sm text-[var(--muted-foreground)]">Couldn&apos;t reach Google Calendar right now. Your settings are kept; try again in a moment.</p>}
       {calendars?.status === "ok" && <CalendarPickerForm calendars={calendars.value} selected={summary.selectedCalendarIds} />}
-      <p className="border-t pt-5 text-xs leading-5 text-[var(--muted-foreground)]">To have a job&apos;s events become shifts automatically, turn that on in the job&apos;s settings on <Link href="/jobs" className="font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Jobs</Link>.</p>
+      <p className="text-[13px] leading-5 text-[var(--muted-foreground)]">To have a job&apos;s events become shifts automatically, turn that on in the job&apos;s settings on <Link href="/jobs" className="font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Jobs</Link>.</p>
     </div>}
   </SettingsSection>;
 }

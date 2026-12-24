@@ -6,6 +6,8 @@ import { updateDisplay } from "@/app/actions/work";
 import { Button } from "@/components/ui/button";
 import { AutoSaveProblem, AutoSaveStatus, useAutoSave } from "@/components/ui/use-auto-save";
 import { CARDS, DEFAULT_FORMATS, displayFor, type CardId, type DashboardDesign, type Formats } from "@/lib/display-preferences";
+import { ChoiceTiles } from "@/components/ui/choice-tiles";
+import { PaneStatus } from "@/components/settings/settings-section";
 import { LatePart } from "@/components/ui/late-part";
 import { DashboardLayoutEditor } from "@/components/settings/dashboard-layout-editor";
 import { designFor, layoutWidths } from "@/lib/dashboard-design";
@@ -36,14 +38,6 @@ function usePreference<T>(initial: T, serialize: (value: T) => FormData, withLat
   return { value, change, save };
 }
 
-function Footer({ save, reset, changed }: { save: ReturnType<typeof useAutoSave>; reset: () => void; changed: boolean }) {
-  return <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-    <Button type="button" variant="ghost" disabled={!changed} onClick={reset}><RotateCcw aria-hidden="true" className="size-4" /> Restore defaults</Button>
-    <AutoSaveStatus {...save} />
-    {!save.pending && <div className="w-full"><AutoSaveProblem {...save} /></div>}
-  </div>;
-}
-
 const choices = [
   { key: "date_format", label: "Date format", options: [["named", "Dec 18, 2026"], ["mdy", "12/18/2026"], ["dmy", "18/12/2026"], ["iso", "2026-12-18"]] },
   { key: "time_format", label: "Clock", options: [["12h", "12-hour"], ["24h", "24-hour"]] },
@@ -57,25 +51,20 @@ export function DateTimeSettings({ initial }: { initial: Formats }) {
     return form;
   }, (formats, names, values) => ({ ...formats, ...Object.fromEntries(names.map((name) => [name, values[name]])) }));
   const display = displayFor(value);
-  return <>
-    <div className="space-y-5">
-      {choices.map(({ key, label, options }) => <fieldset key={key}>
-        <legend className="mb-2 text-sm font-semibold">{label}</legend>
-        <div className="grid grid-cols-2 gap-2">
-          {options.map(([id, text]) => <label key={id} className={cn("flex min-h-11 cursor-pointer items-center justify-between gap-1 rounded-xl border px-3 py-2 text-sm focus-within:ring-2 focus-within:ring-[var(--primary)]",
-            value[key] === id ? "border-[var(--primary)] bg-[var(--primary-soft)] font-semibold text-[var(--primary-ink)]" : "hover:bg-[var(--surface-subtle)]")}>
-            <input type="radio" name={key} value={id} className="sr-only" checked={value[key] === id} onChange={() => change({ ...value, [key]: id })} />
-            {text}{value[key] === id && <Check aria-hidden="true" className="size-4 shrink-0" />}
-          </label>)}
-        </div>
-      </fieldset>)}
-      <div className="rounded-xl bg-[var(--surface-subtle)] p-4 text-sm">
-        <p className="text-xs font-semibold text-[var(--muted-foreground)]">Sample shift</p>
-        <p className="mt-1 font-medium tabular-nums" aria-live="polite">{display.dayLabel("2026-12-18")} · {display.stamp("2026-12-18T13:00:00Z", "UTC", "h:mm a")} – {display.stamp("2026-12-18T17:30:00Z", "UTC", "h:mm a")} · {display.formatMinutes(270)}</p>
-      </div>
+  const changed = choices.some(({ key }) => value[key] !== DEFAULT_FORMATS[key]);
+  return <div className="grid grid-cols-[minmax(0,1fr)] gap-6 sm:grid-cols-2">
+    {choices.map(({ key, label, options }) => <div key={key} className={cn("grid min-w-0 content-start gap-2", options.length > 2 && "sm:col-span-2")}>
+      <p id={`display-${key}`} className="text-sm font-semibold">{label}</p>
+      <ChoiceTiles<string> name={key} value={value[key]} options={options.map(([id, text]) => ({ value: id, label: text }))} onChange={(id) => change({ ...value, [key]: id })} labelledBy={`display-${key}`} className={options.length > 2 ? "grid-cols-2 gap-2 sm:grid-cols-4" : "grid-cols-2 gap-2"} tileClassName="min-h-12 tabular-nums" />
+    </div>)}
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl bg-[var(--surface-subtle)] px-4 py-3 text-sm sm:col-span-2">
+      <p className="min-w-0"><span className="block text-xs font-semibold text-[var(--muted-foreground)]">Sample shift</span>
+        <span className="mt-0.5 block font-medium tabular-nums" aria-live="polite">{display.dayLabel("2026-12-18")}, {display.stamp("2026-12-18T13:00:00Z", "UTC", "h:mm a")} to {display.stamp("2026-12-18T17:30:00Z", "UTC", "h:mm a")}, {display.formatMinutes(270)}</span></p>
+      <Button type="button" variant="ghost" disabled={!changed} onClick={() => change(DEFAULT_FORMATS)} className="-mx-3 gap-2"><RotateCcw aria-hidden="true" className="size-4" />Restore defaults</Button>
     </div>
-    <Footer save={save} changed={choices.some(({ key }) => value[key] !== DEFAULT_FORMATS[key])} reset={() => change(DEFAULT_FORMATS)} />
-  </>;
+    {!save.pending && save.state.message && <div className="sm:col-span-2"><AutoSaveProblem {...save} /></div>}
+    <PaneStatus><AutoSaveStatus {...save} /></PaneStatus>
+  </div>;
 }
 
 type DashboardConfiguration = { cards: CardId[]; options: DashboardOptions };

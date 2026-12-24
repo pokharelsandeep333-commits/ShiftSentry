@@ -154,7 +154,7 @@ export function readDeductionForm(formData: FormData): FormRead<ReturnType<typeo
 
 type SettingsInput = ReturnType<typeof profileSettingsSchema.parse>;
 
-/** The changed fields of Profile and week in Settings. */
+/** The changed fields of Profile, or of Week and limit, in Settings. */
 export function readSettingsChanges(formData: FormData): FormChanges<SettingsInput> {
   const fields = profileSettingsSchema.shape;
   return readChanges<SettingsInput>(formData, {

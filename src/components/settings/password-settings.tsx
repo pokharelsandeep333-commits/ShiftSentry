@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { Check } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button, PendingLabel } from "@/components/ui/button";
 import { FormError } from "@/components/ui/field-error";
-import { SettingRow } from "@/components/settings/setting-row";
-import { PASSWORD_PATTERN, PASSWORD_RULE, newPasswordProblem, passwordUpdateMessage } from "@/lib/password";
+import { CardField } from "@/components/settings/setting-row";
+import { PASSWORD_CHECKS, PASSWORD_PATTERN, PASSWORD_RULE, newPasswordProblem, passwordUpdateMessage } from "@/lib/password";
 import { CAPTCHA_FAILED, isCaptchaRefusal } from "@/lib/turnstile";
 import { CaptchaError, useCaptcha } from "@/components/password/use-captcha";
+import { cn } from "@/lib/utils";
 
 const linkClass = "font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]";
 
@@ -69,21 +71,34 @@ export function PasswordSettings({ email, hasPassword, captchaSiteKey }: { email
     }
   }
 
-  return <form onSubmit={submit} className="grid gap-4" aria-busy={busy}>
-    <div className="min-w-0 divide-y">
-      <SettingRow label="Current password" labelFor="settings-current-password" hint={<>Forgot it? <Link href="/forgot-password" className={linkClass}>Reset it by email</Link>.</>}>
+  const checks = [...PASSWORD_CHECKS.map(({ label, test }) => ({ label, met: test.test(fields.next) })), { label: "Both match", met: fields.next !== "" && fields.next === fields.confirm }];
+
+  return <form onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-6 sm:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]" aria-busy={busy}>
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+      <CardField label="Current password" labelFor="settings-current-password" hint={<>Forgot it? <Link href="/forgot-password" className={linkClass}>Reset it by email</Link>.</>}>
         <input id="settings-current-password" type="password" autoComplete="current-password" required maxLength={72} value={fields.current} onChange={(event) => change("current", event.target.value)} className="field-control" />
-      </SettingRow>
-      <SettingRow label="New password" labelFor="settings-new-password" hint={PASSWORD_RULE} hintId="settings-new-password-hint">
-        <input id="settings-new-password" type="password" autoComplete="new-password" required minLength={8} maxLength={72} pattern={PASSWORD_PATTERN} title={PASSWORD_RULE} aria-describedby="settings-new-password-hint" value={fields.next} onChange={(event) => change("next", event.target.value)} className="field-control" />
-      </SettingRow>
-      <SettingRow label="Type it again" labelFor="settings-confirm-password">
+      </CardField>
+      <CardField label="New password" labelFor="settings-new-password">
+        <input id="settings-new-password" type="password" autoComplete="new-password" required minLength={8} maxLength={72} pattern={PASSWORD_PATTERN} title={PASSWORD_RULE} aria-describedby="settings-new-password-checks" value={fields.next} onChange={(event) => change("next", event.target.value)} className="field-control" />
+      </CardField>
+      <CardField label="Type it again" labelFor="settings-confirm-password">
         <input id="settings-confirm-password" type="password" autoComplete="new-password" required maxLength={72} value={fields.confirm} onChange={(event) => change("confirm", event.target.value)} className="field-control" />
-      </SettingRow>
+      </CardField>
     </div>
-    {captcha.slot}
-    <FormError message={message} />
-    {saved && <p role="status" className="text-sm font-medium text-[var(--success-ink)]">Password changed. Other devices signed in to your account were signed out.</p>}
-    <div><Button disabled={busy}><PendingLabel pending={busy} label="Change password" pendingLabel="Changing" /></Button></div>
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 sm:pt-7">
+      <div className="rounded-2xl bg-[var(--surface-subtle)] px-4.5 py-4">
+        <p className="text-sm font-semibold">A strong password</p>
+        <ul id="settings-new-password-checks" className="mt-2.5 grid gap-2 text-sm">
+          {checks.map(({ label, met }) => <li key={label} className={cn("flex items-center gap-2.5 transition-colors", met ? "text-[var(--foreground)]" : "text-[var(--muted-strong)]")}>
+            <span aria-hidden="true" className={cn("grid size-5 shrink-0 place-items-center rounded-full transition-colors duration-200", met ? "bg-[var(--success)] text-[var(--card)]" : "bg-[color-mix(in_srgb,var(--foreground)_10%,transparent)] text-transparent")}><Check className="size-3" strokeWidth={3.5} /></span>
+            {label}{met && <span className="sr-only">, done</span>}
+          </li>)}
+        </ul>
+      </div>
+      {captcha.slot}
+      <FormError message={message} />
+      {saved && <p role="status" className="text-sm font-medium text-[var(--success-ink)]">Password changed. Other devices signed in to your account were signed out.</p>}
+      <Button disabled={busy} className="h-11 sm:h-10 sm:justify-self-start"><PendingLabel pending={busy} label="Change password" pendingLabel="Changing" /></Button>
+    </div>
   </form>;
 }

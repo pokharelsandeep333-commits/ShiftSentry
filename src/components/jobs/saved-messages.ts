@@ -10,8 +10,6 @@ export const JOB_SAVED_MESSAGES: Record<string, string> = {
   "job-archived": "Job archived",
   "job-restored": "Job restored",
   "job-deleted": "Job deleted",
-  "deduction-added": "Deduction added",
-  "deduction-removed": "Deduction removed",
 };
 
 export function jobSavedMessage(saved: string | string[] | undefined) {

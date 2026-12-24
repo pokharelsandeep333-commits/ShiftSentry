@@ -17,19 +17,19 @@ export function SettingsSection({ id, title, description, status, danger = false
   status?: ReactNode;
   danger?: boolean;
   /**
-   * The Settings window's pane: a heading and a hairline over the content, no
-   * card or icon tile, since the window itself is the card.
+   * The Settings window's pane: a large heading over the content and no card,
+   * since the window itself is the card.
    */
   plain?: boolean;
   children: ReactNode;
 }) {
-  if (plain) return <section id={id} tabIndex={-1} aria-labelledby={`${id}-title`} className="outline-none">
-    <header className="border-b pb-5">
+  if (plain) return <section id={id} tabIndex={-1} aria-labelledby={`${id}-title`} className="relative outline-none">
+    <header>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <h2 id={`${id}-title`} className="font-display text-xl font-semibold">{title}</h2>
+        <h2 id={`${id}-title`} className="font-display text-[1.625rem] font-semibold leading-tight tracking-[-0.03em]">{title}</h2>
         {status}
       </div>
-      <p className="mt-1.5 max-w-[60ch] text-sm leading-6 text-[var(--muted-foreground)]">{description}</p>
+      <p className="mt-1 text-sm leading-5.5 text-[var(--muted-foreground)]">{description}</p>
     </header>
     <div className="pt-6">{children}</div>
   </section>;
@@ -48,6 +48,11 @@ export function SettingsSection({ id, title, description, status, danger = false
       <CardContent className="pt-6 sm:pt-6">{children}</CardContent>
     </Card>
   </section>;
+}
+
+/** How a pane's save went, at the end of its heading row; under the form on a phone, where that row is full. */
+export function PaneStatus({ children }: { children: ReactNode }) {
+  return <div className="sm:absolute sm:right-0 sm:top-2">{children}</div>;
 }
 
 /**

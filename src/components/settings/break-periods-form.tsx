@@ -1,6 +1,7 @@
 "use client";
 
 import { useDisplay } from "@/components/display-provider";
+import { Plus } from "lucide-react";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { deleteBreakPeriod, saveBreakPeriod } from "@/app/actions/work";
 import { Button, PendingLabel } from "@/components/ui/button";
@@ -134,9 +135,12 @@ export function BreakPeriodsForm({ periods, today, bare = false }: { periods: Br
     setStatus(message);
   };
 
+  // The one being changed has the section to itself.
+  const shown = selection === null ? periods : selection === "add" ? [] : periods.filter((period) => period.id === selection.id);
+
   return <SettingsGroup id="break-periods" title="Break periods" description="When the first day of your workweek falls within these dates, the break limit applies for the whole week. Both dates count. Limits on single jobs still apply." className={bare ? "scroll-mt-6" : "mt-5 scroll-mt-6 !border-t !pt-5"} hideHeading={bare}>
-    {periods.length > 0 && <ul className="grid gap-3">
-      {periods.map((period) => <li key={period.id} className="grid min-w-0 gap-3 rounded-xl border p-3 sm:p-4">
+    {shown.length > 0 && <ul className="grid gap-3">
+      {shown.map((period) => <li key={period.id} className="grid min-w-0 gap-3 rounded-xl border p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <p className="break-words text-sm font-semibold">{period.label ?? "Break period"} · {formatMinutes(period.weekly_limit_minutes)} per week</p>
@@ -155,7 +159,7 @@ export function BreakPeriodsForm({ periods, today, bare = false }: { periods: Br
       </li>)}
     </ul>}
     {selection === "add" && <PeriodEditor today={today} onClose={close} onSaved={() => finish("Break period added.")} />}
-    {selection === null && <div><Button ref={addButton} type="button" variant="outline" onClick={(event) => select("add", event.currentTarget)}>Add break period</Button></div>}
+    {selection === null && <div><Button ref={addButton} type="button" variant="outline" className="h-11 gap-2 sm:h-10" onClick={(event) => select("add", event.currentTarget)}><Plus className="size-4" aria-hidden="true" />Add break period</Button></div>}
     {status && <p role="status" className="text-sm text-[var(--muted-foreground)]">{status}</p>}
   </SettingsGroup>;
 }
