@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
+import { useSideHeight } from "@/components/dashboard/layout-grid";
 import type { CardId } from "@/lib/display-preferences";
 import type { CardWidths } from "@/lib/dashboard-options";
 import styles from "./dashboard.module.css";
@@ -8,31 +9,27 @@ import styles from "./dashboard.module.css";
 const LEAD: readonly CardId[] = ["cap", "clock"];
 const SIDE: readonly CardId[] = ["next", "payday"];
 
+/** A card in a layout of the viewer's own: it answers to its own width and fills its height. */
+export function FlowCard({ children }: { id: CardId; children: ReactNode }) {
+  return <div className={styles.placed}>{children}</div>;
+}
+
 /**
  * Up next and Payday. Beside the column they stay in view while it scrolls, on
  * a window of any height: when they are taller than the window they move up a
  * little with every scroll, so their end shows as the column's does. That needs
- * their height, which the style sheet cannot ask for.
+ * their height.
  */
 function SideCards({ children }: { children: ReactNode }) {
-  const cards = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const element = cards.current;
-    if (!element) return;
-    const observer = new ResizeObserver(() => element.style.setProperty("--side-height", `${element.offsetHeight}px`));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+  const cards = useSideHeight();
   return <aside aria-label="Upcoming work and pay" className={styles.side}><div ref={cards} className={styles.sideCards}>{children}</div></aside>;
 }
 
 /**
  * The cards in one column, with Up next and Payday beside them where there is
  * room, in view while the rest scrolls. A weekly limit or clock card that comes
- * first takes the whole width. A side card the viewer moved away from the other
- * one stays where they put it, in the column. The page, its loading view and
- * the Settings preview all draw this; it answers to its own width, so the
- * preview needs no switch.
+ * first takes the whole width. The page and its loading view both draw this, and
+ * it answers to its own width.
  */
 export function FlowGrid({ rows, content, widths }: { rows: CardId[][]; content: Record<CardId, ReactNode>; widths?: CardWidths }) {
   const firstBelow = rows.findIndex((row) => !row.every((id) => LEAD.includes(id)));

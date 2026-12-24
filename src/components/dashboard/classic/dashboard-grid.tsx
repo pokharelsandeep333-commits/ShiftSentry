@@ -4,15 +4,23 @@ import type { CardWidths } from "@/lib/dashboard-options";
 import { cn } from "@/lib/utils";
 import styles from "./dashboard.module.css";
 
+/** The box Up next and Payday share. */
+function ClassicRail({ children }: { children: ReactNode }) {
+  return <aside className={cn("premium-card", styles.rail)} aria-label="Upcoming work and pay">{children}</aside>;
+}
+
+/** A card in a layout of the viewer's own: Up next and Payday have a box each there. */
+export function ClassicCard({ id, children }: { id: CardId; children: ReactNode }) {
+  return id === "next" || id === "payday" ? <ClassicRail>{children}</ClassicRail> : children;
+}
+
 /** The loading view and Overview use the same reading order and column widths. */
-export function DashboardGrid({ rows, content, widths, preview }: { rows: CardId[][]; content: Record<CardId, ReactNode>; widths?: CardWidths; preview?: "phone" | "desktop" }) {
+export function DashboardGrid({ rows, content, widths }: { rows: CardId[][]; content: Record<CardId, ReactNode>; widths?: CardWidths }) {
   function rail(ids: CardId[]) {
-    return <aside className={cn("premium-card", styles.rail)} aria-label="Upcoming work and pay">
-      {ids.map((id) => <Fragment key={id}>{content[id]}</Fragment>)}
-    </aside>;
+    return <ClassicRail>{ids.map((id) => <Fragment key={id}>{content[id]}</Fragment>)}</ClassicRail>;
   }
 
-  return <div className={cn("grid grid-cols-1 gap-5", styles.cardGrid)} data-preview={preview}>
+  return <div className={cn("grid grid-cols-1 gap-5", styles.cardGrid)}>
     {rows.map((row) => {
       const [first] = row;
       if (row.length === 2 && (widths?.[first] === "pair" || first === "earnings")) {

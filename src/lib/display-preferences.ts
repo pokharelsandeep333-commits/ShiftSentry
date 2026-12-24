@@ -34,14 +34,6 @@ export function cardsFor(saved?: string[]): CardId[] {
     ? saved : [...CARDS];
 }
 
-export function moveCard(cards: CardId[], index: number, step: -1 | 1) {
-  const next = index + step;
-  if (!cards[index] || !cards[next]) return cards;
-  const result = [...cards];
-  [result[index], result[next]] = [result[next], result[index]];
-  return result;
-}
-
 /**
  * Puts `id` at `index` of the shown cards, taking it from wherever it was, or
  * from the hidden tray when it was not shown. The index is clamped, so a drop
@@ -56,11 +48,6 @@ export function placeCard(cards: CardId[], id: CardId, index: number) {
 /** Takes `id` off Overview. The last shown card stays: Overview keeps one. */
 export function hideCard(cards: CardId[], id: CardId) {
   return cards.length > 1 && cards.includes(id) ? cards.filter((card) => card !== id) : cards;
-}
-
-/** Moves a shown card one place earlier (-1) or later (1) in reading order. */
-export function stepCard(cards: CardId[], id: CardId, step: -1 | 1) {
-  return moveCard(cards, cards.indexOf(id), step);
 }
 
 /** The Overview designs, in the order Settings lists them. */

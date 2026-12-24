@@ -144,6 +144,22 @@ class Page {
     for (const type of ["mousePressed", "mouseReleased"]) await this.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
   }
 
+  /** Takes hold in the middle of the first match and lets go `by` pixels away. On a phone it is held a moment first. */
+  async drag(selector, { x: across = 0, y: down = 0 }) {
+    const { x, y } = await this.find(selector);
+    const at = (type, part) => {
+      const spot = { x: x + across * part, y: y + down * part };
+      return this.mobile
+        ? this.send("Input.dispatchTouchEvent", { type: { down: "touchStart", move: "touchMove", up: "touchEnd" }[type], touchPoints: type === "up" ? [] : [spot] })
+        : this.send("Input.dispatchMouseEvent", { type: { down: "mousePressed", move: "mouseMoved", up: "mouseReleased" }[type], ...spot, button: "left", buttons: type === "up" ? 0 : 1, clickCount: 1 });
+    };
+    if (!this.mobile) await this.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+    await at("down", 0);
+    if (this.mobile) await sleep(500);
+    for (let step = 1; step <= 8; step += 1) { await at("move", step / 8); await sleep(20); }
+    await at("up", 1);
+  }
+
   /** Replaces what a box holds, and stays in it. */
   async type(selector, text) {
     await this.press(selector);

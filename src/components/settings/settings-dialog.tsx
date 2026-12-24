@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Clock3, Gauge, KeyRound, LayoutDashboard, Palette, ShieldCheck, UserRound, X, type LucideIcon } from "lucide-react";
 import type { SETTINGS_SECTIONS, SettingsSectionId } from "@/components/settings/sections";
@@ -22,12 +22,6 @@ const ICONS: Record<SettingsSectionId, LucideIcon> = {
 
 /** The width from which the menu and a section stand side by side. */
 const WIDE = "(min-width: 64rem)";
-
-const SettingsPaneActive = createContext(true);
-
-export function useSettingsPaneActive() {
-  return useContext(SettingsPaneActive);
-}
 
 /** Where the app shell records the last page that was not Settings, for Close. */
 export const LAST_PAGE_KEY = "shiftsentry:last-page";
@@ -290,10 +284,10 @@ export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; init
             ref={(element) => { if (element) paneRefs.current.set(pane.id, element); else paneRefs.current.delete(pane.id); }}
             hidden={pane.id !== active && pane.id !== leaving}
             inert={pane.id !== active}
-            className={cn("absolute inset-0 overflow-y-auto overscroll-contain px-5 pt-6 pb-8 sm:px-8 lg:py-6", pane.id === "dashboard" && "px-3.5 sm:px-5 lg:py-5", pane.id !== active && "pointer-events-none")}
+            className={cn("absolute inset-0 overflow-y-auto overscroll-contain px-5 pt-6 pb-8 sm:px-8 lg:py-6", pane.id !== active && "pointer-events-none")}
           >
             <div className={SETTINGS_PANE_CLASS}>
-              <SettingsPaneActive.Provider value={pane.id === active || pane.id === leaving}>{pane.content}</SettingsPaneActive.Provider>
+              {pane.content}
             </div>
           </div>)}
         </div>

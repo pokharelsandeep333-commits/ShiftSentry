@@ -132,11 +132,13 @@
   .climbPlot { height: auto; min-height: 200px; flex: 1; }
 }
 .pairGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
-.cardGrid[data-preview="desktop"] .pairGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.cardGrid[data-preview="desktop"] .earningsGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
-.cardGrid[data-preview="desktop"] .topGrid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
-.cardGrid[data-preview="phone"] .topGrid { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 80rem) {
-  .cardGrid:not([data-preview]) .pairGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cardGrid:not([data-preview]) .earningsGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+  .cardGrid .pairGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cardGrid .earningsGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+}
+
+/* A narrow card in a layout of the viewer's own (layout-grid.tsx): Recent shifts as on a phone. */
+@container (max-width: 34rem) {
+  .recentShift { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 14px; }
+  .recentHours { display: none; }
 }
