@@ -38,8 +38,8 @@ import styles from "./dashboard.module.css";
 const loadChart = () => import("@/components/dashboard/classic/history-bar-chart").then((module) => module.default);
 
 /**
- * Classic, the default Overview design. Clean and Bold are the other choices
- * under Settings > Dashboard.
+ * Classic, the original Overview design, chosen under Settings > Dashboard.
+ * It also draws the first steps of an account with nothing in it, in any design.
  * Figures and remembered choices come from `dashboard-shared.tsx`.
  */
 export function ClassicDashboardView({ data, timer = null, clock, preview }: DashboardViewProps) {

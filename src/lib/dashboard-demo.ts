@@ -1,7 +1,7 @@
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import type { DashboardData } from "@/lib/types";
 import { buildDashboardInsights, recentCompletedShifts, type DashboardShift } from "@/lib/dashboard-insights";
-import { addDays } from "@/lib/pay-period";
+import { addDays, summarizePayPeriods } from "@/lib/pay-period";
 import { bucketWorkedShiftsByMonth, combineMonthTotals } from "@/lib/period-totals";
 import { weekStartFor } from "@/lib/time";
 import { allocateWeekMinutes } from "@/lib/week-meter";
@@ -72,8 +72,7 @@ export const demoDashboard: DashboardData = {
       { key: "2026-08", label: "Aug", netCents: { "job-job-campus": 10_656, "job-job-cafe": 7_654 }, loggedMinutes: { "job-job-campus": 960, "job-job-cafe": 630 } },
     ],
   },
-  // No pay schedules in the sample: the landing's dashboard captures are taken
-  // from this page, and a new card here would leave them out of date.
+  // Worked out from the dated shifts by `demoDashboardFor`.
   payPeriods: [],
   isDemo: true,
 };
@@ -81,8 +80,10 @@ export const demoDashboard: DashboardData = {
 /**
  * The sample, dated around `now` so it never looks stale: the planned 3h
  * Campus desk shift falls on the coming Friday, 11 AM to 2 PM in the sample's
- * zone (the "planned 3h Friday" of the example week), and the months are
- * relabelled as the ones ending this month. The figures do not change.
+ * zone (the "planned 3h Friday" of the example week), with another the Tuesday
+ * after, and the months are relabelled as the ones ending this month. The
+ * figures do not change. The landing's pictures are taken from this: one later
+ * shift and two paychecks keep Up next and Payday as tall as the pay beside them.
  */
 export function demoDashboardFor(now: Date): DashboardData {
   const { timeZone } = demoDashboard.viewer;
@@ -93,7 +94,6 @@ export function demoDashboardFor(now: Date): DashboardData {
   let ahead = (5 - noon(0).getUTCDay() + 7) % 7;
   if (ahead === 0 && formatInTimeZone(now, timeZone, "HH:mm") >= "11:00") ahead = 7;
   const friday = noon(ahead).toISOString().slice(0, 10);
-  const shift = { id: "demo-1", jobId: "job-campus", jobName: "Campus desk", jobColor: "var(--primary-bright)", startsAt: fromZonedTime(`${friday}T11:00:00`, timeZone).toISOString(), endsAt: fromZonedTime(`${friday}T14:00:00`, timeZone).toISOString(), minutes: 180, notes: null };
   const weekStart = formatInTimeZone(weekStartFor(now, timeZone, 0), timeZone, "yyyy-MM-dd");
   const sample = (id: string, job: typeof CAMPUS, date: string, start: string, end: string, rate: number): DashboardShift => ({ id, jobId: job.id, jobName: job.name, jobColor: job.color, startsAt: fromZonedTime(`${date}T${start}:00`, timeZone), endsAt: fromZonedTime(`${date}T${end}:00`, timeZone), unpaidBreakMinutes: 0, hourlyRateCents: rate, taxRateBasisPoints: 1_200, deductions: [] });
   const worked = [
@@ -101,9 +101,15 @@ export function demoDashboardFor(now: Date): DashboardData {
     sample("demo-worked-2", CAFE, addDays(weekStart, 1), "07:00", "12:00", 1_100),
     sample("demo-worked-3", CAMPUS, addDays(weekStart, 2), "07:00", "11:00", 1_250),
   ].filter((entry) => entry.endsAt <= now);
-  const previous = [sample("demo-previous", CAMPUS, addDays(weekStart, -7), "07:00", "15:00", 1_250)];
-  const upcoming = sample(shift.id, CAMPUS, friday, "11:00", "14:00", 1_250);
-  const sampleShifts = [...previous, ...worked, upcoming];
+  const previous = [
+    sample("demo-previous", CAMPUS, addDays(weekStart, -7), "07:00", "15:00", 1_250),
+    sample("demo-previous-2", CAFE, addDays(weekStart, -6), "07:00", "11:00", 1_100),
+  ];
+  const upcoming = [
+    sample("demo-1", CAMPUS, friday, "11:00", "14:00", 1_250),
+    sample("demo-2", CAMPUS, addDays(friday, 4), "07:00", "11:00", 1_250),
+  ];
+  const sampleShifts = [...previous, ...worked, ...upcoming];
   const jobs = allocateWeekMinutes(demoDashboard.jobs.map((job) => ({ ...job, weekly_limit_minutes: job.weeklyLimitMinutes })), sampleShifts, now, timeZone, 0).map((job) => ({ ...job, weeklyLimitMinutes: job.weekly_limit_minutes }));
 
   // The month `back` months before this one, at UTC noon on the 15th.
@@ -121,7 +127,15 @@ export function demoDashboardFor(now: Date): DashboardData {
     weekCap: { jobs: jobs.map((job) => ({ ...job, archived: false })), workedMinutes: worked.reduce((sum, shift) => sum + (shift.endsAt.getTime() - shift.startsAt.getTime()) / 60_000, 0) },
     loggedMinutes: jobs.reduce((total, job) => total + job.usedMinutes, 0),
     scheduledMinutes: jobs.reduce((total, job) => total + job.scheduledMinutes, 0),
-    upcomingShifts: [shift],
+    upcomingShifts: upcoming.map(({ id, jobId, jobName, jobColor, startsAt, endsAt }) => ({ id, jobId, jobName, jobColor, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), minutes: (endsAt.getTime() - startsAt.getTime()) / 60_000, notes: null })),
+    // Each paid on a Friday: River café for last week and this one, Campus desk for four weeks.
+    payPeriods: summarizePayPeriods({
+      now, timeZone, shifts: sampleShifts,
+      jobs: [
+        { ...CAMPUS, schedule: { kind: "every_n_weeks", intervalWeeks: 4, anchorDate: addDays(weekStart, -14), paydayOffsetDays: 6 } },
+        { ...CAFE, schedule: { kind: "every_n_weeks", intervalWeeks: 2, anchorDate: addDays(weekStart, -7), paydayOffsetDays: 6 } },
+      ],
+    }),
     totals: {
       ...demoDashboard.totals,
       week: combineMonthTotals(bucketWorkedShiftsByMonth(worked, now, timeZone)),

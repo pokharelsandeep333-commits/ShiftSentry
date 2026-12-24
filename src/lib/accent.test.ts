@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { ACCENT_BOOTSTRAP, ACCENT_CSS, ACCENT_STORAGE_KEY, ACCENTS, BRAND_COLOR, captureName, DEFAULT_ACCENT, reviveAccent, SMALL_CAPTURE_SUFFIX, type Accent } from "./accent";
+import { ACCENT_BOOTSTRAP, ACCENT_CSS, ACCENT_STORAGE_KEY, ACCENTS, BRAND_COLOR, captureName, DEFAULT_ACCENT, reviveAccent, SHARP_CAPTURE_SUFFIX, SMALL_CAPTURE_SUFFIX, type Accent } from "./accent";
 
 const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 const DEFAULT_SURFACES = { light: { background: "#f7f8fa", card: "#ffffff" }, dark: { background: "#101318", card: "#171b22" } };
@@ -140,8 +140,8 @@ test("ACCENT_CSS has each theme's light rule before its dark rule, on screen onl
 test("every theme has its landing captures, in both formats", () => {
   for (const accent of ACCENTS) for (const size of ["desktop", "mobile"] as const) for (const mode of ["light", "dark"] as const) {
     const stem = captureName(size, accent.id, mode);
-    // The desktop shot also has a half-width copy for phones (the landing's srcset).
-    const stems = size === "desktop" ? [stem, `${stem}${SMALL_CAPTURE_SUFFIX}`] : [stem];
+    // Both have a double-density copy, and the desktop shot a smaller one for phones (the landing's srcset).
+    const stems = [stem, `${stem}${SHARP_CAPTURE_SUFFIX}`, ...(size === "desktop" ? [`${stem}${SMALL_CAPTURE_SUFFIX}`] : [])];
     for (const name of stems) for (const format of ["webp", "avif"]) {
       assert.ok(existsSync(new URL(`../../public/welcome/${name}.${format}`, import.meta.url)), `${name}.${format}`);
       assert.ok(existsSync(new URL(`../../public/welcome/${name}.${format}.json`, import.meta.url)), `${name}.${format}.json`);

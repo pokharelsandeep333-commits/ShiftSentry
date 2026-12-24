@@ -1,0 +1,4 @@
+{
+  "prompt": "Headless Chromium capture of the ShiftSentry demo dashboard (synthetic records from src/lib/dashboard-demo.ts, clock fixed at 2026-11-19T18:00:00Z) by scripts/capture-dashboard.mjs, at 1440x935 in the graphite colour theme, light mode, at 2x, including the sample-data label. AVIF quality 70, effort 6, 4:4:4 chroma subsampling.",
+  "createdAt": "2026-12-24T17:17:49.902Z"
+}

@@ -44,13 +44,13 @@
 
 <br /><br />
 
-<img src="public/welcome/dashboard-desktop-blue-light.webp" alt="ShiftSentry dashboard with sample data: 16 of 20 weekly hours at the 80% warning, this week's pay climbing a step with each shift to $136.40 earned, a dashed line up to $169.40 after the planned Friday shift, and the next shift" width="92%" />
+<img src="public/welcome/dashboard-desktop-blue-light-2x.webp" alt="ShiftSentry dashboard with sample data: 16 of 20 weekly hours at the 80% warning, this week's pay climbing a step with each shift to $136.40 earned, a dashed line up to $169.40 after the planned Friday shift, and beside it the next shifts and paydays" width="92%" />
 
-<sub><b>Overview.</b> The weekly cap at its 80% warning, and this week's pay: solid for what is earned, dashed for what the planned shifts will add.</sub>
+<sub><b>Overview.</b> The weekly limit at its 80% warning, this week's pay (solid for what is earned, dashed for what the planned shifts will add), and what comes next beside it.</sub>
 
 <br /><br />
 
-<img src="public/welcome/dashboard-mobile-blue-light.webp" alt="The same ShiftSentry dashboard on a phone, with the weekly cap, this week's pay and a floating glass tab bar at the bottom" width="30%" />
+<img src="public/welcome/dashboard-mobile-blue-light-2x.webp" alt="The same ShiftSentry dashboard on a phone, with the weekly limit, this week's pay and a floating glass tab bar at the bottom" width="30%" />
 &nbsp;&nbsp;&nbsp;
 <img src="docs/screenshots/login.png" alt="ShiftSentry sign-in box with email, Google, and GitHub options, centred on the landing page's pale blue background" width="60%" />
 
@@ -76,7 +76,7 @@
 | 🔗 | **Google Calendar** *(optional)* | Read-only. Shows your events beside your shifts, warns when a new shift clashes, and can turn matching events into shifts for jobs that opt in, by title keywords, event color or a whole calendar. An invite counts once you accept it, and a shift you typed stays as you typed it. Connecting a different Google account keeps the shifts already synced. Nothing is ever written to Google |
 | 📝 | **Shift log** | Opens on this week, then the weeks coming up, then earlier ones, with each week's pay split into earned and still to come. Filterable by job and by worked or upcoming, with a note per week. **Copy to next week** previews which shifts fit before copying them, and a deleted shift can be taken back for a few seconds. Saving a shift returns to the page and filters you came from |
 | 🕒 | **Date and time** | Choose named dates, MM/DD/YYYY, DD/MM/YYYY or ISO dates, a 12- or 24-hour clock, and hours with minutes or decimal hours. These display choices sync across devices and leave calculations and CSV values unchanged. |
-| 🎛️ | **Dashboard** | Pick an Overview design in Settings: Classic (the default), Clean, Bold, or Flow, which keeps your next shifts and paydays beside your pay as you scroll on a computer. Then preview and arrange its nine cards. Change desktop widths and card details, filter monthly history by job, and undo the latest edit. A running shift clock stays accessible. |
+| 🎛️ | **Dashboard** | The Overview keeps your next shifts and paydays beside your pay as you scroll on a computer (the Flow design). Settings also has Classic, Clean and Bold, and a preview for arranging the nine cards. Change desktop widths and card details, filter monthly history by job, and undo the latest edit. A running shift clock stays accessible. |
 | 📋 | **Timesheets** | One pay period day by day, with per-job totals, a weekly-cap check and a CSV download |
 | 📊 | **Earnings report** | The Report tab on **Pay periods**: hours and estimated take-home by month for every active job, with year totals, a CSV download and a print layout |
 | 🔑 | **Password reset** | **Forgot password?** on the sign-in box emails a reset link that opens a page to choose a new password; **Settings → Password** changes it after checking the current one. Passwords go from the browser straight to Supabase Auth, and other devices are signed out afterwards |

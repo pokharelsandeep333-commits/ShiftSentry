@@ -127,7 +127,7 @@ export function WelcomeLanding() {
                 <div className="showcase-tilt">
                   <div data-sc-tilt="2">
                     <ThemeShowcase
-                      alt="The ShiftSentry dashboard with sample data: 16 of 20 weekly hours planned with 4 hours left, one job close to its own limit, the next shift, and $136.40 earned after tax."
+                      alt="The ShiftSentry dashboard with sample data: 16 of 20 weekly hours planned with 4 hours left, one job close to its own limit, $136.40 earned after tax, and the next shifts and paydays beside it."
                       phoneAlt="The same dashboard on a phone."
                     />
                   </div>

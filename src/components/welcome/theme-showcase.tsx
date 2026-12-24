@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { ACCENTS, accentPreference, applyAccent, captureName, SMALL_CAPTURE_SUFFIX, SMALL_CAPTURE_WIDTH, type AccentId } from "@/lib/accent";
+import { ACCENTS, accentPreference, applyAccent, captureName, SHARP_CAPTURE_SUFFIX, SMALL_CAPTURE_SUFFIX, SMALL_CAPTURE_WIDTH, type AccentId } from "@/lib/accent";
 import { animateScrollLeft } from "@/lib/animate-scroll";
 import { cn } from "@/lib/utils";
 
@@ -40,6 +40,8 @@ import { cn } from "@/lib/utils";
  * re-aims it at the same slide.
  */
 const DESKTOP_SHOT_SIZES = "(min-width: 1760px) 76rem, (min-width: 1440px) 68rem, (min-width: 1152px) 62rem, calc(88vw - 2rem)";
+/** The phone is about a fifth of its slide (`.welcome-phone` below), and never under 6rem. */
+const PHONE_SHOT_SIZES = "(min-width: 1760px) 14.5rem, (min-width: 1440px) 13rem, (min-width: 1152px) 12rem, max(6rem, 21vw)";
 const SETTLE_MS = 140;
 
 type Direction = "forward" | "back";
@@ -59,11 +61,11 @@ function SlideShot({ accent, alt }: { accent: AccentId; alt: string }) {
   return <>{(["light", "dark"] as const).map((mode) => {
     const stem = captureName("desktop", accent, mode);
     const small = `/welcome/${stem}${SMALL_CAPTURE_SUFFIX}`;
-    const both = (format: string) => `${small}.${format} ${SMALL_CAPTURE_WIDTH}w, /welcome/${stem}.${format} 1440w`;
+    const both = (format: string) => `${small}.${format} ${SMALL_CAPTURE_WIDTH}w, /welcome/${stem}.${format} 1440w, /welcome/${stem}${SHARP_CAPTURE_SUFFIX}.${format} 2880w`;
     return <picture key={mode}>
       <source media="(max-width: 639px)" type="image/avif" srcSet={`${small}.avif`} />
       <source type="image/avif" srcSet={both("avif")} sizes={DESKTOP_SHOT_SIZES} />
-      <img src={`/welcome/${stem}.webp`} srcSet={both("webp")} sizes={DESKTOP_SHOT_SIZES} data-mode={mode} width={1440} height={887} alt={alt} loading="lazy" decoding="async" draggable={false} className="theme-shot h-auto w-full rounded-[0.9rem] sm:rounded-[1.1rem]" />
+      <img src={`/welcome/${stem}.webp`} srcSet={both("webp")} sizes={DESKTOP_SHOT_SIZES} data-mode={mode} width={1440} height={935} alt={alt} loading="lazy" decoding="async" draggable={false} className="theme-shot h-auto w-full rounded-[0.9rem] sm:rounded-[1.1rem]" />
     </picture>;
   })}</>;
 }
@@ -72,9 +74,10 @@ function SlideShot({ accent, alt }: { accent: AccentId; alt: string }) {
 function PhoneShot({ accent, alt }: { accent: AccentId; alt: string }) {
   return <>{(["light", "dark"] as const).map((mode) => {
     const stem = captureName("mobile", accent, mode);
+    const both = (format: string) => `/welcome/${stem}.${format} 390w, /welcome/${stem}${SHARP_CAPTURE_SUFFIX}.${format} 780w`;
     return <picture key={mode}>
-      <source type="image/avif" srcSet={`/welcome/${stem}.avif`} />
-      <img src={`/welcome/${stem}.webp`} data-mode={mode} width={390} height={844} alt={alt} loading="lazy" decoding="async" draggable={false} className="theme-shot h-auto w-full rounded-[1.15rem]" />
+      <source type="image/avif" srcSet={both("avif")} sizes={PHONE_SHOT_SIZES} />
+      <img src={`/welcome/${stem}.webp`} srcSet={both("webp")} sizes={PHONE_SHOT_SIZES} data-mode={mode} width={390} height={844} alt={alt} loading="lazy" decoding="async" draggable={false} className="theme-shot h-auto w-full rounded-[1.15rem]" />
     </picture>;
   })}</>;
 }

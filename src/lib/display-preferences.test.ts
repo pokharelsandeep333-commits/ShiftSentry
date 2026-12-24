@@ -12,12 +12,12 @@ test("defaults preserve the original dashboard and formats", () => {
   assert.equal(display.dayLabel("2026-12-18"), "Dec 18, 2026");
   assert.equal(display.formatMinutes(270), "4h 30m");
   assert.equal(display.stamp("2026-12-18T18:00Z", "America/Chicago", "h:mm a"), "12:00 PM");
-  assert.deepEqual(dashboardRows(cardsFor(), true, true, false), [["cap"], ["climb", "next", "payday"], ["earnings", "history"], ["periods"], ["recent"], ["clock"]]);
+  assert.deepEqual(dashboardRows(cardsFor(), true, true, false, {}, "classic"), [["cap"], ["climb", "next", "payday"], ["earnings", "history"], ["periods"], ["recent"], ["clock"]]);
 });
 
-test("classic is the design until the viewer picks one", () => {
-  assert.equal(designFor({}), "classic");
-  assert.equal(designFor(dashboardOptionsFor(undefined)), "classic");
+test("flow is the design until the viewer picks one", () => {
+  assert.equal(designFor({}), "flow");
+  assert.equal(designFor(dashboardOptionsFor(undefined)), "flow");
   for (const design of DESIGNS) assert.equal(designFor(dashboardOptionsFor({ design })), design);
 });
 

@@ -1,10 +1,10 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { formatInTimeZone } from "date-fns-tz";
 import classic from "@/components/dashboard/classic/dashboard.module.css";
-import { ClassicDashboardView } from "@/components/dashboard/classic/dashboard-view";
 import { NextShiftCard } from "@/components/dashboard/classic/next-shift-card";
 import { WeekCard } from "@/components/dashboard/classic/week-card";
 import { DashboardHeading, PaycheckSplit, useClockAnchor, usePaychecks, weekRangeLabel, type DashboardViewProps } from "@/components/dashboard/dashboard-shared";
@@ -26,8 +26,11 @@ import { HistoryCard } from "./history-card";
 import { PayClimb } from "./pay-climb";
 import styles from "./dashboard.module.css";
 
+// Only for the first steps below, so everyone else goes without it.
+const ClassicDashboardView = dynamic(() => import("@/components/dashboard/classic/dashboard-view").then((module) => module.ClassicDashboardView));
+
 /**
- * Flow: Classic's weekly limit card, then one column with the next shifts and
+ * Flow, the default Overview design: Classic's weekly limit card, then one column with the next shifts and
  * paydays beside it. Figures and remembered choices come from
  * `dashboard-shared.tsx`.
  */

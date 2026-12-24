@@ -139,6 +139,22 @@ test("a long job name fits every Overview design on a small phone", async () => 
   }
 });
 
+test("Flow is the Overview until a design is picked, and a new account starts with its first steps", async () => {
+  const drawn = () => document.querySelector("h1, h2") && !document.querySelector("[aria-busy=true]");
+  // Only Flow's pay line can be run along.
+  const isFlow = () => document.querySelector("[aria-labelledby=pay-climb-title] input[type=range]") !== null;
+  const page = await signIn(await person(), COMPUTER);
+  await page.until("the first steps", () => document.querySelector('main a[href="/jobs/new"]') !== null && document.body.innerText.includes("Add your first job"));
+  for (const design of [null, "classic"]) {
+    const user = await person();
+    await shift(user, await job(user, "Campus desk"), `${nextWeek(1)} 09:00`, `${nextWeek(1)} 13:00`);
+    if (design) await db.query("update public.profiles set dashboard_options = $2 where id = $1", [user.id, { design }]);
+    const overview = await signIn(user, COMPUTER);
+    await overview.until("the Overview to draw", drawn);
+    assert.equal(await overview.evaluate(isFlow), design === null, `picked: ${design}`);
+  }
+});
+
 test("a job is added, and its page saves only the field that changed", async () => {
   const user = await person();
   const page = await signIn(user, PHONE, "/jobs/new");
