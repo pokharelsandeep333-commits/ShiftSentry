@@ -41,6 +41,13 @@
 .nextRow[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--job); }
 .nextRow:focus-visible, .period:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
+/* Too narrow for all three side by side: the amount goes under the name. */
+@container pay (max-width: 21rem) {
+  .nextRow { grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; }
+  .nextRow > :first-child { grid-row: 1 / 3; }
+  .nextRow > :last-child { grid-column: 2; text-align: left; }
+}
+
 /* The timeline: a lane a job, a set width a day (paychecks.tsx). */
 .timeline { overflow: hidden; border: 1px solid var(--border); border-radius: 16px; background: var(--card); }
 .lanes { --lane-height: 104px; --first: 56px; position: relative; margin-top: 16px; border-top: 1px solid var(--border); }
@@ -53,13 +60,13 @@
 .track { position: relative; min-width: 100%; height: calc(var(--first) + var(--lanes) * var(--lane-height) - 6px); flex: none; }
 .month { position: absolute; top: 0; bottom: 0; padding: 9px 0 0 10px; border-left: 1px solid var(--border); font-size: 0.8125rem; font-weight: 600; color: var(--muted-foreground); }
 .bar { --top: calc(var(--first) + var(--lane) * var(--lane-height)); }
-.period { position: absolute; z-index: 1; top: var(--top); height: 38px; overflow: hidden; border-radius: 10px; background: color-mix(in srgb, var(--job) 20%, var(--card)); font-size: 0.8125rem; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; transition: background-color 160ms var(--ease-out); }
+.period { position: absolute; z-index: 1; top: var(--top); height: 38px; border-radius: 10px; background: color-mix(in srgb, var(--job) 20%, var(--card)); font-size: 0.8125rem; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; transition: background-color 160ms var(--ease-out); }
 /* A finger gets the full 44 pixels. */
 .period::after { position: absolute; inset: -3px 0; content: ""; }
 .period:hover { background: color-mix(in srgb, var(--job) 34%, var(--card)); }
 .period[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--job); }
 .period b { position: relative; font-weight: 600; }
-.passed { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--job) 22%, transparent); }
+.passed { position: absolute; inset: 0 auto 0 0; border-radius: 10px 0 0 10px; background: color-mix(in srgb, var(--job) 22%, transparent); }
 .elbow { position: absolute; top: calc(var(--top) + 38px); height: 16px; border: solid color-mix(in srgb, var(--job) 60%, var(--border)); border-width: 0 0 1.5px 1.5px; border-radius: 0 0 0 8px; }
 .payday { position: absolute; z-index: 1; top: calc(var(--top) + 48px); display: grid; justify-items: center; gap: 2px; font-size: 0.8125rem; line-height: 1.3; white-space: nowrap; color: var(--muted-foreground); transform: translateX(-50%); }
 .payday span { padding-inline: 3px; border-radius: 5px; background: var(--card); font-variant-numeric: tabular-nums; }

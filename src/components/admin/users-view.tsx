@@ -12,7 +12,7 @@ const STATUS_LABELS: Record<UserFilters["status"], string> = { all: "All", activ
 const ROLE_LABELS: Record<UserFilters["role"], string> = { all: "Any role", admin: "Admins", user: "Users" };
 
 function Chip({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
-  return <Link href={href} aria-current={active ? "true" : undefined} className={cn("press flex min-h-9 items-center whitespace-nowrap rounded-full border px-3 text-xs font-semibold outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]", active ? "border-[color-mix(in_srgb,var(--primary)_35%,var(--border))] bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]")}>{children}</Link>;
+  return <Link href={href} aria-current={active ? "true" : undefined} className={cn("press flex min-h-11 items-center whitespace-nowrap rounded-full border px-3 text-xs sm:min-h-9 font-semibold outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]", active ? "border-[color-mix(in_srgb,var(--primary)_35%,var(--border))] bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]")}>{children}</Link>;
 }
 
 /** The users list: search, status and role filters, and pages of 25. `/admin/users` loads the rows. */

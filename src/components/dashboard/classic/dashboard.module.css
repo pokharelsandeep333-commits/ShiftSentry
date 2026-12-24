@@ -71,6 +71,12 @@
 .climbGoal { width: 12px; height: 12px; border: 2px solid color-mix(in srgb, var(--success) 70%, var(--card)); background: var(--card); }
 .climbStep { position: absolute; display: inline-flex; min-height: 24px; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; transform: translateX(-50%); animation: climb-label 500ms var(--ease-out) 700ms both; }
 .climbStep i { width: 8px; height: 8px; border-radius: 999px; }
+/* A phone's plot is too narrow for the pills: bare figures there, without the
+   ones that would still land on another (`crowdedLabels`). */
+@media (max-width: 39.999rem) {
+  .climbStep { min-height: 16px; gap: 0; padding: 0 3px; border: 0; border-radius: 5px; font-size: 11px; line-height: 16px; }
+  .climbStep i, .climbStepCrowded { display: none; }
+}
 .climbStepWorked { color: var(--money); }
 .climbStepNext { border-color: color-mix(in srgb, var(--success) 45%, var(--border)); color: var(--money); }
 @keyframes climb-label { from { opacity: 0; translate: 0 4px; } }
@@ -80,8 +86,8 @@
 .climbDays .climbToday, .climbDays .climbToday > span:last-child { color: var(--primary); }
 .climbFoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
 .recentShift:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.limits { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.limitChip { display: inline-flex; min-height: 32px; align-items: center; gap: 8px; padding: 0 12px; border-radius: 999px; background: var(--surface-subtle); font-size: 12px; }
+.limits { display: flex; min-width: 0; max-width: 100%; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.limitChip { display: inline-flex; min-width: 0; max-width: 100%; min-height: 32px; align-items: center; gap: 8px; padding: 0 12px; border-radius: 999px; background: var(--surface-subtle); font-size: 12px; }
 .limitChip_warning { background: color-mix(in srgb, var(--warning) 12%, var(--card)); }
 .limitChip_danger { background: color-mix(in srgb, var(--danger) 10%, var(--card)); }
 
@@ -122,6 +128,8 @@
 }
 @media (min-width: 80rem) {
   .topGrid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+  /* Beside a tall Up next, the chart takes the height that is left over. */
+  .climbPlot { height: auto; min-height: 200px; flex: 1; }
 }
 .pairGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .cardGrid[data-preview="desktop"] .pairGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

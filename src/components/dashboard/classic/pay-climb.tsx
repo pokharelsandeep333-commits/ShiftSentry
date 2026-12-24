@@ -5,7 +5,7 @@ import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { IntentLink } from "@/components/ui/intent-link";
 import type { PayClimbStep, WorkDay } from "@/lib/dashboard-insights";
 import { formatCents } from "@/lib/earnings";
-import { climbPoints, type ClimbPoint } from "@/lib/pay-climb";
+import { climbPoints, crowdedLabels, type ClimbPoint } from "@/lib/pay-climb";
 import { withReturn } from "@/lib/return-path";
 import type { JobSummary } from "@/lib/types";
 import { buildJobLimitRows } from "@/lib/week-meter";
@@ -65,6 +65,8 @@ export function PayClimb({ steps, days, jobs, weekStartsAt, weekEndsAt, snapshot
     return [{ date: day.date, cents, left: Math.min(93, Math.max(7, x(Date.parse(last.endsAt)))), bottom: 100 - y(top), color: last.jobColor, isNext, worked }];
   });
 
+  const crowded = crowdedLabels(labels);
+
   return <section aria-labelledby="pay-climb-title" className={cn("premium-card border", styles.climb)}>
     <div className={styles.climbHead}>
       <div className="min-w-0">
@@ -90,7 +92,7 @@ export function PayClimb({ steps, days, jobs, weekStartsAt, weekEndsAt, snapshot
       </svg>
       <span className={styles.climbNow} style={{ left: `${x(now)}%`, top: `${y(earned)}%` }} />
       {planned > 0 && <span className={styles.climbGoal} style={{ left: "100%", top: `${y(projected)}%` }} />}
-      {labels.map((label) => <span key={label.date} className={cn(styles.climbStep, label.isNext && styles.climbStepNext, label.worked && styles.climbStepWorked)} style={{ left: `${label.left}%`, bottom: `calc(${label.bottom}% + 8px)` }}>
+      {labels.map((label) => <span key={label.date} className={cn(styles.climbStep, label.isNext && styles.climbStepNext, label.worked && styles.climbStepWorked, crowded.has(label) && styles.climbStepCrowded)} style={{ left: `${label.left}%`, bottom: `calc(${label.bottom}% + 8px)` }}>
         <i style={{ background: label.color }} />+{formatCents(label.cents)}
       </span>)}
     </div>
@@ -119,11 +121,11 @@ function JobLimits({ jobs }: { jobs: JobSummary[] }) {
   if (rows.length === 0) return null;
   const warned = rows.some((row) => row.tone !== "calm");
   return <div className={styles.limits}>
-    <ul aria-label="Weekly limits by job" className="flex flex-wrap gap-2">
+    <ul aria-label="Weekly limits by job" className="flex min-w-0 max-w-full flex-wrap gap-2">
       {rows.map((row) => <li key={row.id} className={cn(styles.limitChip, row.tone !== "calm" && styles[`limitChip_${row.tone}`])}>
         {row.tone === "calm" ? <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: row.color }} /> : <AlertTriangle aria-hidden="true" className={cn("size-3.5 shrink-0", TONE_TEXT[row.tone])} />}
-        <span className="max-w-40 truncate" title={row.name}>{row.name}</span>
-        <span className="tabular-nums"><span className={cn("font-semibold", TONE_TEXT[row.tone])}>{formatMinutes(row.plannedMinutes)}</span><span className="text-[var(--muted-foreground)]"> / {formatMinutes(row.limitMinutes ?? 0)}</span></span>
+        <span className="min-w-0 max-w-40 truncate" title={row.name}>{row.name}</span>
+        <span className="whitespace-nowrap tabular-nums"><span className={cn("font-semibold", TONE_TEXT[row.tone])}>{formatMinutes(row.plannedMinutes)}</span><span className="text-[var(--muted-foreground)]"> / {formatMinutes(row.limitMinutes ?? 0)}</span></span>
       </li>)}
     </ul>
     {warned && <Link href="/jobs" className="inline-flex min-h-11 items-center text-xs font-semibold text-[var(--primary)] sm:min-h-8 transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Review limits</Link>}

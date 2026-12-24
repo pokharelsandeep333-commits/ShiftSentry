@@ -124,6 +124,21 @@ test("every page opens on a computer and on a phone, and none scrolls sideways",
   }
 });
 
+test("a long job name fits every Overview design on a small phone", async () => {
+  for (const design of ["classic", "clean", "bold", "flow"]) {
+    const user = await person(40);
+    const desk = await job(user, "Information Technology Services Help Desk");
+    await db.query("update public.jobs set weekly_limit_minutes = 1200 where id = $1", [desk]);
+    await db.query("update public.profiles set dashboard_options = $2 where id = $1", [user.id, { design }]);
+    // One on every other day of this week, so part of it is worked and part is planned.
+    for (const day of [-7, -5, -3, -1]) await shift(user, desk, `${nextWeek(day)} 09:00`, `${nextWeek(day)} 12:15`);
+    const page = await signIn(user, { ...PHONE, width: 320 });
+    await page.until(`the ${design} Overview to draw`, () => document.querySelector("h1, h2") && !document.querySelector("[aria-busy=true]"));
+    const beyond = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.ok(beyond <= 0, `${design} is ${beyond} pixels too wide`);
+  }
+});
+
 test("a job is added, and its page saves only the field that changed", async () => {
   const user = await person();
   const page = await signIn(user, PHONE, "/jobs/new");

@@ -7,6 +7,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { ToastProvider } from "@/components/ui/toast-provider";
 import { ServiceWorkerRegistrar } from "@/components/service-worker";
 import { ACCENT_BOOTSTRAP, ACCENT_CSS } from "@/lib/accent";
+import { ANNOUNCEMENT_BOOTSTRAP } from "@/lib/dismissed-announcement";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://sentry.sandeeppokharel.com.np"),
@@ -63,10 +64,12 @@ export const viewport: Viewport = {
  * encoding are `createLocalPreference`'s, owned by `SidebarToggle`.
  *
  * And it restores the chosen accent colour (`data-accent` on <html>, see
- * `src/lib/accent.ts`), so a picked accent never flashes blue first.
+ * `src/lib/accent.ts`), so a picked accent never flashes blue first, and
+ * it marks the announcement this device dismissed, so that one is never drawn.
  *
- * The string is a compile-time constant: the only interpolation is
- * `ACCENT_BOOTSTRAP`, itself built from the constant accent list. This is not
+ * The string is a compile-time constant: the only interpolations are
+ * `ACCENT_BOOTSTRAP`, itself built from the constant accent list, and
+ * `ANNOUNCEMENT_BOOTSTRAP`, built from a constant key. This is not
  * a channel for user input, which is what the repo's rule about
  * `dangerouslySetInnerHTML` is guarding against.
  */
@@ -82,7 +85,7 @@ try {
   if (localStorage.getItem('shiftsentry:sidebar') === '"collapsed"') {
     document.documentElement.dataset.sidebar = 'collapsed';
   }
-${ACCENT_BOOTSTRAP}
+${ACCENT_BOOTSTRAP}${ANNOUNCEMENT_BOOTSTRAP}
 } catch (e) {}
 `;
 

@@ -6,7 +6,7 @@ import { useDisplay } from "@/components/display-provider";
 import { IntentLink } from "@/components/ui/intent-link";
 import type { PayClimbStep, WorkDay } from "@/lib/dashboard-insights";
 import { formatCents } from "@/lib/earnings";
-import { climbCentsAt, climbPoints, type ClimbPoint } from "@/lib/pay-climb";
+import { climbCentsAt, climbPoints, crowdedLabels, type ClimbPoint } from "@/lib/pay-climb";
 import { withReturn } from "@/lib/return-path";
 import type { JobSummary } from "@/lib/types";
 import { buildJobLimitRows } from "@/lib/week-meter";
@@ -71,11 +71,13 @@ export function PayClimb({ steps, days, jobs, weekStartsAt, weekEndsAt, snapshot
     const last = onDay[onDay.length - 1];
     const top = steps.slice(0, steps.indexOf(last) + 1).reduce((total, step) => total + step.earnedNetCents + step.plannedNetCents, 0);
     return [{
-      date: day.date, value, left: Math.min(92, Math.max(8, x(Date.parse(last.endsAt)) - 2)), top: y(top),
+      date: day.date, value, left: Math.min(92, Math.max(8, x(Date.parse(last.endsAt)) - 2)), top: y(top), bottom: 100 - y(top),
       colors: [...new Set(onDay.map((step) => step.jobColor))],
       worked: onDay.every((step) => step.plannedNetCents === 0),
+      isNext: next !== undefined && onDay.includes(next),
     }];
   });
+  const crowded = crowdedLabels(labels);
 
   function follow(event: PointerEvent<HTMLDivElement>) {
     const box = event.currentTarget.getBoundingClientRect();
@@ -107,7 +109,7 @@ export function PayClimb({ steps, days, jobs, weekStartsAt, weekEndsAt, snapshot
           <path d={path(line.past)} className={styles.lineEarned} vectorEffect="non-scaling-stroke" />
           {line.future.length > 1 && <path d={path(line.future)} className={styles.linePlanned} vectorEffect="non-scaling-stroke" />}
         </svg>
-        {labels.map((label) => <span key={label.date} className={cn(styles.step, !label.worked && styles.stepPlanned)} style={{ left: `${label.left}%`, top: `calc(${label.top}% - 12px)` }}>
+        {labels.map((label) => <span key={label.date} className={cn(styles.step, !label.worked && styles.stepPlanned, crowded.has(label) && styles.stepCrowded)} style={{ left: `${label.left}%`, top: `calc(${label.top}% - 12px)` }}>
           {label.colors.map((color) => <i key={color} style={{ background: color }} />)}+{formatCents(label.value)}
         </span>)}
       </div>

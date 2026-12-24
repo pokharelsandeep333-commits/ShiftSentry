@@ -90,7 +90,7 @@ export function JobCard({ display, job, googleOn, stats, clock = null }: { displ
             <span className="font-medium tabular-nums text-[var(--foreground)]">{paydayLabel(period)}{period.paydayNetCents !== null && <span title="For an earlier pay period">, <span className="text-[var(--success-ink)]">{formatCents(period.paydayNetCents)}</span></span>}</span>
           </p>
           <p className="flex min-w-0 items-baseline gap-2 tabular-nums">
-            <span className="text-[15px] font-semibold tracking-tight">{display.formatMinutes(period.workedMinutes)}</span>
+            <span className="whitespace-nowrap text-[15px] font-semibold tracking-tight">{display.formatMinutes(period.workedMinutes)}</span>
             <span className="truncate text-sm text-[var(--muted-foreground)]">≈ <span className="font-semibold text-[var(--success-ink)]">{formatCents(period.netCents)}</span> take-home so far</span>
           </p>
           <Meter label={`Day ${Math.min(period.lengthDays, period.lengthDays - period.daysLeft + 1)} of ${period.lengthDays} in this pay period`} parts={[{ width: period.progressPercent, fill: "var(--job)" }]} />

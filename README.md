@@ -85,7 +85,7 @@
 | 🖼️ | **Profile photo** *(optional)* | Cropped to a small square and re-encoded, which drops location and other embedded details. Only you see it |
 | 🔒 | **Account rights** | Versioned Terms with a 16+ confirmation, a JSON export of your own data, and confirmed permanent deletion from `/account` |
 | 🛠️ | **Admin area** | Users, audit log, health, integrations, announcements and game moderation. It never shows job names, shift times or note contents |
-| 📱 | **Installable** | Responsive layout with a floating glass tab bar on phones, light and dark modes, eight color themes (blue by default), keyboard-accessible controls, and an installable app with an offline page |
+| 📱 | **Every screen, installable** | Fits phones from 320 pixels wide, tablets, laptops and large monitors, with a floating glass tab bar on phones, light and dark modes, eight color themes (blue by default), keyboard-accessible controls, and an installable app with an offline page |
 | 🎭 | **Imposter** | A small party word game for friends, with QR-code and link invites, built on Supabase Realtime |
 
 In **Settings → Break periods**, enter inclusive local dates and a cap across all jobs. A workweek uses the break cap when its first day falls in that range. For a Monday-start week and a break from Wednesday, December 16 through Monday, January 4, the week starting December 14 uses the default cap and the week starting January 4 uses the break cap. Individual job caps still apply. If adding, editing or deleting a break would leave any weeks over their new cap, Settings lists the affected weeks and asks for confirmation. Existing shifts stay on the schedule.
@@ -193,7 +193,7 @@ flowchart LR
 | 🔐 **Secret scanning** | gitleaks on the new commits in a pull request or push | ✅ |
 | ✅ **Application quality** | Prisma generate and validate, every unit suite, the legal snapshot check, `tsc`, ESLint, a production build | ✅ |
 | 🗄️ **Database rule tests** | All migrations onto a fresh Postgres, each in one transaction, then every SQL suite in `supabase/tests`. New migrations also run on a database that already has rows, and fail if they remove or change one without naming the table | ✅ |
-| 🖱️ **Browser tests** | Builds the app and clicks through it in the runner's own Chrome, over a throwaway Postgres with every migration and made-up people. A small stand-in answers for Supabase, so it takes no secret and reaches no service. Fails on a script error or a failure in the app's log, even when the page looks fine | Not yet |
+| 🖱️ **Browser tests** | Builds the app and clicks through it in the runner's own Chrome, over a throwaway Postgres with every migration and made-up people. A small stand-in answers for Supabase, so it takes no secret and reaches no service. Fails on a page that scrolls sideways on a phone or a computer, a script error or a failure in the app's log, even when the page looks fine | Not yet |
 | 📦 **Production dependency audit** | `npm audit` on runtime dependencies. Any high or critical advisory fails, with no allowlist. A malformed report fails too | ✅ |
 | 🐳 **Docker build verification** | Builds the production Dockerfile with placeholder values, starts the image and opens the sign-in page. Also applies every migration with the pinned Supabase CLI the release uses, to a throwaway Postgres over verified TLS | ✅ |
 | 🛡️ **CodeQL** | JavaScript and TypeScript analysis into GitHub code scanning | ✅ |

@@ -37,3 +37,22 @@ export function climbCentsAt({ past, future }: { past: ClimbPoint[]; future: Cli
   if (!from || to.t === t || to.t === from.t) return to.cents;
   return Math.round(from.cents + (to.cents - from.cents) * (t - from.t) / (to.t - from.t));
 }
+
+/** What one bare figure takes up on a small phone's plot, as a percentage of its width and height. */
+const LABEL_WIDTH = 19;
+const LABEL_HEIGHT = 8;
+
+/**
+ * The labels that would land on another one on a phone, whose plot is a third
+ * of a computer's. The next shift keeps its label first, then the latest days,
+ * whose steps stand highest on the line.
+ */
+export function crowdedLabels<Label extends { left: number; bottom: number; isNext: boolean }>(labels: Label[]): Set<Label> {
+  const kept: Label[] = [];
+  const crowded = new Set<Label>();
+  for (const label of [...labels].reverse().sort((a, b) => Number(b.isNext) - Number(a.isNext))) {
+    if (kept.some((other) => Math.abs(other.left - label.left) < LABEL_WIDTH && Math.abs(other.bottom - label.bottom) < LABEL_HEIGHT)) crowded.add(label);
+    else kept.push(label);
+  }
+  return crowded;
+}

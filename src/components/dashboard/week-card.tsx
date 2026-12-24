@@ -109,8 +109,10 @@ export function JobLimits({ jobs }: { jobs: JobSummary[] }) {
   return <div className={styles.limits}>
     <ul aria-label="Weekly limits by job">
       {rows.map((row, index) => <li key={row.id} className={styles.limitRow}>
-        {row.tone === "calm" ? <span aria-hidden="true" className={styles.dot} style={{ background: row.color }} /> : <AlertTriangle aria-hidden="true" className={cn("size-3.5 shrink-0", TONE_TEXT[row.tone])} />}
-        <span className="min-w-0 [overflow-wrap:anywhere]">{row.name}</span>
+        <span className={styles.limitName}>
+          {row.tone === "calm" ? <span aria-hidden="true" className={styles.dot} style={{ background: row.color }} /> : <AlertTriangle aria-hidden="true" className={cn("size-3.5 shrink-0", TONE_TEXT[row.tone])} />}
+          <span className="min-w-0 [overflow-wrap:anywhere]">{row.name}</span>
+        </span>
         <span className="whitespace-nowrap tabular-nums"><span className={cn("font-semibold", TONE_TEXT[row.tone])}>{formatMinutes(row.plannedMinutes)}</span><span className="text-[var(--muted-foreground)]"> of {formatMinutes(row.limitMinutes ?? 0)}</span></span>
         {warned && index === 0 && <Link href="/jobs" className={cn(styles.link, "ml-auto")}>Review limits</Link>}
       </li>)}

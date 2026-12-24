@@ -39,16 +39,16 @@ export function GamesView({ rooms, now }: { rooms: ModerationRoom[]; now: Date }
               </div>
 
               <ul className="grid gap-1.5 border-t pt-4">
-                {room.seats.map((seat) => <li key={seat.userId} className="flex min-w-0 items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-[var(--surface-subtle)]">
+                {room.seats.map((seat) => <li key={seat.userId} className="flex min-w-0 flex-wrap items-center gap-x-3 rounded-xl px-2 py-1.5 hover:bg-[var(--surface-subtle)]">
                   <PlayerAvatar userId={seat.userId} name={seat.name} present={seat.present} size="sm" />
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-40 flex-1">
                     <span className="flex min-w-0 items-center gap-1.5">
                       <span className="truncate text-sm font-semibold">{seat.name}</span>
                       {seat.userId === room.hostId && <Crown className="size-3.5 shrink-0 text-[var(--primary)]" aria-label="Host" />}
                     </span>
                     {seat.email ? <Link href={`/admin/users/${seat.userId}`} className="block truncate text-xs text-[var(--muted-foreground)] hover:text-[var(--primary)]">{seat.email}</Link> : <span className="block text-xs text-[var(--muted-foreground)]">Deleted account</span>}
                   </span>
-                  <span className="flex shrink-0 items-center">
+                  <span className="ml-auto flex shrink-0 items-center">
                     <ModerationButton kind="reset" roomId={room.id} code={room.code} userId={seat.userId} label="Reset name" question={`Reset "${seat.name}"?`} detail="Their name in this room becomes Player N. They can rename again; disable the account if it keeps happening." />
                     <ModerationButton kind="remove" roomId={room.id} code={room.code} userId={seat.userId} label="Remove" question={`Remove ${seat.name} from ${room.code}?`} detail={seat.userId === room.hostId ? "They leave the room and the host role passes to another player. Their turn and votes are settled so the round can go on." : "They leave the room. Their turn and votes are settled so the round can go on. They could rejoin with the code."} />
                   </span>
