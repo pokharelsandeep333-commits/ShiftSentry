@@ -64,6 +64,8 @@
 .dayToday, .dayToday b { color: var(--primary); font-weight: 600; }
 
 .limits { display: grid; gap: 0; margin-top: 16px; border-top: 1px solid var(--line-soft); }
+/* The dot or warning keeps to the name's side when a long name wraps. */
+.limitName { display: flex; min-width: 0; align-items: center; gap: 8px; }
 .limitRow { display: flex; flex-wrap: wrap; min-width: 0; align-items: center; gap: 8px; padding-top: 12px; font-size: 0.8125rem; }
 
 /* Pay this week: a step line, earned solid and planned dashed. Coordinates are
@@ -95,6 +97,12 @@
 .climbZone:nth-child(-n+2):hover .climbTip, .climbZone:nth-child(n+6):hover .climbTip { transform: none; }
 .climbTip li { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-variant-numeric: tabular-nums; }
 .climbTip li b { margin-left: auto; padding-left: 12px; font-weight: 600; }
+/* A phone's day is about 45px wide, so a long job name would push a tip hung
+   from it off the screen: there it sits across the plot instead. */
+@media (max-width: 39.999rem) {
+  .climbZone { position: static; }
+  .climbZone:nth-child(n) .climbTip { right: 0; left: 0; width: fit-content; max-width: 100%; margin-inline: auto; transform: none; }
+}
 .climbDays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line-soft); font-size: 0.8125rem; color: var(--muted-foreground); }
 .foot a:not(.link) { font-weight: 600; color: var(--foreground); }

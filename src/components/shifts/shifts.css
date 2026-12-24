@@ -101,6 +101,8 @@ details.shift-check { display: block; }
 /* Copy to next week: a button under the week's shifts, and its dialog's list. */
 .week-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; padding:2px 22px 14px; }
 .copy-week-list { list-style:none; margin:0; padding:0; display:grid; gap:2px; max-height:min(50vh,22rem); overflow-y:auto; }
+/* A phone on its side: the list gives up height so the buttons stay in view. */
+@media (max-height:30rem) { .copy-week-list { max-height:max(5rem, calc(100dvh - 17rem)); } }
 .copy-week-list > li { display:grid; gap:2px; padding:8px 10px; border-radius:10px; background:var(--surface-subtle); font-size:13px; }
 .copy-week-list > li[data-skipped] { background:transparent; border:1px dashed var(--border); }
 .copy-week-job { display:flex; align-items:center; gap:8px; min-width:0; font-weight:550; overflow-wrap:anywhere; }
@@ -442,7 +444,8 @@ details.shift-check { display: block; }
   .track-handle::after { top:11px; bottom:11px; }
   .track-shift { padding:0 8px; }
 }
-.shift-workspace > .shift-log { width:100%; min-width:0; container-type:inline-size; }
+/* As wide as its heading and every other page, however large the monitor. */
+.shift-workspace > .shift-log { width:100%; min-width:0; max-width:none; container-type:inline-size; }
 /* Existing schedule logic, presented in the approved paired rows. */
 .shift-schedule-fields { display:grid; gap:16px; min-width:0; }
 .shift-schedule-row { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:12px; }

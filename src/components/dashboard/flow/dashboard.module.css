@@ -71,6 +71,12 @@
 .step { position: absolute; display: inline-flex; height: 26px; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--success-ink); transform: translate(-50%, -100%); }
 .step i { width: 8px; height: 8px; border-radius: 999px; }
 .stepPlanned { color: var(--muted-foreground); }
+/* A phone's plot is too narrow for the pills: bare figures there, without the
+   ones that would still land on another (`crowdedLabels`). */
+@media (max-width: 39.999rem) {
+  .step { height: 16px; gap: 0; padding: 0 3px; border: 0; border-radius: 5px; font-size: 0.6875rem; }
+  .step i, .stepCrowded { display: none; }
+}
 .cursor { position: absolute; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--foreground) 26%, transparent); pointer-events: none; }
 .cursor i { position: absolute; top: var(--dot); left: -8px; width: 17px; height: 17px; margin-top: -8px; border: 3px solid var(--card); border-radius: 999px; background: var(--success-ink); box-shadow: 0 0 0 5px color-mix(in srgb, var(--success) 20%, transparent); }
 .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 10px; text-align: center; }

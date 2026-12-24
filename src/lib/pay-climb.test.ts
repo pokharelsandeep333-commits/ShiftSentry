@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { PayClimbStep } from "./dashboard-insights";
-import { climbCentsAt, climbPoints } from "./pay-climb";
+import { climbCentsAt, climbPoints, crowdedLabels } from "./pay-climb";
 
 const HOUR = 3_600_000;
 const start = Date.parse("2026-12-20T06:00:00Z");
@@ -27,4 +27,13 @@ test("running along the line reads the pay at that moment", () => {
 
 test("a week with nothing in it stays at zero", () => {
   assert.equal(climbCentsAt(climbPoints([], start, end, start + 5 * HOUR), start + 80 * HOUR), 0);
+});
+
+test("on a phone a label that would land on another gives way, the next shift's never", () => {
+  const label = (left: number, bottom: number, isNext = false) => ({ left, bottom, isNext });
+  const apart = [label(10, 20), label(24, 34), label(38, 48)];
+  assert.equal(crowdedLabels(apart).size, 0, "one step up is room enough");
+  const [small, next, last] = [label(10, 20), label(24, 25, true), label(38, 30)];
+  assert.deepEqual([...crowdedLabels([small, next, last])], [last, small]);
+  assert.equal(crowdedLabels([label(10, 20), label(50, 22)]).size, 0, "far enough along the week");
 });

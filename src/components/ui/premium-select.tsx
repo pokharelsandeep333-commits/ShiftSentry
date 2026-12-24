@@ -34,8 +34,11 @@ type PremiumSelectProps = {
 
 /** How long consecutive keystrokes keep building one typeahead query. */
 const TYPEAHEAD_RESET_MS = 500;
-/** Panel height cap, matched to `max-h-64`, used to decide whether to drop upwards. */
+/** Panel height caps: a plain list, and one with a search box or in a switch. */
 const PANEL_MAX_HEIGHT = 256;
+const TALL_PANEL_MAX_HEIGHT = 320;
+/** Kept free between the panel and its trigger, and the panel and the window's edge. */
+const PANEL_MARGIN = 16;
 /** A segment under a mouse: a pass across it opens nothing, and the way to the list may leave it for a moment. */
 const HOVER_OPEN_MS = 90;
 const HOVER_CLOSE_MS = 260;
@@ -87,6 +90,7 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [dropUp, setDropUp] = useState(false);
+  const [maxHeight, setMaxHeight] = useState(PANEL_MAX_HEIGHT);
   const [query, setQuery] = useState("");
   const shown = searchLabel ? searchOptions(options, query) : options;
 
@@ -134,7 +138,11 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
     const rect = triggerRef.current?.getBoundingClientRect();
     if (rect) {
       const below = window.innerHeight - rect.bottom;
-      setDropUp(below < Math.min(PANEL_MAX_HEIGHT, options.length * 44 + 16) && rect.top > below);
+      const up = below < Math.min(PANEL_MAX_HEIGHT, options.length * 44 + 16) && rect.top > below;
+      setDropUp(up);
+      // A phone on its side has little room either way: the list scrolls rather than leave the screen.
+      const cap = searchLabel || segment ? TALL_PANEL_MAX_HEIGHT : PANEL_MAX_HEIGHT;
+      setMaxHeight(up ? Math.min(cap, rect.top - PANEL_MARGIN) : cap);
     }
     setOpen(true);
   }
@@ -235,12 +243,12 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
     </button>
     {open && <div
       className={cn(
-        "absolute z-50 flex max-h-64 flex-col overflow-hidden rounded-[1.15rem] border border-[color-mix(in_srgb,var(--primary)_24%,var(--border))] bg-[var(--card)] text-[var(--foreground)] shadow-2xl shadow-black/20 outline-none",
+        "absolute z-50 flex flex-col overflow-hidden rounded-[1.15rem] border border-[color-mix(in_srgb,var(--primary)_24%,var(--border))] bg-[var(--card)] text-[var(--foreground)] shadow-2xl shadow-black/20 outline-none",
         "animate-[select-in_220ms_cubic-bezier(0.16,1,0.3,1)]",
         segment ? "right-0 w-52 max-w-[calc(100vw-3rem)]" : "inset-x-0",
-        (searchLabel || segment) && "max-h-80",
         dropUp ? "bottom-full mb-2" : "top-full mt-2",
       )}
+      style={{ maxHeight }}
     >
       {searchLabel && <div className="flex shrink-0 items-center gap-2.5 border-b px-3.5">
         <Search aria-hidden="true" className="size-4 shrink-0 text-[var(--muted-foreground)]" />

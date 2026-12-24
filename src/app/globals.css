@@ -1084,7 +1084,7 @@ html:active-view-transition-type(to-login)::view-transition-group(sign-in-box) {
 .app-tab-label {
   /* "Pay periods" is the longest: it has to fit a fifth of a small phone, and
      may lean a pixel or two past its tab rather than be cut short. */
-  font-size: clamp(8.5px, 2.6vw, 10.5px); letter-spacing: -0.02em; line-height: 1.2;
+  font-size: clamp(8.5px, calc(3.4vw - 2.4px), 10.5px); letter-spacing: -0.02em; line-height: 1.2;
   max-height: 1.2em; overflow: hidden; white-space: nowrap; width: max-content;
   transition: max-height var(--dur-page) var(--ease-out), opacity var(--dur-quick) ease;
 }

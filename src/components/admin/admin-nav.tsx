@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Activity, CalendarDays, Gamepad2, LayoutDashboard, Megaphone, ScrollText, Users } from "lucide-react";
@@ -19,13 +20,23 @@ const SECTIONS = [
  * The admin area's own menu, under the app's sidebar entry. A client component
  * only for the highlight: the admin layout is not re-rendered when you move
  * between its pages, so the active section has to come from the URL here.
- * One row that scrolls sideways on a phone rather than wrapping.
+ * One row that scrolls sideways on a phone rather than wrapping, and moves
+ * itself so the section you are on is in view.
  */
 export function AdminNav() {
   const pathname = usePathname();
+  const row = useRef<HTMLUListElement>(null);
+
+  useEffect(() => {
+    const list = row.current;
+    const item = list?.querySelector("[aria-current]")?.parentElement;
+    if (!list || !item) return;
+    const start = item.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft;
+    list.scrollLeft = start - (list.clientWidth - item.offsetWidth) / 2;
+  }, [pathname]);
 
   return <nav aria-label="Admin sections" className="mb-6">
-    <ul className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <ul ref={row} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {SECTIONS.map((section) => {
         const active = section.href === "/admin" ? pathname === "/admin" : pathname === section.href || pathname.startsWith(`${section.href}/`);
         const Icon = section.icon;
@@ -34,7 +45,7 @@ export function AdminNav() {
             href={section.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "press flex min-h-10 items-center gap-2 whitespace-nowrap rounded-xl border px-3.5 text-sm font-semibold outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]",
+              "press flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl border px-3.5 sm:min-h-10 text-sm font-semibold outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]",
               active
                 ? "border-[color-mix(in_srgb,var(--primary)_30%,var(--border))] bg-[var(--primary-soft)] text-[var(--primary-ink)]"
                 : "bg-[var(--card)]/60 text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]",

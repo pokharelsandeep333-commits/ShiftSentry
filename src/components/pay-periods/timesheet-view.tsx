@@ -187,7 +187,7 @@ export function TimesheetView({ display, data, viewerName, timeZone, generatedAt
     </div>
 
     <Section title="Pay period summary" className="timesheet-summary">
-      <div className={cn("grid grid-cols-2 divide-x print:divide-x-0", showPlanned && "sm:grid-cols-3 print:grid-cols-3")}>
+      <div className={cn("grid grid-cols-2 divide-x print:divide-x-0", showPlanned && "max-sm:[&>:nth-child(2)]:border-r-0 max-sm:[&>:last-child]:col-span-2 max-sm:[&>:last-child]:border-t sm:grid-cols-3 print:grid-cols-3")}>
         <Stat label="Worked" value={formatMinutes(sheet.worked.minutes)} sub={plural(sheet.days.filter((day) => day.worked.minutes > 0).length, "day")} />
         <Stat label="Estimated take-home" value={formatCents(sheet.worked.earnings.netCents)} sub={`${formatCents(sheet.worked.earnings.grossCents)} gross`} money />
         {showPlanned && <Stat label="Still planned" value={formatMinutes(sheet.scheduled.minutes)} sub={sheet.scheduled.minutes ? `${formatCents(sheet.scheduled.earnings.netCents)} take-home if worked` : "Nothing left this period"} />}
