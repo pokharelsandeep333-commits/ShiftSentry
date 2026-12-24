@@ -104,7 +104,7 @@ export function WelcomeLanding() {
                 <Pill prefetch>Get started</Pill>
                 <Link href="#week" prefetch={false} className="welcome-ghost inline-flex h-12 items-center whitespace-nowrap rounded-full px-5 text-sm font-semibold transition-[background-color,border-color,transform] duration-300 ease-out hover:-translate-y-0.5">Try the example week</Link>
               </div>
-              <p className="hero-fade mt-3.5 text-sm text-[var(--muted-foreground)]">Free to use. No payment details asked for.</p>
+              <p className="hero-fade mt-3.5 text-sm text-[var(--muted-foreground)] lg:hidden">Free to use. No payment details asked for.</p>
             </div>
 
             <div data-sc-parallax="-0.7" className="relative mx-auto w-full max-w-[34rem] lg:col-span-6 lg:max-w-none">
