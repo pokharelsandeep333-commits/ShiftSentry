@@ -81,7 +81,7 @@ function PaydayCard({ periods, snapshotAt, timeZone }: { periods: PayPeriodSumma
     {next ? <ul className={styles.paychecks}>
       {[next, ...later].map((paycheck) => <li key={paycheck.key}>
         <i aria-hidden="true" className={styles.dot} style={{ background: paycheck.jobColor }} />
-        <span className="min-w-0"><b>{paycheck.date}</b><small>{paycheck.jobName}, {paycheck.when}</small></span>
+        <span className="min-w-0"><b>{paycheck.date}</b> <span className={styles.when}>{paycheck.when}</span><small>{paycheck.jobName}</small></span>
         {/* Green once it is all earned, grey while some is still to come. */}
         <span className="text-right" title="Estimated take-home, after tax and deductions">
           <b className={cn(styles.paycheck, paycheck.toComeCents > 0 || paycheck.netCents <= 0 ? styles.plan : styles.money)}>{formatCents(paycheck.netCents)}</b>

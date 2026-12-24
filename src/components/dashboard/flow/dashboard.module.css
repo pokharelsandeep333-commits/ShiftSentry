@@ -4,7 +4,7 @@
 .frame { container: flow / inline-size; min-width: 0; }
 .grid, .withSide { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 20px; }
 .grid > *, .withSide > * { min-width: 0; }
-.side { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); align-items: start; gap: 20px; }
+.sideCards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); align-items: start; gap: 20px; }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 @container flow (min-width: 44rem) {
   .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -18,13 +18,18 @@
 @container flow (min-width: 62rem) {
   .withSide { grid-template-columns: minmax(0, 1fr) 348px; }
 }
-/* Stays in view beside the longer column, on a window tall enough to show it
-   whole, and never once it is in the column itself. */
-@media (min-height: 44rem) {
-  @container flow (min-width: 52rem) {
-    .withSide > .side { position: sticky; top: 16px; }
+/* Beside the column, never once it is in the column itself, it stays in view on
+   a window of any height. Where the two cards are taller than the window, their
+   resting place moves up from their top to their end as the column goes by.
+   A browser without scroll timelines rests them at their top. */
+@container flow (min-width: 52rem) {
+  .withSide > .side { align-self: stretch; view-timeline: --flow-side; }
+  .withSide > .side > .sideCards { position: sticky; top: 16px; }
+  @supports (animation-timeline: view()) {
+    .withSide > .side > .sideCards { animation: flow-side linear both; animation-timeline: --flow-side; animation-range: contain; }
   }
 }
+@keyframes flow-side { from { top: 16px; } to { top: min(16px, calc(100dvh - 16px - var(--side-height, 0px))); } }
 
 .card { min-width: 0; padding: 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--card); }
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
@@ -81,8 +86,13 @@
 .paychecks > li:last-child { padding-bottom: 0; }
 .paychecks b { font-weight: 600; font-size: 0.875rem; }
 .paychecks small { display: block; font-size: 0.8125rem; line-height: 1.4; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.when { font-size: 0.8125rem; white-space: nowrap; color: var(--muted-foreground); }
 .paychecks .paycheck { font-family: var(--font-display); font-size: 1.0625rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .paychecks > li:first-child .paycheck { font-size: 1.5rem; }
+/* In the narrowest side column the date and how far off it is stay on one line. */
+@container flow (min-width: 52rem) and (max-width: 66rem) {
+  .side .paychecks > li:first-child .paycheck { font-size: 1.125rem; }
+}
 
 /* Earnings beside its receipt, torn off at the foot. */
 .earnBox { container: earnings / inline-size; margin-top: 18px; }
@@ -112,8 +122,11 @@
 .lines i { position: absolute; inset-inline: 0; height: 1px; background: var(--border); }
 .month { position: relative; display: grid; justify-items: center; border-radius: 8px; font-size: 0.8125rem; color: var(--muted-foreground); }
 .month > span:nth-child(2) { padding-top: 8px; }
-.bar { display: flex; width: min(56px, 62%); height: 230px; flex-direction: column; justify-content: flex-end; }
-.bar i { border-bottom: 2px solid var(--card); }
+.bar { display: flex; width: min(56px, 62%); height: 230px; flex-direction: column; justify-content: flex-end; transform: scaleY(0); transform-origin: bottom; }
+/* Growing takes as long as it does in Classic's chart. */
+.chartSeen .bar { transform: none; animation: flow-grow 700ms var(--ease-out) calc(var(--month) * 60ms) both; }
+@keyframes flow-grow { from { transform: scaleY(0); } }
+.bar i { transition: height 500ms var(--ease-out); border-bottom: 2px solid var(--card); }
 .bar i:first-child { border-radius: 7px 7px 0 0; }
 .bar i:last-child { border-bottom: 0; }
 .month[aria-pressed="true"] { color: var(--foreground); font-weight: 600; }
@@ -138,6 +151,12 @@
 .tile span { font-size: 0.6875rem; font-weight: 600; color: var(--muted-foreground); }
 .tile b { font-family: var(--font-display); font-size: 1.125rem; font-weight: 600; letter-spacing: -0.02em; }
 .recentHours { display: none; font-variant-numeric: tabular-nums; text-align: right; color: var(--muted-foreground); }
+
+/* The split by job fills as it scrolls into view, moved by the scroll itself. */
+@supports (animation-timeline: view()) {
+  .split { transform-origin: left; animation: flow-fill linear both; animation-timeline: view(); animation-range: entry 0% cover 22%; }
+}
+@keyframes flow-fill { from { transform: scaleX(0.6); } }
 
 /* The card's own bottom margin is for the pages where it stands alone. */
 .clock > section { margin-bottom: 0; border-radius: 16px; }

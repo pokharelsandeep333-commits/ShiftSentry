@@ -1,10 +1,30 @@
-import { Fragment, type CSSProperties, type ReactNode } from "react";
+"use client";
+
+import { Fragment, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import type { CardId } from "@/lib/display-preferences";
 import type { CardWidths } from "@/lib/dashboard-options";
 import styles from "./dashboard.module.css";
 
 const LEAD: readonly CardId[] = ["cap", "clock"];
 const SIDE: readonly CardId[] = ["next", "payday"];
+
+/**
+ * Up next and Payday. Beside the column they stay in view while it scrolls, on
+ * a window of any height: when they are taller than the window they move up a
+ * little with every scroll, so their end shows as the column's does. That needs
+ * their height, which the style sheet cannot ask for.
+ */
+function SideCards({ children }: { children: ReactNode }) {
+  const cards = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = cards.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => element.style.setProperty("--side-height", `${element.offsetHeight}px`));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return <aside aria-label="Upcoming work and pay" className={styles.side}><div ref={cards} className={styles.sideCards}>{children}</div></aside>;
+}
 
 /**
  * The cards in one column, with Up next and Payday beside them where there is
@@ -25,7 +45,7 @@ export function FlowGrid({ rows, content, widths }: { rows: CardId[][]; content:
     <div className={beside ? styles.withSide : styles.grid} style={{ "--side-row": `${lead + 1} / span ${Math.max(1, column)}` } as CSSProperties}>
       {rows.map((row, index) => {
         const cards = row.map((id) => <Fragment key={id}>{row.length > 1 ? <div className="min-w-0">{content[id]}</div> : content[id]}</Fragment>);
-        if (index === side) return <aside key={row[0]} aria-label="Upcoming work and pay" className={styles.side}>{cards}</aside>;
+        if (index === side) return <SideCards key={row[0]}>{cards}</SideCards>;
         return <div key={row[0]} className={index < lead ? styles.lead : row.length > 1 ? styles.pair : "min-w-0"}>{cards}</div>;
       })}
     </div>

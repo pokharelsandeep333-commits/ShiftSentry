@@ -48,7 +48,7 @@
 }
 
 /* Flow's side column stays in view on Overview; here it would slide under a drag. */
-.root .previewPage :global(aside) { position: static; }
+.root .previewPage :global(aside) > div { position: static; animation: none; }
 
 /* Keep the controls at their actual tap size even in the scaled preview. */
 .slot {

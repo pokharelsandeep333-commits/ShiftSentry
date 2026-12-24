@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { breakdownFor, useHistory, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
 import { useDisplay } from "@/components/display-provider";
 import { formatCents } from "@/lib/earnings";
@@ -7,12 +8,24 @@ import styles from "./dashboard.module.css";
 
 /**
  * The last six months by job, as earnings or hours. Plain boxes rather than
- * the chart library the other designs load. A mouse or the Tab key shows a
- * month's split over its bar; on a touch screen a tap puts it under the chart.
+ * the chart library the other designs load. The bars grow the first time the
+ * chart is on screen, and move to their new height when the measure changes.
+ * A mouse or the Tab key shows a month's split over its bar; on a touch screen
+ * a tap puts it under the chart.
  */
 export function HistoryCard({ allocation }: { allocation: MonthlyJobAllocation }) {
   const { formatMinutes } = useDisplay();
   const { metric, setMetric, isEarnings, coarsePointer, months, ticks, readout, pinnedMonthKey, pinMonthAt } = useHistory(allocation, true);
+  const chart = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (seen || !chart.current) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) setSeen(true);
+    }, { threshold: 0.4 });
+    observer.observe(chart.current);
+    return () => observer.disconnect();
+  }, [seen]);
   const top = ticks[ticks.length - 1] || 1;
   const format = (value: number) => isEarnings ? formatCents(value) : formatMinutes(value);
   const tickLabel = (tick: number) => isEarnings ? `$${(tick / 100).toLocaleString("en-US")}` : `${tick / 60}h`;
@@ -28,7 +41,7 @@ export function HistoryCard({ allocation }: { allocation: MonthlyJobAllocation }
       <ul className="mt-3 flex flex-wrap gap-x-[18px] gap-y-1.5 text-sm text-[var(--muted-foreground)]" aria-label="Jobs">
         {allocation.series.map((series) => <li key={series.key} className="flex min-w-0 items-center gap-2"><i aria-hidden="true" className={styles.dot} style={{ background: series.color }} /><span className="min-w-0 [overflow-wrap:anywhere]">{series.name}</span></li>)}
       </ul>
-      <div className={styles.chart}>
+      <div ref={chart} className={cn(styles.chart, seen && styles.chartSeen)}>
         <div aria-hidden="true" className={styles.axis}>
           <span>{tickLabel(top)}</span>
           {ticks.map((tick) => <span key={tick} style={{ bottom: `${tick / top * 100}%` }}>{tickLabel(tick)}</span>)}
@@ -39,7 +52,7 @@ export function HistoryCard({ allocation }: { allocation: MonthlyJobAllocation }
             const breakdown = breakdownFor(allocation, month.key, isEarnings)!;
             const values = isEarnings ? month.netCents : month.loggedMinutes;
             return <button key={month.key} type="button" aria-label={`${month.label}: ${format(breakdown.total)}`} aria-pressed={coarsePointer ? pinnedMonthKey === month.key : undefined} onClick={coarsePointer ? () => pinMonthAt(index) : undefined} className={styles.month}>
-              <span className={styles.bar}>
+              <span className={styles.bar} style={{ "--month": index } as CSSProperties}>
                 {/* The first job sits at the foot of every bar. */}
                 {[...allocation.series].reverse().filter((series) => (values[series.key] ?? 0) > 0).map((series) => <i key={series.key} style={{ height: `${values[series.key] / top * 100}%`, background: series.color }} />)}
               </span>
