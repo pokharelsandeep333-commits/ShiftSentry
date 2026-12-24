@@ -9,12 +9,13 @@ import styles from "./setup.module.css";
 
 const KEYS: Record<string, number> = { ArrowRight: SNAP_MINUTES, ArrowUp: SNAP_MINUTES, ArrowLeft: -SNAP_MINUTES, ArrowDown: -SNAP_MINUTES, PageUp: 60, PageDown: -60 };
 const TICKS = [0, 6, 12, 18, 24].map((hour) => TRACK_START + hour * 60);
-/** Room, in pixels, for "10:30a to 5:45p" inside the block. */
-const LABEL_ROOM = 118;
+/** Room, in pixels, for the words between the two grips, and for the grips alone. */
+const roomFor = (words: string) => 28 + words.length * 9;
+const GRIP_ROOM = 36;
 
-/** The shift's hours as a block on a day that runs 6 AM to 6 AM. Drag an end, or all of it, or use the arrow keys on an end. */
+/** The shift's hours in large letters, and under them as a block on a day that runs 6 AM to 6 AM. Drag an end, or all of it, or use the arrow keys on an end. */
 export function HoursTrack({ hours, color, onChange }: { hours: Hours; color: string; onChange: (hours: Hours) => void }) {
-  const { is24, formatMinutes } = useDisplay();
+  const { is24, formatMinutes, stamp } = useDisplay();
   const track = useRef<HTMLDivElement>(null);
   const held = useRef<{ part: "from" | "to" | "all"; x: number; hours: Hours } | null>(null);
   const [width, setWidth] = useState(480);
@@ -26,7 +27,8 @@ export function HoursTrack({ hours, color, onChange }: { hours: Hours; color: st
 
   const length = hours.to - hours.from;
   const room = (width * length) / DAY_MINUTES;
-  const label = room > LABEL_ROOM ? `${shortClock(hours.from, is24)} to ${shortClock(hours.to, is24)}` : room > 44 ? formatMinutes(length) : "";
+  const words = formatMinutes(length);
+  const clock = (minute: number) => stamp(new Date(minute * 60_000), "UTC", "h:mm a").replace(" ", "\u00a0");
 
   function hold(event: PointerEvent<HTMLElement>) {
     if (event.button !== 0) return;
@@ -47,14 +49,15 @@ export function HoursTrack({ hours, color, onChange }: { hours: Hours; color: st
     event.preventDefault();
     onChange(dragHours(hours, part, by));
   }
-  const handle = (part: "from" | "to", name: string) => <span role="slider" tabIndex={0} className={styles.handle} data-end={part} aria-label={name} aria-valuemin={TRACK_START} aria-valuemax={TRACK_END} aria-valuenow={hours[part]} aria-valuetext={shortClock(hours[part], is24)} onKeyDown={(event) => press(event, part)} />;
+  const handle = (part: "from" | "to", name: string) => <span role="slider" tabIndex={0} className={styles.handle} data-end={part} aria-label={name} aria-valuemin={TRACK_START} aria-valuemax={TRACK_END} aria-valuenow={hours[part]} aria-valuetext={clock(hours[part])} onKeyDown={(event) => press(event, part)} />;
 
   return <div className={styles.trackBox}>
+    <p className={styles.hours}>{clock(hours.from)} <span>to</span> {clock(hours.to)}{hours.to > DAY_MINUTES && <small>the next day</small>}</p>
     <div ref={track} className={styles.track}>
-      <div className={styles.span} style={{ left: `${((hours.from - TRACK_START) / DAY_MINUTES) * 100}%`, width: `${(length / DAY_MINUTES) * 100}%`, background: color, color: textOn(color) } as CSSProperties} onPointerDown={hold} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop}>
-        <span className="pointer-events-none">{label}</span>{handle("from", "Start time")}{handle("to", "End time")}
+      <div className={styles.span} data-narrow={room < GRIP_ROOM || undefined} style={{ left: `${((hours.from - TRACK_START) / DAY_MINUTES) * 100}%`, width: `${(length / DAY_MINUTES) * 100}%`, background: color, color: textOn(color) } as CSSProperties} onPointerDown={hold} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop}>
+        <span className="pointer-events-none">{room >= roomFor(words) && words}</span>{handle("from", "Start time")}{handle("to", "End time")}
       </div>
     </div>
-    <div className={styles.axis} aria-hidden="true">{TICKS.map((minute) => <span key={minute}>{shortClock(minute, is24)}</span>)}</div>
+    <div className={styles.axis} aria-hidden="true">{TICKS.map((minute) => <span key={minute} style={{ left: `${((minute - TRACK_START) / DAY_MINUTES) * 100}%` }}>{shortClock(minute, is24)}</span>)}</div>
   </div>;
 }

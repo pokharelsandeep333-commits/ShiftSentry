@@ -37,13 +37,6 @@ export const SHORTEST_SHIFT = 30;
 
 export type Hours = { from: number; to: number };
 
-export const USUAL_HOURS: (Hours & { name: string })[] = [
-  { name: "Morning", from: 480, to: 720 },
-  { name: "Afternoon", from: 720, to: 1020 },
-  { name: "Evening", from: 1020, to: 1320 },
-  { name: "Overnight", from: 1320, to: 1800 },
-];
-
 /** Whether these are hours the track can hold: quarter hours inside it, half an hour or longer. */
 export function areTrackHours({ from, to }: Hours) {
   return [from, to].every((minute) => Number.isInteger(minute) && minute % SNAP_MINUTES === 0) && from >= TRACK_START && to <= TRACK_END && to - from >= SHORTEST_SHIFT;

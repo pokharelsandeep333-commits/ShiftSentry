@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Bookmark, BriefcaseBusiness, CalendarSync, ChevronRight, Globe, Wallet } from "lucide-react";
+import { ArrowLeft, ArrowRight, BriefcaseBusiness, CalendarSync, ChevronRight, Globe, Wallet } from "lucide-react";
 import { createFirstJob, planFirstWeek, updateJobDetails, updateSettings } from "@/app/actions/work";
 import { ColorSwatches } from "@/components/jobs/color-swatches";
 import { useDisplay } from "@/components/display-provider";
@@ -17,7 +17,7 @@ import { weekdayOf } from "@/lib/day-track";
 import { formatCents, parseMoneyToCents, parsePercentToBasisPoints, type PaySnapshot } from "@/lib/earnings";
 import { emptyFormState, emptySavedFormState, type FieldErrors, type SetupJobState } from "@/lib/form-state";
 import { keepForm } from "@/lib/save-failure";
-import { SETUP_QUESTIONS, SETUP_STEPS, USUAL_HOURS, cityOf, daysOn, opensOnNextWeek, planWeek, setupHref, setupStepFor, shortClock, weekDaysFrom, type Hours, type SetupProgress, type SetupQuestion, type SetupStep } from "@/lib/setup";
+import { SETUP_QUESTIONS, SETUP_STEPS, cityOf, daysOn, opensOnNextWeek, planWeek, setupHref, setupStepFor, weekDaysFrom, type Hours, type SetupProgress, type SetupQuestion, type SetupStep } from "@/lib/setup";
 import { readWeeklyLimit } from "@/lib/weekly-limit";
 import styles from "./setup.module.css";
 
@@ -72,7 +72,7 @@ function readJob(draft: JobDraft): { pay: { rate: number; tax: number }; problem
 export function SetupFlow({ account, job: storedJob, color, progress: storedProgress, step: firstStep, now: openedAt, timeZones, calendarEnabled }: { account: SetupAccount; job: SetupJob | null; color: string; progress: SetupProgress; step: SetupQuestion; now: string; timeZones: SelectOption[]; calendarEnabled: boolean }) {
   const router = useRouter();
   const asked = useSearchParams().get("step");
-  const { formatMinutes, stamp, is24 } = useDisplay();
+  const { formatMinutes, stamp } = useDisplay();
   const id = useId();
   const [now] = useState(() => new Date(openedAt));
 
@@ -221,9 +221,9 @@ export function SetupFlow({ account, job: storedJob, color, progress: storedProg
   }
 
   /** Saves what is answered and leaves. Half a job or an unsaved week is said once first, since neither is kept. */
-  function finishLater() {
-    const half = step === "job" && !job && readDraft.problem && (draft.name.trim() || draft.rate.trim()) ? "This job needs a name and an hourly rate to be saved. Press Finish later again to leave it out."
-      : step === "shifts" && days.length ? `${days.length === 1 ? "This shift isn't" : `These ${shiftCount} aren't`} added yet. Press Finish later again to leave without ${days.length === 1 ? "it" : "them"}.` : "";
+  function skipSetup() {
+    const half = step === "job" && !job && readDraft.problem && (draft.name.trim() || draft.rate.trim()) ? "This job needs a name and an hourly rate to be saved. Press Skip setup again to leave it out."
+      : step === "shifts" && days.length ? `${days.length === 1 ? "This shift isn't" : `These ${shiftCount} aren't`} added yet. Press Skip setup again to leave without ${days.length === 1 ? "it" : "them"}.` : "";
     if (half && warned !== half) { setWarned(half); setProblem({ message: half }); return; }
     setProblem(null);
     startLeaving(async () => {
@@ -286,22 +286,20 @@ export function SetupFlow({ account, job: storedJob, color, progress: storedProg
       </>;
     },
     shifts: () => <>
-      <div className={styles.titleRow}>{title("When do you work?")}
-        <span className={styles.switch} role="group" aria-label="Week">{["This week", "Next week"].map((label, value) => <button key={label} type="button" aria-pressed={weekAhead === value} onClick={() => { setAhead(value); edited(); }}>{label}</button>)}</span>
+      {title("When do you work?")}
+      <p className={styles.lead}>Tap your days{draft.name.trim() ? <> at <span className="break-words">{draft.name.trim()}</span></> : null}, then drag the bar to your hours.</p>
+      <div className={styles.weekRow}>
+        <p className={styles.label} id={`${id}-days`}>{weekAhead ? "Next week" : "This week"}</p>
+        <button type="button" onClick={() => { setAhead(weekAhead ? 0 : 1); edited(); }}>{weekAhead ? "Plan this week" : "Plan next week"}</button>
       </div>
-      <p className={styles.lead}>Tap every day you work{draft.name.trim() ? <> at <span className="break-words">{draft.name.trim()}</span></> : null}, then set the hours.</p>
-      <div className={styles.tiles} data-count="7" role="group" aria-label="Days">
+      <div className={styles.tiles} data-count="7" role="group" aria-labelledby={`${id}-days`}>
         {week.map((day) => {
           const weekday = weekdayOf(day);
           const on = weekdays.includes(weekday);
           return <button key={day} type="button" className={styles.tile} data-date aria-label={stamp(`${day}T12:00:00Z`, "UTC", "EEEE, MMMM d")} aria-pressed={on} onClick={() => { setWeekdays(on ? weekdays.filter((item) => item !== weekday) : [...weekdays, weekday]); edited(); }}><small>{stamp(`${day}T12:00:00Z`, "UTC", "EEE")}</small><b>{Number(day.slice(8))}</b></button>;
         })}
       </div>
-      <div className={styles.tiles} data-count="4" role="group" aria-label="Usual hours">
-        {USUAL_HOURS.map(({ name: label, from, to }) => <button key={label} type="button" className={styles.tile} aria-pressed={hours.from === from && hours.to === to} onClick={() => { setHours({ from, to }); edited(); }}>{label}<small>{shortClock(from, is24)} to {shortClock(to, is24)}</small></button>)}
-      </div>
       <HoursTrack hours={hours} color={draft.color} onChange={(value) => { setHours(value); edited(); }} />
-      <p className={styles.hint}>Drag the ends to set exact times. You can change any day later.</p>
     </>,
     done: () => {
       const more = [
@@ -318,7 +316,7 @@ export function SetupFlow({ account, job: storedJob, color, progress: storedProg
   };
 
   const pose: StagePose = arrived ? step : "terms";
-  const label = step === "done" ? "Go to Overview" : step !== "shifts" ? "Continue" : days.length ? `Add ${shiftCount}` : "Skip this step";
+  const label = step === "done" ? "Go to Overview" : step !== "shifts" ? "Continue" : days.length ? `Add ${shiftCount}` : "Continue";
   const message = problem?.message ?? (step === "shifts" ? problemAt("shifts")?.message : undefined);
 
   return <SetupFrame scrollRef={left} stage={<SetupStage pose={pose} title={firstName ? `${firstName}'s week` : "Your week"} week={week} today={today} pay={pay} plan={plan} limitMinutes={plannedLimit}
@@ -334,10 +332,7 @@ export function SetupFlow({ account, job: storedJob, color, progress: storedProg
       {step === "done" ? <Link href="/" className={styles.go}>{label}<ArrowRight aria-hidden="true" /></Link> : <>
         {index > 0 && <button type="button" className={styles.back} onClick={() => go(SETUP_STEPS[index - 1])} disabled={busy}><ArrowLeft aria-hidden="true" /><span>Back</span></button>}
         <button type="submit" form={`${id}-form`} className={styles.go} disabled={busy}><PendingLabel pending={pending} label={<>{label}<ArrowRight aria-hidden="true" /></>} pendingLabel="Saving…" /></button>
-        <button type="button" className={styles.later} onClick={finishLater} disabled={busy}>
-          <span className={styles.laterIcon}><Bookmark aria-hidden="true" /></span>
-          <span><b>{leaving ? "Saving…" : "Finish later"}</b><small>Pick up where you stopped</small></span>
-        </button>
+        <button type="button" className={styles.skip} onClick={skipSetup} disabled={busy}><PendingLabel pending={leaving} label="Skip setup" pendingLabel="Saving…" /></button>
       </>}
     </div>
   </SetupFrame>;
