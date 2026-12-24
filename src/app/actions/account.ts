@@ -18,18 +18,24 @@ const allowDelete = createRateLimiter({ limit: 3, windowMs: 15 * 60_000 });
 /** The zone the database gives every new account (202608200001). */
 const STARTING_TIME_ZONE = "America/Chicago";
 
+type Supabase = Awaited<ReturnType<typeof createServerSupabaseClient>>;
+
+/** An account with no job has not been set up. A read that fails counts as one that has. */
+async function isNewAccount(supabase: Supabase, userId: string) {
+  const { count, error } = await supabase.from("jobs").select("id", { count: "exact", head: true }).eq("user_id", userId);
+  return !error && count === 0;
+}
+
 /**
  * A new account starts in its device's time zone. Every new account passes
  * through the agreement, so this is where the browser says which one that is.
  * Only while there is nothing yet that a different zone would move: an account
  * with a job, or with a zone of its own, keeps what it has. Best effort, since
- * Settings has the same choice.
+ * the setup and Settings have the same choice.
  */
-async function startInDeviceZone(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, profile: { id: string; time_zone: string }, value: FormDataEntryValue | null) {
+async function startInDeviceZone(supabase: Supabase, profile: { id: string; time_zone: string }, value: FormDataEntryValue | null) {
   const zone = profileSettingsSchema.shape.timeZone.safeParse(value);
   if (!zone.success || zone.data === profile.time_zone || profile.time_zone !== STARTING_TIME_ZONE) return;
-  const { count, error: jobsError } = await supabase.from("jobs").select("id", { count: "exact", head: true }).eq("user_id", profile.id);
-  if (jobsError || count !== 0) return;
   const { error } = await supabase.from("profiles").update({ time_zone: zone.data }).eq("id", profile.id).eq("time_zone", STARTING_TIME_ZONE);
   if (error) logFailure("account.time-zone", error);
 }
@@ -45,9 +51,12 @@ export async function acceptLegalTerms(_previous: FormActionState, form: FormDat
     logFailure("legal.accept", error);
     return { message: "We could not record acceptance. Reload to check for updated Terms, or contact support." };
   }
-  await startInDeviceZone(supabase, profile, form.get("timeZone"));
+  const isNew = await isNewAccount(supabase, profile.id);
+  if (isNew) await startInDeviceZone(supabase, profile, form.get("timeZone"));
   forgetSession(profile.id);
-  redirect(legalDestination(typeof form.get("next") === "string" ? String(form.get("next")) : null));
+  const next = legalDestination(typeof form.get("next") === "string" ? String(form.get("next")) : null);
+  // Someone who came for a page of their own, such as a game invite, goes there. The Overview offers the setup too.
+  redirect(isNew && next === "/" ? "/setup" : next);
 }
 
 export async function deleteOwnAccount(_previous: FormActionState, form: FormData): Promise<FormActionState> {

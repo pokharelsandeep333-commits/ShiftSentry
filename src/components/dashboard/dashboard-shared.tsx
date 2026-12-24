@@ -15,7 +15,6 @@ import { greetingForDate } from "@/lib/greeting";
 import { createLocalPreference } from "@/lib/local-preference";
 import { daysBetween, type PayPeriodSummary } from "@/lib/pay-period";
 import { combineMonthTotals } from "@/lib/period-totals";
-import { withReturn } from "@/lib/return-path";
 import type { LiveTimer, RunningTimer } from "@/lib/shift-timer";
 import { weekEndFor, weekStartFor } from "@/lib/time";
 import type { DashboardData, DashboardTotals, MonthlyJobAllocation, PeriodTotals } from "@/lib/types";
@@ -384,12 +383,6 @@ export function weekRangeLabel({ timeZone, weekStartsOn }: DashboardData["viewer
   const last = new Date(weekEndFor(now, timeZone, weekStartsOn).getTime() - 1);
   return display.range(first, last, timeZone);
 }
-
-export const FIRST_RUN_STEPS = [
-  { href: "/jobs/new", cta: "Create a job", title: "Add your first job", body: "Its pay rate, tax, and deductions are copied onto every shift you log against it, so a later raise never rewrites what you already earned." },
-  { href: "/settings#week", cta: "Set your limit", title: "Set your weekly limit", body: "Confirm your time zone and the day your week starts, then set the most hours you want in a week. Everything is measured in that zone." },
-  { href: withReturn("/shifts/new", "/"), cta: "Log a shift", title: "Log a shift", body: "Past and future both count. Scheduled shifts feed the projection, so you are warned before you go over rather than after." },
-];
 
 /** For an account whose jobs are all archived: there is history, so the first steps would be wrong. */
 export function ArchivedJobsOnly() {
