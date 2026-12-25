@@ -34,6 +34,9 @@ export function turnstileSiteKey(value: string | undefined = process.env.TURNSTI
 /** The forms that ask for a token. Sent as the widget's `action`, which Cloudflare's analytics group by. */
 export type CaptchaAction = "signin" | "signup" | "reset" | "password-change";
 
+/** The same news as a card on the sign-in box: a title and what to do. */
+export const CAPTCHA_PROBLEM = { title: "The security check didn't finish", text: "Check your connection (a content blocker can stop it too), then try again." };
+
 /** Shown when the check could not run or did not pass. The forms never echo Cloudflare's or Supabase's own text. */
 export const CAPTCHA_FAILED = "We couldn't finish the security check. Check your connection (a content blocker can stop it too), then try again.";
 
