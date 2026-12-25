@@ -6,15 +6,16 @@
 #                 full history every week)
 #   2. Quality  → Prisma, tests, types, lint, production build
 #   3. DB rules → Migrations (also over existing rows) + trigger/policy/grant
-#                 suites on real Postgres
+#                 suites on real Postgres, the release's database steps rehearsed
 #      Browser  → The built app clicked through in Chrome (reports only: the
 #                 release does not wait for it)
 #   4. Audit    → Blocks all high/critical production findings
-#   5. Image    → Docker build, the image started, the release's database
-#                 steps rehearsed
+#   5. Image    → Docker build, the image started
 #   6. CodeQL   → JavaScript and TypeScript security analysis
 #   7. Release  → Newest commit only: verified image, started and scanned
 #                 before push, migration, immutable promotion
+# Gates 2 to 6 run beside each other once the secret scan passes. The release
+# waits for all of them.
 # The way back is rollback.yml ("Roll back").
 # ============================================================
 
@@ -113,8 +114,11 @@ jobs:
   # release job applies them to production, then plays against the result as the
   # `authenticated` role.
   #
-  # No setup-node and no npm ci -- the script only needs Docker, which the runner
-  # already has, so this job starts in seconds.
+  # Then it rehearses what the release does to the database, with the Supabase CLI
+  # the release uses.
+  #
+  # No setup-node and no npm ci -- the scripts only need Docker, which the runner
+  # already has, and that one CLI file, so this job starts in seconds.
   sql-tests:
     name: "🗄️ Database rule tests"
     needs: gitleaks
@@ -124,6 +128,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: "🗄️ Apply migrations and run database suites"
         run: bash scripts/run-sql-tests.sh
+      # Exercise the release-only installer before it can reach production.
+      - name: "🗃️ Install the release's Supabase CLI"
+        run: bash scripts/install-supabase-cli.sh
+      - name: "🗃️ Rehearse the release's migrations over verified TLS"
+        run: bash scripts/rehearse-migrations.sh
 
   # ================================================================
   # JOB 3c: BROWSER TESTS. The built app, clicked through in Chrome
@@ -157,21 +166,16 @@ jobs:
         run: npm run test:browser
 
   # ================================================================
-  # JOB 4: IMAGE CHECK. Prove the production Dockerfile builds and runs, and
-  #                     rehearse what the release does to the database
+  # JOB 4: IMAGE CHECK. Prove the production Dockerfile builds and runs
   # ================================================================
+  # It takes nothing from the quality job, so it runs beside it.
   docker-build:
     name: "🐳 Docker build verification"
-    needs: quality
+    needs: gitleaks
     runs-on: ubuntu-latest
     steps:
       - name: "📥 Check out repository"
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Exercise the release-only installer before it can reach production.
-      - name: "🗃️ Install the release's Supabase CLI"
-        run: bash scripts/install-supabase-cli.sh
-      - name: "🗃️ Rehearse the release's migrations over verified TLS"
-        run: bash scripts/rehearse-migrations.sh
       - name: "🐳 Build image with non-secret placeholders"
         run: >-
           docker build
@@ -282,6 +286,10 @@ jobs:
       # cannot carry. Nothing reaches Docker Hub until the gate step passes,
       # and migrations run after the push, so a blocked scan blocks them too.
       #
+      # Neither build uses the GitHub Actions cache. Saving it took 13 to 159
+      # seconds of each release (2026-12-25) and gave the next one about 25 back
+      # at best, and none when package.json had changed.
+      #
       # Trivy runs from its image pinned by digest (v0.76.1). Never use
       # aquasecurity/trivy-action or setup-trivy: their tags were hijacked in
       # the March 2026 supply-chain attack. The Docker socket is not mounted;
@@ -299,7 +307,6 @@ jobs:
             NEXT_PUBLIC_SUPABASE_URL=${{ env.NEXT_PUBLIC_SUPABASE_URL }}
             NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${{ env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
             GIT_SHA=${{ github.sha }}
-          cache-from: type=gha
           provenance: false
           sbom: false
       # The candidate itself, with the real public values built in. It gets no
@@ -360,8 +367,6 @@ jobs:
             NEXT_PUBLIC_SUPABASE_URL=${{ env.NEXT_PUBLIC_SUPABASE_URL }}
             NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${{ env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
             GIT_SHA=${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
           provenance: true
           sbom: true
       # The push above is a second build. It should be a full cache hit, but
