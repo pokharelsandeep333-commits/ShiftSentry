@@ -83,7 +83,7 @@ export function AdminUserView({ user, audit, notes, timeZone, isSelf, display, n
             <Fact label="Terms accepted">{user.acceptedVersion ? <>{user.acceptedVersion}{user.acceptedVersion !== user.currentVersion && <span className="ml-1.5 text-xs text-[var(--warning-ink)]">(not current)</span>}</> : "Not yet"}</Fact>
             <Fact label="Google Calendar">{user.google === "active" ? "Connected" : user.google === "needs_reconnect" ? <span className="text-[var(--warning-ink)]">Needs reconnecting</span> : "Not connected"}</Fact>
             {user.disabledAt && <Fact label="Disabled since">{when(user.disabledAt)}</Fact>}
-            {user.deletionPendingAt && <Fact label="Deletion requested">{when(user.deletionPendingAt)}</Fact>}
+            {user.deletionPendingAt && <Fact label="Deletion started">{when(user.deletionPendingAt)}</Fact>}
           </dl>
           <div>
             <div className={styles.counts}>

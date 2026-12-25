@@ -658,3 +658,24 @@ test("an admin picks the public pages' design, it is on record, and nobody else 
   const { rows } = await db.query("select action from public.audit_events where actor_id = $1 order by created_at", [admin.id]);
   assert.deepEqual(rows.map((row) => row.action), ["public_design.current", "public_design.new"]);
 });
+
+test("every admin page draws and fits a small phone, and a move between sections keeps the menu", async () => {
+  const someone = await person();
+  await shift(someone, await job(someone, "Campus desk"), `${nextWeek(1)} 09:00`, `${nextWeek(1)} 13:00`);
+  const admin = { ...await person(), email: "admin@example.com" };
+  await db.query("delete from auth.users where email = $1", [admin.email]);
+  await db.query("update auth.users set email = $2 where id = $1", [admin.id, admin.email]);
+  const page = await signIn(admin, { ...PHONE, width: 320 }, "/admin");
+  for (const address of ["/admin", "/admin/users", `/admin/users/${someone.id}`, "/admin/games", "/admin/integrations", "/admin/announcements", "/admin/design", "/admin/audit", "/admin/health"]) {
+    await page.go(address);
+    await page.until(`${address} to draw`, () => document.querySelector("main h1, main h2") && !document.querySelector("[aria-busy=true]"));
+    assert.equal(await page.evaluate(() => document.querySelectorAll("nav[aria-label='Admin sections'] [aria-current=page]").length), 1, address);
+    const beyond = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.ok(beyond <= 0, `${address} is ${beyond} pixels too wide`);
+  }
+  await page.evaluate(() => { window.kept = document.querySelector("nav[aria-label='Admin sections']"); });
+  await page.press("nav[aria-label='Admin sections'] a[href='/admin/users']");
+  await page.arrives("/admin/users");
+  await page.until("the users", (email) => document.querySelector("main").innerText.includes(email), someone.email);
+  assert.equal(await page.evaluate(() => window.kept === document.querySelector("nav[aria-label='Admin sections']")), true);
+});
