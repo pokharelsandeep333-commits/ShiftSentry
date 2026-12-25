@@ -196,6 +196,14 @@ a:hover > .go { translate: 3px; color: var(--foreground); }
 .window { overflow: hidden; margin-top: 14px; padding: 18px 18px 0; border: 1px solid var(--border); border-bottom: 0; border-radius: 16px 16px 0 0; background: var(--background); box-shadow: 0 18px 34px -26px rgb(16 24 40 / 0.4); -webkit-mask: linear-gradient(#000 60%, #0000); mask: linear-gradient(#000 60%, #0000); }
 .ghost { display: block; border-radius: 8px; background: color-mix(in srgb, var(--foreground) 8%, var(--card)); }
 
+/* The public site's two designs, side by side, each with a picture of its landing page. */
+.designs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.design { display: flex; min-width: 0; flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: 16px; background: var(--card); transition: border-color 240ms var(--ease-out), box-shadow 240ms var(--ease-out); }
+.design[data-live] { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.design img { width: 100%; height: auto; border-bottom: 1px solid var(--border); }
+.design > div { padding: 18px 20px 0; }
+.design > .choice { display: flex; min-height: 80px; align-items: center; margin-top: auto; padding-block: 18px; }
+
 /* Health: the answer first, then each check. */
 .verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 18px; padding: 22px 20px; }
 .verdict .icon { width: 56px; height: 56px; border-radius: 999px; animation: verdict-in 520ms var(--spring) backwards; }
@@ -237,7 +245,7 @@ a:hover > .go { translate: 3px; color: var(--foreground); }
   .halves { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); }
   .ticket { grid-template-columns: 232px minmax(0, 1fr); --cut: 232px; -webkit-mask: radial-gradient(circle 9px at var(--cut) 0, #0000 97%, #000) top / 100% 51% no-repeat, radial-gradient(circle 9px at var(--cut) 100%, #0000 97%, #000) bottom / 100% 51% no-repeat; mask: radial-gradient(circle 9px at var(--cut) 0, #0000 97%, #000) top / 100% 51% no-repeat, radial-gradient(circle 9px at var(--cut) 100%, #0000 97%, #000) bottom / 100% 51% no-repeat; }
   .stub { border-right: 2px dashed var(--border); border-bottom: 0; }
-  .compose { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .compose, .designs { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .proof { border-top: 0; border-left: 1px solid var(--border); }
   .google { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
   .google .cells { border-top: 0; border-left: 1px solid var(--border); }
