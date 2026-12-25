@@ -1,17 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { BriefcaseBusiness } from "lucide-react";
 import { textOn } from "@/components/calendar/item-style";
 import { useDisplay } from "@/components/display-provider";
 import { calculateEarnings, formatCents, totalDeductionRate, type PaySnapshot } from "@/lib/earnings";
-import { TRACK_START, shortClock, type Hours, type WeekPlan } from "@/lib/setup";
+import { TRACK_START, shortClock } from "@/lib/setup";
 import { DAY_MINUTES } from "@/lib/day-track";
 import { cn } from "@/lib/utils";
 import styles from "./setup.module.css";
 
-export type StagePose = "terms" | "you" | "job" | "limit" | "shifts" | "done";
-export type StageBlock = Hours & { day: string; over: boolean };
-export type StageProps = {
+export type StagePose = "terms" | "you" | "limit" | "done";
+/** A shift on the drawn week. Minutes count from midnight of its day. */
+export type StageBlock = { day: string; from: number; to: number };
+type StageProps = {
   pose: StagePose;
   title: string;
   week: string[];
@@ -19,9 +21,17 @@ export type StageProps = {
   blocks: StageBlock[];
   job: { name: string; color: string };
   pay: PaySnapshot;
-  plan: Pick<WeekPlan, "parts" | "usedMinutes" | "netCents">;
+  /** What those shifts come to, each and together. */
+  plan: { parts: number[]; usedMinutes: number; netCents: number };
   limitMinutes: number | null;
+  /** No job yet: its card is a kept place, and the week has no pay to show. */
+  noJob?: boolean;
+  /** The next step being pointed at, which the picture acts out. */
+  hint?: "job" | "shift" | "calendar" | null;
 };
+
+/** Where the picture puts a first shift and a calendar's events, when their row is pointed at: weekday, top and height in percent. */
+const GHOSTS = [{ at: 1, top: 14, height: 24, kind: "shift" }, { at: 3, top: 14, height: 24, kind: "shift" }, { at: 0, top: 20, height: 13, kind: "event" }, { at: 2, top: 8, height: 22, kind: "event" }, { at: 4, top: 30, height: 16, kind: "event" }, { at: 5, top: 12, height: 26, kind: "event" }];
 
 const COUNT_MS = 620;
 /** The figures say what a week is worth before there is one: this many hours of it. */
@@ -95,7 +105,7 @@ function useFit() {
  * and only change places (`data-pose`), so each answer visibly lands somewhere.
  * A picture of the form beside it, so it is hidden from screen readers.
  */
-export function SetupStage({ pose, title, week, today, blocks, job, pay, plan, limitMinutes }: StageProps) {
+export function SetupStage({ pose, title, week, today, blocks, job, pay, plan, limitMinutes, noJob = false, hint = null }: StageProps) {
   const { is24, formatMinutes, stamp, range } = useDisplay();
   const { stage, world } = useFit();
   useDepth(world);
@@ -104,16 +114,15 @@ export function SetupStage({ pose, title, week, today, blocks, job, pay, plan, l
   const hour = calculateEarnings(60, pay);
   const cut = totalDeductionRate(pay.deductions);
   const planned = plan.usedMinutes > 0;
-  // The job step is about one job's pay, so it keeps to a plain ten hours.
-  const weekMinutes = pose !== "job" && limitMinutes !== null ? limitMinutes : SAMPLE_MINUTES;
+  const weekMinutes = limitMinutes ?? SAMPLE_MINUTES;
   const weekNet = planned ? plan.netCents : calculateEarnings(weekMinutes, pay).netCents;
-  const weekLabel = planned ? `This week, ${formatMinutes(plan.usedMinutes)}` : `A ${pose !== "job" && limitMinutes !== null ? "full" : formatMinutes(SAMPLE_MINUTES)} week${pose !== "job" && limitMinutes !== null ? `, ${formatMinutes(limitMinutes)}` : ""}`;
+  const weekLabel = planned ? `This week, ${formatMinutes(plan.usedMinutes)}` : limitMinutes !== null ? `A full week, ${formatMinutes(limitMinutes)}` : `A ${formatMinutes(SAMPLE_MINUTES)} week`;
 
   const left = limitMinutes === null ? null : limitMinutes - plan.usedMinutes;
   const barEnd = Math.max(limitMinutes ?? OPEN_BAR_MINUTES, plan.usedMinutes);
-  const bars = planned ? plan.parts.map((minutes, index) => ({ minutes, over: blocks[index]?.over ?? false })) : limitMinutes === null ? [] : [{ minutes: limitMinutes, over: false }];
+  const bars = planned ? plan.parts : limitMinutes === null ? [] : [limitMinutes];
 
-  return <aside ref={stage} aria-hidden="true" className={styles.stage} data-pose={pose} style={{ "--job": job.color, "--job-ink": textOn(job.color) } as CSSProperties}>
+  return <aside ref={stage} aria-hidden="true" className={styles.stage} data-pose={pose} data-nojob={noJob || undefined} data-hint={hint ?? undefined} style={{ "--job": job.color, "--job-ink": textOn(job.color) } as CSSProperties}>
     <div ref={world} className={styles.world}>
       <div className={cn(styles.layer, styles.weekLayer)}><div className={styles.depth} data-depth="far">
         <div className={cn(styles.sheet, styles.board)}>
@@ -125,7 +134,8 @@ export function SetupStage({ pose, title, week, today, blocks, job, pay, plan, l
               return <div key={day} className={styles.day} data-today={day === today || undefined} style={{ "--n": index } as CSSProperties}>
                 {stamp(noon(day), "UTC", "EEE")}<b>{Number(day.slice(8))}</b>
                 <div className={styles.lane}>
-                  {block && <div className={styles.shift} data-over={block.over || undefined} data-long={block.to - block.from >= 480 || undefined} style={{ top: `${((block.from - TRACK_START) / DAY_MINUTES) * 100}%`, height: `${((block.to - block.from) / DAY_MINUTES) * 100}%` }}>
+                  {pose === "done" && !blocks.length && GHOSTS.filter((ghost) => ghost.at === index).map((ghost) => <span key={ghost.kind} className={styles.ghostBlock} data-kind={ghost.kind} style={{ top: `${ghost.top}%`, height: `${ghost.height}%` }} />)}
+                  {block && <div className={styles.shift} data-long={block.to - block.from >= 480 || undefined} style={{ top: `${((block.from - TRACK_START) / DAY_MINUTES) * 100}%`, height: `${((block.to - block.from) / DAY_MINUTES) * 100}%` }}>
                     <span>{shortClock(block.from, is24)}</span>{block.to - block.from >= 210 && <span>{shortClock(block.to, is24)}</span>}
                   </div>}
                 </div>
@@ -136,7 +146,7 @@ export function SetupStage({ pose, title, week, today, blocks, job, pay, plan, l
       </div></div>
 
       <div className={cn(styles.layer, styles.stubLayer)}><div className={styles.depth} data-depth="middle">
-        <div className={styles.stubShadow}><div className={styles.stub}>
+        {noJob ? <div className={styles.ghost}><div className={styles.ghostHead}><span><BriefcaseBusiness className="size-5" /></span><span>Your first job</span></div><p><span>Hourly rate</span><i /></p><p><span>You keep</span><i /></p></div> : <div className={styles.stubShadow}><div className={styles.stub}>
           <p className={styles.stubName}><i />{job.name}</p>
           <div className={styles.stubHour}>
             <b>One hour</b>
@@ -146,7 +156,7 @@ export function SetupStage({ pose, title, week, today, blocks, job, pay, plan, l
             <p className={styles.keep}><span>You keep</span><strong><Count value={hour.netCents} show={formatCents} /></strong></p>
           </div>
           <div><b>{weekLabel}</b><strong className={styles.stubWeek}>≈ <Count value={weekNet} show={formatCents} /></strong></div>
-        </div></div>
+        </div></div>}
       </div></div>
 
       <div className={cn(styles.layer, styles.limitLayer)}><div className={styles.depth} data-depth="near">
@@ -154,11 +164,11 @@ export function SetupStage({ pose, title, week, today, blocks, job, pay, plan, l
           <p className={styles.limitTitle}>Weekly limit</p>
           <div className={styles.limitRow}>
             <p className={styles.limitFigure}><Count value={planned || limitMinutes === null ? plan.usedMinutes : limitMinutes} show={(minutes) => formatMinutes(Math.round(minutes / 15) * 15)} /> <small>{limitMinutes === null ? "planned" : planned ? `of ${formatMinutes(limitMinutes)}` : "a week, all jobs"}</small></p>
-            {planned && left !== null ? <p><b data-over={left < 0 || undefined}>{formatMinutes(Math.abs(left))}</b>{left < 0 ? "over" : "left"}</p>
+            {noJob ? null : planned && left !== null ? <p><b>{formatMinutes(left)}</b>left</p>
               : <p><b data-money><Count value={weekNet} show={formatCents} /></b>take-home, about</p>}
           </div>
-          <div className={styles.bar} data-empty={!planned || undefined}>{bars.map((bar, index) => <i key={index} data-over={bar.over || undefined} style={{ width: `${(bar.minutes / barEnd) * 100}%` }} />)}</div>
-          <p className={styles.limitNote}>{left !== null && left < 0 ? `${formatMinutes(-left)} too many for this week.` : limitMinutes === null ? "No limit. You can set one any time in Settings." : planned ? `Take-home this week, about ${formatCents(plan.netCents)}` : "Every job counts toward it."}</p>
+          <div className={styles.bar} data-empty={!planned || undefined}>{bars.map((minutes, index) => <i key={index} style={{ width: `${(minutes / barEnd) * 100}%` }} />)}</div>
+          <p className={styles.limitNote}>{limitMinutes === null ? "No limit. You can set one any time in Settings." : planned ? `Take-home this week, about ${formatCents(plan.netCents)}` : "Every job counts toward it."}</p>
         </div>
       </div></div>
     </div>

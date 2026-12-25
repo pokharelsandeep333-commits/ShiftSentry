@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { saveCalendarSelection } from "@/app/actions/calendar";
+import { GuideTip, useGuide, useGuideStep } from "@/components/guide/guide";
 import { PaneStatus } from "@/components/settings/settings-section";
 import { Switch } from "@/components/ui/switch";
 import { AutoSaveStatus, useAutoSave } from "@/components/ui/use-auto-save";
@@ -31,6 +32,10 @@ export function CalendarPickerForm({ calendars, selected }: { calendars: GoogleC
     return data;
   });
 
+  // Drawn only once connected, so the guide's first step is behind them.
+  const open = useGuide()?.open, connecting = useGuideStep("google", "connect"), choosing = useGuideStep("google", "calendars");
+  useEffect(() => { if (connecting) open?.("google", "calendars"); }, [connecting, open]);
+
   function toggle(id: string, checked: boolean) {
     latest.current = checked ? [...latest.current, id] : latest.current.filter((other) => other !== id);
     setCheckedIds(latest.current);
@@ -42,7 +47,7 @@ export function CalendarPickerForm({ calendars, selected }: { calendars: GoogleC
     <fieldset className="min-w-0">
       <legend className="text-sm font-semibold">Calendars ShiftSentry reads</legend>
       <p className="mb-2.5 mt-0.5 text-[13px] leading-5 text-[var(--muted-foreground)]">Their events appear on your Calendar page and are checked for clashes.</p>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
+      <div data-guide-on={choosing ? "group" : undefined} className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
         {calendars.map((calendar) => {
           const checked = checkedIds.includes(calendar.id);
           const lastOne = checked && checkedIds.length === 1;
@@ -54,6 +59,7 @@ export function CalendarPickerForm({ calendars, selected }: { calendars: GoogleC
           </label>;
         })}
       </div>
+      <GuideTip guide="google" step="calendars" title="Choose which calendars to read" text="Turn on the ones with your classes, plans or shifts. They show beside your shifts, and you're told when two clash." next="Next" />
     </fieldset>
     {state.message && <p role="alert" className="text-sm font-medium text-[var(--danger)]">{state.message}</p>}
     <PaneStatus><AutoSaveStatus state={state} pending={pending} queued={queued} /></PaneStatus>

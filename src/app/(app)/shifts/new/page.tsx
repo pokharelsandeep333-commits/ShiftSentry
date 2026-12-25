@@ -1,8 +1,8 @@
 export const metadata = { title: "New shift | ShiftSentry" };
 
-import Link from "next/link";
 import { ShiftEditorPage } from "@/components/shifts/shift-editor-page";
-import { buttonVariants } from "@/components/ui/button";
+import { FirstStepTile } from "@/components/first-step";
+import { GuideButton, GuideProvider } from "@/components/guide/guide";
 import { formatInTimeZone } from "date-fns-tz";
 import { ShiftForm, type LastTimes, type ShiftFormJob } from "@/components/shifts/shift-form";
 import { requireUser } from "@/lib/auth";
@@ -11,6 +11,7 @@ import { getConnectionSummary } from "@/lib/google/connection";
 import { must } from "@/lib/must";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { validDate } from "@/lib/calendar-range";
+import { guideAt } from "@/lib/page-guides";
 import { RETURN_PARAM, returnTarget } from "@/lib/return-path";
 import { parseShiftDateTimeInput } from "@/lib/shift-date-time";
 import { readUnpaidBreak } from "@/lib/unpaid-break";
@@ -43,11 +44,13 @@ export default async function NewShiftPage({ searchParams }: { searchParams: Pro
   const profile = await requireUser();
   const calendarCheck = isGoogleCalendarEnabled() && (await getConnectionSummary(profile.id)) !== null;
   const supabase = await createServerSupabaseClient();
-  const [jobsRead, { data: recent }, params] = await Promise.all([
+  const [jobsRead, { data: recent }, { data: any }, params] = await Promise.all([
     supabase.from("jobs").select("id,name,color,hourly_rate_cents,tax_rate_basis_points,usual_unpaid_break_minutes,job_deductions(name,rate_basis_points)").eq("user_id", profile.id).is("archived_at", null).order("name"),
     // The latest shifts already worked, newest first, for "Same as last time".
     // Only a shortcut: if this read fails, the form opens without it.
     supabase.from("shifts").select("job_id,starts_at,ends_at,unpaid_break_minutes").eq("user_id", profile.id).lte("starts_at", new Date().toISOString()).order("starts_at", { ascending: false }).limit(100),
+    // Whether this is the account's first shift, planned ones counted. The tips are only an extra too.
+    supabase.from("shifts").select("id").eq("user_id", profile.id).limit(1),
     searchParams,
   ]);
   const selectableJobs: ShiftFormJob[] = must(jobsRead, "your jobs").map((job) => ({ id: job.id, name: job.name, color: job.color, hourlyRateCents: job.hourly_rate_cents, taxRateBasisPoints: job.tax_rate_basis_points, usualUnpaidBreakMinutes: job.usual_unpaid_break_minutes, deductions: (job.job_deductions ?? []).map((deduction) => ({ name: deduction.name, rateBasisPoints: deduction.rate_basis_points })) }));
@@ -64,8 +67,14 @@ export default async function NewShiftPage({ searchParams }: { searchParams: Pro
   }
 
   const back = returnTarget(single(params[RETURN_PARAM]));
+  const first = any?.length === 0;
 
-  return <ShiftEditorPage back={back} title="Add shift" description="Pick the job and the times. You'll see your weekly totals before you save.">
-    {selectableJobs.length ? <ShiftForm returnTo={back.href} calendarCheck={calendarCheck} lastTimes={lastTimes} weekStartsOn={profile.week_starts_on} mode="create" jobs={selectableJobs} timeZone={profile.time_zone} initialShift={initialShift} initialDate={initialDate} initialJobId={initialJobId} timerStartedAt={timerStartedAt} /> : <div className="shift-google-editor"><p className="mb-4 text-sm text-[var(--muted-foreground)]">Create a job before adding a shift.</p><Link href="/jobs/new" className={buttonVariants()}>Create a job</Link></div>}
+  if (!selectableJobs.length) return <ShiftEditorPage back={back} title="Add shift">
+    <FirstStepTile title="A job comes first" text="Every shift belongs to a job, which holds its pay. Just a name and hourly rate." href="/jobs/new" action="Add a job" />
   </ShiftEditorPage>;
+  return <GuideProvider start={first && !initialShift ? guideAt("shift") : null}>
+    <ShiftEditorPage back={back} title="Add shift" description={<>Pick the job and the times. You&apos;ll see your weekly totals before you save. <GuideButton inline guide="shift" /></>}>
+      <ShiftForm first={first} returnTo={back.href} calendarCheck={calendarCheck} lastTimes={lastTimes} weekStartsOn={profile.week_starts_on} mode="create" jobs={selectableJobs} timeZone={profile.time_zone} initialShift={initialShift} initialDate={initialDate} initialJobId={initialJobId} timerStartedAt={timerStartedAt} />
+    </ShiftEditorPage>
+  </GuideProvider>;
 }

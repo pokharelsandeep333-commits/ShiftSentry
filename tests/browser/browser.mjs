@@ -111,25 +111,27 @@ class Page {
 
   /**
    * The middle of the first match that can be used: on screen, enabled, picked up
-   * by React and no longer moving. `text` narrows the matches by what they say.
+   * by React and no longer moving, nor is the page under it (a tip that opens
+   * glides into view). `text` narrows the matches by what they say.
    */
   async find(selector, text) {
     let before = "";
     for (;;) {
-      const spot = await this.until(`${selector}${text ? ` saying ${text}` : ""}`, (wanted, words) => {
+      const spot = await this.until(`${selector}${text ? ` saying ${text}` : ""}`, (wanted, words, seen) => {
         const usable = [...document.querySelectorAll(wanted)].find((element) => {
           let node = element;
           while (node && !Object.keys(node).some((key) => key.startsWith("__reactProps"))) node = node.parentElement;
           return node && !element.disabled && element.checkVisibility({ visibilityProperty: true }) && (!words || new RegExp(words, "i").test(element.innerText));
         });
         if (!usable) return null;
-        usable.scrollIntoView({ block: "center", behavior: "instant" });
-        const { x, y, width, height } = usable.getBoundingClientRect();
-        return { x: x + width / 2, y: y + height / 2 };
-      }, selector, text);
+        const middle = () => { const { x, y, width, height } = usable.getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; };
+        if (!seen || middle().y < 0 || middle().y > innerHeight) usable.scrollIntoView({ block: "center", behavior: "instant" });
+        // Three frames, so that anything about to move the page has begun to.
+        return new Promise((resolve) => { const frame = (left) => (left ? requestAnimationFrame(() => frame(left - 1)) : resolve(middle())); frame(3); });
+      }, selector, text, before !== "");
       if (JSON.stringify(spot) === before) return spot;
       before = JSON.stringify(spot);
-      await sleep(60);
+      await sleep(40);
     }
   }
 

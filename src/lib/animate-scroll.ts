@@ -71,14 +71,17 @@ export function animateScrollLeft(el: HTMLElement, to: number, options: ScrollAn
 }
 
 /**
- * Glides the page until `el` sits `offset` pixels below the top of the screen.
- * The target is read on every frame, so content that grows on the way does not
- * leave it short. A wheel, a touch or a key hands the page back to the reader.
+ * Glides the page until `el` sits `offset` pixels below the top of the screen,
+ * or, given a `box` that scrolls by itself, below the top of that. The target
+ * is read on every frame, so content that grows on the way does not leave it
+ * short. A wheel, a touch or a key hands the page back to the reader.
  */
-export function glidePageTo(el: HTMLElement, offset = 0): () => void {
-  const from = window.scrollY;
-  const target = () => Math.max(0, Math.min(window.scrollY + el.getBoundingClientRect().top - offset, document.documentElement.scrollHeight - window.innerHeight));
-  const duration = scrollDurationFor(target() - from, window.innerHeight);
+export function glidePageTo(el: HTMLElement, offset = 0, box: HTMLElement = document.documentElement): () => void {
+  const page = box === document.documentElement;
+  const height = page ? window.innerHeight : box.clientHeight;
+  const from = box.scrollTop;
+  const target = () => Math.max(0, Math.min(box.scrollTop + el.getBoundingClientRect().top - (page ? 0 : box.getBoundingClientRect().top) - offset, box.scrollHeight - height));
+  const duration = scrollDurationFor(target() - from, height);
   const startedAt = performance.now();
   const interrupts = ["wheel", "touchstart", "keydown"] as const;
   let frame = 0;
@@ -89,7 +92,7 @@ export function glidePageTo(el: HTMLElement, offset = 0): () => void {
   };
   const tick = () => {
     const elapsed = performance.now() - startedAt;
-    window.scrollTo({ top: scrollPositionAt(from, target(), elapsed, duration), behavior: "instant" });
+    box.scrollTo({ top: scrollPositionAt(from, target(), elapsed, duration), behavior: "instant" });
     if (elapsed >= duration) stop();
     else frame = window.requestAnimationFrame(tick);
   };

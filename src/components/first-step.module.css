@@ -1,0 +1,35 @@
+/* A page or a card with nothing in it yet: its next step, and the shape of what
+   will fill it. Shapes hold no numbers, so none can be taken for the viewer's own. */
+.step { --tint: var(--primary); padding: 18px; border: 1px solid color-mix(in srgb, var(--tint) 26%, var(--border)); border-radius: 16px; background: linear-gradient(140deg, color-mix(in srgb, var(--tint) 14%, var(--card)), var(--card) 85%); }
+.icon { display: grid; flex: none; width: 40px; height: 40px; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--tint) 18%, var(--card)); color: color-mix(in srgb, var(--tint) 82%, var(--foreground)); }
+.icon svg { width: 20px; height: 20px; }
+.title { display: flex; align-items: center; gap: 12px; font-family: var(--font-display); font-size: 1.375rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.text { margin-top: 12px; font-size: 0.875rem; line-height: 1.5; color: var(--muted-strong); overflow-wrap: anywhere; }
+.text b { font-weight: 600; color: var(--foreground); }
+
+.rows { --shape: color-mix(in srgb, var(--foreground) 7%, var(--card)); }
+.rows > li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding-block: 11px; }
+.rows > li + li { border-top: 1px solid var(--border); }
+.rows > li:nth-child(2) { opacity: 0.75; }
+.rows > li:nth-child(3) { opacity: 0.5; }
+.rows > li:last-child { padding-bottom: 0; }
+.rows i { display: block; height: 9px; border-radius: 9px; background: var(--shape); }
+.rows span { display: grid; gap: 8px; }
+.rows .mark { width: 10px; height: 10px; }
+.rows[data-kind="shift"] .mark { width: 46px; height: 48px; border-radius: 12px; }
+.rows .sum { width: 58px; height: 13px; }
+
+.page { container-type: inline-size; border: 1px solid var(--border); border-radius: 16px; background: var(--card); }
+.page > header { padding: 1rem 1.375rem 0.9375rem; border-bottom: 1px solid var(--border); }
+.page h2 { font-family: var(--font-display); font-size: 1.25rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.03em; }
+.page header p { margin-top: 0.125rem; font-size: 0.875rem; line-height: 1.5; color: var(--muted-foreground); }
+.pageBody { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1rem; }
+@container (min-width: 42rem) { .pageBody { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: 2rem; align-items: center; padding: 1.375rem; } }
+
+/* On the calendar's grid, out of the way at its corner; under the dates on a phone. */
+.floating { position: relative; }
+.floatingClose { position: absolute; top: 0.625rem; right: 0.625rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 0.75rem; color: var(--muted-strong); }
+.floatingClose:hover { background: var(--surface-subtle); color: var(--foreground); }
+.floatingClose:focus-visible { outline: 2px solid var(--primary); }
+@media (min-width: 1024px) { .floating { position: absolute; right: 1.25rem; bottom: 1.25rem; z-index: 20; width: 19rem; border-radius: 16px; box-shadow: 0 24px 50px -20px rgb(16 24 40 / 0.4); animation: floating-in 520ms var(--ease-out) 300ms backwards; } }
+@keyframes floating-in { from { opacity: 0; translate: 0 1rem; } }

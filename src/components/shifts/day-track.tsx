@@ -1,6 +1,7 @@
 "use client";
 
 import { useDisplay } from "@/components/display-provider";
+import { GuideTip, useGuide, useGuideStep } from "@/components/guide/guide";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { formatInTimeZone } from "date-fns-tz";
@@ -76,6 +77,7 @@ export function DayTrack({ date, selection, minutes, timeZone, weekStartsOn, exc
     return { date: formatInTimeZone(instant, timeZone, "yyyy-MM-dd"), minute: minuteOf(formatInTimeZone(instant, timeZone, "HH:mm")) ?? 0 };
   }, [timeZone]);
   const day = date || now.date;
+  const guide = useGuide(), dayTip = useGuideStep("shift", "day"), hoursTip = useGuideStep("shift", "hours");
 
   // Browsing with the arrows moves the tiles without moving the shift. A new
   // date (picked, typed or from "Same as last time") brings its own week back.
@@ -92,6 +94,7 @@ export function DayTrack({ date, selection, minutes, timeZone, weekStartsOn, exc
   const lane = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const [dragging, setDragging] = useState<DragMode | null>(null);
+  const placed = selection !== null && !dragging;
 
   function minuteAt(clientX: number) {
     const rect = lane.current?.getBoundingClientRect();
@@ -179,21 +182,22 @@ export function DayTrack({ date, selection, minutes, timeZone, weekStartsOn, exc
           <button type="button" className="day-week-arrow" onClick={() => setBrowse({ week: addLocalDays(visibleWeek, 7), forDate: date })} aria-label="Next week"><ChevronRight aria-hidden="true" /></button>
         </span>
       </div>
-      <div className="day-week-tiles" role="group" aria-label="Day of the shift">
+      <div className="day-week-tiles" data-guide-on={dayTip ? "group" : undefined} role="group" aria-label="Day of the shift">
         {dates.map((tile) => {
           const busy = visibleShifts.some((shift) => dayBlocks(tile, [shift], timeZone).length > 0);
-          return <button key={tile} type="button" className="day-week-tile" aria-pressed={tile === date} data-today={tile === now.date || undefined} onClick={() => { setBrowse(null); onPickDate(tile); }} aria-label={`${dayName(tile, "EEE")} ${dayName(tile, "d")} ${dayName(tile, "MMMM")}${tile === now.date ? ", today" : ""}${busy ? ", has shifts" : ""}`}>
+          return <button key={tile} type="button" className="day-week-tile" aria-pressed={tile === date} data-today={tile === now.date || undefined} onClick={() => { setBrowse(null); onPickDate(tile); if (dayTip) guide?.open("shift", "hours"); }} aria-label={`${dayName(tile, "EEE")} ${dayName(tile, "d")} ${dayName(tile, "MMMM")}${tile === now.date ? ", today" : ""}${busy ? ", has shifts" : ""}`}>
             <span>{dayName(tile, "EEE")}</span>{" "}
             <span>{dayName(tile, "d")}</span>
             <i aria-hidden="true" data-busy={busy || undefined} />
           </button>;
         })}
       </div>
+      <GuideTip guide="shift" step="day" title="Which day do you work?" text="Tap a day. The arrows show other weeks." next={day === now.date ? "Today is right" : "That day is right"} />
     </div>
 
     <div className="day-track" data-dragging={dragging ?? undefined} data-empty={!date || undefined}>
       <div className="track-hours" aria-hidden="true">{HOUR_LABELS.map((hour) => <span key={hour} data-minor={hour % 6 !== 0 || undefined} style={{ left: `${(hour / 24) * 100}%` }}>{is24 ? String(hour % 24).padStart(2, "0") : hourLabel(hour)}</span>)}</div>
-      <div ref={lane} className="track-lane" role="group" aria-label={date ? `Times on ${dayLabel}` : "Pick a day first"} onPointerDown={(event) => begin(event, "draw")} onPointerMove={follow} onPointerUp={end} onPointerCancel={cancel}>
+      <div ref={lane} className="track-lane" data-guide-on={hoursTip || undefined} role="group" aria-label={date ? `Times on ${dayLabel}` : "Pick a day first"} onPointerDown={(event) => begin(event, "draw")} onPointerMove={follow} onPointerUp={end} onPointerCancel={cancel}>
         {blocks.map((block) => <TrackBlock key={block.id} block={block} />)}
         {/* The server and the browser read the clock a moment apart, so the
             minute can differ by one; the line is decorative. */}
@@ -214,6 +218,7 @@ export function DayTrack({ date, selection, minutes, timeZone, weekStartsOn, exc
           </>
             : <>Drag across {dayName(date, "EEE, MMM d")} to set the times, or tap to place {formatMinutes(defaultLength)}.</>}
       </p>
+      <GuideTip guide="shift" step="hours" title={placed ? "Drag either end to fit your hours" : "Now your hours"} text={placed ? "Or type the exact times just below." : "Drag across the bar, or tap it, to draw the shift."} next="Next" need={!placed && "Draw the shift on the bar first, or type the times below."} />
       {blocks.length > 0 && <ul className="sr-only" aria-label={`Already on ${dayLabel}`}>{blocks.map((block) => <li key={block.id}>{block.jobName}, {stamp(block.startsAt, timeZone, "EEE h:mm a")} to {stamp(block.endsAt, timeZone, "EEE h:mm a")}</li>)}</ul>}
     </div>
   </div>;

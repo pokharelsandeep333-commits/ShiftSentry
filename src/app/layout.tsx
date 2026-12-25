@@ -61,7 +61,7 @@ export const viewport: Viewport = {
  * It also restores the collapsed desktop sidebar (`data-sidebar` on <html>,
  * styled in globals.css) for the same reason: applied after hydration, the
  * sidebar would open for a frame and then snap shut. The key and its JSON
- * encoding are `createLocalPreference`'s, owned by `SidebarToggle`.
+ * encoding are `createLocalPreference`'s, owned by `setSidebar`.
  *
  * And it restores the chosen accent colour (`data-accent` on <html>, see
  * `src/lib/accent.ts`), so a picked accent never flashes blue first, and

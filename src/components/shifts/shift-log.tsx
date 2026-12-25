@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
-import { BriefcaseBusiness, CalendarPlus, ChevronDown, NotebookPen, RefreshCw } from "lucide-react";
+import { CalendarPlus, ChevronDown, NotebookPen, RefreshCw } from "lucide-react";
 import { formatInTimeZone } from "date-fns-tz";
 import { PageIntro } from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import { withReturn } from "@/lib/return-path";
 import { MAX_WEEKS, SHIFT_SAVED_FLAGS, WEEKS_PER_PAGE, arrangeWeeks, clampWeeks, groupByWeek, isFiltered, isUpcoming, logWindow, readAllPages, readShiftFilters, shiftLogHref, shiftMinutes, shiftSavedMessage, weekLabel, weekPay, type ShiftFilters, type WeekGroup } from "@/lib/shift-log";
 import { unpaidBreakLabel } from "@/lib/unpaid-break";
 import { displayFor, type Display } from "@/lib/display-preferences";
+import { EmptyPage, FirstJobOrShift } from "@/components/first-step";
 import { GoogleSyncTrigger } from "@/components/google-sync-trigger";
 import { LoadError } from "@/components/load-error";
 import { isGoogleCalendarEnabled } from "@/lib/google/config";
@@ -155,7 +156,7 @@ type ShiftLogViewProps = {
 export function ShiftLogView({ display, groups, currentWeek, timeZone, weeks, filters, notes, jobs, olderCount, hasAnyShifts, saved, syncing, issues }: ShiftLogViewProps) {
   const filtered = isFiltered(filters);
   const now = new Date();
-  const firstRun = !jobs.length && !hasAnyShifts;
+  const firstRun = !hasAnyShifts && !filtered && !notes?.length;
   const { current, ahead, earlier } = arrangeWeeks(groups, currentWeek);
   // Adding or editing a shift comes back to this same depth and filters.
   const from = shiftLogHref(weeks, filters);
@@ -167,17 +168,11 @@ export function ShiftLogView({ display, groups, currentWeek, timeZone, weeks, fi
   return <div className="shift-log">
     {syncing && <GoogleSyncTrigger />}
     {saved && <SavedToast message={saved} clearParams={SHIFT_SAVED_FLAGS} />}
-    <ShiftLogHeader weeks={weeks} filters={filters} jobs={jobs} addHref={withReturn("/shifts/new", from)} />
+    {/* Nothing to filter yet, and the page below holds the one button that matters. */}
+    {firstRun ? <div className="hidden sm:block"><PageIntro description="Everything you have worked or scheduled, week by week." /></div> : <ShiftLogHeader weeks={weeks} filters={filters} jobs={jobs} addHref={withReturn("/shifts/new", from)} />}
     <SyncIssuesNotice display={display} issues={issues} timeZone={timeZone} />
 
-    {firstRun ? <Card className="grid justify-items-center gap-4 px-6 py-12 text-center">
-      <span className="grid size-12 place-items-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]"><BriefcaseBusiness className="size-6" aria-hidden="true" /></span>
-      <div>
-        <h2 className="font-display text-xl font-semibold">Add a job, then your first shift</h2>
-        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[var(--muted-foreground)]">Every shift belongs to a job, which holds its pay rate and weekly limit. Once you have one, your shifts show up here week by week.</p>
-      </div>
-      <Link href="/jobs/new" className={buttonVariants()}>Add a job</Link>
-    </Card>
+    {firstRun ? <EmptyPage kind="shift" title="This week" note={`${weekLabel(display, currentWeek)} · your shifts show up here, with their hours and pay`}><FirstJobOrShift job={jobs[0]} from="/shifts" /></EmptyPage>
       : filtered && !groups.length ? <Card className="px-6 py-10 text-center">
         <p className="text-sm text-[var(--muted-foreground)]">No shifts match these filters{olderCount ? " in the weeks loaded" : ""}.</p>
         <IntentLink href={shiftLogHref(weeks, { show: "all", job: "" })} className="mt-3 inline-block text-sm font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Clear filters</IntentLink>

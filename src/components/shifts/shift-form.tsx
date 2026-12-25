@@ -19,6 +19,7 @@ import { RETURN_PARAM } from "@/lib/return-path";
 import { keepForm, type SaveFailure } from "@/lib/save-failure";
 import { combineShiftDateAndTime, parseShiftDateTimeInput } from "@/lib/shift-date-time";
 import { breakThatFits } from "@/lib/time";
+import { CanWait, GuideTip, useGuideStep } from "@/components/guide/guide";
 import { UNPAID_BREAK_TOO_LONG, unpaidBreakLabel } from "@/lib/unpaid-break";
 import { addLocalDays, minuteOf, scheduleOf, selectionOf, weekStartDate, type Selection } from "@/lib/day-track";
 
@@ -69,6 +70,8 @@ type ShiftFormProps = {
   timerStartedAt?: string;
   /** The page the form was opened from (`returnTarget`): Save and Cancel go back to it. */
   returnTo: string;
+  /** The account's first shift: the page it goes back to says so. */
+  first?: boolean;
 };
 
 export type LastTimes = { start: string; end: string; unpaidBreakMinutes: number };
@@ -101,7 +104,8 @@ function nextDate(date: string) {
   return new Date(Date.UTC(year, month - 1, day + 1, 12)).toISOString().slice(0, 10);
 }
 
-export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, initialJobId, calendarCheck = false, lastTimes = {}, weekStartsOn, timerStartedAt, returnTo }: ShiftFormProps) {
+export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, initialJobId, calendarCheck = false, lastTimes = {}, weekStartsOn, timerStartedAt, returnTo, first = false }: ShiftFormProps) {
+  const saveTip = useGuideStep("shift", "save");
   const { is24 } = useDisplay();
   // A new, blank shift starts on today: the track needs a day to draw.
   const initialStart = initialShift ? partsFromValue(initialShift.startsAt, initialShift.startsAtExact) : { date: initialDate ?? formatInTimeZone(new Date(), timeZone, "yyyy-MM-dd"), time: "" };
@@ -259,6 +263,7 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
     {seenVersion && <input type="hidden" name="version" value={seenVersion} />}
     {timerStartedAt && <input type="hidden" name="timerStartedAt" value={timerStartedAt} />}
     <input type="hidden" name={RETURN_PARAM} value={returnTo} />
+    {first && <input type="hidden" name="first" value="1" />}
     <input type="hidden" name="startsAt" value={typed.entries.start ? "" : combineShiftDateAndTime(typed.schedule.startsAt.date, typed.schedule.startsAt.time)} />
     <input type="hidden" name="endsAt" value={typed.entries.end || typed.entries.length ? "" : combineShiftDateAndTime(typed.schedule.endsAt.date, typed.schedule.endsAt.time)} />
     <input type="hidden" name="startsAtExact" value={typed.schedule.startsAt.exact ?? ""} />
@@ -286,7 +291,7 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
     </section>
 
     {mode === "create" && <fieldset className="composer-section composer-repeat">
-      <legend className="composer-label">Repeat weekly</legend>
+      <legend className="composer-label"><span className="flex items-baseline justify-between gap-2">Repeat weekly<CanWait guide="shift" /></span></legend>
       <div className="repeat-segment">
         {REPEAT_WEEKS.map((weeks) => <label key={weeks}>
           <input type="radio" name="repeatWeeks" value={weeks} checked={repeatWeeks === weeks} onChange={() => setRepeatWeeks(weeks)} aria-label={weeks === 1 ? "Just this shift" : `Repeat for ${weeks} weeks`} className="sr-only" />
@@ -296,7 +301,7 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
     </fieldset>}
 
     <details className="composer-section composer-note" open={Boolean(initialShift?.notes) || undefined}>
-      <summary><NotebookPen aria-hidden="true" /><span>Note</span><span className="composer-note-hint">Who you covered, a different room…</span></summary>
+      <summary><NotebookPen aria-hidden="true" /><span>Note</span><CanWait guide="shift"><span className="composer-note-hint">Who you covered, a different room…</span></CanWait></summary>
       <label htmlFor="shift-notes" className="sr-only">Note</label>
       <textarea id="shift-notes" name="notes" defaultValue={initialShift?.notes ?? ""} maxLength={500} onInput={markEdited} rows={2} placeholder="Anything to remember about this shift" />
     </details>
@@ -307,6 +312,7 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
       {skipped.length > 0 && <p className="shift-check shift-check-quiet" role="status"><ClockArrowUp aria-hidden="true" /><span>The clocks go forward that night, so {skipped.map(({ time, becomes }) => `${is24 ? time : clockLabel(time)} is saved as ${is24 ? becomes : clockLabel(becomes)}`).join(" and ")}.</span></p>}
       <LimitCheckNotice check={breakTooLong ? null : check} jobId={jobId} timeZone={timeZone} />
       {calendarCheck && <CalendarClashNotice startsAt={span?.startsAt ?? null} endsAt={span?.endsAt ?? null} jobId={jobId} timeZone={timeZone} repeatWeeks={repeatWeeks} />}
+      <GuideTip guide="shift" step="save" title="This is your shift" text="Your take-home and the week's hours are worked out before you save. Press Save shift and you're done." points="down" />
     </div>
 
     <div className="composer-footer">
@@ -316,7 +322,7 @@ export function ShiftForm({ mode, jobs, timeZone, initialShift, initialDate, ini
         {/* Taking focus on the press would settle a typed time there and then, and
           whatever that adds or removes above could move Save out from under the
           pointer before it is let go. handleSubmit ends the typing instead. */}
-        <Button type="submit" className="shift-button save-shift" disabled={pending} onMouseDown={(event) => event.preventDefault()}><PendingLabel pending={pending} label={mode === "edit" ? "Save changes" : repeatWeeks > 1 ? "Save shifts" : "Save shift"} pendingLabel="Saving…" /></Button>
+        <Button type="submit" data-guide-on={saveTip || undefined} className="shift-button save-shift" disabled={pending} onMouseDown={(event) => event.preventDefault()}><PendingLabel pending={pending} label={mode === "edit" ? "Save changes" : repeatWeeks > 1 ? "Save shifts" : "Save shift"} pendingLabel="Saving…" /></Button>
       </div>
     </div>
   </form>;

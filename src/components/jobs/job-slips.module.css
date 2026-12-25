@@ -69,3 +69,12 @@
   .part { padding-block: 0.8125rem; }
   .hour { font-size: 2.625rem; }
 }
+
+/* A slip still to come: its shape, with no words or numbers. */
+.toCome { display: none; opacity: 0.6; }
+.toCome:last-child { opacity: 0.35; }
+.toCome i { display: block; height: 0.625rem; border-radius: 9px; background: color-mix(in srgb, var(--foreground) 8%, var(--card)); }
+.toCome .shade { filter: none; }
+.toCome:hover .shade { translate: none; }
+@container (min-width: 35rem) { .toCome { display: flex; } .toCome:last-child { display: none; } }
+@container (min-width: 54rem) { .toCome:last-child { display: flex; } }

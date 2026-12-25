@@ -1,0 +1,9 @@
+/* The charts of an account with nothing in it yet: the shape of what will fill
+   them, with no numbers. */
+.climbArea { fill: color-mix(in srgb, var(--success) 5%, transparent); }
+.climbLine { fill: none; stroke: color-mix(in srgb, var(--success) 38%, var(--card)); stroke-width: 2.5; stroke-dasharray: 6 6; }
+
+.months { display: grid; height: 200px; margin-top: 20px; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+.months > span { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; font-size: 0.8125rem; color: var(--muted-foreground); }
+.months i { width: min(56px, 62%); margin-bottom: 8px; border-radius: 7px 7px 0 0; background: linear-gradient(color-mix(in srgb, var(--primary) 16%, var(--card)), color-mix(in srgb, var(--primary) 5%, var(--card))); transform-origin: bottom; animation: first-look-grow 700ms var(--ease-out) both; }
+@keyframes first-look-grow { from { transform: scaleY(0); } }

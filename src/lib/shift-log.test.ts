@@ -133,6 +133,9 @@ test("the page a save goes back to says what it did", () => {
   assert.equal(shiftSavedMessage({ saved: "shift" }), "Shift saved");
   assert.equal(shiftSavedMessage({ created: "1" }), "Shift added");
   assert.equal(shiftSavedMessage({ created: "3", skipped: "1" }), "3 shifts added. 1 skipped: they clash with an existing shift or a weekly limit.");
+  assert.equal(shiftSavedMessage({ created: "1", first: "1" }), "First shift added. You're all set.");
+  assert.equal(shiftSavedMessage({ created: "3", first: "1" }), "First 3 shifts added. You're all set.");
+  assert.match(shiftSavedMessage({ created: "3", skipped: "1", first: "1" }), /^3 shifts added\. 1 skipped/);
   for (const nothing of [{}, { saved: "job" }, { created: "0" }, { created: "<b>" }]) assert.equal(shiftSavedMessage(nothing), "");
 });
 

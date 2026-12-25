@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
+import { guideHref } from "@/lib/page-guides";
 import type { JobPayColumns } from "@/lib/pay-period";
 import type { JobClaim } from "@/lib/shift-match";
 
@@ -43,9 +44,10 @@ export type EditorJob = JobPayColumns & {
  * The page (`/jobs/[id]/settings`) loads the data; this only draws it.
  * `googleCalendars` is null when Google is off or not connected, and an empty
  * list when connected but unreachable, or when neither could be read.
- * `otherJobs` are the other active jobs.
+ * `otherJobs` are the other active jobs. `payNew`: no job of the account has a
+ * pay schedule yet. `justAdded`: this is its first job, created a moment ago.
  */
-export function JobEditor({ archivedOn, job, googleOn, googleCalendars, otherJobs, today, savedMessage }: { archivedOn: string | null; job: EditorJob; googleOn: boolean; googleCalendars: { id: string; summary: string; primary: boolean }[] | null; otherJobs: JobClaim[]; today: string; savedMessage?: string }) {
+export function JobEditor({ archivedOn, job, googleOn, googleCalendars, otherJobs, today, savedMessage, payNew = false, justAdded = false }: { archivedOn: string | null; job: EditorJob; googleOn: boolean; googleCalendars: { id: string; summary: string; primary: boolean }[] | null; otherJobs: JobClaim[]; today: string; savedMessage?: string; payNew?: boolean; justAdded?: boolean }) {
   const shifts = job.shifts[0]?.count ?? 0;
 
   if (job.archived_at) return <>
@@ -71,11 +73,11 @@ export function JobEditor({ archivedOn, job, googleOn, googleCalendars, otherJob
   </>;
 
   return <>
-    {savedMessage && <SavedToast message={savedMessage} />}
-    <JobSettings job={job} shifts={shifts} today={today}>
+    {savedMessage && <SavedToast message={savedMessage} stay />}
+    <JobSettings job={job} shifts={shifts} today={today} payNew={payNew} justAdded={justAdded}>
       {googleOn && (googleCalendars
         ? <JobGoogleForm jobId={job.id} jobName={job.name} keyword={job.google_keyword} googleColor={job.google_color} calendarId={job.google_calendar_id} wholeCalendar={job.google_whole_calendar} sync={job.google_sync} calendars={googleCalendars} otherJobs={otherJobs} />
-        : <SettingsCard id="google-calendar" title="Google Calendar" hint={<>Connect Google Calendar in <Link href="/settings#google-calendar" className={linkClass}>Settings</Link> first. Then you can have this job&apos;s events added as shifts automatically.</>} />)}
+        : <SettingsCard id="google-calendar" title="Google Calendar" hint={<>Connect Google Calendar in <Link href={guideHref("/settings#google-calendar", "google")} className={linkClass}>Settings</Link> first. Then you can have this job&apos;s events added as shifts automatically.</>} />)}
       <SettingsCard id="archive" title="Archive this job" danger hint="Hides it from earnings reports and new shifts. Saved shifts still count toward your overall weekly limit. You can restore it from Jobs, and delete it there once it has no shifts.">
         <ActionForm action={archiveJob}><input type="hidden" name="id" value={job.id} /><ConfirmSubmit label="Archive" confirmLabel="Archive job?" variant="outline" className="h-11 sm:h-10" /></ActionForm>
       </SettingsCard>

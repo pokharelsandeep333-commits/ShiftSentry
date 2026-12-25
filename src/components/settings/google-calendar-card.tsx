@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { disconnectGoogleCalendar } from "@/app/actions/calendar";
+import { GuideButton, GuideTip } from "@/components/guide/guide";
 import { CalendarPickerForm } from "@/components/settings/calendar-picker-form";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { ActionForm } from "@/components/ui/action-form";
@@ -37,14 +38,15 @@ export async function GoogleCalendarCard({ userId, plain = false, switched = fal
     : calendars?.status === "unavailable" ? <Badge variant="muted">Unreachable</Badge>
     : <Badge variant="success">Connected</Badge>;
 
-  return <SettingsSection id="google-calendar" title="Google Calendar" description={DESCRIPTION} status={status} plain={plain}>
+  // The tips are about the calendars, so there are none while they can't be read.
+  return <SettingsSection id="google-calendar" title="Google Calendar" description={DESCRIPTION} status={<>{status}{(!summary || calendars?.status === "ok") && <GuideButton guide="google" fresh={!summary} />}</>} plain={plain}>
     {!summary ? <div className="grid gap-4">
       <ul className="grid gap-2 text-sm leading-6 text-[var(--muted-foreground)]">
         <li>See your events next to your shifts on the Calendar page.</li>
         <li>Get a warning when a new shift clashes with something you already have.</li>
         <li>Optionally, let a job turn its calendar events into shifts for you.</li>
       </ul>
-      <div><ConnectLink label="Connect Google Calendar" /></div>
+      <div><ConnectLink label="Connect Google Calendar" /><GuideTip guide="google" step="connect" title="Connect it once" text="Google asks which account, and what ShiftSentry may see. Leave both boxes ticked. It can read your calendar, never change it." /></div>
     </div> : <div className="grid grid-cols-1 gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5">
         <p className="min-w-0 wrap-anywhere text-sm">Connected as <b className="font-semibold">{summary.googleEmail}</b></p>
@@ -63,7 +65,8 @@ export async function GoogleCalendarCard({ userId, plain = false, switched = fal
       </div>}
       {calendars?.status === "unavailable" && <p className="text-sm text-[var(--muted-foreground)]">Couldn&apos;t reach Google Calendar right now. Your settings are kept; try again in a moment.</p>}
       {calendars?.status === "ok" && <CalendarPickerForm calendars={calendars.value} selected={summary.selectedCalendarIds} />}
-      <p className="text-[13px] leading-5 text-[var(--muted-foreground)]">To have a job&apos;s events become shifts automatically, turn that on in the job&apos;s settings on <Link href="/jobs" className="font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Jobs</Link>.</p>
+      <div><p className="text-[13px] leading-5 text-[var(--muted-foreground)]">To have a job&apos;s events become shifts automatically, turn that on in the job&apos;s settings on <Link href="/jobs" className="font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Jobs</Link>.</p>
+      <GuideTip guide="google" step="shifts" title="Events can become shifts" text={<>Each job can turn its events into shifts for you. <Link href="/how-to/job-google" prefetch={false}>Show me on a job</Link></>} next="Done" /></div>
     </div>}
   </SettingsSection>;
 }

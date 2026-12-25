@@ -12,6 +12,7 @@ import type { JobSummary } from "@/lib/types";
 import { buildJobLimitRows } from "@/lib/week-meter";
 import { cn } from "@/lib/utils";
 import styles from "./dashboard.module.css";
+import { ClimbToCome } from "./first-look";
 
 const MINUTE = 60_000;
 /** Running along the line moves in half hours. */
@@ -95,7 +96,7 @@ export function PayClimb({ steps, days, jobs, weekStartsAt, weekEndsAt, snapshot
     <p className={cn(styles.amount, (expected || cents <= 0) && styles.quiet)}>{formatCents(cents)}</p>
     <p className={styles.sub} title="After tax and deductions">
       {at !== null ? `${at > now ? "expected" : "earned"} by ${momentLabel(at)}`
-        : steps.length === 0 ? "Nothing logged or planned yet this week."
+        : steps.length === 0 ? "Every shift you plan adds a step."
         : planned > 0 ? <>earned so far, <span className={styles.plan}>{formatCents(projected)}</span> by {endDay} if you work what&apos;s planned</>
         : "earned this week, with nothing else planned."}
     </p>
@@ -103,6 +104,7 @@ export function PayClimb({ steps, days, jobs, weekStartsAt, weekEndsAt, snapshot
     <div className={styles.plot} onPointerMove={follow} onPointerLeave={() => setAt(null)} onPointerCancel={() => setAt(null)}>
       <div aria-hidden="true" className={styles.drawn}>
         <svg viewBox="0 0 1000 100" preserveAspectRatio="none">
+          {steps.length === 0 && <ClimbToCome />}
           <path d={area(line.past)} className={styles.areaEarned} />
           <path d={area(line.future)} className={styles.areaPlanned} />
           <line x1="0" y1="94" x2="1000" y2="94" className={styles.baseline} vectorEffect="non-scaling-stroke" />
@@ -128,7 +130,7 @@ export function PayClimb({ steps, days, jobs, weekStartsAt, weekEndsAt, snapshot
 
     <div className={styles.foot}>
       {next ? <p className="min-w-0 [overflow-wrap:anywhere]">Next: <IntentLink href={withReturn(`/shifts/${next.id}/edit`, "/")} className="font-semibold text-[var(--foreground)] transition-colors hover:text-[var(--primary)]">{stamp(next.startsAt, timeZone, "EEE h:mm a")}</IntentLink>, {next.jobName}, <span className={styles.plan}>+{formatCents(next.plannedNetCents)}</span></p>
-        : steps.length === 0 ? <Link href={withReturn("/shifts/new", "/")} className={styles.link}>Add a shift</Link>
+        : steps.length === 0 ? jobs.length === 0 ? <p>Add a job to start the week.</p> : <Link href={withReturn("/shifts/new", "/")} className={styles.link}>Add a shift</Link>
         : <p>That&apos;s the week. Nothing else planned.</p>}
       <JobLimits jobs={jobs} />
     </div>

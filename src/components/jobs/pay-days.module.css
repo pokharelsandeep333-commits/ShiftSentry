@@ -1,0 +1,19 @@
+/* The two days, as choices in the style of the tiles above them. */
+.days { display: grid; gap: 0.375rem; }
+.row { position: relative; }
+.day { display: flex; width: 100%; min-height: 3.25rem; align-items: center; gap: 0.75rem; padding: 0.4375rem 0.875rem; border: 1px solid var(--border); border-radius: 0.625rem; text-align: left; outline: 0; transition: background-color 160ms, border-color 160ms; }
+.day:hover { border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); }
+.day[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); }
+.day:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.day span { min-width: 0; }
+.day small { display: block; font-size: 0.8125rem; line-height: 1.125rem; color: var(--muted-strong); }
+.day b { display: block; font-size: 0.875rem; font-weight: 600; line-height: 1.25rem; }
+/* The marks the calendar gives them. */
+.start, .payday { width: 1.125rem; height: 1.125rem; flex: none; }
+.start { border: 2px solid color-mix(in srgb, var(--job) 72%, var(--foreground)); border-radius: 0.3125rem; background: color-mix(in srgb, var(--job) 26%, var(--card)); }
+.payday { border-radius: 50%; background: #067647; }
+.payday[data-empty] { border: 2px dashed color-mix(in srgb, #067647 60%, var(--muted-foreground)); background: none; }
+.clear { position: absolute; top: 50%; right: 0.25rem; display: grid; width: 2.75rem; height: 2.75rem; place-items: center; border-radius: 50%; color: var(--muted-foreground); transform: translateY(-50%); outline: 0; }
+.clear:hover { color: var(--foreground); }
+.clear:focus-visible { outline: 2px solid var(--primary); }
+.clear svg { width: 1rem; height: 1rem; }

@@ -5,6 +5,7 @@ import { formatCents } from "@/lib/earnings";
 import type { MonthlyJobAllocation } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import styles from "./dashboard.module.css";
+import { MonthsToCome } from "./first-look";
 
 /**
  * The last six months by job, as earnings or hours. Plain boxes rather than
@@ -33,9 +34,9 @@ export function HistoryCard({ allocation }: { allocation: MonthlyJobAllocation }
   return <section aria-labelledby="history-title" className={styles.card}>
     <div className={styles.head}>
       <h2 id="history-title" className={styles.title}>Last six months</h2>
-      <div role="group" aria-label="Show" className={styles.switch}>
+      {allocation.series.length > 0 && <div role="group" aria-label="Show" className={styles.switch}>
         {(["earnings", "hours"] as const).map((option) => <button key={option} type="button" aria-pressed={metric === option} onClick={() => setMetric(option)} className={styles.segment}>{option === "earnings" ? "Earnings" : "Hours"}</button>)}
-      </div>
+      </div>}
     </div>
     {allocation.series.length && months.length ? <>
       <ul className="mt-3 flex flex-wrap gap-x-[18px] gap-y-1.5 text-sm text-[var(--muted-foreground)]" aria-label="Jobs">
@@ -63,7 +64,7 @@ export function HistoryCard({ allocation }: { allocation: MonthlyJobAllocation }
         </div>
       </div>
       {coarsePointer && readout && <div className="mt-4 rounded-xl bg-[var(--surface-subtle)] p-3.5"><Breakdown {...readout} format={format} /></div>}
-    </> : <p className="py-16 text-center text-sm text-[var(--muted-foreground)]">No worked shifts in this six-month period.</p>}
+    </> : <><p className={cn(styles.sub, "mt-3")}>Each month you work adds a bar, split by job.</p><MonthsToCome labels={allocation.months.map((month) => month.label)} /></>}
   </section>;
 }
 
