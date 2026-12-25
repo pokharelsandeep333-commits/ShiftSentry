@@ -65,7 +65,7 @@ import { cn } from "@/lib/utils";
  * visitor's reduced-motion setting, plus ScrollCraft's scroll and pointer
  * motion, added after hydration by `ScrollRuntime` from the `data-sc-*`
  * attributes below (what each does is described there). ScrollCraft also plays
- * whatever the reduced-motion setting (its one local change). The links to /login are
+ * whatever the reduced-motion setting. The links to /login are
  * `SignInLink`s: the one clicked opens into the sign-in box (see
  * `src/app/login/page.tsx`).
  */

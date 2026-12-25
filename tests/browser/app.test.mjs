@@ -110,6 +110,26 @@ test("sign in and out, and nothing private shows without it", async () => {
   await page.arrives("/login");
 });
 
+test("the landing's pictures tilt under a mouse, also where the browser says there is only touch, and never under a finger", async () => {
+  // Some laptops with a touch screen answer every media query the way this phone does.
+  const page = await open(PHONE);
+  await page.go("/welcome");
+  await page.until("the landing's motion to start", () => document.querySelector(".welcome-page").dataset.engine === "on");
+  assert.equal(await page.evaluate(() => matchMedia("(hover: hover), (pointer: fine)").matches), false);
+  const spot = await page.evaluate(() => {
+    const picture = document.querySelector("[data-sc-tilt]");
+    picture.scrollIntoView({ block: "center", behavior: "instant" });
+    const { x, y, width, height } = picture.getBoundingClientRect();
+    return { x: x + width * 0.8, y: y + height * 0.4 };
+  });
+  await page.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [spot] });
+  await page.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: spot.x - 4, y: spot.y }] });
+  await page.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  assert.equal(await page.evaluate(() => new Promise((resolve) => setTimeout(() => resolve(document.querySelector("[data-sc-tilt]").style.transform), 300))), "");
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...spot });
+  await page.until("the picture to tilt", () => /rotateY\([1-9]/.test(document.querySelector("[data-sc-tilt]").style.transform));
+});
+
 test("every page opens on a computer and on a phone, and none scrolls sideways", async () => {
   const user = await person(20);
   const desk = await job(user, "Campus desk");
