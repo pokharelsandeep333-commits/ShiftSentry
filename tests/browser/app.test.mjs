@@ -93,7 +93,7 @@ test("sign in and out, and nothing private shows without it", async () => {
   await page.type("#email", user.email);
   await page.type("#password", "not the password");
   await page.press("form button:not([type=button])");
-  await page.find("form [role=status]");
+  await page.find("form [role=alert]");
   assert.equal(await page.evaluate(() => location.pathname), "/login");
 
   await page.type("#password", PASSWORD);
@@ -145,6 +145,25 @@ test("creating an account says which inbox to open, and the box turns to Sign in
 
   await page.press("form button[type=button]", "^Create one$");
   await page.until("the reminder to go", () => !document.querySelector("form [role=status]"));
+});
+
+test("a wrong password and an unknown email get the same answer, and it goes when the box turns", async () => {
+  const user = await person();
+  const page = await open(PHONE);
+  const answers = [];
+  for (const email of [user.email, "nobody.here@example.com"]) {
+    await page.go("/login");
+    await page.type("#email", email);
+    await page.type("#password", "Not-the-password-1");
+    await page.press("form button:not([type=button])");
+    await page.find("form [role=alert]");
+    answers.push(await page.text("form [role=alert]"));
+  }
+  assert.equal(answers[0], answers[1], "nobody learns who has an account");
+  assert.doesNotMatch(answers[0], /invalid login credentials/i, "in our words, not the server's");
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.press("form button[type=button]", "^Create one$");
+  await page.until("the answer to go", () => !document.querySelector("form [role=alert]"));
 });
 
 test("every page opens on a computer and on a phone, and none scrolls sideways", async () => {

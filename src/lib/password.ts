@@ -1,3 +1,5 @@
+import { LEGAL_CONTACT_EMAIL } from "./contact";
+
 /**
  * Password reset and change: the shared rules and the checks the pages make.
  *
@@ -85,6 +87,31 @@ export function resetRequestMessage(error: AuthProblem) {
   if (!error) return null;
   if (error.code === "over_email_send_rate_limit" || error.code === "over_request_rate_limit") return "Too many reset emails were sent just now. Wait a few minutes and try again.";
   return "Couldn't send the reset email. Try again in a moment.";
+}
+
+/** What the sign-in box says when something went wrong: a title, what to do, and sometimes a line under it. */
+export type SignInProblem = { title: string; text: string; foot?: string };
+
+/** The refusals of a sign-in or a new account that have words of their own. */
+const SIGN_IN_PROBLEMS: Record<string, SignInProblem> = {
+  // Never says which of the two is wrong: that would tell a stranger who has an account.
+  invalid_credentials: { title: "Wrong email or password", text: "Check both and try again. If you forgot your password, you can reset it above.", foot: "Signed up with Google or GitHub? Use that button below." },
+  email_not_confirmed: { title: "Confirm your email first", text: "Open the link we emailed you, then sign in here.", foot: "Can't find it? Check your spam folder." },
+  user_already_exists: { title: "You already have an account", text: "Switch to Sign in below and use this email there." },
+  weak_password: { title: "Choose a stronger password", text: "That one is too easy to guess. Try a longer one." },
+  email_address_invalid: { title: "Check your email address", text: "We can't send email to that address. Look for a typo, or use another one." },
+  user_banned: { title: "Your account is disabled", text: `If you think this is a mistake, email ${LEGAL_CONTACT_EMAIL}.` },
+  over_request_rate_limit: { title: "Too many attempts", text: "Wait a few minutes, then try again." },
+};
+SIGN_IN_PROBLEMS.email_exists = SIGN_IN_PROBLEMS.user_already_exists;
+SIGN_IN_PROBLEMS.over_email_send_rate_limit = SIGN_IN_PROBLEMS.over_request_rate_limit;
+
+/** Plain words for a refused sign-in or sign-up. Never echoes the server's text. `offline` is for an answer that never came. */
+export function signInProblem(error: AuthProblem, { mode = "signin", offline = false }: { mode?: "signin" | "signup"; offline?: boolean } = {}): SignInProblem {
+  const known = error?.code && Object.hasOwn(SIGN_IN_PROBLEMS, error.code) ? SIGN_IN_PROBLEMS[error.code] : null;
+  if (known) return known;
+  const title = mode === "signup" ? "We couldn't create your account" : "We couldn't sign you in";
+  return { title, text: offline ? "Check your connection, then try again." : "Try again in a moment." };
 }
 
 /** Why `/forgot-password` was reopened by `/auth/reset`, keyed by its `?error=`. */

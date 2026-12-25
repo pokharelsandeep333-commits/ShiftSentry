@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { LoaderCircle, MailCheck } from "lucide-react";
+import { LoaderCircle, MailCheck, TriangleAlert } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { NEXT_COOKIE, safeInternalRedirect } from "@/lib/request-origin";
 import { GoogleMark, GitHubMark } from "@/components/ui/brand-icons";
@@ -10,16 +10,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { acceptancePath } from "@/lib/legal-paths";
-import { CAPTCHA_FAILED, isCaptchaRefusal } from "@/lib/turnstile";
+import { CAPTCHA_PROBLEM, isCaptchaRefusal } from "@/lib/turnstile";
+import { signInProblem, type SignInProblem } from "@/lib/password";
 import { CaptchaError, useCaptcha } from "@/components/password/use-captcha";
 
 export type SignInMode = "signin" | "signup";
 
 /** What `?error=` on /login means. Anything unknown gets the generic line. */
-const LOGIN_ERRORS: Record<string, string> = {
-  confirm: "That confirmation link has expired or was already used. If you confirmed already, sign in below. If not, create the account again and we'll send a new link.",
+const LOGIN_ERRORS: Record<string, SignInProblem> = {
+  confirm: { title: "That link no longer works", text: "It has expired or was already used. If you confirmed already, sign in here. If not, create the account again and we'll send a new link." },
 };
-const GENERIC_ERROR = "We could not complete that sign-in. Please try again.";
+
+/** An answer that never came: Supabase's client names it so, and a chunk that would not load is a TypeError. */
+const isOffline = (error: unknown) => error instanceof TypeError || (error instanceof Error && error.name === "AuthRetryableFetchError");
 
 /**
  * The Supabase browser client, imported on demand. The landing prefetches
@@ -55,7 +58,7 @@ export function LoginForm({ mode, onModeChange, captchaSiteKey }: { mode: SignIn
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const errorCode = search.get("error");
-  const [message, setMessage] = useState(errorCode ? LOGIN_ERRORS[errorCode] ?? GENERIC_ERROR : "");
+  const [problem, setProblem] = useState<SignInProblem | null>(errorCode ? LOGIN_ERRORS[errorCode] ?? signInProblem(null) : null);
   // The address a new account's confirmation email went to, while the reminder shows.
   const [confirmSentTo, setConfirmSentTo] = useState<string | null>(null);
   const captcha = useCaptcha(captchaSiteKey, mode);
@@ -81,7 +84,7 @@ export function LoginForm({ mode, onModeChange, captchaSiteKey }: { mode: SignIn
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
-    setMessage("");
+    setProblem(null);
     setConfirmSentTo(null);
 
     try {
@@ -91,7 +94,7 @@ export function LoginForm({ mode, onModeChange, captchaSiteKey }: { mode: SignIn
         ? await supabase.auth.signInWithPassword({ email, password, options: { captchaToken } })
         : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${location.origin}/auth/callback`, captchaToken } });
 
-      if (result.error) setMessage(isCaptchaRefusal(result.error) ? CAPTCHA_FAILED : result.error.message);
+      if (result.error) setProblem(isCaptchaRefusal(result.error) ? CAPTCHA_PROBLEM : signInProblem(result.error, { mode, offline: isOffline(result.error) }));
       else if (mode === "signup" && !result.data.session) {
         // The account exists but needs its email confirmed, so the next thing
         // this person does here is sign in: the box turns to Sign in with the
@@ -115,22 +118,22 @@ export function LoginForm({ mode, onModeChange, captchaSiteKey }: { mode: SignIn
       }
       setBusy(false);
     } catch (error) {
-      setMessage(error instanceof CaptchaError ? CAPTCHA_FAILED : error instanceof Error ? error.message : "Unable to sign in.");
+      setProblem(error instanceof CaptchaError ? CAPTCHA_PROBLEM : signInProblem(null, { mode, offline: isOffline(error) }));
       setBusy(false);
     }
   }
 
   async function oauth(provider: "google" | "github") {
     setBusy(true);
-    setMessage("");
+    setProblem(null);
     setConfirmSentTo(null);
 
     try {
       rememberNext();
       const { error } = await (await loadSupabase()).auth.signInWithOAuth({ provider, options: { redirectTo: `${location.origin}/auth/callback` } });
-      if (error) setMessage(error.message);
+      if (error) setProblem(signInProblem(error, { offline: isOffline(error) }));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to start sign-in.");
+      setProblem(signInProblem(null, { offline: isOffline(error) }));
     } finally {
       setBusy(false);
     }
@@ -150,8 +153,9 @@ export function LoginForm({ mode, onModeChange, captchaSiteKey }: { mode: SignIn
       </div>
     </div>
     {captcha.slot}
-    {message && <p role="status" aria-live="polite" className="rounded-2xl border border-[color-mix(in_srgb,var(--primary)_20%,var(--border))] bg-[var(--primary-soft)] p-3 text-sm leading-6 text-[var(--foreground)]">{message}</p>}
-    {confirmSentTo && <ConfirmEmailNotice email={confirmSentTo} />}
+    {problem && <Notice tone="problem" title={problem.title} foot={problem.foot}>{problem.text}</Notice>}
+    {/* What a new account sees next: which inbox to open and what to do there. */}
+    {confirmSentTo && <Notice title="Check your email" foot="Nothing there yet? Check your spam folder.">We sent a link to <b className="font-semibold text-[var(--foreground)]">{confirmSentTo}</b>. Open it to confirm your account.</Notice>}
     {mode === "signup" && <p className="text-xs leading-5 text-[var(--muted-foreground)]">For ages 16+. After signing in, review and accept the Terms before entering your workspace.</p>}
     <Button className="w-full" disabled={busy}>{busy && <LoaderCircle className="size-4 animate-spin" />}<span key={mode} className="mode-swap inline-block">{mode === "signin" ? "Sign in" : "Create account"}</span></Button>
     <div className="relative py-2 text-center text-xs text-[var(--muted-foreground)] before:absolute before:left-0 before:right-0 before:top-1/2 before:border-t"><span className="relative bg-[var(--card)] px-3">or</span></div>
@@ -160,24 +164,24 @@ export function LoginForm({ mode, onModeChange, captchaSiteKey }: { mode: SignIn
         prohibited, and OAuth brand verification checks it. */}
     <div className="grid gap-3"><Button type="button" variant="outline" className="h-11" onClick={() => oauth("google")} disabled={busy}><GoogleMark />Continue with Google</Button><Button type="button" variant="outline" className="h-11" onClick={() => oauth("github")} disabled={busy}><GitHubMark />Continue with GitHub</Button></div>
     {/* Only the words are keyed: the button itself stays mounted, so it keeps focus. */}
-    <p className="pt-2 text-center text-sm text-[var(--muted-foreground)]"><span key={mode} className="mode-swap inline-block">{mode === "signin" ? "New to ShiftSentry?" : "Already have an account?"}</span> <button type="button" className="font-semibold text-[var(--primary)] transition-opacity hover:opacity-75" onClick={() => { onModeChange(mode === "signin" ? "signup" : "signin"); setMessage(""); setConfirmSentTo(null); }}><span key={mode} className="mode-swap inline-block">{mode === "signin" ? "Create one" : "Sign in"}</span></button></p>
+    <p className="pt-2 text-center text-sm text-[var(--muted-foreground)]"><span key={mode} className="mode-swap inline-block">{mode === "signin" ? "New to ShiftSentry?" : "Already have an account?"}</span> <button type="button" className="font-semibold text-[var(--primary)] transition-opacity hover:opacity-75" onClick={() => { onModeChange(mode === "signin" ? "signup" : "signin"); setProblem(null); setConfirmSentTo(null); }}><span key={mode} className="mode-swap inline-block">{mode === "signin" ? "Create one" : "Sign in"}</span></button></p>
   </form>;
 }
 
 /**
- * What a new account sees next: which inbox to open and what to do there. It
- * slides in with the rest of the box (`.mode-swap`), since the form turns to
- * Sign in at the same moment.
+ * The card the box answers with: a mail tile for good news, a red one when
+ * something went wrong. It slides in with the rest of the box (`.mode-swap`).
  */
-function ConfirmEmailNotice({ email }: { email: string }) {
-  return <div role="status" className="mode-swap rounded-2xl border border-[color-mix(in_srgb,var(--primary)_22%,var(--border))] bg-[var(--card)] shadow-[var(--w-soft-sm)]">
+function Notice({ tone = "news", title, foot, children }: { tone?: "news" | "problem"; title: string; foot?: string; children: ReactNode }) {
+  const bad = tone === "problem", Icon = bad ? TriangleAlert : MailCheck;
+  return <div role={bad ? "alert" : "status"} className={cn("mode-swap rounded-2xl border bg-[var(--card)] shadow-[var(--w-soft-sm)]", bad ? "border-[color-mix(in_srgb,var(--danger)_32%,var(--border))]" : "border-[color-mix(in_srgb,var(--primary)_22%,var(--border))]")}>
     <div className="flex items-start gap-3.5 p-4">
-      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--primary-soft)]"><MailCheck aria-hidden="true" className="size-5 text-[var(--primary)]" /></span>
+      <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", bad ? "bg-[color-mix(in_srgb,var(--danger)_12%,var(--card))] text-[var(--danger-ink)]" : "bg-[var(--primary-soft)] text-[var(--primary)]")}><Icon aria-hidden="true" className="size-5" /></span>
       <div className="min-w-0">
-        <p className="font-display text-base font-semibold leading-6">Check your email</p>
-        <p className="mt-0.5 text-sm leading-6 text-pretty text-[var(--muted-foreground)]">We sent a link to <b className="font-semibold text-[var(--foreground)] [overflow-wrap:anywhere]">{email}</b>. Open it to confirm your account.</p>
+        <p className="font-display text-base font-semibold leading-6">{title}</p>
+        <p className="mt-0.5 text-sm leading-6 text-pretty text-[var(--muted-foreground)] [overflow-wrap:anywhere]">{children}</p>
       </div>
     </div>
-    <p className="border-t px-4 py-2.5 text-xs leading-5 text-[var(--muted-foreground)]">Nothing there yet? Check your spam folder.</p>
+    {foot && <p className="border-t px-4 py-2.5 text-xs leading-5 text-[var(--muted-foreground)]">{foot}</p>}
   </div>;
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PASSWORD_CHECKS, RECOVERY_WINDOW_MS, hasFreshRecovery, hasPasswordSignIn, newPasswordProblem, passwordUpdateMessage, resetRequestMessage } from "./password";
+import { PASSWORD_CHECKS, RECOVERY_WINDOW_MS, hasFreshRecovery, hasPasswordSignIn, newPasswordProblem, passwordUpdateMessage, resetRequestMessage, signInProblem } from "./password";
 
 const now = Date.UTC(2026, 11, 20, 12, 0, 0);
 const seconds = (ms: number) => Math.floor(ms / 1000);
@@ -50,4 +50,19 @@ test("the ticked-off parts of the rule are met together exactly when the rule is
   for (const password of ["", "Abcdefg1", "abcdefg1", "ABCDEFG1", "Abcdefgh", "Abcde1", "  Ab 1\n  ", "Ünïcode1x"]) {
     assert.equal(PASSWORD_CHECKS.every(({ test: check }) => check.test(password)), newPasswordProblem(password, password) === null, JSON.stringify(password));
   }
+});
+
+test("a refused sign-in is told in plain words, without the server's text or which half was wrong", () => {
+  const wrong = signInProblem({ code: "invalid_credentials", message: "Invalid login credentials" });
+  assert.equal(wrong.title, "Wrong email or password");
+  assert.match(wrong.foot ?? "", /Google or GitHub/);
+  assert.equal(signInProblem({ code: "email_not_confirmed" }).title, "Confirm your email first");
+  assert.deepEqual(signInProblem({ code: "email_exists" }), signInProblem({ code: "user_already_exists" }));
+  for (const code of ["unexpected_failure", "constructor", undefined]) {
+    const { title, text } = signInProblem({ code, message: "Database error querying schema" });
+    assert.equal(title, "We couldn't sign you in");
+    assert.doesNotMatch(text, /database/i);
+  }
+  assert.equal(signInProblem(null, { mode: "signup" }).title, "We couldn't create your account");
+  assert.match(signInProblem(null, { offline: true }).text, /connection/);
 });
