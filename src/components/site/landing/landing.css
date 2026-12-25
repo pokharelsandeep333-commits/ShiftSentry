@@ -1,0 +1,311 @@
+/*
+ * The landing of the new public design (`site-landing.tsx`); what every page of
+ * it shares is in ../site.css. The motion writes transforms and a few variables
+ * inline (`landing-motion.tsx`); everything here is the resting look.
+ */
+
+/* ---- the first act: one screen that stays while you scroll through it ---- */
+.site-landing .act1 { position: relative; z-index: 0; height: 540vh; }
+.site-landing .act1__week { position: absolute; top: 325vh; }
+.site-landing .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: clip; }
+/* It fades into the page's ground at the bottom. */
+.site-landing .stage::after { content: ""; position: absolute; inset: auto 0 0; z-index: 1; height: 16vh; background: linear-gradient(transparent, var(--ground)); pointer-events: none; }
+.site-landing .copy { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.site-landing .hero__copy.welcome-page { position: absolute; top: calc(50% + 1.5rem); left: calc(2.5rem + var(--in)); width: 36rem; translate: 0 -50%; background: none; pointer-events: auto; }
+.site-landing .hero__copy .welcome-ghost { border-color: color-mix(in srgb, var(--p) 14%, var(--line)); }
+.site-landing .meet { position: absolute; left: 2.5rem; right: 2.5rem; top: clamp(5rem, 12vh, 7rem); opacity: 0; }
+.site-landing .meet .d { margin-top: .35rem; }
+
+/* Everything in the frame leans and sinks as one piece. */
+.site-landing .win { position: absolute; inset: 0; z-index: 2; pointer-events: none; will-change: transform; }
+.site-landing .win > :is(.swipe, .tones):not(.off) { pointer-events: auto; }
+/* The frame, whose top bar holds the colors. It runs on past the bottom of the window (`data-open`). */
+.site-landing .pane { position: absolute; z-index: 1; display: none; background: color-mix(in srgb, var(--card) 52%, transparent); box-shadow: var(--edge), 0 40px 90px -40px rgb(var(--shadow) / .45), 0 10px 24px -14px rgb(var(--shadow) / .2); }
+.dark .site-landing .pane { background: rgb(255 255 255 / .05); }
+.site-landing .pane[data-open]::after { content: ""; position: absolute; inset: auto 0 0; height: calc(16vh + 60px); background: linear-gradient(transparent, var(--ground) calc(100% - 60px)); }
+
+/* ---- the Overview ---- */
+/* It appears once the motion has placed it. */
+.site-landing .ovw { position: absolute; inset: 0; z-index: 2; opacity: 0; pointer-events: none; perspective: 2200px; perspective-origin: 50% 40%; }
+.site-landing .ovw[data-placed] { opacity: 1; }
+.site-landing .ov { position: absolute; left: 0; top: 0; display: grid; grid-template-columns: 296px minmax(0, 1fr); width: 1360px; max-width: none; margin: 0; transform-origin: 0 0; }
+.site-landing .ov__bg { position: absolute; inset: 0; border: 1px solid color-mix(in srgb, var(--p) 16%, var(--line)); border-radius: 26px; background: var(--background); }
+.site-landing .ov__side { position: relative; padding: 8px; }
+.site-landing .ov__side > div { position: relative !important; top: 0 !important; height: 100% !important; }
+.site-landing .ov__main { position: relative; min-width: 0; padding-bottom: 32px; }
+.site-landing .ov__top { padding-top: 20px; }
+.site-landing .ov__greet { margin-top: 12px; padding-inline: 32px; }
+.site-landing .ov__greet > div { margin-bottom: 24px; }
+.site-landing .ov .ov__frame { margin-inline: 32px; }
+/* In the app these stick, follow the scroll or draw themselves; here they are a still picture. */
+.site-landing .ov .ov__cards { position: static !important; animation: none !important; }
+.site-landing .ov .ov__aside { z-index: auto; view-timeline: none !important; }
+.site-landing .ov .ov__drawn { animation: none; }
+.site-landing .ov [data-part] { will-change: transform, opacity; }
+.site-landing .ov [data-part] > * { position: relative; }
+/* The four cards float a little above the page, each on its own shadow, and settle into it (`--up` to 0). */
+.site-landing .ov :is([data-part="cap"], [data-part="climb"], [data-part="next"], [data-part="payday"]) { position: relative; }
+.site-landing .ov :is([data-part="cap"], [data-part="climb"], [data-part="next"], [data-part="payday"])::before { content: ""; position: absolute; inset: 6px 10px 0; border-radius: 24px; box-shadow: 0 44px 70px -26px rgb(var(--shadow) / .42), 0 14px 30px -14px rgb(var(--shadow) / .22); opacity: var(--up, 0); }
+.site-landing .ov [data-part="cap"] { z-index: 3; }
+.site-landing .ov [data-part="climb"] { z-index: 2; }
+.site-landing .ov [data-part="next"] { z-index: 4; }
+.site-landing .ov [data-part="payday"] { z-index: 1; }
+.site-landing .ov, .site-landing .ov :is(.ov__main, .ov__frame, .ov__with, .ov__lead, .ov__aside, .ov__cards) { transform-style: preserve-3d; }
+
+/* ---- the color themes: swipe the frame, or use the dots in its bar ---- */
+.site-landing .swipe { position: absolute; z-index: 3; inset: 5.5rem 0 0 calc(50% - 1rem); cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.site-landing .swipe.on { cursor: grabbing; }
+.site-landing .swipe.off { pointer-events: none; }
+.site-landing .tones { position: absolute; z-index: 4; bottom: 1.15rem; left: 75%; translate: -50% 0; display: flex; align-items: center; gap: .1rem; width: max-content; padding: .3rem; border-radius: 99px; opacity: 0; transition: opacity .3s, visibility .3s; }
+.site-landing .tones[data-placed] { opacity: 1; }
+.site-landing .tones.off { opacity: 0; visibility: hidden; }
+.site-landing .tone { display: flex; align-items: center; height: 2.1rem; padding: 0 .48rem; border: 0; border-radius: 99px; background: none; cursor: pointer; transition: background-color .3s, padding .5s var(--ease); }
+.site-landing .tone i { flex: none; width: 1.05rem; height: 1.05rem; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .1), inset 0 1px 0 rgb(255 255 255 / .28); transition: scale .35s var(--ease); }
+.dark .site-landing .tone i { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22); }
+.site-landing .tone:hover i { scale: 1.16; }
+/* The chosen one says its name. */
+.site-landing .tone span { display: grid; grid-template-columns: 0fr; opacity: 0; transition: grid-template-columns .5s var(--ease), opacity .3s, margin .5s var(--ease); }
+.site-landing .tone b { min-width: 0; overflow: hidden; font-weight: 600; font-size: .88rem; line-height: 1.4; white-space: nowrap; }
+.site-landing .tone[aria-current] { padding: 0 .85rem 0 .5rem; background: var(--card); box-shadow: 0 0 0 1px color-mix(in srgb, var(--p) 14%, var(--line)), 0 2px 6px -2px rgb(var(--shadow) / .2); }
+.dark .site-landing .tone[aria-current] { background: color-mix(in srgb, var(--p) 16%, var(--card)); }
+.site-landing .tone[aria-current] span { grid-template-columns: 1fr; margin-left: .5rem; opacity: 1; }
+
+/* A new color crosses the page with a band of light on its edge. Only one straight clip and one moving
+   layer, nothing that repaints, so it never lags. `data-theme-sweep` is the current landing's own signal. */
+.site-landing .sheen { position: fixed; z-index: 90; left: 0; top: 0; display: none; width: 26vw; height: 100vh; pointer-events: none; view-transition-name: site-sheen; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--p) 10%, rgb(255 255 255 / .4)) 34%, color-mix(in srgb, var(--p) 14%, rgb(255 255 255 / .8)) 50%, color-mix(in srgb, var(--p) 10%, rgb(255 255 255 / .4)) 66%, transparent); }
+.dark .site-landing .sheen { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--p) 26%, transparent) 36%, color-mix(in srgb, var(--p) 62%, transparent) 50%, color-mix(in srgb, var(--p) 26%, transparent) 64%, transparent); }
+.site-landing .sheen.on { display: block; }
+:root[data-theme-sweep][data-site-sweep]::view-transition-new(root) { animation-duration: .86s; mix-blend-mode: normal; }
+:root[data-site-sweep]::view-transition-group(site-sheen) { animation: .86s cubic-bezier(.65, 0, .35, 1) both site-sheen-forward; }
+:root[data-site-sweep="back"]::view-transition-group(site-sheen) { animation-name: site-sheen-back; }
+:root[data-site-sweep]::view-transition-old(site-sheen) { display: none; }
+:root[data-site-sweep]::view-transition-new(site-sheen) { animation: none; }
+@keyframes site-sheen-forward { from { transform: translateX(87vw); } to { transform: translateX(-13vw); } }
+@keyframes site-sheen-back { from { transform: translateX(-13vw); } to { transform: translateX(87vw); } }
+:root[data-site-sweep] .site-landing *:not(.tone, .tone *) { transition: none !important; }
+
+/* ---- the week you scroll through ---- */
+.site-landing .wk { position: absolute; inset: 0; z-index: 3; visibility: hidden; }
+.site-landing .dock { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.site-landing .dock .limit > * { pointer-events: none; }
+.site-landing .dock [data-seg] { width: 0; }
+.site-landing .dk-badge { transition: background-color .2s, border-color .2s, color .2s, opacity .2s; }
+.site-landing .dk-badge b { font-weight: inherit; }
+.site-landing .dock[data-tone="none"] .dk-badge { opacity: 0; }
+.site-landing .dock[data-tone="bad"] .dk-badge { background: color-mix(in srgb, var(--danger) 10%, var(--card)); border-color: color-mix(in srgb, var(--danger) 35%, var(--border)); color: var(--danger-ink); }
+.site-landing .dock[data-over] :is([data-l="hours"], [data-l="left"]) { color: var(--danger-ink); }
+.site-landing .tot { position: absolute; display: grid; align-content: end; text-align: right; }
+.site-landing .tot span { font-size: .95rem; color: var(--soft); }
+.site-landing .tot b { margin-top: .4rem; font: 600 clamp(2.4rem, 4.4vw, 4.2rem)/1 var(--font-display); letter-spacing: -.045em; color: var(--success-ink); font-variant-numeric: tabular-nums; }
+
+/* The app's own hour track, seven days long. `--dw` is a day's width and `--lh` the lane's height. */
+.site-landing .lane { position: absolute; left: 0; right: 0; max-width: none; margin: 0; height: calc(28px + var(--lh)); }
+.site-landing .tl { position: absolute; left: 0; top: 0; width: calc(var(--dw) * 7); height: 100%; will-change: transform; }
+.site-landing .tl__h { position: absolute; inset: 0 0 auto; height: 20px; font-size: 12.5px; line-height: 20px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.site-landing .tl__h span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.site-landing .tl__h [data-day] { transform: none; padding-left: .7rem; font: 600 14px/20px var(--font-display); color: var(--ink); }
+.site-landing .track-lane.tl__l {
+  position: absolute; inset: 28px 0 0; height: auto; border-inline: 0; border-radius: 0; cursor: default; touch-action: pan-y;
+  /* Midnights, six-hour lines, and the color of night at either end of each day. */
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--foreground) 26%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--foreground) 9%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--p) 15%, var(--card)), color-mix(in srgb, var(--p) 11%, var(--card)) 22%, var(--card) 38%, var(--card) 66%, color-mix(in srgb, var(--p) 11%, var(--card)) 84%, color-mix(in srgb, var(--p) 15%, var(--card)));
+  background-size: calc(100% / 7) 100%, calc(100% / 28) 100%, calc(100% / 7) 100%; background-position: 0 0;
+}
+.site-landing .tl .track-shift { top: 12px; bottom: 12px; padding: 0 20px; border-radius: 14px; overflow: clip; cursor: default; transition: background-color .16s, box-shadow .16s; }
+.site-landing .tl .track-shift[data-off] { visibility: hidden; }
+.site-landing .tl .track-shift-label { overflow: visible; text-overflow: clip; font-size: clamp(.95rem, 1.3vw, 1.2rem); }
+/* Where each shift is going to be. */
+.site-landing .ghost { position: absolute; top: 12px; bottom: 12px; border: 1.5px dashed color-mix(in srgb, var(--job) 62%, var(--border)); border-radius: 14px; background: color-mix(in srgb, var(--job) 5%, transparent); }
+.site-landing .tl .sat { padding: 0 26px; overflow: visible; touch-action: pan-y; }
+.site-landing .sat .track-handle { width: 14px; height: 46px; margin-top: -23px; border-radius: 8px; opacity: 0; transition: opacity .25s; touch-action: none; }
+.site-landing .sat .track-handle[data-edge="start"] { left: -7px; }
+.site-landing .sat .track-handle[data-edge="end"] { right: -7px; }
+.site-landing .sat .track-handle::before { inset: -16px; }
+.site-landing .sat .track-handle::after { top: 14px; bottom: 14px; }
+.site-landing .lane.live .sat { cursor: grab; }
+.site-landing .lane.live .sat .track-handle { opacity: 1; }
+.site-landing .now { position: absolute; left: 0; top: 18px; bottom: -8px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--p); pointer-events: none; transition: opacity .25s; }
+.site-landing .now::after { content: ""; position: absolute; left: -4px; bottom: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--p); }
+.site-landing .now b { position: absolute; bottom: 100%; left: 50%; translate: -50% 0; padding: .28rem .75rem; border-radius: 99px; background: var(--p); color: var(--on-p); font-size: .84rem; font-weight: 600; line-height: 1.4; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Under the lane: what is happening on the left, whether Saturday fits on the right. */
+.site-landing .low { position: absolute; left: 0; right: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 2.5rem; align-items: start; pointer-events: none; }
+.site-landing .caps { display: grid; }
+.site-landing .cap { grid-area: 1 / 1; opacity: 0; }
+.site-landing :is(.cap, .pay__top, .rule__t, .end__t) .t { font-size: calc(var(--t) * 1.22); }
+.site-landing .cap .d { font-size: 1.08rem; }
+.site-landing .job-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.site-landing .chip { display: inline-flex; align-items: center; gap: .6rem; min-height: 2.75rem; padding: 0 1.15rem 0 .95rem; border: 1px solid var(--line); border-radius: 99px; background: var(--card); font-weight: 550; font-size: .95rem; cursor: pointer; transition: background-color .16s, border-color .16s; }
+.site-landing .chip i { width: 10px; height: 10px; border-radius: 50%; background: var(--job); }
+.site-landing .chip:hover { border-color: color-mix(in srgb, var(--p) 40%, var(--line)); }
+.site-landing .chip[aria-checked="true"] { background: color-mix(in srgb, var(--p) 11%, var(--card)); border-color: color-mix(in srgb, var(--p) 45%, var(--line)); color: var(--primary-ink); }
+.site-landing .chip[aria-checked="true"] i { box-shadow: 0 0 0 3px var(--card), 0 0 0 4.5px var(--job); }
+.site-landing .ver { display: grid; gap: .8rem; justify-self: end; width: 100%; max-width: 27rem; margin: 0; padding: 1.1rem 1.25rem 1.2rem; border: 1px solid var(--line); border-radius: 20px; background: var(--card); opacity: 0; }
+.site-landing .ver > [hidden] { display: none; }
+.site-landing .ver__t { display: flex; justify-content: space-between; color: var(--soft); font-variant-numeric: tabular-nums; }
+.site-landing .ver__t b { font-weight: 600; color: var(--ink); }
+.site-landing .ver .shift-check { font-size: .94rem; }
+.site-landing .ver .shift-check > svg { width: 1.15rem; height: 1.15rem; }
+.site-landing .ver__s { margin-top: .1rem; color: var(--soft); }
+.site-landing .ver__ok { display: grid; gap: .45rem; }
+.site-landing .ver__ok .sum-net strong { font-size: 2.1rem; color: var(--success-ink); }
+.site-landing .ver__ok .sum-week { justify-content: space-between; font-size: .92rem; }
+
+/* ---- pay: a sheet that slides up over the week. The two rules stand on the same sheet ---- */
+.site-landing .pay { position: relative; z-index: 2; margin-top: -100vh; margin-top: -100svh; padding-block: clamp(5.5rem, 14vh, 8rem) clamp(1rem, 3vh, 2.5rem); border-radius: 2.25rem 2.25rem 0 0; background: var(--card); box-shadow: 0 -40px 90px -60px rgb(var(--shadow) / .6); }
+.site-landing .pay__top { display: flex; justify-content: space-between; align-items: start; gap: 2rem; }
+.site-landing .pay__top .t { max-width: 9ch; }
+.site-landing .pay__n { text-align: right; }
+.site-landing .pay__n b { display: block; font: 600 calc(var(--t) * 1.6)/.92 var(--font-display); letter-spacing: -.055em; color: var(--success-ink); font-variant-numeric: tabular-nums; }
+.site-landing .pay__n p { margin-top: .6rem; font-size: 1.05rem; color: var(--soft); }
+.site-landing .pay__card { position: relative; margin-top: clamp(1.25rem, 3.5vh, 2.25rem); border: 1px solid color-mix(in srgb, var(--p) 14%, var(--line)); border-radius: 22px; overflow: clip; background: linear-gradient(90deg, color-mix(in srgb, var(--foreground) 8%, transparent) 1px, transparent 1px) 0 0 / calc(100% / 7) 100%, color-mix(in srgb, var(--p) 4%, var(--card)); }
+.site-landing .pay__plot { position: relative; height: clamp(230px, 43vh, 420px); }
+.site-landing .pay__plot .pay__area { position: absolute; inset: 30px 0 0; height: auto; margin: 0; cursor: default; }
+.site-landing .pay__area .pay__drawn { animation: none; clip-path: inset(-60px calc(100% - var(--x, 0%)) -20px 0); }
+.site-landing .pay__area .pay__fill { stroke: none; }
+.site-landing .pay__area .pay__step { display: inline-flex; gap: 7px; height: 32px; margin-top: 8px; padding: 0 13px; border: 1px solid var(--line); border-radius: 99px; font-size: .95rem; opacity: 0; transition: opacity .3s, margin .5s var(--ease); }
+.site-landing .pay__area .pay__step i { display: block; }
+.site-landing .pay__area .pay__step.on { margin-top: 0; opacity: 1; }
+.site-landing .pay__area .pay__cursor { opacity: 0; }
+.site-landing .pay__days { margin: 0; padding: .75rem 0 .95rem; border-top: 1px solid color-mix(in srgb, var(--p) 14%, var(--line)); }
+.site-landing .pay__days b { display: block; font-size: 1.15rem; }
+.site-landing .pay__days li { transition: color .2s; }
+.site-landing .pay__days li.on :is(span, b) { color: var(--p); }
+
+/* ---- the rules ---- */
+.site-landing .rules { position: relative; padding-block: clamp(1.5rem, 4vh, 3rem) clamp(2rem, 6vh, 4rem); border-radius: 0 0 2.25rem 2.25rem; background: var(--card); scroll-margin-top: 1rem; }
+.site-landing .rule { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(2rem, 5vw, 5rem); align-items: center; padding-block: clamp(2.5rem, 7.5vh, 5rem); }
+.site-landing .rule--flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.site-landing .rule--flip .rule__t { order: 2; }
+.site-landing .rule__t .t { max-width: 12ch; }
+.site-landing .rule__t .d { max-width: 30rem; margin-top: .9rem; font-size: 1.08rem; }
+.site-landing .rule__v { width: 100%; max-width: none; margin: 0; }
+.site-landing .rule__v .track-hours { height: 22px; font-size: 13px; }
+.site-landing .rule__v .track-lane { height: clamp(92px, 15vh, 132px); border-color: color-mix(in srgb, var(--p) 14%, var(--line)); border-radius: 22px; overflow: hidden; cursor: default; background-color: color-mix(in srgb, var(--p) 4%, var(--card)); background-image: linear-gradient(90deg, color-mix(in srgb, var(--foreground) 9%, transparent) 1px, transparent 1px); background-size: calc(100% / var(--cells)) 100%; }
+.site-landing .rule__v :is(.track-block, .track-shift) { top: 14px; bottom: 14px; padding: 0 18px; border-radius: 14px; font-size: 1rem; }
+.site-landing .rule__v .track-block { gap: 9px; background: color-mix(in srgb, var(--block) 20%, var(--card)); color: color-mix(in srgb, var(--block) 40%, var(--foreground)); font-weight: 600; }
+.site-landing .rule__v .track-block > i { width: 9px; height: 9px; }
+.site-landing .rule__v .track-shift { cursor: default; transition: background-color .16s, box-shadow .16s; }
+.site-landing .rule__v .track-shift-label { font-size: 1rem; }
+.site-landing .rule__v .track-readout { min-height: 26px; margin-top: 14px; font-size: 1rem; }
+.site-landing .rule__v .track-readout b { font-size: 1.05rem; }
+.site-landing .clash__says { opacity: 0; transition: opacity .15s; }
+.site-landing .clash__says.on { opacity: 1; }
+.site-landing .mid { position: absolute; left: 50%; top: 0; bottom: 0; z-index: 3; width: 2px; margin-left: -1px; background: var(--p); }
+.site-landing .split { display: grid; grid-template-columns: 1fr 1fr; margin-top: 14px; }
+.site-landing .split p { display: flex; align-items: baseline; gap: .7rem; color: var(--soft); }
+.site-landing .split p:first-child { justify-content: end; padding-right: 1.4rem; }
+.site-landing .split p:last-child { flex-direction: row-reverse; justify-content: flex-end; padding-left: 1.4rem; }
+.site-landing .split b { font: 600 clamp(1.9rem, 3vw, 2.8rem)/1 var(--font-display); letter-spacing: -.04em; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* ---- the job slips, at the Jobs page's own proportions ---- */
+.site-landing .jobs { padding-block: var(--gap) var(--sec); }
+.site-landing .card--wide { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); overflow: clip; border: 1px solid color-mix(in srgb, var(--p) 11%, var(--line)); border-radius: var(--r); background: radial-gradient(120% 140% at 100% 0, color-mix(in srgb, var(--accent-wash, var(--p)) 24%, var(--card)), transparent 62%), var(--card); }
+.site-landing .card__t { align-self: center; padding: var(--pad); }
+.site-landing .card__t .t { font-size: clamp(1.6rem, 1rem + 1.7vw, 2.5rem); line-height: 1.12; letter-spacing: -.035em; }
+.site-landing .card__t .d { max-width: 36rem; margin-top: .6rem; font-size: 1.05rem; }
+.site-landing .slips__v { padding: clamp(1.75rem, 4vw, 3.25rem) clamp(1.35rem, 3.4vw, 3.25rem) clamp(1.75rem, 4vw, 3.25rem) 0; }
+.site-landing .slips__v > ul { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 1.25rem !important; }
+.site-landing .slips__v li { will-change: transform; }
+@media (min-width: 761px) {
+  .site-landing .slips__v .slip__head { height: 8.625rem; padding-bottom: 3.375rem; }
+  .site-landing .slips__v .slip__shade { margin-top: -3.375rem; }
+  .site-landing .slips__v .slip__part { padding-block: .8125rem; }
+  .site-landing .slips__v .slip__hour { font-size: 2.625rem; }
+}
+
+/* ---- the questions ---- */
+.site-landing .sec { padding-block: var(--sec); }
+.site-landing .faq { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 2.5rem; padding-top: 0; scroll-margin-top: 6rem; }
+.site-landing .faq__h { position: sticky; top: 6rem; align-self: start; }
+.site-landing .faq__h .d { max-width: 21rem; margin-bottom: 1.25rem; }
+.site-landing .faq details { border-top: 1px solid color-mix(in srgb, var(--p) 12%, var(--line)); interpolate-size: allow-keywords; }
+.site-landing .faq details:last-child { border-bottom: 1px solid color-mix(in srgb, var(--p) 12%, var(--line)); }
+.site-landing .faq summary { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; padding: 1.05rem 0; list-style: none; cursor: pointer; font: 600 1.05rem/1.35 var(--font-display); letter-spacing: -.015em; transition: color .2s; }
+.site-landing .faq summary::-webkit-details-marker { display: none; }
+.site-landing .faq summary:hover { color: var(--p); }
+.site-landing .faq summary i { position: relative; flex: none; width: 1rem; height: 1rem; }
+.site-landing .faq summary i::before, .site-landing .faq summary i::after { content: ""; position: absolute; left: 0; top: calc(50% - 1px); width: 100%; height: 2px; border-radius: 2px; background: currentColor; transition: rotate .35s var(--ease); }
+.site-landing .faq summary i::after { rotate: 90deg; }
+.site-landing .faq [open] summary i::after { rotate: 0deg; }
+.site-landing .faq details::details-content { height: 0; overflow: clip; transition: height .4s var(--ease), content-visibility .4s allow-discrete; }
+.site-landing .faq details[open]::details-content { height: auto; }
+.site-landing .faq details p { max-width: 62ch; padding: 0 3rem 1.6rem 0; color: var(--soft); }
+
+/* ---- the ending: two sheets of the glass part, and the Overview stands up behind them ---- */
+.site-landing .end { position: relative; height: clamp(31rem, 94svh, 47rem); overflow: clip; }
+.site-landing .end::before { content: ""; position: absolute; inset: 0 0 auto; z-index: 3; height: 7rem; background: linear-gradient(var(--ground), transparent); pointer-events: none; }
+.site-landing .end__t { position: absolute; inset: clamp(3.5rem, 10vh, 5.5rem) 0 auto; z-index: 4; text-align: center; }
+.site-landing .end__t .d { max-width: 31rem; text-wrap: balance; }
+.site-landing .end__t .welcome-pill { margin-top: 1.4rem; }
+.site-landing .end__pg { position: absolute; inset: 0 0 auto; z-index: 1; height: 40rem; perspective: 1700px; perspective-origin: 50% 30%; pointer-events: none; }
+.site-landing .end .ov__bg { opacity: 1; box-shadow: 0 -30px 90px -40px rgb(var(--shadow) / .45); }
+.dark .site-landing .end .ov__bg { box-shadow: 0 0 0 12px rgb(255 255 255 / .05), 0 0 0 13.6px rgb(255 255 255 / .13), 0 90px 140px -50px rgb(0 0 0 / .8); }
+.site-landing .cur { position: absolute; inset-block: 0; z-index: 2; width: calc(50% + 1px); pointer-events: none; will-change: transform; -webkit-backdrop-filter: blur(16px) saturate(130%); backdrop-filter: blur(16px) saturate(130%); background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--gl-lift) 62%, transparent) 0, color-mix(in srgb, var(--gl-accent) 34%, transparent) 30px, color-mix(in srgb, var(--gl-base) 52%, transparent) 43px, color-mix(in srgb, var(--gl-lift) 78%, transparent) 44px); }
+.site-landing .cur--l { left: 0; border-right: 3px solid color-mix(in srgb, var(--gl-lift) 80%, var(--p)); box-shadow: 18px 0 50px -18px rgb(var(--shadow) / .14); }
+.site-landing .cur--r { right: 0; border-left: 3px solid color-mix(in srgb, var(--gl-lift) 80%, var(--p)); box-shadow: -18px 0 50px -18px rgb(var(--shadow) / .14); }
+
+/* ---- sizes ---- */
+/* Lenis glides the scroll itself while it runs. */
+html.lenis, html.lenis body { height: auto; }
+
+@media (max-width: 1023px) {
+  .site-landing .ov { grid-template-columns: minmax(0, 1fr); width: 820px; }
+  .site-landing .ov__side { display: none; }
+}
+/* Narrower windows put the words above the slips, so the slips keep the app's proportions. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .site-landing .card--wide { grid-template-columns: minmax(0, 1fr); }
+  .site-landing .card__t { padding-bottom: 1.75rem; }
+  .site-landing .slips__v { padding: 0 var(--pad) var(--pad); }
+}
+/* Phones, and tablets held upright. */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  .site-landing .hero__copy.welcome-page { top: 5rem; left: 1.25rem; right: 1.25rem; width: auto; translate: none; }
+  .site-landing .meet { left: 1.25rem; right: 1.25rem; top: 5rem; }
+  .site-landing .swipe { left: 0; top: 56%; }
+  .site-landing .tones { left: 50% !important; padding: .2rem; background: color-mix(in srgb, var(--card) 72%, transparent); box-shadow: var(--edge), 0 1px 2px rgb(var(--shadow) / .06), 0 16px 32px -18px rgb(var(--shadow) / .35); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); }
+  .site-landing .tone { height: 2.75rem; padding: 0 .58rem; }
+  .site-landing .tone[aria-current] { padding: 0 .8rem 0 .55rem; }
+  .site-landing .tot { display: none; }
+  .site-landing .low { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .site-landing .ver { justify-self: stretch; max-width: none; gap: .6rem; padding: .85rem 1rem .95rem; }
+  .site-landing .pay { border-radius: 1.75rem 1.75rem 0 0; }
+  .site-landing .pay__top { display: block; }
+  .site-landing .pay__n { margin-top: 1.2rem; text-align: left; }
+  .site-landing .pay__n p { margin-top: .5rem; }
+  .site-landing .pay__area .pay__step { gap: 5px; height: 26px; padding: 0 8px; font-size: .76rem; }
+  .site-landing .rule { grid-template-columns: minmax(0, 1fr); gap: 1.6rem; padding-block: 2.25rem; }
+  .site-landing .rule--flip .rule__t { order: 0; }
+  .site-landing .rule__v :is(.track-shift-label, .track-block) { font-size: .86rem; }
+  .site-landing .rule__v :is(.track-block, .track-shift) { padding: 0 10px; }
+  .site-landing .card--wide, .site-landing .faq { grid-template-columns: minmax(0, 1fr); }
+  .site-landing .slips__v { padding: 0 var(--pad) var(--pad); }
+  .site-landing .faq__h { position: static; }
+  .site-landing .faq details p { padding-right: 0; }
+  .site-landing .limit .limit__note { display: none; }
+  .site-landing .limit .limit__body { gap: 16px; padding: 18px; }
+}
+@media (max-width: 760px) {
+  .site-landing .cap .t { font-size: var(--t); }
+  .site-landing .cap .d { margin-top: .35rem; }
+  .site-landing .slips__v > ul { grid-template-columns: minmax(0, 1fr) !important; }
+  .site-landing .pay { padding-top: 6rem; }
+  .site-landing .pay__plot { height: clamp(220px, 34vh, 320px); }
+  .site-landing .pay__area .pay__step:first-of-type { translate: 1.2rem 0; }
+}
+@media (max-width: 400px) { .site-landing .tone { padding: 0 .44rem; } }
+/* Short windows. */
+@media (max-width: 760px) and (max-height: 760px) {
+  .site-landing .dock .limit__under, .site-landing .cap--try .d, .site-landing .ver__s { display: none; }
+  .site-landing .dock .limit__bar { margin-top: 14px; }
+  .site-landing .job-chips { margin-top: .6rem; }
+  .site-landing .low { gap: .7rem; }
+}
+@media (min-width: 761px) and (max-height: 680px) {
+  .site-landing .ver { gap: .55rem; padding: .9rem 1.1rem; }
+  .site-landing .ver__s { display: none; }
+  .site-landing .job-chips { margin-top: .75rem; }
+  .site-landing .cap .t + .d { margin-top: .35rem; }
+}
+@media (min-width: 1760px) { .site-landing .card__t .d { font-size: 1.15rem; } }
+@media print { .site-landing .act1 { height: auto; } .site-landing :is(.wk, .tones, .cur) { display: none; } .site-landing .pay { margin-top: 0; } }
