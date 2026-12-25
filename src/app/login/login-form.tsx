@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle, MailCheck } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { NEXT_COOKIE, safeInternalRedirect } from "@/lib/request-origin";
 import { GoogleMark, GitHubMark } from "@/components/ui/brand-icons";
@@ -56,6 +56,8 @@ export function LoginForm({ mode, onModeChange, captchaSiteKey }: { mode: SignIn
   const [password, setPassword] = useState("");
   const errorCode = search.get("error");
   const [message, setMessage] = useState(errorCode ? LOGIN_ERRORS[errorCode] ?? GENERIC_ERROR : "");
+  // The address a new account's confirmation email went to, while the reminder shows.
+  const [confirmSentTo, setConfirmSentTo] = useState<string | null>(null);
   const captcha = useCaptcha(captchaSiteKey, mode);
   const [busy, setBusy] = useState(false);
   // Where to go once signed in. Same-origin paths only -- the helper refuses
@@ -80,6 +82,7 @@ export function LoginForm({ mode, onModeChange, captchaSiteKey }: { mode: SignIn
     event.preventDefault();
     setBusy(true);
     setMessage("");
+    setConfirmSentTo(null);
 
     try {
       rememberNext();
@@ -93,9 +96,9 @@ export function LoginForm({ mode, onModeChange, captchaSiteKey }: { mode: SignIn
         // The account exists but needs its email confirmed, so the next thing
         // this person does here is sign in: the box turns to Sign in with the
         // email kept and the reminder showing (the toggle's own clearing of
-        // the message does not run on this path).
+        // both does not run on this path).
         setPassword("");
-        setMessage("Check your email and open the link to confirm your account.");
+        setConfirmSentTo(email);
         onModeChange("signin");
       }
       else {
@@ -120,6 +123,7 @@ export function LoginForm({ mode, onModeChange, captchaSiteKey }: { mode: SignIn
   async function oauth(provider: "google" | "github") {
     setBusy(true);
     setMessage("");
+    setConfirmSentTo(null);
 
     try {
       rememberNext();
@@ -147,6 +151,7 @@ export function LoginForm({ mode, onModeChange, captchaSiteKey }: { mode: SignIn
     </div>
     {captcha.slot}
     {message && <p role="status" aria-live="polite" className="rounded-2xl border border-[color-mix(in_srgb,var(--primary)_20%,var(--border))] bg-[var(--primary-soft)] p-3 text-sm leading-6 text-[var(--foreground)]">{message}</p>}
+    {confirmSentTo && <ConfirmEmailNotice email={confirmSentTo} />}
     {mode === "signup" && <p className="text-xs leading-5 text-[var(--muted-foreground)]">For ages 16+. After signing in, review and accept the Terms before entering your workspace.</p>}
     <Button className="w-full" disabled={busy}>{busy && <LoaderCircle className="size-4 animate-spin" />}<span key={mode} className="mode-swap inline-block">{mode === "signin" ? "Sign in" : "Create account"}</span></Button>
     <div className="relative py-2 text-center text-xs text-[var(--muted-foreground)] before:absolute before:left-0 before:right-0 before:top-1/2 before:border-t"><span className="relative bg-[var(--card)] px-3">or</span></div>
@@ -155,6 +160,24 @@ export function LoginForm({ mode, onModeChange, captchaSiteKey }: { mode: SignIn
         prohibited, and OAuth brand verification checks it. */}
     <div className="grid gap-3"><Button type="button" variant="outline" className="h-11" onClick={() => oauth("google")} disabled={busy}><GoogleMark />Continue with Google</Button><Button type="button" variant="outline" className="h-11" onClick={() => oauth("github")} disabled={busy}><GitHubMark />Continue with GitHub</Button></div>
     {/* Only the words are keyed: the button itself stays mounted, so it keeps focus. */}
-    <p className="pt-2 text-center text-sm text-[var(--muted-foreground)]"><span key={mode} className="mode-swap inline-block">{mode === "signin" ? "New to ShiftSentry?" : "Already have an account?"}</span> <button type="button" className="font-semibold text-[var(--primary)] transition-opacity hover:opacity-75" onClick={() => { onModeChange(mode === "signin" ? "signup" : "signin"); setMessage(""); }}><span key={mode} className="mode-swap inline-block">{mode === "signin" ? "Create one" : "Sign in"}</span></button></p>
+    <p className="pt-2 text-center text-sm text-[var(--muted-foreground)]"><span key={mode} className="mode-swap inline-block">{mode === "signin" ? "New to ShiftSentry?" : "Already have an account?"}</span> <button type="button" className="font-semibold text-[var(--primary)] transition-opacity hover:opacity-75" onClick={() => { onModeChange(mode === "signin" ? "signup" : "signin"); setMessage(""); setConfirmSentTo(null); }}><span key={mode} className="mode-swap inline-block">{mode === "signin" ? "Create one" : "Sign in"}</span></button></p>
   </form>;
+}
+
+/**
+ * What a new account sees next: which inbox to open and what to do there. It
+ * slides in with the rest of the box (`.mode-swap`), since the form turns to
+ * Sign in at the same moment.
+ */
+function ConfirmEmailNotice({ email }: { email: string }) {
+  return <div role="status" className="mode-swap rounded-2xl border border-[color-mix(in_srgb,var(--primary)_22%,var(--border))] bg-[var(--card)] shadow-[var(--w-soft-sm)]">
+    <div className="flex items-start gap-3.5 p-4">
+      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--primary-soft)]"><MailCheck aria-hidden="true" className="size-5 text-[var(--primary)]" /></span>
+      <div className="min-w-0">
+        <p className="font-display text-base font-semibold leading-6">Check your email</p>
+        <p className="mt-0.5 text-sm leading-6 text-pretty text-[var(--muted-foreground)]">We sent a link to <b className="font-semibold text-[var(--foreground)] [overflow-wrap:anywhere]">{email}</b>. Open it to confirm your account.</p>
+      </div>
+    </div>
+    <p className="border-t px-4 py-2.5 text-xs leading-5 text-[var(--muted-foreground)]">Nothing there yet? Check your spam folder.</p>
+  </div>;
 }

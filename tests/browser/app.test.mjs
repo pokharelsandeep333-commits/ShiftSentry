@@ -110,6 +110,23 @@ test("sign in and out, and nothing private shows without it", async () => {
   await page.arrives("/login");
 });
 
+test("creating an account says which inbox to open, and the box turns to Sign in", async () => {
+  const email = "a.long.address.for.someone.new@student.university.example.com";
+  const page = await open(PHONE);
+  await page.go("/login?mode=signup");
+  await page.type("#email", email);
+  await page.type("#password", PASSWORD);
+  await page.press("form button:not([type=button])", "^Create account$");
+  await page.find("form [role=status]", "Check your email");
+  await page.find("form [role=status] b", `^${email.replaceAll(".", "\\.")}$`);
+  await page.find("form button:not([type=button])", "^Sign in$");
+  assert.equal(await page.evaluate(() => document.querySelector("#email").value), email, "the email is kept for signing in");
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "a long address stays inside the phone");
+
+  await page.press("form button[type=button]", "^Create one$");
+  await page.until("the reminder to go", () => !document.querySelector("form [role=status]"));
+});
+
 test("every page opens on a computer and on a phone, and none scrolls sideways", async () => {
   const user = await person(20);
   const desk = await job(user, "Campus desk");
