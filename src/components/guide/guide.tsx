@@ -17,6 +17,8 @@ import styles from "./guide.module.css";
 
 type Guide = {
   at: GuideAt | null;
+  /** The open tip came with the page, so whoever has scrolled past it meant to. */
+  withPage: boolean;
   /** Opens a guide, or a step of it. One already open waits until this one ends (`resumeAfter`). */
   open: (guide: GuideId, step?: GuideStep) => void;
   /** Goes on to the next step, or ends the guide after the last. */
@@ -41,6 +43,7 @@ export function GuideProvider({ start = null, children }: { start?: GuideAt | nu
     setSeen(asked);
     if (asked) setState({ at: guideAt(asked), interrupted: null });
   }
+  const [first] = useState(state.at);
   const pressed = useRef(false);
 
   useDropParams(GUIDE_PARAM, asked !== null);
@@ -63,7 +66,7 @@ export function GuideProvider({ start = null, children }: { start?: GuideAt | nu
   const close = useCallback(() => setState(({ interrupted }) => ({ at: resumeAfter(interrupted), interrupted: null })), []);
   const takeFocus = useCallback(() => { const was = pressed.current; pressed.current = false; return was; }, []);
 
-  const guide = useMemo(() => ({ at: state.at, open, next, close, takeFocus }), [state.at, open, next, close, takeFocus]);
+  const guide = useMemo(() => ({ at: state.at, withPage: state.at === first, open, next, close, takeFocus }), [state.at, first, open, next, close, takeFocus]);
   return <GuideContext value={guide}>{children}</GuideContext>;
 }
 
@@ -121,7 +124,7 @@ export function GuideTip<Id extends GuideId>({ guide, step, ...tip }: TipProps &
 }
 
 function Tip({ at, title, text, next, onNext, field, need, points = "up", on }: TipProps & { at: GuideAt }) {
-  const { next: goOn, close, takeFocus } = useGuide()!;
+  const { next: goOn, close, takeFocus, withPage } = useGuide()!;
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const [missing, setMissing] = useState(false);
@@ -138,6 +141,7 @@ function Tip({ at, title, text, next, onNext, field, need, points = "up", on }: 
       const top = page ? 0 : scroller.getBoundingClientRect().top, height = page ? window.innerHeight : scroller.clientHeight;
       const foot = page && window.innerWidth < 1024 ? PHONE_FOOT : 20;
       const rect = tip.getBoundingClientRect(), other = on ? document.getElementById(on) : null, beside = other?.getBoundingClientRect();
+      if (withPage && rect.top < top) return;
       const first = beside && beside.top < rect.top ? beside : rect, both = beside ? Math.max(rect.bottom, beside.bottom) - first.top : 0;
       if (other && both <= height - foot - 16) {
         if (first.top - top < 16 || first.top + both - top > height - foot) stop = glidePageTo(first === beside ? other : tip, Math.min(90, height - foot - both), scroller);
@@ -149,7 +153,7 @@ function Tip({ at, title, text, next, onNext, field, need, points = "up", on }: 
       stop = card && card.getBoundingClientRect().height <= height - foot - 40 ? glidePageTo(card, 16, scroller) : glidePageTo(tip, Math.max(24, height - foot - rect.height - 90), scroller);
     });
     return () => { cancelAnimationFrame(frame); stop(); };
-  }, [points, field, on, takeFocus]);
+  }, [points, field, on, takeFocus, withPage]);
 
   function go() {
     if (need) {
