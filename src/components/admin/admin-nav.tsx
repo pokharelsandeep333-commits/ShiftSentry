@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, CalendarDays, Gamepad2, LayoutDashboard, Megaphone, ScrollText, Users } from "lucide-react";
+import { Activity, CalendarDays, Gamepad2, LayoutDashboard, Megaphone, Palette, ScrollText, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const SECTIONS = [
@@ -12,6 +12,7 @@ const SECTIONS = [
   { href: "/admin/games", label: "Games", icon: Gamepad2 },
   { href: "/admin/integrations", label: "Integrations", icon: CalendarDays },
   { href: "/admin/announcements", label: "Announcements", icon: Megaphone },
+  { href: "/admin/design", label: "Site design", icon: Palette },
   { href: "/admin/audit", label: "Audit log", icon: ScrollText },
   { href: "/admin/health", label: "Health", icon: Activity },
 ];

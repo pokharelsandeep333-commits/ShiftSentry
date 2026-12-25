@@ -84,7 +84,7 @@
 | 🤖 | **Bot check** | With a Cloudflare Turnstile site key set, password sign-in, sign-up, forgot password and change password carry a Turnstile token that Supabase Auth checks. Mostly invisible; Google and GitHub sign-in are untouched |
 | 🖼️ | **Profile photo** *(optional)* | Cropped to a small square and re-encoded, which drops location and other embedded details. Only you see it |
 | 🔒 | **Account rights** | Versioned Terms with a 16+ confirmation, a JSON export of your own data, and confirmed permanent deletion from `/account` |
-| 🛠️ | **Admin area** | Users, audit log, health, integrations, announcements and game moderation. It never shows job names, shift times or note contents |
+| 🛠️ | **Admin area** | Users, audit log, health, integrations, announcements, game moderation, and which design the public pages wear. It never shows job names, shift times or note contents |
 | 📱 | **Every screen, installable** | Fits phones from 320 pixels wide, tablets, laptops and large monitors, with a floating glass tab bar on phones, light and dark modes, eight color themes (blue by default), keyboard-accessible controls, and an installable app with an offline page |
 | 🎭 | **Imposter** | A small party word game for friends, with QR-code and link invites, built on Supabase Realtime |
 
@@ -136,9 +136,11 @@ flowchart LR
 |---|---|---|
 | `createServerSupabaseClient()` | publishable, bound to the user's cookie | **Every user-facing read and write.** Row Level Security scopes each row to its owner |
 | `createAdminSupabaseClient()` | `SUPABASE_SECRET_KEY` | Auth admin calls (ban, sign out, password reset, delete user), account deletion, admin-role sync |
-| `prisma` | `DATABASE_URL` | Admin area: audit events, user lookups and counts, support notes, announcements, platform stats |
+| `prisma` | `DATABASE_URL` | Admin area: audit events, user lookups and counts, support notes, announcements, the public site's design, platform stats |
 
-The last two bypass RLS, so they are server-only and never imported into a client component. When an RLS query is awkward, the policy gets fixed instead.
+The public pages also read one value, which design to wear (`src/lib/public-design.ts`), with the publishable key and no cookie. It is the same for every visitor and is kept in server memory for a minute.
+
+The last two paths in the table bypass RLS, so they are server-only and never imported into a client component. When an RLS query is awkward, the policy gets fixed instead.
 
 ### 🔁 One rule, two layers
 

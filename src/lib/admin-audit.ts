@@ -17,6 +17,8 @@ export const AUDIT_ACTIONS: Record<string, { label: string; verb: string }> = {
   "game.name_reset": { label: "Game name reset", verb: "reset the game name of" },
   "announcement.posted": { label: "Announcement posted", verb: "posted a site announcement" },
   "announcement.cleared": { label: "Announcement cleared", verb: "cleared the site announcement" },
+  "public_design.current": { label: "Previous public design chosen", verb: "put the public site on the previous design" },
+  "public_design.new": { label: "New public design chosen", verb: "put the public site on the new design" },
   "audit.exported": { label: "Audit log downloaded", verb: "downloaded the audit log" },
 };
 
