@@ -81,6 +81,8 @@ export async function startSupabase({ pool, port }) {
       const { rows: [user] } = await pool.query("select id, email from auth.users where lower(email) = lower($1)", [body.email]);
       return user && body.password === PASSWORD ? [200, session(user)] : [400, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" }];
     }
+    // With email confirmation on, as in production: a user and no session.
+    if (path === "/signup") return [200, { ...userOf({ id: crypto.randomUUID(), email: body.email }), email_confirmed_at: null }];
     if (path === "/token" && query.get("grant_type") === "refresh_token") {
       const [id, email] = JSON.parse(Buffer.from(body.refresh_token, "base64url"));
       return [200, session({ id, email })];
