@@ -1,10 +1,10 @@
-import { formatInTimeZone } from "date-fns-tz";
+import type { CSSProperties } from "react";
 import { CalendarDays } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { StatTile } from "@/components/admin/usage-chart";
 import type { GoogleHealth } from "@/lib/admin-integrations";
+import type { Display } from "@/lib/display-preferences";
+import styles from "./admin.module.css";
 
 const FEATURE: Record<GoogleHealth["feature"], { badge: React.ReactNode; text: string }> = {
   on: { badge: <Badge variant="success">On</Badge>, text: "Users can connect a calendar, see their events and sync shifts." },
@@ -13,36 +13,56 @@ const FEATURE: Record<GoogleHealth["feature"], { badge: React.ReactNode; text: s
 };
 
 /** Google Calendar across all accounts, as counts and reasons. `/admin/integrations` loads it. */
-export function IntegrationsView({ google, timeZone }: { google: GoogleHealth; timeZone: string }) {
-  const total = google.connections.active + google.connections.needsReconnect;
+export function IntegrationsView({ google, timeZone, display }: { google: GoogleHealth; timeZone: string; display: Display }) {
+  const { active, needsReconnect } = google.connections;
+  const total = active + needsReconnect;
+  const most = Math.max(1, ...google.issues.map((issue) => issue.count));
+  const feature = FEATURE[google.feature];
 
-  return <>
+  return <div className={styles.page}>
     <PageHeader title="Integrations" description="How connected services are doing across all accounts. Counts and reasons only: no event titles, job names or times." />
 
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2"><CalendarDays className="size-5 text-[var(--primary)]" aria-hidden="true" />Google Calendar {FEATURE[google.feature].badge}</CardTitle>
-        <p className="text-sm text-[var(--muted-foreground)]">{FEATURE[google.feature].text}</p>
-      </CardHeader>
-      <CardContent className="grid gap-6">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <StatTile label="Connected accounts" value={total} />
-          <StatTile label="Need reconnecting" value={google.connections.needsReconnect} detail="Access revoked or expired" />
-          <StatTile label="Jobs syncing shifts" value={google.syncingJobs} detail="Active jobs only" />
-          <StatTile label="Accounts with sync issues" value={google.accountsWithIssues} />
+    <div className={styles.stack}>
+      <section aria-labelledby="google-title" className={`${styles.card} ${styles.flush}`}>
+        <div className="flex items-center gap-3.5 border-b px-5 py-4 sm:px-6">
+          <span aria-hidden="true" data-tone="accent" className={styles.icon}><CalendarDays /></span>
+          <div className="min-w-0">
+            <h2 id="google-title" className={`${styles.title} flex flex-wrap items-center gap-x-2.5 gap-y-1`}>Google Calendar {feature.badge}</h2>
+            <p className={`${styles.sub} wrap-anywhere`}>{feature.text}</p>
+          </div>
         </div>
+        <div className={styles.google}>
+          <div className="p-5 sm:p-6">
+            <p className="flex items-baseline gap-2.5 text-sm text-[var(--muted-foreground)]"><span className={`${styles.figure} text-[2.75rem] text-[var(--foreground)]`}>{total}</span>connected account{total === 1 ? "" : "s"}</p>
+            <div aria-hidden="true" className={styles.split}>
+              {total === 0 && <i style={{ flexGrow: 1 }} />}
+              {active > 0 && <i data-tone="accent" style={{ flexGrow: active }} />}
+              {needsReconnect > 0 && <i data-tone="warning" style={{ flexGrow: needsReconnect }} />}
+            </div>
+            <p className={styles.key}>
+              <span data-tone="accent"><b>{active}</b> working</span>
+              <span data-tone="warning"><b>{needsReconnect}</b> need{needsReconnect === 1 ? "s" : ""} reconnecting, access revoked or expired</span>
+            </p>
+          </div>
+          <div className={styles.cells}>
+            <p className={`${styles.small} flex flex-col justify-center`}><span className={`${styles.figure} text-[var(--foreground)]`}>{google.syncingJobs}</span><span>Active jobs syncing shifts</span></p>
+            <p className={`${styles.small} flex flex-col justify-center`}><span className={`${styles.figure} text-[var(--foreground)]`}>{google.accountsWithIssues}</span><span>Accounts with sync issues</span></p>
+          </div>
+        </div>
+      </section>
 
-        <div className="grid gap-2">
-          <p className="text-sm font-semibold">Sync issues by reason</p>
-          <p className="text-xs leading-5 text-[var(--muted-foreground)]">Events that sync could not turn into shifts or update, for example because the shift would break a weekly limit, overlap another shift or run over 24 hours. Each account sees its own on its Calendar page, and every sync replaces the list.</p>
-          {google.issues.length ? <ul className="grid gap-1.5">
-            {google.issues.map((issue) => <li key={issue.reason} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-xl bg-[var(--surface-subtle)] px-3.5 py-2.5 text-sm">
-              <span className="min-w-0 flex-1 basis-64 break-words">{issue.reason}</span>
-              <span className="shrink-0 text-xs text-[var(--muted-foreground)]"><span className="font-semibold tabular-nums text-[var(--foreground)]">{issue.count}</span> · latest {formatInTimeZone(issue.latest, timeZone, "MMM d, h:mm a")}</span>
-            </li>)}
-          </ul> : <p className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-[var(--muted-foreground)]">No sync issues right now.</p>}
-        </div>
-      </CardContent>
-    </Card>
-  </>;
+      <section aria-labelledby="issues-title" className={styles.card}>
+        <h2 id="issues-title" className={styles.title}>Sync issues by reason</h2>
+        <p className={`${styles.sub} mt-1 max-w-3xl`}>Events that sync could not turn into shifts or update, for example because the shift would break a weekly limit, overlap another shift or run over 24 hours. Each account sees its own on its Calendar page, and every sync replaces the list.</p>
+        {google.issues.length ? <ul className={styles.shares}>
+          {google.issues.map((issue, index) => <li key={issue.reason} className={styles.share}>
+            <b className="first-letter:uppercase wrap-anywhere">{issue.reason}</b>
+            <span className={styles.figure}>{issue.count}</span>
+            <span aria-hidden="true" className={styles.meter}><i data-tone="warning" style={{ width: `${issue.count / most * 100}%`, "--i": index } as CSSProperties} /></span>
+            <span className={styles.small} style={{ gridColumn: "1 / -1" }}>Latest {display.stamp(issue.latest, timeZone, "MMM d, h:mm a")}</span>
+          </li>)}
+        </ul> : <p className="mt-5 rounded-xl bg-[var(--surface-subtle)] px-4 py-6 text-center text-sm text-[var(--muted-foreground)]">No sync issues right now.</p>}
+      </section>
+    </div>
+  </div>;
 }
