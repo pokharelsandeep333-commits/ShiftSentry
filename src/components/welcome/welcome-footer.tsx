@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
  */
 const PORTFOLIO_URL = "https://sandeeppokharel.com.np/";
 
-const SOCIAL_LINKS: { label: string; href: string; icon: ReactNode; external: boolean }[] = [
+export const SOCIAL_LINKS: { label: string; href: string; icon: ReactNode; external: boolean }[] = [
   { label: `Email ${LEGAL_CONTACT_EMAIL}`, href: `mailto:${LEGAL_CONTACT_EMAIL}`, icon: <Mail className="size-[18px]" strokeWidth={1.9} />, external: false },
   { label: "Sandeep Pokharel on LinkedIn", href: "https://www.linkedin.com/in/sandeeppokharel333", icon: <LinkedInMark />, external: true },
   { label: "Sandeep Pokharel on GitHub", href: "https://github.com/pokharelsandeep333-commits", icon: <GitHubMark />, external: true },
