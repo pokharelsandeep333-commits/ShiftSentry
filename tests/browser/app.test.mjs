@@ -641,3 +641,20 @@ test("one person's shift and job are not there for another", async () => {
     assert.equal(await page.evaluate(() => document.querySelector("[name=startsAt], [name=hourlyRate]") !== null || document.body.innerText.includes("A secret desk")), false, address);
   }
 });
+
+test("an admin picks the public pages' design, it is on record, and nobody else gets to the switch", async () => {
+  const page = await signIn(await person(), COMPUTER);
+  await page.go("/admin/design");
+  await page.arrives("/");
+
+  const admin = { ...await person(), email: "admin@example.com" };
+  await db.query("update auth.users set email = $2 where id = $1", [admin.id, admin.email]);
+  const own = await signIn(admin, PHONE, "/admin/design");
+  for (const design of ["current", "new"]) {
+    await own.press(`button[name=design][value=${design}]`);
+    await own.until(`${design} to be live`, (chosen) => document.querySelector(`[data-design=${chosen}]`) && !document.querySelector(`button[value=${chosen}]`), design);
+    assert.deepEqual(await one("select public_design from public.site_settings"), { public_design: design });
+  }
+  const { rows } = await db.query("select action from public.audit_events where actor_id = $1 order by created_at", [admin.id]);
+  assert.deepEqual(rows.map((row) => row.action), ["public_design.current", "public_design.new"]);
+});

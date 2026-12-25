@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Dices, Download, KeyRound, LogOut, Megaphone, MegaphoneOff, NotebookPen, NotebookText, ShieldCheck, Trash2, UserCheck, UserMinus, UserX, type LucideIcon } from "lucide-react";
+import { Dices, Download, KeyRound, LogOut, Megaphone, MegaphoneOff, NotebookPen, NotebookText, Palette, ShieldCheck, Trash2, UserCheck, UserMinus, UserX, type LucideIcon } from "lucide-react";
 import { auditActionLabel } from "@/lib/admin-audit";
 import type { AuditRow } from "@/lib/admin-audit-server";
 import type { Display } from "@/lib/display-preferences";
@@ -19,6 +19,8 @@ const LOOK: Record<string, { icon: LucideIcon; tone?: "danger" | "warning" | "go
   "game.name_reset": { icon: Dices },
   "announcement.posted": { icon: Megaphone },
   "announcement.cleared": { icon: MegaphoneOff },
+  "public_design.current": { icon: Palette },
+  "public_design.new": { icon: Palette },
   "audit.exported": { icon: Download },
 };
 

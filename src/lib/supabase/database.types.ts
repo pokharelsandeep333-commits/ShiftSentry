@@ -990,6 +990,25 @@ export type Database = {
           },
         ];
       };
+      // 20261225223000_public_design.sql. API roles may read public_design only.
+      site_settings: {
+        Row: {
+          id: boolean;
+          public_design: "current" | "new";
+          updated_at: string;
+        };
+        Insert: {
+          id?: boolean;
+          public_design?: "current" | "new";
+          updated_at?: string;
+        };
+        Update: {
+          id?: boolean;
+          public_design?: "current" | "new";
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       week_notes: {
         Row: {
           body: string;

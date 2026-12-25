@@ -17,6 +17,8 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "game.name_reset": "Game name reset",
   "announcement.posted": "Announcement posted",
   "announcement.cleared": "Announcement cleared",
+  "public_design.current": "Previous public design chosen",
+  "public_design.new": "New public design chosen",
   "audit.exported": "Audit log downloaded",
 };
 
