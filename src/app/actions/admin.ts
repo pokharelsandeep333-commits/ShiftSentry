@@ -11,6 +11,8 @@ import { prisma } from "@/lib/prisma";
 import { resourceIdSchema } from "@/lib/validation";
 import type { SavedFormState } from "@/lib/form-state";
 import { forgetSession } from "@/lib/session-cache";
+import { logFailure } from "@/lib/log-failure";
+import { keepPublicDesign, PUBLIC_DESIGNS } from "@/lib/public-design-memory";
 
 /**
  * Admin actions return a message rather than throwing, so a refusal shows on
@@ -178,6 +180,29 @@ export async function clearAnnouncement(): Promise<SavedFormState> {
   const { count } = await prisma.siteAnnouncement.updateMany({ where: { clearedAt: null }, data: { clearedAt: new Date(), clearedBy: actor.id } });
   if (!count) return fail("There is no live announcement.");
   await prisma.auditEvent.create({ data: { actorId: actor.id, action: "announcement.cleared" } });
+  revalidatePath("/", "layout");
+  return done();
+}
+
+/**
+ * Picks the design of the public pages, for every visitor. The choice and its
+ * audit row are saved together. The pages read it from this server's memory
+ * (public-design-memory.ts), so it is put there as well and counts at once.
+ */
+export async function setPublicDesign(_previous: SavedFormState, formData: FormData): Promise<SavedFormState> {
+  const actor = await requireAdmin();
+  const design = z.enum(PUBLIC_DESIGNS).safeParse(formData.get("design"));
+  if (!design.success) return fail("Pick one of the designs.");
+  try {
+    await prisma.$transaction([
+      prisma.siteSettings.upsert({ where: { id: true }, update: { publicDesign: design.data, updatedAt: new Date() }, create: { publicDesign: design.data } }),
+      prisma.auditEvent.create({ data: { actorId: actor.id, action: `public_design.${design.data}` } }),
+    ]);
+  } catch (error) {
+    logFailure("set public design", error);
+    return fail("Couldn't change the design. Try again.");
+  }
+  keepPublicDesign(design.data);
   revalidatePath("/", "layout");
   return done();
 }
