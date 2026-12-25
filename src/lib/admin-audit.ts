@@ -4,39 +4,27 @@
  * presentation, so an unknown code from an older or newer build still shows,
  * as itself.
  */
-export const AUDIT_ACTIONS: Record<string, { label: string; verb: string }> = {
-  "account.disabled": { label: "Account disabled", verb: "disabled" },
-  "account.enabled": { label: "Account enabled", verb: "enabled" },
-  "account.password_reset_requested": { label: "Password reset sent", verb: "sent a password reset to" },
-  "account.sessions_revoked": { label: "Signed out everywhere", verb: "signed out every session of" },
-  "account.note_added": { label: "Support note added", verb: "added a support note to" },
-  "account.note_deleted": { label: "Support note deleted", verb: "deleted a support note on" },
-  "account.deleted_by_admin": { label: "Account deleted", verb: "deleted" },
-  "game.room_ended": { label: "Game room ended", verb: "ended a game room" },
-  "game.player_removed": { label: "Player removed from game", verb: "removed from a game:" },
-  "game.name_reset": { label: "Game name reset", verb: "reset the game name of" },
-  "announcement.posted": { label: "Announcement posted", verb: "posted a site announcement" },
-  "announcement.cleared": { label: "Announcement cleared", verb: "cleared the site announcement" },
-  "audit.exported": { label: "Audit log downloaded", verb: "downloaded the audit log" },
+export const AUDIT_ACTIONS: Record<string, string> = {
+  "account.disabled": "Account disabled",
+  "account.enabled": "Account enabled",
+  "account.password_reset_requested": "Password reset sent",
+  "account.sessions_revoked": "Signed out everywhere",
+  "account.note_added": "Support note added",
+  "account.note_deleted": "Support note deleted",
+  "account.deleted_by_admin": "Account deleted",
+  "game.room_ended": "Game room ended",
+  "game.player_removed": "Player removed from game",
+  "game.name_reset": "Game name reset",
+  "announcement.posted": "Announcement posted",
+  "announcement.cleared": "Announcement cleared",
+  "audit.exported": "Audit log downloaded",
 };
 
 /** Days the retention job keeps audit rows (`AUDIT_RETENTION_DAYS`); the log can show no further back. */
 export const AUDIT_WINDOW_DAYS = 30 as const;
 
 export function auditActionLabel(action: string) {
-  return AUDIT_ACTIONS[action]?.label ?? action;
-}
-
-/**
- * One sentence for an event: "ava@x disabled sam@y". `target` is null when
- * the event has no target, and "a deleted account" when it had one that is
- * gone: deletion clears the profile, and the retention job the rest.
- */
-export function describeAuditEvent(action: string, actor: string | null, target: string | null) {
-  const who = actor ?? "System";
-  const known = AUDIT_ACTIONS[action];
-  if (!known) return `${who}: ${action}${target ? ` (${target})` : ""}`;
-  return target ? `${who} ${known.verb} ${target}` : `${who} ${known.verb}`;
+  return AUDIT_ACTIONS[action] ?? action;
 }
 
 /** The CSV helpers moved to `csv.ts` so the timesheet export shares them. */

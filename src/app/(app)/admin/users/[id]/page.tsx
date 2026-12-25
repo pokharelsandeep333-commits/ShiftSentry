@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { AdminUserView } from "@/components/admin/user-view";
 import { requireAdmin } from "@/lib/auth";
+import { displayFor } from "@/lib/display-preferences";
 import { loadAuditRows } from "@/lib/admin-audit-server";
 import { LEGAL_VERSION } from "@/lib/legal";
 import { prisma } from "@/lib/prisma";
@@ -42,6 +43,8 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
   return <AdminUserView
     isSelf={profile.id === admin.id}
     timeZone={admin.time_zone}
+    display={displayFor(admin)}
+    now={new Date()}
     audit={audit}
     notes={notes.map((note) => ({ id: note.id, body: note.body, createdAt: note.createdAt, author: note.author?.email ?? null }))}
     user={{

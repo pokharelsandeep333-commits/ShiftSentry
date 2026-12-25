@@ -6,6 +6,7 @@ import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useToast } from "@/components/ui/toast-provider";
 import { emptySavedFormState, type SavedFormState } from "@/lib/form-state";
+import styles from "./admin.module.css";
 
 function useConfirmation(state: SavedFormState, message: string) {
   const { toast } = useToast();
@@ -16,7 +17,7 @@ function useConfirmation(state: SavedFormState, message: string) {
 
 function Problem({ state }: { state: SavedFormState }) {
   if (!state.message) return null;
-  return <p role="alert" className="rounded-xl border border-[color-mix(in_srgb,var(--danger)_35%,var(--border))] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] px-3 py-2.5 text-sm font-medium text-[var(--danger)]">{state.message}</p>;
+  return <p role="alert" className={styles.problem}>{state.message}</p>;
 }
 
 /**
@@ -33,17 +34,17 @@ export function AccountActions({ userId, email, disabled, isSelf, canResetPasswo
   const [sessionsState, sessionsAction] = useActionState(signOutEverywhere, emptySavedFormState);
   useConfirmation(sessionsState, "Signed out everywhere");
 
-  return <div className="grid gap-4">
-    <div className="grid gap-2 rounded-xl border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 flex-1 basis-56">
-          <p className="text-sm font-semibold">{disabled ? "Enable this account" : "Disable this account"}</p>
-          <p className="text-xs leading-5 text-[var(--muted-foreground)]">{disabled
+  return <div>
+    <div className={styles.act}>
+      <div className={styles.actRow}>
+        <div>
+          <b>{disabled ? "Enable this account" : "Disable this account"}</b>
+          <p className={styles.small}>{disabled
             ? "Lets them sign in and use their workspace again."
             : "Blocks sign-in and every write straight away, including from sessions already open. Their data is kept."}</p>
         </div>
         {isSelf
-          ? <p className="text-xs text-[var(--muted-foreground)]">You can&apos;t disable your own account.</p>
+          ? <p className={styles.small}>You can&apos;t disable your own account.</p>
           : <form action={statusAction}>
               <input type="hidden" name="userId" value={userId} />
               <input type="hidden" name="disabled" value={String(!disabled)} />
@@ -55,11 +56,11 @@ export function AccountActions({ userId, email, disabled, isSelf, canResetPasswo
       <Problem state={statusState} />
     </div>
 
-    {!isSelf && <div className="grid gap-2 rounded-xl border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 flex-1 basis-56">
-          <p className="text-sm font-semibold">Sign out everywhere</p>
-          <p className="text-xs leading-5 text-[var(--muted-foreground)]">Ends every session, for example after a lost phone. They can sign straight back in. A page already open keeps working for up to an hour; disable the account to stop that at once.</p>
+    {!isSelf && <div className={styles.act}>
+      <div className={styles.actRow}>
+        <div>
+          <b>Sign out everywhere</b>
+          <p className={styles.small}>Ends every session, for example after a lost phone. They can sign straight back in. A page already open keeps working for up to an hour; disable the account to stop that at once.</p>
         </div>
         <form action={sessionsAction}>
           <input type="hidden" name="userId" value={userId} />
@@ -69,11 +70,11 @@ export function AccountActions({ userId, email, disabled, isSelf, canResetPasswo
       <Problem state={sessionsState} />
     </div>}
 
-    {canResetPassword && <div className="grid gap-2 rounded-xl border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 flex-1 basis-56">
-          <p className="text-sm font-semibold">Send a password reset</p>
-          <p className="text-xs leading-5 text-[var(--muted-foreground)]">Emails them a link to choose a new password. At most 3 in 15 minutes.</p>
+    {canResetPassword && <div className={styles.act}>
+      <div className={styles.actRow}>
+        <div>
+          <b>Send a password reset</b>
+          <p className={styles.small}>Emails them a link to choose a new password. At most 3 in 15 minutes.</p>
         </div>
         <form action={resetAction}>
           <input type="hidden" name="userId" value={userId} />
