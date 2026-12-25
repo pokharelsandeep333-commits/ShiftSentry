@@ -146,12 +146,13 @@ test("a long job name fits every Overview design on a small phone", async () => 
   }
 });
 
-test("Flow is the Overview until a design is picked, and a new account is offered its setup", async () => {
+test("Flow is the Overview until a design is picked, and a new account sees it with its first step", async () => {
   const drawn = () => document.querySelector("h1, h2") && !document.querySelector("[aria-busy=true]");
   // Only Flow's pay line can be run along.
   const isFlow = () => document.querySelector("[aria-labelledby=pay-climb-title] input[type=range]") !== null;
   const page = await signIn(await person(), COMPUTER);
-  await page.until("the steps left", () => ["you", "job", "limit"].every((step) => document.querySelector(`main li a[href="/setup?step=${step}"]`)));
+  await page.until("the first step", () => document.querySelector("main a[href='/jobs/new']") !== null);
+  assert.equal(await page.evaluate(isFlow), true, "with its usual cards");
   for (const design of [null, "classic"]) {
     const user = await person();
     await shift(user, await job(user, "Campus desk"), `${nextWeek(1)} 09:00`, `${nextWeek(1)} 13:00`);
@@ -164,10 +165,18 @@ test("Flow is the Overview until a design is picked, and a new account is offere
 
 const SETUP_ON = "form ~ div button[type=submit]";
 const SETUP_ALERT = "main [role=alert]:not(:empty)";
-const setupOf = (user) => one("select display_name as name, week_starts_on as week, global_weekly_limit_minutes as limit, (select json_agg(json_build_array(name, hourly_rate_cents, tax_rate_basis_points)) from public.jobs where user_id = profiles.id) as jobs from public.profiles where id = $1", [user.id]);
+const setupOf = (user) => one("select display_name as name, week_starts_on as week, global_weekly_limit_minutes as limit from public.profiles where id = $1", [user.id]);
 const setupStep = (page, step) => page.until(`the ${step} step`, (wanted) => new URLSearchParams(location.search).get("step") === wanted, step);
+const TIP = "[role=note]";
+/** Presses the open tip's button, and waits for the tip after it. */
+async function nextTip(page) {
+  const before = await page.text(TIP);
+  await page.press(`${TIP} button:not([aria-label])`);
+  await page.until("the next tip", (tip, was) => { const now = document.querySelector(tip)?.innerText; return now && now !== was; }, TIP, before);
+}
+const noTip = (page) => page.until("no tip", (tip) => !document.querySelector(tip), TIP);
 
-test("a new account agrees, answers four questions and has its first week, once, though answers get lost", async () => {
+test("a new account agrees, answers two questions, and is shown its first job and first shift on the real pages", async () => {
   const user = await person(null, false);
   const page = await open(PHONE);
   // The account takes its zone from the device.
@@ -184,32 +193,8 @@ test("a new account agrees, answers four questions and has its first week, once,
 
   await page.type("[name=displayName]", "Sam Lee");
   await page.press(SETUP_ON);
-  await setupStep(page, "job");
-  await page.type("[name=name]", "Campus desk");
-  await page.press(SETUP_ON);
-  await page.find(SETUP_ALERT);
-  await page.type("[name=hourlyRate]", "16.50");
-  await page.type("[name=taxRate]", "10");
-  await page.losePostAnswers(true);
-  await page.press(SETUP_ON);
-  await page.until("the lost answer to be told", (alert) => /connection/i.test(document.querySelector(alert)?.innerText ?? ""), SETUP_ALERT);
-  await page.losePostAnswers(false);
-  await page.press(SETUP_ON);
   await setupStep(page, "limit");
   await page.type("[name=globalWeeklyLimitHours]", "8");
-  await page.press(SETUP_ON);
-  await setupStep(page, "shifts");
-  const beyond = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  assert.ok(beyond <= 0, `the setup is ${beyond} pixels too wide`);
-
-  // Next week, on its Monday, Tuesday and Wednesday: 12 hours, and the limit is 8.
-  const opensOnThisWeek = await page.evaluate(() => /plan next week/i.test(document.querySelector("form").innerText));
-  if (opensOnThisWeek) await page.press("form button", "^plan next week$");
-  for (const day of [1, 2, 3]) await page.press(`[data-date]:nth-child(${day + 1})`);
-  await page.press(SETUP_ON);
-  await page.find(SETUP_ALERT);
-  assert.deepEqual(await shiftsOf(user), []);
-  await page.press("[data-date]:nth-child(4)");
   await page.losePostAnswers(true);
   await page.press(SETUP_ON);
   await page.until("the lost answer to be told", (alert) => /connection/i.test(document.querySelector(alert)?.innerText ?? ""), SETUP_ALERT);
@@ -217,34 +202,100 @@ test("a new account agrees, answers four questions and has its first week, once,
   await page.press(SETUP_ON);
   await setupStep(page, "done");
   page.problems = page.problems.filter((problem) => !/ERR_CONNECTION_RESET/.test(problem));
-  assert.deepEqual(await shiftsOf(user), [1, 2].map((day) => ({ start: `${nextWeek(day)} 09:00`, end: `${nextWeek(day)} 13:00`, net: 5940 })));
-  assert.deepEqual(await setupOf(user), { name: "Sam Lee", week: 0, limit: 480, jobs: [["Campus desk", 1650, 1000]] });
+  assert.deepEqual(await setupOf(user), { name: "Sam Lee", week: 0, limit: 480 });
+  const beyond = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert.ok(beyond <= 0, `the setup is ${beyond} pixels too wide`);
 
-  await page.press("form ~ div a[href='/']");
-  await page.arrives("/");
-  await page.until("the Overview without its setup", () => document.querySelector("main h2") && !document.querySelector("a[href^='/setup']"));
+  // The job: a tip at a time, and one that is still missing something says so.
+  await page.press("main a[href='/jobs/new']");
+  await page.find(TIP);
+  await page.press(`${TIP} button:not([aria-label])`);
+  await page.find(`${TIP} [role=alert]`);
+  await page.type("[name=name]", "Campus desk");
+  await nextTip(page);
+  await page.type("[name=hourlyRate]", "16.50");
+  await nextTip(page);
+  await page.type("[name=taxRate]", "10");
+  await nextTip(page);
+  await page.press("form:has([name=hourlyRate]) button[type=submit]");
+
+  // Its page leads on to the shift, for this job.
+  await page.press("main a[href^='/shifts/new']");
+  await page.arrives("/shifts/new");
+  await page.find(TIP);
+  const day = nextWeek(1);
+  await page.go(`/shifts/new?date=${day}`);
+  await page.find(TIP);
+  await page.type("#startsAt-time", "9:00 am");
+  await page.type("#endsAt-time", "1:00 pm");
+  await page.press(SAVE);
+  await page.arrives("/shifts");
+  assert.deepEqual(await shiftsOf(user), [{ start: `${day} 09:00`, end: `${day} 13:00`, net: 5940 }]);
+
+  // From then on nothing opens by itself.
+  await page.go("/shifts/new");
+  await page.find(SAVE);
+  await noTip(page);
+  await page.go("/");
+  await page.until("the Overview without a first step", () => document.querySelector("main h2") && !document.querySelector("[aria-busy=true]") && !document.querySelector("main a[href='/jobs/new'], main a[href^='/setup']"));
 });
 
-test("Skip setup keeps what was answered, and the Overview goes on from there", async () => {
+test("Skip setup keeps what was answered, and every empty page offers the same next step", async () => {
   const user = await person();
   const page = await signIn(user, COMPUTER, "/setup");
   await page.type("[name=displayName]", "Sam");
   await page.press("[aria-label=Monday]");
   await page.press("button", "^skip setup");
   await page.arrives("/");
-  assert.deepEqual(await setupOf(user), { name: "Sam", week: 1, limit: null, jobs: null });
+  assert.deepEqual(await setupOf(user), { name: "Sam", week: 1, limit: null });
 
-  await page.press("main a[href='/setup?step=job']", "continue");
-  await setupStep(page, "job");
-  // Half a job is said before it is left out.
-  await page.type("[name=name]", "Campus desk");
-  await page.press("button", "^skip setup");
-  await page.find(SETUP_ALERT);
-  await page.type("[name=hourlyRate]", "15");
-  await page.press("button", "^skip setup");
-  await page.arrives("/");
-  await page.until("two steps left", () => document.querySelector("main a[href='/setup?step=limit']") && !document.querySelector("main [aria-busy=true]"));
-  assert.deepEqual(await setupOf(user), { name: "Sam", week: 1, limit: null, jobs: [["Campus desk", 1500, 0]] });
+  const empty = async (step) => {
+    for (const address of ["/", "/jobs", "/shifts", "/calendar", "/pay-periods"]) {
+      if (address === "/jobs" && step !== "/jobs/new") continue;
+      await page.go(address);
+      await page.until(`${step} on ${address}`, (wanted) => document.querySelector(`main a[href^="${wanted}"]`) !== null, address === "/pay-periods" && step !== "/jobs/new" ? "/jobs/" : step);
+    }
+  };
+  await empty("/jobs/new");
+  await page.go("/shifts/new");
+  await page.until("a job to come first", () => document.querySelector("main a[href='/jobs/new']") && !document.querySelector("[name=startsAt]"));
+  await job(user, "Campus desk");
+  await empty("/shifts/new?jobId=");
+});
+
+test("How to opens the right page with its first tip, and a save after it leaves the page where it is", async () => {
+  const user = await person();
+  const page = await signIn(user, PHONE, "/how-to/pay-period");
+  // Without a job, that comes first.
+  await page.arrives("/jobs/new");
+  await page.find(TIP);
+  const desk = await job(user, "Campus desk");
+  await page.go("/how-to/shift");
+  await page.arrives("/shifts/new");
+  await page.find(TIP);
+  await page.go("/how-to/pay-period");
+  await page.arrives(`/jobs/${desk}/settings`);
+  await page.find(TIP);
+  await page.until("a plain address", () => !location.search);
+  const before = await page.text(TIP);
+  await page.press("label:has([name=payFrequency][value='2w'])");
+  await page.until("the tip for the first day", (tip, was) => { const now = document.querySelector(tip)?.innerText; return now && now !== was; }, TIP, before);
+  await eventually("the schedule", "select pay_schedule as kind from public.jobs where id = $1", [desk], { kind: "every_n_weeks" });
+  await page.until("the calendar to stay on the screen", () => { const { top, bottom } = document.querySelector("[data-day]").getBoundingClientRect(); return top > 0 && bottom < innerHeight; });
+  await page.press(`${TIP} button[aria-label]`);
+  await noTip(page);
+});
+
+test("the closed sidebar is opened again by its logo, and stays as it was left", async () => {
+  const page = await signIn(await person(), COMPUTER);
+  const closed = () => page.evaluate(() => document.documentElement.dataset.sidebar === "collapsed");
+  await page.press("#close-sidebar");
+  assert.equal(await closed(), true);
+  await page.go("/jobs");
+  assert.equal(await closed(), true, "after a reload too");
+  await page.press("#open-sidebar");
+  assert.equal(await closed(), false);
+  await page.until("the names", () => document.querySelector("#close-sidebar").checkVisibility() && !document.querySelector("#open-sidebar").checkVisibility());
 });
 
 test("cards moved, sized and hidden on the canvas are saved, and the Overview is drawn that way", async () => {
@@ -486,6 +537,13 @@ test("a job's pay period is clicked on a calendar, and deductions come and go in
   const start = await page.until("a day of the calendar", () => [...document.querySelectorAll("[data-day]")][8]?.dataset.day);
   await page.press(`[data-day='${start}']`);
   await eventually("the clicked day", PAY, [desk], { kind: "every_n_weeks", weeks: 2, start, day: null, payday: null });
+  // The payday is clicked on the same calendar, once it is what a click sets.
+  await page.press("#pay-period button[aria-pressed=false]", "^payday");
+  const payday = await page.evaluate((first) => new Date(Date.parse(first) + 18 * 86_400_000).toISOString().slice(0, 10), start);
+  await page.press(`[data-day='${payday}']`);
+  await eventually("the clicked payday", PAY, [desk], { kind: "every_n_weeks", weeks: 2, start, day: null, payday: 5 });
+  await page.press("button[aria-label='Remove payday']");
+  await eventually("no payday", PAY, [desk], { kind: "every_n_weeks", weeks: 2, start, day: null, payday: null });
   await page.press("label:has([name=payFrequency][value=monthly])");
   await eventually("a monthly schedule", PAY, [desk], { kind: "monthly_day", weeks: null, start: null, day: 1, payday: null });
 
