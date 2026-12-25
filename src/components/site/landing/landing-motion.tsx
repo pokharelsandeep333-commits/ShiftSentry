@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { accentPreference, applyAccent } from "@/lib/accent";
 
 /**
  * Starts the landing's motion once it has hydrated, and takes it apart when the
@@ -20,5 +21,7 @@ export function LandingMotion() {
       .catch(() => undefined);
     return () => { left = true; stop?.(); };
   }, []);
+  // The color a visitor tried is gone by the time the next page is drawn, so that page opens in the saved one.
+  useLayoutEffect(() => () => applyAccent(accentPreference.read()), []);
   return <span ref={marker} hidden />;
 }

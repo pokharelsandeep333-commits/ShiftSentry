@@ -80,6 +80,20 @@ async function signIn(user, size, next = "/") {
   return page;
 }
 
+/** Has the public pages wear one of the two designs, the way an admin does it. */
+async function wear(design) {
+  if ((await one("select public_design from public.site_settings")).public_design === design) return;
+  const someone = await person();
+  const rename = (email) => db.query("update auth.users set email = $2 where id = $1", [someone.id, email]);
+  await rename("admin@example.com");
+  const page = await signIn({ ...someone, email: "admin@example.com" }, COMPUTER, "/admin/design");
+  await page.press(`button[name=design][value=${design}]`);
+  await page.until(`${design} to be live`, (chosen) => document.querySelector(`[data-design=${chosen}]`) && !document.querySelector(`button[value=${chosen}]`), design);
+  // The one admin address is free again for the next test that needs it.
+  await rename(someone.email);
+}
+const DESIGNS = ["current", "new"];
+
 const SAVE = "form:has([name=startsAt]) button[type=submit]";
 const ALERT = "form:has([name=startsAt]) [role=alert]";
 
@@ -110,27 +124,106 @@ test("sign in and out, and nothing private shows without it", async () => {
   await page.arrives("/login");
 });
 
-test("the landing's pictures tilt under a mouse, also where the browser says there is only touch, and never under a finger", async () => {
+/** What starts each landing, what leans on it, and what that is laid on. */
+const LANDINGS = {
+  current: { page: ".welcome-page", leans: "[data-sc-tilt]", over: "[data-sc-tilt]" },
+  new: { page: ".site-landing", leans: "[data-l=win]", over: "[data-l=sheet]" },
+};
+for (const design of DESIGNS) test(`the ${design} landing's pictures tilt under a mouse, also where the browser says there is only touch, and never under a finger`, async () => {
+  await wear(design);
+  const { page: root, leans, over } = LANDINGS[design];
   // Some laptops with a touch screen answer every media query the way this phone does.
   const page = await open(PHONE);
   await page.go("/welcome");
-  await page.until("the landing's motion to start", () => document.querySelector(".welcome-page").dataset.engine === "on");
+  await page.until("the landing's motion to start", (selector) => document.querySelector(selector).dataset.engine === "on", root);
   assert.equal(await page.evaluate(() => matchMedia("(hover: hover), (pointer: fine)").matches), false);
-  const spot = await page.evaluate(() => {
-    const picture = document.querySelector("[data-sc-tilt]");
-    picture.scrollIntoView({ block: "center", behavior: "instant" });
-    const { x, y, width, height } = picture.getBoundingClientRect();
-    return { x: x + width * 0.8, y: y + height * 0.4 };
-  });
+  const spot = await page.evaluate((selector) => {
+    const picture = document.querySelector(selector);
+    if (picture.matches("[data-sc-tilt]")) picture.scrollIntoView({ block: "center", behavior: "instant" });
+    const { x, y, width } = picture.getBoundingClientRect();
+    const bottom = Math.min(picture.getBoundingClientRect().bottom, innerHeight);
+    return { x: x + width * 0.8, y: y + (bottom - y) * 0.4 };
+  }, over);
   await page.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [spot] });
   await page.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: spot.x - 4, y: spot.y }] });
   await page.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  assert.equal(await page.evaluate(() => new Promise((resolve) => setTimeout(() => resolve(document.querySelector("[data-sc-tilt]").style.transform), 300))), "");
+  // A press may push it straight in; only a mouse leans it to a side.
+  assert.doesNotMatch(await page.evaluate((selector) => new Promise((resolve) => setTimeout(() => resolve(document.querySelector(selector).style.transform), 300)), leans), /rotate[XY]\(-?(?:0\.0*)?[1-9]/);
   await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...spot });
-  await page.until("the picture to tilt", () => /rotateY\([1-9]/.test(document.querySelector("[data-sc-tilt]").style.transform));
+  await page.until("the picture to tilt", (selector) => /rotateY\([1-9]/.test(document.querySelector(selector).style.transform), leans);
 });
 
-test("creating an account says which inbox to open, and the box turns to Sign in", async () => {
+test("the new landing's example week refuses a shift over the limit until it is made to fit, by hand and by keyboard", async () => {
+  await wear("new");
+  for (const size of [COMPUTER, PHONE]) {
+    const page = await open(size);
+    await page.go("/welcome");
+    await page.until("the landing's motion to start", () => document.querySelector(".site-landing").dataset.engine === "on");
+    // By hand rather than with `press` and `drag`, which scroll what they need to the middle first: in a scene
+    // that stays while the page scrolls, that plays the scene on instead.
+    const hold = (type, x, y) => (size.mobile
+      ? page.send("Input.dispatchTouchEvent", { type: { mousePressed: "touchStart", mouseMoved: "touchMove", mouseReleased: "touchEnd" }[type], touchPoints: type === "mouseReleased" ? [] : [{ x, y }] })
+      : page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 }));
+    const pull = async (selector, across = 0) => {
+      const { x, y } = await page.evaluate((wanted) => { const box = document.querySelector(wanted).getBoundingClientRect(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; }, selector);
+      await hold("mousePressed", x, y);
+      for (let step = 1; across && step <= 8; step += 1) await hold("mouseMoved", x + across * step / 8, y);
+      await hold("mouseReleased", x + across, y);
+    };
+    // The headline's own link glides to the week.
+    await pull(".hero__copy a[href='#week']");
+    await page.until("the week to be the visitor's", () => document.querySelector("[data-l=lane]").classList.contains("live") && document.querySelector("[data-l=verdict]").style.opacity === "1");
+    const verdict = () => page.evaluate(() => (document.querySelector("[data-l=refused]").hidden ? "fits" : "refused"));
+    assert.equal(await verdict(), "refused");
+    await pull("[data-edge=end]", size.mobile ? -110 : -160);
+    await page.until("the shorter shift to fit", () => !document.querySelector("[data-l=fits]").hidden);
+    await pull("[data-job]");
+    await page.until("the desk's own limit to refuse it", () => /over its 12h limit/.test(document.querySelector("[data-l=refusal]").textContent) && !document.querySelector("[data-l=refused]").hidden);
+    await page.evaluate(() => document.querySelector("[data-edge=end]").focus());
+    for (let hour = 0; hour < 5; hour += 1) await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "PageDown", code: "PageDown", windowsVirtualKeyCode: 34 });
+    await page.until("an hour or less to fit", () => !document.querySelector("[data-l=fits]").hidden);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+});
+
+test("in the new design a color tried on the landing is gone on the next page, and the landing starts again on the way back", async () => {
+  await wear("new");
+  const page = await open();
+  const started = () => page.until("the landing's motion to start", () => document.querySelector(".site-landing")?.dataset.engine === "on");
+  await page.go("/");
+  await started();
+  await page.press("[data-tone]:not([aria-current])");
+  await page.until("the color to change", () => document.documentElement.dataset.accent && !document.documentElement.dataset.themeSweep);
+  await page.press("header a[href='/login']");
+  await page.arrives("/login");
+  await page.find("#email");
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.accent ?? null), null, "the color is the saved one again");
+  await page.until("the landing to be taken down", () => !document.documentElement.matches(".lenis, .sc-ready"));
+  await page.press("header a", "back to home");
+  await started();
+  await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 600, y: 500, deltaX: 0, deltaY: 1600 });
+  await page.until("the page to scroll and the week to come", () => scrollY > 1000 && document.querySelector("[data-l=week]").style.visibility === "visible");
+});
+
+test("Create account is no taller than Sign in in the new design, and says what a password still needs", async () => {
+  await wear("new");
+  const page = await open({ width: 1260, height: 570, mobile: false });
+  const tall = () => page.evaluate(() => document.querySelector(".sign-in-box").getBoundingClientRect().height);
+  await page.go("/login");
+  await page.find("#email");
+  const signIn = await tall();
+  await page.press("form button[type=button]", "^Create one$");
+  await page.find("form button:not([type=button])", "^Create account$");
+  assert.ok(await tall() <= signIn + 2, `${await tall()} against ${signIn}`);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), "and all of it is on screen");
+  await page.type("#password", "abcdefgh");
+  await page.until("what is missing", () => /still needs A-Z, a number/i.test(document.querySelector("form").innerText));
+  await page.type("#password", PASSWORD);
+  await page.until("nothing to be missing", () => /good password/i.test(document.querySelector("form").innerText));
+});
+
+for (const design of DESIGNS) test(`creating an account says which inbox to open, and the box turns to Sign in, in the ${design} design`, async () => {
+  await wear(design);
   const email = "a.long.address.for.someone.new@student.university.example.com";
   const page = await open(PHONE);
   await page.go("/login?mode=signup");
@@ -147,7 +240,8 @@ test("creating an account says which inbox to open, and the box turns to Sign in
   await page.until("the reminder to go", () => !document.querySelector("form [role=status]"));
 });
 
-test("a wrong password and an unknown email get the same answer, and it goes when the box turns", async () => {
+for (const design of DESIGNS) test(`a wrong password and an unknown email get the same answer, and it goes when the box turns, in the ${design} design`, async () => {
+  await wear(design);
   const user = await person();
   const page = await open(PHONE);
   const answers = [];

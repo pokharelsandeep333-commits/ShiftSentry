@@ -549,7 +549,7 @@ export function startLanding(root: HTMLElement, LenisScroll: LenisClass) {
     driveSections(time);
   }
 
-  /* ---- the color themes. A preview, as on the current landing: nothing is saved, and leaving puts the saved one back ---- */
+  /* ---- the color themes. A preview, as on the current landing: nothing is saved, and `LandingMotion` puts the saved one back on leaving ---- */
   const dots = all("[data-tone]", tones);
   let tone = Math.max(0, ACCENTS.findIndex(({ id }) => id === accentPreference.read()));
   const markTone = () => dots.forEach((dot, index) => { if (index === tone) dot.setAttribute("aria-current", "true"); else dot.removeAttribute("aria-current"); });
@@ -676,6 +676,5 @@ export function startLanding(root: HTMLElement, LenisScroll: LenisClass) {
     delete page.dataset.themeSweep;
     delete page.dataset.siteSweep;
     delete root.dataset.engine;
-    applyAccent(accentPreference.read());
   };
 }
