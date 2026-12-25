@@ -105,7 +105,7 @@ test("the shift form goes back to the page it was opened from", () => {
   assert.deepEqual(returnTarget("/"), { href: "/", label: "Overview" });
   assert.deepEqual(returnTarget("/calendar?view=month&date=2026-12-25"), { href: "/calendar?view=month&date=2026-12-25", label: "Calendar" });
   assert.deepEqual(returnTarget(`/shifts?weeks=16&show=worked&job=${job}`), { href: `/shifts?weeks=16&show=worked&job=${job}`, label: "Shifts" });
-  assert.deepEqual(returnTarget(`/jobs/${job}?saved=shift`), { href: `/jobs/${job}`, label: "Job" });
+  assert.deepEqual(returnTarget(`/jobs/${job}?saved=shift`), { href: `/jobs/${job}/settings`, label: "Job settings" });
   // The plus button is on these too.
   for (const [given, label] of [["/jobs", "Jobs"], [`/jobs/${job}/settings`, "Job settings"], ["/pay-periods", "Pay periods"], [`/pay-periods?job=${job}&weeks=24`, "Pay periods"], ["/pay-periods?view=report&year=2026", "Report"], [`/pay-periods/timesheet?job=${job}&start=2026-12-13&scope=job`, "Timesheet"]]) assert.deepEqual(returnTarget(given), { href: given, label });
   assert.equal(returnTarget("/pay-periods?view=report&created=1&year=x").href, "/pay-periods?view=report");

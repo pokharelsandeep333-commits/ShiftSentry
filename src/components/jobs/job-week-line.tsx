@@ -8,13 +8,14 @@ import { cn } from "@/lib/utils";
 
 /** The header meter's ladder: amber from 80% of the cap, coral at it. */
 const TONE_TEXT = { calm: "text-[var(--foreground)]", warning: "text-[var(--warning-ink)]", danger: "text-[var(--danger-ink)]" } as const;
-const TONE_FILL = { calm: "var(--job)", warning: "var(--warning)", danger: "var(--danger)" } as const;
+/** A pale job colour is pulled toward the ink, or it is lost on the track. */
+const TONE_FILL = { calm: "color-mix(in srgb, var(--job) 84%, var(--foreground))", warning: "var(--warning)", danger: "var(--danger)" } as const;
 
 /** A thin track with the job's colour (or the cap's warning tone) filled in. */
-export function Meter({ parts, label }: { parts: { width: number; fill: string; planned?: boolean }[]; label?: string }) {
-  return <div className="flex h-1.5 overflow-hidden rounded-full bg-[var(--muted)]" role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+function Meter({ parts, label }: { parts: { width: number; fill: string; planned?: boolean }[]; label?: string }) {
+  return <span className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-[var(--muted)]" role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
     {parts.filter((part) => part.width > 0).map((part, index) => <span key={index} className="h-full transition-[width] duration-500" style={{ width: `${Math.min(100, part.width)}%`, background: part.fill, opacity: part.planned ? 0.4 : 1 }} />)}
-  </div>;
+  </span>;
 }
 
 /** The clock running on this very job, and what its week was counted at. */
@@ -33,17 +34,14 @@ function LiveWeekLine({ week, clock }: { week: JobLimitRow; clock: JobClock }) {
 function WeekLine({ week }: { week: JobLimitRow }) {
   const { formatMinutes } = useDisplay();
   const capped = week.limitMinutes !== null;
-  return <div className="grid gap-1.5">
-    <p className="flex items-baseline justify-between gap-2 text-xs">
+  return <>
+    <span className="flex min-h-6.5 items-baseline justify-between gap-3">
       <span className="text-[var(--muted-foreground)]">This week</span>
-      <span className="tabular-nums">
-        <span className={cn("font-semibold", TONE_TEXT[week.tone])}>{formatMinutes(week.plannedMinutes)}</span>
-        <span className="text-[var(--muted-foreground)]">{capped ? ` / ${formatMinutes(week.limitMinutes!)} limit` : " planned"}</span>
-      </span>
-    </p>
+      <span className={cn("font-semibold", TONE_TEXT[week.tone])}>{formatMinutes(week.plannedMinutes)}{capped ? ` of ${formatMinutes(week.limitMinutes!)}` : " planned"}</span>
+    </span>
     {capped && <Meter
       label={`${week.percent}% of this job's weekly limit`}
       parts={[{ width: week.loggedWidth, fill: TONE_FILL[week.tone] }, { width: week.scheduledWidth, fill: TONE_FILL[week.tone], planned: true }]}
     />}
-  </div>;
+  </>;
 }
