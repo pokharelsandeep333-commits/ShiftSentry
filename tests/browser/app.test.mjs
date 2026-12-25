@@ -113,16 +113,21 @@ test("sign in and out, and nothing private shows without it", async () => {
 test("every page opens on a computer and on a phone, and none scrolls sideways", async () => {
   const user = await person(20);
   const desk = await job(user, "Campus desk");
+  const archived = await job(user, "Old job");
+  await db.query("update public.jobs set archived_at = now() where id = $1", [archived]);
   const planned = await shift(user, desk, `${nextWeek(2)} 09:00`, `${nextWeek(2)} 13:00`);
   await shift(user, desk, `${nextWeek(-12)} 21:00`, `${nextWeek(-11)} 02:30`);
   for (const size of [COMPUTER, PHONE]) {
     const page = await signIn(user, size);
-    for (const address of ["/", "/shifts", "/shifts/new", `/shifts/${planned}/edit`, "/calendar", "/jobs", "/jobs/new", `/jobs/${desk}`, `/jobs/${desk}/settings`, "/pay-periods", "/settings", "/game", "/account"]) {
+    for (const address of ["/", "/shifts", "/shifts/new", `/shifts/${planned}/edit`, "/calendar", "/jobs", "/jobs/new", `/jobs/${archived}`, `/jobs/${desk}/settings`, "/pay-periods", "/settings", "/game", "/account"]) {
       await page.go(address);
       await page.until(`${address} to draw`, (wanted) => location.pathname === wanted && document.querySelector("h1, h2") && !document.querySelector("[aria-busy=true]"), address);
       const beyond = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(beyond <= 0, `${address} is ${beyond} pixels too wide at ${size.width}`);
     }
+    // A job in use has one page, and its old address leads there.
+    await page.go(`/jobs/${desk}`);
+    await page.arrives(`/jobs/${desk}/settings`);
   }
 });
 

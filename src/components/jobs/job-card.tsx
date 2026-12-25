@@ -1,13 +1,14 @@
-import type React from "react";
+import type { CSSProperties } from "react";
 import Link from "next/link";
-import { CalendarDays, ChevronRight, RefreshCw } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import styles from "@/components/jobs/job-slips.module.css";
 import { JobAvatar, formatPercent, takeHomePerHourCents, withheldBasisPoints } from "@/components/jobs/job-summary";
-import { JobWeekLine, Meter, type JobClock } from "@/components/jobs/job-week-line";
-import { Card } from "@/components/ui/card";
-import { formatCents } from "@/lib/earnings";
-import { describePaySchedule, payScheduleFromColumns, type JobPayColumns } from "@/lib/pay-period";
+import { JobWeekLine, type JobClock } from "@/components/jobs/job-week-line";
 import type { Display } from "@/lib/display-preferences";
-import { paydayLabel, sparklinePoints, SPARKLINE_WEEKS, type JobCardStats } from "@/lib/job-card-stats";
+import { formatCents } from "@/lib/earnings";
+import { paydayLine, type JobCardPeriod, type JobCardStats } from "@/lib/job-card-stats";
+import { describePaySchedule, lastDayOf, payScheduleFromColumns, type JobPayColumns } from "@/lib/pay-period";
+import { cn } from "@/lib/utils";
 
 export type CardJob = JobPayColumns & {
   id: string;
@@ -16,102 +17,65 @@ export type CardJob = JobPayColumns & {
   weekly_limit_minutes: number | null;
   hourly_rate_cents: number;
   tax_rate_basis_points: number;
-  google_sync: boolean;
   job_deductions: { name: string; rate_basis_points: number }[];
-  shifts: { count: number }[];
 };
 
-function Figure({ label, value }: { label: string; value: string }) {
-  return <div className="min-w-0 px-3 first:pl-0 last:pr-0">
-    <dt className="truncate text-xs text-[var(--muted-foreground)]">{label}</dt>
-    <dd className="mt-1 truncate text-[15px] font-semibold tabular-nums tracking-tight">{value}</dd>
-  </div>;
-}
-
-function Sparkline({ minutes, display }: { minutes: number[]; display: Display }) {
-  const width = 72;
-  const height = 22;
-  const points = sparklinePoints(minutes, width, height);
-  const line = points.map(([x, y]) => `${x},${y}`).join(" ");
-  const area = `${points[0][0]},${height} ${line} ${points[points.length - 1][0]},${height}`;
-  const [lastX, lastY] = points[points.length - 1];
-  const total = minutes.reduce((sum, value) => sum + value, 0);
-  return <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="shrink-0 overflow-visible" role="img" aria-label={`Hours by week, last ${SPARKLINE_WEEKS} weeks: ${minutes.map((value) => display.formatMinutes(value)).join(", ")}`}>
-    <title>{`${display.formatMinutes(total)} in the last ${SPARKLINE_WEEKS} weeks`}</title>
-    <polygon points={area} fill="var(--job)" opacity={0.12} />
-    <polyline points={line} fill="none" stroke="var(--job)" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" />
-    <circle cx={lastX} cy={lastY} r={2.25} fill="var(--job)" />
-  </svg>;
-}
+const money = "font-display text-lg leading-none font-semibold tracking-[-0.035em]";
 
 /**
- * One active job on the jobs list, as a single link to its page (nothing
- * inside is interactive). Bands, the same height on every card so a row of
- * cards lines up: the name (two lines at most, room for two kept), three
- * figures, what is happening now (this pay period and this week, when the
- * page could read them), and the pay schedule with the shift count and the
- * last weeks of hours. `clock` is the running timer, on the one card whose job
- * it is for. `shifts` is PostgREST's embedded count, a one-row array.
- * The job's colour runs along the top edge and tints the hover, so the cards
- * are told apart the way the charts tell the jobs apart.
+ * One active job on the jobs list: a pay slip under a header in the job's
+ * color, as a single link to its Pay and settings (nothing inside is
+ * interactive). The slip says what an hour leaves, this pay period so far, the
+ * next payday, and this week against the job's own limit. When the page could
+ * not read the shifts it says what the job is set to instead. `clock` is the
+ * running timer, on the one card whose job it is for.
  */
-export function JobCard({ display, job, googleOn, stats, clock = null }: { display: Display; job: CardJob; googleOn: boolean; stats?: JobCardStats; clock?: JobClock | null }) {
-  const schedule = payScheduleFromColumns(job);
-  const deductions = job.job_deductions.length;
-  const shifts = job.shifts[0]?.count ?? 0;
-  const synced = googleOn && job.google_sync;
-  const period = stats?.period ?? null;
-
-  return <Link
-    href={`/jobs/${job.id}`}
-    className="press group block h-full rounded-[1.35rem] outline-none hover:-translate-y-0.5 focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]"
-    style={{ "--job": job.color } as React.CSSProperties}
-  >
-    <Card className="relative flex h-full flex-col overflow-hidden p-5 group-hover:border-[color-mix(in_srgb,var(--job)_45%,var(--border))] group-hover:shadow-[0_14px_28px_-20px_var(--job)]">
-      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1" style={{ background: "linear-gradient(90deg, var(--job), color-mix(in srgb, var(--job) 35%, transparent))" }} />
-      <div className="flex items-start gap-3.5">
-        <JobAvatar name={job.name} color={job.color} />
-        <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 min-h-12 font-display [overflow-wrap:anywhere] text-[1.05rem] font-semibold leading-6 tracking-tight" title={job.name}>{job.name}</p>
-        </div>
-        <ChevronRight className="mt-0.5 size-5 shrink-0 text-[var(--muted-foreground)] transition-[translate,color] group-hover:translate-x-0.5 group-hover:text-[var(--job)]" aria-hidden="true" />
-      </div>
-
-      <dl className="mt-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,0.75fr)] divide-x border-y py-3.5">
-        <Figure label="Rate/hr" value={formatCents(job.hourly_rate_cents)} />
-        <Figure label="Take-home/hr" value={`≈ ${formatCents(takeHomePerHourCents(job))}`} />
-        <Figure label={deductions ? "Withheld" : "Tax"} value={formatPercent(withheldBasisPoints(job))} />
-      </dl>
-
-      {stats && <div className="grid gap-3 border-b py-3.5">
-        {period && <div className="grid gap-1.5">
-          <p className="flex items-baseline justify-between gap-2 text-xs">
-            <span className="text-[var(--muted-foreground)]">This period</span>
-            <span className="font-medium tabular-nums text-[var(--foreground)]">{paydayLabel(period)}{period.paydayNetCents !== null && <span title="For an earlier pay period">, <span className="text-[var(--success-ink)]">{formatCents(period.paydayNetCents)}</span></span>}</span>
-          </p>
-          <p className="flex min-w-0 items-baseline gap-2 tabular-nums">
-            <span className="whitespace-nowrap text-[15px] font-semibold tracking-tight">{display.formatMinutes(period.workedMinutes)}</span>
-            <span className="truncate text-sm text-[var(--muted-foreground)]">≈ <span className="font-semibold text-[var(--success-ink)]">{formatCents(period.netCents)}</span> take-home so far</span>
-          </p>
-          <Meter label={`Day ${Math.min(period.lengthDays, period.lengthDays - period.daysLeft + 1)} of ${period.lengthDays} in this pay period`} parts={[{ width: period.progressPercent, fill: "var(--job)" }]} />
-        </div>}
-        <JobWeekLine week={stats.week} clock={clock} />
-      </div>}
-
-      <div className="mt-3.5 grid flex-1 content-end gap-2 text-sm">
-        <p className="flex min-w-0 items-center gap-2 text-[var(--muted-foreground)]">
-          <CalendarDays className="size-4 shrink-0" aria-hidden="true" />
-          <span className="truncate">{schedule ? <>Paid <span className="text-[var(--foreground)]">{describePaySchedule(schedule).replace(/^./, (letter) => letter.toLowerCase())}</span></> : "No pay period set"}</span>
-        </p>
-        <div className="flex items-end justify-between gap-3">
-          <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--muted-foreground)]">
-            <span className="tabular-nums">{shifts} shift{shifts === 1 ? "" : "s"}</span>
-            {job.weekly_limit_minutes && !stats ? <><span aria-hidden="true">·</span><span>{display.formatMinutes(job.weekly_limit_minutes)} a week max</span></> : null}
-            {synced && <><span aria-hidden="true">·</span><span className="inline-flex items-center gap-1"><RefreshCw className="size-3 text-[var(--success)]" aria-hidden="true" />Google sync</span></>}
-          </p>
-          {stats && <Sparkline minutes={stats.weeklyMinutes} display={display} />}
-        </div>
-      </div>
-    </Card>
+export function JobCard({ display, job, stats, clock = null }: { display: Display; job: CardJob; stats?: JobCardStats; clock?: JobClock | null }) {
+  const withheld = withheldBasisPoints(job);
+  return <Link href={`/jobs/${job.id}/settings`} className={styles.job} style={{ "--job": job.color } as CSSProperties}>
+    <span className={styles.head}>
+      <JobAvatar name={job.name} color={job.color} size="lg" />
+      <span className="line-clamp-2 min-w-0 flex-1 font-display text-[1.1875rem] font-semibold leading-[1.22] tracking-[-0.03em] wrap-anywhere" title={job.name}>{job.name}</span>
+      <ChevronRight className={cn(styles.arrow, "size-5")} aria-hidden="true" />
+    </span>
+    <span className={styles.shade}><span className={styles.paper}>
+      <span className={styles.part}>
+        <span className={cn(styles.quiet, "block")}>You keep</span>
+        <span className="flex flex-wrap items-baseline gap-x-2"><span className={cn(styles.hour, "font-display font-semibold")}>{formatCents(takeHomePerHourCents(job))}</span><span className={cn(styles.quiet, "text-[15px] font-medium")}>an hour</span></span>
+        <span className={cn(styles.quiet, "mt-1 block")}>{withheld ? `${formatCents(job.hourly_rate_cents)} before ${formatPercent(withheld)} ${job.job_deductions.length ? "tax and deductions" : "tax"}` : "Nothing taken off"}</span>
+      </span>
+      {stats ? <>
+        {stats.period ? <Period display={display} period={stats.period} /> : <span className={styles.part}><SetTo label="Pay period" value="Not set" /></span>}
+        <span className={styles.part}><JobWeekLine week={stats.week} clock={clock} /></span>
+      </> : <Settings display={display} job={job} />}
+    </span></span>
   </Link>;
+}
+
+function Period({ display, period }: { display: Display; period: JobCardPeriod }) {
+  const { title, date, when } = paydayLine(period);
+  const day = display.formatPayDay(date, true);
+  return <>
+    <span className={styles.part}>
+      <span className={styles.line}><span className={styles.quiet}>This period</span><span className={cn(money, period.workedMinutes > 0 ? "text-[var(--success-ink)]" : styles.quiet)}>{formatCents(period.netCents)}</span></span>
+      <span className={cn(styles.line, styles.quiet)}><span><span className="whitespace-nowrap">{display.formatPayDay(period.start)} –</span> <span className="whitespace-nowrap">{display.formatPayDay(lastDayOf(period))}</span></span><span className="shrink-0">{display.formatMinutes(period.workedMinutes)} worked</span></span>
+    </span>
+    <span className={styles.part}>
+      <span className={styles.line}><span className={styles.quiet}>{title}</span>{period.paydayNetCents !== null ? <span className={cn(money, "text-[var(--success-ink)]")}>{formatCents(period.paydayNetCents)}</span> : <span className="font-semibold">{day}</span>}</span>
+      <span className={cn(styles.line, styles.quiet)}><span>{period.paydayNetCents !== null ? day : period.payday && "For this period"}</span><span className="shrink-0">{when}</span></span>
+    </span>
+  </>;
+}
+
+/** What the job is set to, for when its shifts could not be read. */
+function Settings({ display, job }: { display: Display; job: CardJob }) {
+  const schedule = payScheduleFromColumns(job);
+  return <span className={styles.part}>
+    <SetTo label="Paid" value={schedule ? describePaySchedule(schedule) : "Not set"} />
+    <SetTo label="Weekly limit" value={job.weekly_limit_minutes ? display.formatMinutes(job.weekly_limit_minutes) : "None"} />
+  </span>;
+}
+
+function SetTo({ label, value }: { label: string; value: string }) {
+  return <span className={styles.line}><span className={cn(styles.quiet, "shrink-0")}>{label}</span><span className="text-right font-semibold">{value}</span></span>;
 }

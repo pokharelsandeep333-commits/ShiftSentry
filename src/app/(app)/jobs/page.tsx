@@ -1,5 +1,6 @@
 export const metadata = { title: "Jobs | ShiftSentry" };
 
+import type { CSSProperties } from "react";
 import { displayFor } from "@/lib/display-preferences";
 import Link from "next/link";
 import { BriefcaseBusiness, ChevronRight, Plus } from "lucide-react";
@@ -10,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { deleteJob, unarchiveJob } from "@/app/actions/work";
 import { JobCard } from "@/components/jobs/job-card";
+import styles from "@/components/jobs/job-slips.module.css";
 import { JobAvatar } from "@/components/jobs/job-summary";
 import { jobSavedMessage } from "@/components/jobs/saved-messages";
 import { LoadError } from "@/components/load-error";
@@ -17,7 +19,6 @@ import { SavedToast } from "@/components/saved-toast";
 import { ShiftSavedToast } from "@/components/shifts/shift-saved-toast";
 import { requireUser } from "@/lib/auth";
 import { formatCents } from "@/lib/earnings";
-import { isGoogleCalendarEnabled } from "@/lib/google/config";
 import { JOB_PAY_COLUMNS, payScheduleFromColumns, type JobPayColumns } from "@/lib/pay-period";
 import { jobCardStatsWindow, summarizeJobCards, type JobCardStats, type JobCardStatsJob } from "@/lib/job-card-stats";
 import { readPaidShifts } from "@/lib/shifts-read";
@@ -37,7 +38,7 @@ function shiftCount(job: { shifts: { count: number }[] }) {
 
 /**
  * The live figures on each card: one read of the active jobs' shifts across
- * `jobCardStatsWindow` (this pay period, this week, the sparkline's weeks).
+ * `jobCardStatsWindow` (this pay period, one still to be paid, this week).
  * A failed read gives no figures: the cards still show what each job is set
  * to, and the page never fails because of them.
  */
@@ -54,15 +55,14 @@ const addJobLink = <Link href="/jobs/new" className={buttonVariants()}><Plus cla
 
 /**
  * The jobs list. Each job is one card that opens its own page (/jobs/[id]),
- * where it is edited; this page only shows what each job is set to, so a new
- * user can see at a glance what a job holds. Nothing here calls Google: the
+ * where it is edited; this page shows what each one pays and when. Nothing here calls Google: the
  * calendar settings live on the job's page, so the list never waits on it.
  */
 export default async function JobsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [profile, params] = await Promise.all([requireUser(), searchParams]);
   const { saved } = params;
   const supabase = await createServerSupabaseClient();
-  const { data: allJobs, error: jobsError } = await supabase.from("jobs").select(`id,name,color,archived_at,weekly_limit_minutes,hourly_rate_cents,tax_rate_basis_points,google_sync,${JOB_PAY_COLUMNS},job_deductions(id,name,rate_basis_points),shifts(count)`).eq("user_id", profile.id).order("name");
+  const { data: allJobs, error: jobsError } = await supabase.from("jobs").select(`id,name,color,archived_at,weekly_limit_minutes,hourly_rate_cents,tax_rate_basis_points,${JOB_PAY_COLUMNS},job_deductions(id,name,rate_basis_points),shifts(count)`).eq("user_id", profile.id).order("name");
   const jobs = (allJobs ?? []).filter((job) => !job.archived_at);
   const display = displayFor(profile);
   const archivedJobs = (allJobs ?? []).filter((job) => job.archived_at);
@@ -70,9 +70,8 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const [stats, timer] = jobsError ? [null, null] : await Promise.all([loadJobCardStats(supabase, profile, jobs, now), getRunningTimer(profile.id)]);
   const clock = timer && { timer, countedAt: now.toISOString(), timeZone: profile.time_zone, weekStartsOn: profile.week_starts_on };
   const savedMessage = jobSavedMessage(saved);
-  const googleOn = isGoogleCalendarEnabled();
 
-  const header = <PageIntro description="Each job holds the pay rate, tax, deductions and weekly limit that its shifts are measured against." actions={jobs.length ? addJobLink : undefined} />;
+  const header = <PageIntro description="What each job pays you, and when." actions={jobs.length ? addJobLink : undefined} />;
   if (jobsError) return <>{header}<LoadError what="jobs" /></>;
 
   return <>
@@ -80,9 +79,9 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     <ShiftSavedToast params={params} />
     {header}
 
-    {jobs.length ? <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {jobs.map((job) => <li key={job.id}><JobCard display={display} job={job} googleOn={googleOn} stats={stats?.get(job.id)} clock={clock?.timer.jobId === job.id ? clock : null} /></li>)}
-    </ul> : <Card className="grid justify-items-center gap-4 px-6 py-12 text-center">
+    {jobs.length ? <div className={styles.list}><ul className={styles.slips}>
+      {jobs.map((job, index) => <li key={job.id} className="grid min-w-0" style={{ "--n": Math.min(index, 5) } as CSSProperties}><JobCard display={display} job={job} stats={stats?.get(job.id)} clock={clock?.timer.jobId === job.id ? clock : null} /></li>)}
+    </ul></div> : <Card className="grid justify-items-center gap-4 px-6 py-12 text-center">
       <span className="grid size-12 place-items-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]"><BriefcaseBusiness className="size-6" aria-hidden="true" /></span>
       <div>
         <h2 className="font-display text-xl font-semibold">Add your first job</h2>

@@ -2,6 +2,7 @@
 
 import { useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
+import { ClipboardClock, Wallet } from "lucide-react";
 import { updateJobDetails } from "@/app/actions/work";
 import { textOn } from "@/components/calendar/item-style";
 import { BackToJobs } from "@/components/jobs/back-to-jobs";
@@ -10,9 +11,9 @@ import type { EditorJob } from "@/components/jobs/job-editor";
 import { JobCards, STUB_PARTS, StubBar, goToCard, useCardScroll, useJobValues, type DetailCard } from "@/components/jobs/job-fields";
 import styles from "@/components/jobs/job-settings.module.css";
 import { JobAvatar } from "@/components/jobs/job-summary";
-import { JobTabs } from "@/components/jobs/job-tabs";
 import { PayStub } from "@/components/jobs/pay-stub";
 import { buttonVariants } from "@/components/ui/button";
+import { IntentLink } from "@/components/ui/intent-link";
 import { AutoSaveProblem, AutoSaveStatus, useAutoSave } from "@/components/ui/use-auto-save";
 import type { FormValues } from "@/lib/auto-saver";
 import type { PaySnapshot } from "@/lib/earnings";
@@ -70,8 +71,10 @@ export function JobSettings({ job, shifts, today, children }: { job: EditorJob; 
         <h1 className="min-w-0 font-display text-2xl font-semibold leading-[1.1] tracking-[-0.035em] wrap-anywhere sm:text-[1.8125rem]">{name}</h1>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <JobTabs id={job.id} current="settings" className="mb-0 bg-[var(--card)]" />
-        {shifts === 0 && <Link href={`/shifts/new?jobId=${encodeURIComponent(job.id)}`} className={cn(buttonVariants(), "sm:h-10")}>Plan your first shift</Link>}
+        {shifts === 0
+          ? <Link href={`/shifts/new?jobId=${encodeURIComponent(job.id)}`} className={cn(buttonVariants(), "sm:h-10")}>Plan your first shift</Link>
+          : <IntentLink href={`/shifts?job=${job.id}`} className={cn(buttonVariants({ variant: "outline" }), "sm:h-10")}><ClipboardClock className="size-4" aria-hidden="true" />Shifts</IntentLink>}
+        {stub.schedule && <IntentLink href={`/pay-periods?job=${job.id}`} className={cn(buttonVariants({ variant: "outline" }), "sm:h-10")}><Wallet className="size-4" aria-hidden="true" />Paychecks</IntentLink>}
       </div>
     </header>
 

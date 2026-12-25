@@ -1,0 +1,71 @@
+/*
+ * The jobs list (job-card.tsx): each job is a pay slip hanging from a header in
+ * the job's color, as the stub hangs from the banner on the page it opens.
+ * `--job` is the job's color and `--n` its place in the list. The list is a
+ * size container, so the columns answer to its own width: the sidebar can take
+ * 296px or 80px of the window.
+ */
+.list { container-type: inline-size; }
+.slips { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem 1.25rem; }
+@container (min-width: 35rem) { .slips { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; } }
+@container (min-width: 54rem) { .slips { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.job { display: flex; flex-direction: column; min-width: 0; border-radius: 1.375rem; outline: 0; }
+.job:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
+
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.8125rem;
+  height: 7.25rem;
+  padding: 0 0.875rem 2.875rem 1.125rem;
+  border: 1px solid color-mix(in srgb, var(--job) 34%, var(--border));
+  border-radius: 1.375rem;
+  background:
+    radial-gradient(ellipse 75% 150% at 100% 0, color-mix(in srgb, var(--job) 40%, transparent), transparent 98%),
+    color-mix(in srgb, var(--job) 15%, var(--card));
+}
+.arrow { flex: none; color: var(--muted-strong); transition: translate 260ms var(--ease-out), color 160ms; }
+.job:hover .arrow { translate: 3px; color: var(--foreground); }
+
+/* The shadow sits on the wrapper, because the mask that tears the edge would cut it off. */
+.shade {
+  position: relative;
+  display: grid;
+  flex: 1;
+  margin: -2.875rem 0.875rem 0;
+  filter: drop-shadow(0 14px 14px rgb(16 24 40 / 0.13));
+  transition: translate 420ms var(--ease-out);
+  animation: slip-out 560ms var(--ease-out) backwards;
+  animation-delay: calc(var(--n, 0) * 60ms);
+}
+:global(.dark) .shade { filter: drop-shadow(0 14px 18px rgb(0 0 0 / 0.5)); }
+.job:hover .shade { translate: 0 0.5rem; }
+@keyframes slip-out { from { translate: 0 -2.125rem; } }
+
+.paper {
+  display: block;
+  overflow: clip;
+  padding-bottom: 0.9375rem;
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: 1rem 1rem 0 0;
+  background: var(--card);
+  font-size: 0.875rem;
+  line-height: 1.3125rem;
+  font-variant-numeric: tabular-nums;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100% repeat-x;
+}
+.part { display: block; padding: 0.625rem 1.125rem; }
+.part + .part { border-top: 1px dashed color-mix(in srgb, var(--foreground) 22%, transparent); }
+.hour { font-size: 2.25rem; line-height: 1.1; letter-spacing: -0.045em; }
+.line { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; min-height: 1.625rem; }
+.quiet { color: var(--muted-foreground); }
+
+@container (min-width: 35rem) {
+  .head { height: 8.625rem; padding-bottom: 3.375rem; }
+  .shade { margin-top: -3.375rem; }
+  .part { padding-block: 0.8125rem; }
+  .hour { font-size: 2.625rem; }
+}

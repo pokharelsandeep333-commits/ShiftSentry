@@ -330,7 +330,7 @@ function timerError(message: string, editHref: string | null = null): TimerActio
   return { ...emptyTimerState, message, editHref };
 }
 
-/** Both of a job's tabs: its overview and what it is set to. */
+/** Both of a job's addresses: its settings, and the page it has while archived. */
 function revalidateJob(id: string) { revalidatePath(`/jobs/${id}`); revalidatePath(`/jobs/${id}/settings`); }
 
 function revalidateTimer() { revalidatePath("/"); revalidatePath("/shifts"); }

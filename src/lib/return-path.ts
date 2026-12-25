@@ -6,7 +6,7 @@ export const RETURN_PARAM = "from";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-export type ReturnTarget = { href: string; label: "Overview" | "Shifts" | "Calendar" | "Jobs" | "Job" | "Job settings" | "Pay periods" | "Report" | "Timesheet" };
+export type ReturnTarget = { href: string; label: "Overview" | "Shifts" | "Calendar" | "Jobs" | "Job settings" | "Pay periods" | "Report" | "Timesheet" };
 
 /**
  * Where Save and Cancel go from the shift form: the page it was opened from,
@@ -28,8 +28,8 @@ export function returnTarget(value: unknown): ReturnTarget {
   if (pathname === "/jobs") return { href: pathname, label: "Jobs" };
   if (pathname.startsWith("/jobs/") && UUID.test(pathname.slice(6, 42))) {
     const rest = pathname.slice(42);
-    if (rest === "") return { href: pathname, label: "Job" };
-    if (rest === "/settings") return { href: pathname, label: "Job settings" };
+    // A form opened before a job's overview went away still names the bare address.
+    if (rest === "" || rest === "/settings") return { href: `${pathname.slice(0, 42)}/settings`, label: "Job settings" };
   }
   // Only the parts that look right are kept, and the page itself reads them again.
   const keep = (rules: Record<string, RegExp>) => {
