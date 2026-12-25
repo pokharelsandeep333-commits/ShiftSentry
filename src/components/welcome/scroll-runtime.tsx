@@ -7,11 +7,11 @@ import { useEffect } from "react";
  * top of the page's own CSS motion without changing its layout:
  * - the hero is a flow act: the 3D art drifts up a little faster than the
  *   page and the copy a little slower as it scrolls away, and the copy fades
- *   out as it leaves; with a mouse the art tilts toward the pointer (the
+ *   out as it leaves; the side of the art under a mouse sinks back (the
  *   buttons have no magnet: it pulled one into the other);
  * - the dashboard shot is a flow act too: its tilt-up is driven by the act's
  *   progress (`--sc-p`), so it plays in every browser, not only those with
- *   CSS scroll timelines, and it tilts gently toward the pointer;
+ *   CSS scroll timelines, and it tilts gently under a mouse the same way;
  * - inside each panel below, the content rises in as it enters: the heading
  *   first, then the steps, rule cards or questions one after another. The
  *   panels themselves stay put: fading a whole panel costs a repaint of a
@@ -19,9 +19,11 @@ import { useEffect } from "react";
  * The attributes (`data-sc-*`) are in the landing's markup; the styles are the
  * ScrollCraft block in globals.css, all keyed on `data-engine` on the page.
  *
- * The engine (`src/vendor/scrollcraft`, vendored, MIT; its one local change
- * makes it ignore `prefers-reduced-motion`, like the rest of the app) is a plain
- * script that sets `window.ScrollCraft`. It is imported here, after hydration,
+ * The engine (`src/vendor/scrollcraft`, vendored, MIT) has two local changes:
+ * it ignores `prefers-reduced-motion`, like the rest of the app, and its tilt
+ * starts at the first real mouse movement instead of asking a media query,
+ * which some laptops with a touch screen answer as if they had no mouse. It is
+ * a plain script that sets `window.ScrollCraft`, imported here, after hydration,
  * so it rides the page's own nonce'd bundle under the strict CSP instead of
  * needing a script tag. Its own stylesheet is not used: it restyles the whole
  * document, and the few rules this page needs are scoped in globals.css.
@@ -36,7 +38,8 @@ import { useEffect } from "react";
  *
  * The engine has no teardown. On unmount its act lists are emptied (its scroll
  * and resize handlers then loop over nothing) and the class it puts on
- * `<html>` is removed. Its pointer loop keeps running for the life of the tab.
+ * `<html>` is removed. Once a mouse has moved, its pointer loop keeps running
+ * for the life of the tab.
  */
 type EngineApi = { layout: () => void; acts: unknown[]; worlds: unknown[]; clips: unknown[] };
 type Engine = { mount: (root: Element) => EngineApi; instances: EngineApi[] };

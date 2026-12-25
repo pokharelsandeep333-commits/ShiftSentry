@@ -110,7 +110,7 @@ class Page {
   arrives(pathname) { return this.until(`the address ${pathname}`, (wanted) => location.pathname === wanted && document.readyState === "complete", pathname); }
 
   /**
-   * The middle of the first match that can be used: on screen, enabled, picked up
+   * The middle of the first match that can be used: in reach, enabled, picked up
    * by React and no longer moving, nor is the page under it (a tip that opens
    * glides into view). `text` narrows the matches by what they say.
    */
@@ -125,7 +125,9 @@ class Page {
         });
         if (!usable) return null;
         const middle = () => { const { x, y, width, height } = usable.getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; };
-        if (!seen || middle().y < 0 || middle().y > innerHeight) usable.scrollIntoView({ block: "center", behavior: "instant" });
+        // On screen but under the phone's tab bar is out of reach too: a press there lands on the bar.
+        const reached = () => { const { x, y } = middle(), top = document.elementFromPoint(x, y); return top && (usable.contains(top) || top.contains(usable)); };
+        if (!seen || !reached()) usable.scrollIntoView({ block: "center", behavior: "instant" });
         // Three frames, so that anything about to move the page has begun to.
         return new Promise((resolve) => { const frame = (left) => (left ? requestAnimationFrame(() => frame(left - 1)) : resolve(middle())); frame(3); });
       }, selector, text, before !== "");

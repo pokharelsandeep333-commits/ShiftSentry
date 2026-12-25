@@ -113,8 +113,9 @@
      data-sc-magnet="0.35"    element drifts toward the pointer inside its bounds.
      data-sc-spotlight        publishes --sc-mx/--sc-my (0..1) for a light that
                               follows the pointer across the surface.
-   All three are gated to (hover: hover) and (pointer: fine) and disabled under
-   prefers-reduced-motion. Touch never fires them.
+   All three start at the first real mouse movement and are disabled under
+   prefers-reduced-motion. Touch never fires them. (ShiftSentry's change:
+   upstream asks (hover: hover) and (pointer: fine) instead, see below.)
 
    ---------------------------------------------------------------------------
    REDUCED MOTION
@@ -139,11 +140,15 @@
 (function (global) {
   'use strict';
 
-  // ShiftSentry's one change to this file: motion plays whatever the visitor's
-  // prefers-reduced-motion setting (the app's own rule), so the reduced-motion
-  // paths below never run. Upstream reads the media query here.
+  // ShiftSentry changes two things in this file.
+  // 1. Motion plays whatever the visitor's prefers-reduced-motion setting (the
+  //    app's own rule), so the reduced-motion paths below never run. Upstream
+  //    reads the media query here.
+  // 2. The pointer devices wait for a real mouse movement (initPointer).
+  //    Upstream turns them on only for (hover: hover) and (pointer: fine), and
+  //    a laptop with a touch screen can answer no to both while a mouse is in
+  //    use, which left the tilt off for good.
   var reduce = false;
-  var fineMQ = matchMedia('(hover: hover) and (pointer: fine)');
   var smallMQ = matchMedia('(max-width: 860px)');
   var coarse = matchMedia('(hover: none) and (pointer: coarse)').matches;
   var isMobile = function () { return coarse || smallMQ.matches; };
@@ -1096,7 +1101,7 @@
     // ---- pointer devices --------------------------------------------------
     var tilts = [], magnets = [], spots = [];
     function initPointer() {
-      if (reduce || !fineMQ.matches) return;
+      if (reduce) return;
       Array.prototype.forEach.call(root.querySelectorAll('[data-sc-tilt]'), function (el) {
         tilts.push({ el: el, max: parseFloat(el.getAttribute('data-sc-tilt')) || 6, x: 0, ty: 0, tx: 0, y: 0 });
       });
@@ -1108,8 +1113,11 @@
       });
       if (!tilts.length && !magnets.length && !spots.length) return;
 
+      // The loop starts with the first mouse movement, so a phone never runs it.
+      var looping = false;
       addEventListener('pointermove', function (e) {
         if (e.pointerType !== 'mouse') return;
+        if (!looping) { looping = true; requestAnimationFrame(pointerTick); }
         for (var i = 0; i < tilts.length; i++) {
           var T = tilts[i], r = T.el.getBoundingClientRect();
           if (r.bottom < -200 || r.top > vh + 200) { T.tx = 0; T.ty = 0; continue; }
@@ -1134,7 +1142,7 @@
         }
       }, { passive: true });
 
-      (function pointerTick() {
+      function pointerTick() {
         // Interpolate toward the target rather than tracking the pointer
         // directly. Direct tracking reads as artificial because it carries no
         // momentum; the lerp gives it weight.
@@ -1151,7 +1159,7 @@
           M.el.style.transform = 'translate3d(' + M.x.toFixed(2) + 'px,' + M.y.toFixed(2) + 'px,0)';
         }
         requestAnimationFrame(pointerTick);
-      })();
+      }
     }
 
     // ---- wiring -----------------------------------------------------------
