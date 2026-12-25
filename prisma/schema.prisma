@@ -236,6 +236,16 @@ model SiteAnnouncement {
   @@map("site_announcements")
 }
 
+/// One row of site-wide choices (20261225223000_public_design.sql). Everyone may
+/// read publicDesign; only the admin action writes.
+model SiteSettings {
+  id           Boolean  @id @default(true)
+  publicDesign String   @default("new") @map("public_design")
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("site_settings")
+}
+
 model GoogleCalendarConnection {
   userId                 String    @id @map("user_id") @db.Uuid
   googleEmail            String    @map("google_email")
