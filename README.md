@@ -177,7 +177,7 @@ flowchart LR
     leaks --> browser[🖱️ Browser tests]
     leaks --> audit[📦 Production dependency audit]
     leaks --> codeql[🛡️ CodeQL]
-    quality --> docker[🐳 Docker build verification]
+    leaks --> docker[🐳 Docker build verification]
     quality & sql & audit & docker & codeql -->|main only| release[🚀 Build, migrate and release]
     release --> start[(image started,<br/>sign-in page opened)]
     start --> trivy[(Trivy scan<br/>before push)]
@@ -192,10 +192,10 @@ flowchart LR
 |---|---|---|
 | 🔐 **Secret scanning** | gitleaks on the new commits in a pull request or push | ✅ |
 | ✅ **Application quality** | Prisma generate and validate, every unit suite, the legal snapshot check, `tsc`, ESLint, a production build | ✅ |
-| 🗄️ **Database rule tests** | All migrations onto a fresh Postgres, each in one transaction, then every SQL suite in `supabase/tests`. New migrations also run on a database that already has rows, and fail if they remove or change one without naming the table | ✅ |
+| 🗄️ **Database rule tests** | All migrations onto a fresh Postgres, each in one transaction, then every SQL suite in `supabase/tests`. New migrations also run on a database that already has rows, and fail if they remove or change one without naming the table. Then applies every migration with the pinned Supabase CLI the release uses, to a throwaway Postgres over verified TLS | ✅ |
 | 🖱️ **Browser tests** | Builds the app and clicks through it in the runner's own Chrome, over a throwaway Postgres with every migration and made-up people. A small stand-in answers for Supabase, so it takes no secret and reaches no service. Fails on a page that scrolls sideways on a phone or a computer, a script error or a failure in the app's log, even when the page looks fine | Not yet |
 | 📦 **Production dependency audit** | `npm audit` on runtime dependencies. Any high or critical advisory fails, with no allowlist. A malformed report fails too | ✅ |
-| 🐳 **Docker build verification** | Builds the production Dockerfile with placeholder values, starts the image and opens the sign-in page. Also applies every migration with the pinned Supabase CLI the release uses, to a throwaway Postgres over verified TLS | ✅ |
+| 🐳 **Docker build verification** | Builds the production Dockerfile with placeholder values, starts the image and opens the sign-in page | ✅ |
 | 🛡️ **CodeQL** | JavaScript and TypeScript analysis into GitHub code scanning | ✅ |
 | 📋 **Dependency review** | New dependencies in a pull request, failing on high severity | PRs only |
 | 🚀 **Build, migrate and release** | Stop unless this is the newest commit on `main`. Build the image locally, start it and open the sign-in page, then scan it with Trivy (fixable critical/high, SARIF into code scanning). A fixable critical or high finding blocks the push, so nothing ships and no migration runs. Then push `sha-<commit>`, check its layers match the image Trivy scanned (a mismatch stops the release before any migration), dry-run then apply migrations, and promote that exact digest to `stable` | Runs after merge |
