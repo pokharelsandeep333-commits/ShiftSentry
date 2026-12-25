@@ -9,6 +9,8 @@ import { startOfLocalDay } from "@/lib/time";
 export type PayOverview = {
   /** Active jobs with a pay schedule, the only ones that have pay periods. */
   jobs: PayJob[];
+  /** Without any of those: the job to give one to, or null when there is no job at all. */
+  unscheduled: PayJob | null;
   /** The job the list is narrowed to, when the address names one of them. */
   jobId: string | null;
   next: PayRow[];
@@ -40,7 +42,7 @@ export async function getPayOverview(profile: { id: string; time_zone: string },
     return schedule ? [{ id: row.id, name: row.name, color: row.color, schedule }] : [];
   });
   const jobs = scheduled.map(({ id, name, color }) => ({ id, name, color }));
-  if (!scheduled.length) return { jobs, jobId: null, next: [], all: [], rows: [], partlyListed: null, olderWeeks: null, today };
+  if (!scheduled.length) return { jobs, unscheduled: jobRows[0] ? { id: jobRows[0].id, name: jobRows[0].name, color: jobRows[0].color } : null, jobId: null, next: [], all: [], rows: [], partlyListed: null, olderWeeks: null, today };
   const jobId = jobs.find((job) => job.id === requestedJobId)?.id ?? null;
 
   const periods = payOverviewPeriods(scheduled, today, weeks);
@@ -61,7 +63,7 @@ export async function getPayOverview(profile: { id: string; time_zone: string },
   const older = [...before.map((shift) => day(shift.starts_at)), ...shifts.filter((shift) => listed.includes(shift.jobId) && day(shift.startsAt) < firstDay(shift.jobId)).map((shift) => day(shift.startsAt))].sort();
   const olderWeeks = olderPayWeeks(weeks, older.at(-1) ?? null, today);
   return {
-    jobs, jobId, next, all, rows: all.filter((row) => !jobId || row.job.id === jobId), olderWeeks, today,
+    jobs, unscheduled: null, jobId, next, all, rows: all.filter((row) => !jobId || row.job.id === jobId), olderWeeks, today,
     partlyListed: olderWeeks === null ? null : partlyListedMonth(scheduled.filter((job) => listed.includes(job.id)), today, weeks),
   };
 }

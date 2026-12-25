@@ -4,6 +4,7 @@ import { useActionState, useState, type CSSProperties } from "react";
 import { BriefcaseBusiness } from "lucide-react";
 import { createJob } from "@/app/actions/work";
 import { textOn } from "@/components/calendar/item-style";
+import { GuideButton, GuideTip, useGuideStep } from "@/components/guide/guide";
 import { BackToJobs } from "@/components/jobs/back-to-jobs";
 import { JobCards, STUB_PARTS, StubBar, goToCard, useCardScroll, useJobValues } from "@/components/jobs/job-fields";
 import styles from "@/components/jobs/job-settings.module.css";
@@ -27,12 +28,13 @@ const lostForm = ({ message }: SaveFailure): FormActionState => ({ message });
  * The button sits under the stub, so it stays in view beside the cards, and
  * after the last card where the stub has no room.
  */
-export function NewJob({ color, today }: { color: string; today: string }) {
+export function NewJob({ color, today, payNew }: { color: string; today: string; /** No job of the account has a pay schedule yet. */ payNew: boolean }) {
   const { values, figures, show } = useJobValues(() => ({ name: "", color, hourlyRate: "", taxRate: "0", weeklyLimitHours: "", usualUnpaidBreak: "0", payFrequency: "none" }));
   const [save] = useState(() => keepForm(sendOnce(createJob), lostForm));
   const [state, formAction, pending] = useActionState(save, emptyFormState);
   const onSubmit = useActionForm(formAction, state);
   const { cards, active, setActive } = useCardScroll();
+  const ready = useGuideStep("job", "save");
 
   const pay = { hourlyRateCents: figures.rate, taxRateBasisPoints: figures.tax, deductions: [] };
   const stub = { name: values.name.trim() || "Your job", pay, limitMinutes: figures.limit, schedule: scheduleOfValues(values), today };
@@ -46,7 +48,7 @@ export function NewJob({ color, today }: { color: string; today: string }) {
           : <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-xl bg-[var(--job)] text-[var(--job-ink)]"><BriefcaseBusiness className="size-5" /></span>}
         <div className="min-w-0">
           <h1 className="font-display text-2xl font-semibold leading-[1.1] tracking-[-0.035em] sm:text-[1.8125rem]">Add a job</h1>
-          <p className="mt-1.5 text-pretty text-sm leading-5 text-[var(--muted-strong)]">Only the name and hourly rate are needed. You can change any of it later.</p>
+          <p className="mt-1.5 text-pretty text-sm leading-5 text-[var(--muted-strong)]">Only the name and hourly rate are needed. You can change any of it later. <GuideButton inline guide="job" /></p>
         </div>
       </div>
     </header>
@@ -56,13 +58,14 @@ export function NewJob({ color, today }: { color: string; today: string }) {
       {values.payFrequency === "monthly" && <input type="hidden" name="payMonthDay" value={values.payMonthDay ?? "1"} />}
       {values.payFrequency !== "monthly" && values.payFrequency !== "none" && <input type="hidden" name="payAnchorDate" value={values.payAnchorDate ?? ""} />}
       <div ref={cards} className={styles.cards} onFocus={(event) => { const card = event.target.closest("[data-card]"); if (card) setActive(STUB_PARTS[card.id] ?? null); }}>
-        <JobCards isNew values={values} pay={pay} errors={state.fieldErrors ?? {}} today={today} change={(_card, changes) => show(changes)} />
+        <JobCards isNew payNew={payNew} values={values} pay={pay} errors={state.fieldErrors ?? {}} today={today} change={(_card, changes) => show(changes)} />
       </div>
       <div className={styles.finish}>
         <aside aria-label="What this job pays" className={styles.finishStub}><PayStub {...stub} active={active} onGo={goToCard} /></aside>
         <FormError message={state.message} />
-        <Button type="submit" disabled={pending} className="h-12 w-full sm:h-12"><PendingLabel pending={pending} label="Create job" pendingLabel="Creating…" /></Button>
-        <p className="text-pretty text-center text-[13px] leading-5 text-[var(--muted-foreground)]">Deductions and Google Calendar come next, on the job&apos;s page.</p>
+        <Button type="submit" disabled={pending} data-guide-on={ready || undefined} className="h-12 w-full sm:h-12"><PendingLabel pending={pending} label="Create job" pendingLabel="Creating…" /></Button>
+        <GuideTip guide="job" step="save" title="That's all it needs" text="Hours and pay period can wait. Add them now, or any time later." />
+        {!ready && <p className="text-pretty text-center text-[13px] leading-5 text-[var(--muted-foreground)]">Deductions and Google Calendar come next, on the job&apos;s page.</p>}
       </div>
     </form>
 

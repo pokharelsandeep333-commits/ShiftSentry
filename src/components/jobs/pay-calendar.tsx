@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useDisplay } from "@/components/display-provider";
 import styles from "@/components/jobs/job-settings.module.css";
+import type { PayDayPick } from "@/lib/pay-days";
 import { addDays, lastDayOf, payPeriodFor, paydayFor, previousPayPeriod, type PaySchedule } from "@/lib/pay-period";
 import { cn } from "@/lib/utils";
 
@@ -37,12 +38,12 @@ function isPayday(day: string, schedule: PaySchedule) {
 }
 
 /**
- * A month to click for the day a pay period started. It colors this period,
- * the next one and the paydays as the schedule stands, so a schedule that is a
- * week off is seen at once. One tab stop: arrows move by day and week, Page Up
+ * A month to click for the day a pay period starts, or for the payday (`pick`).
+ * It colors this period, the next one and the paydays as the schedule stands,
+ * so a schedule that is a week off is seen at once. One tab stop: arrows move by day and week, Page Up
  * and Page Down by month.
  */
-export function PayCalendar({ schedule, today, onPick, labelledBy }: { schedule: PaySchedule; today: string; onPick: (day: string) => void; labelledBy: string }) {
+export function PayCalendar({ schedule, today, onPick, labelledBy, pick }: { /** Which day a click sets. */ pick: PayDayPick; schedule: PaySchedule; today: string; onPick: (day: string) => void; labelledBy: string }) {
   const { weekStartsOn, formatPayDay } = useDisplay();
   const current = payPeriodFor(today, schedule);
   const next = payPeriodFor(current.end, schedule);
@@ -87,7 +88,7 @@ export function PayCalendar({ schedule, today, onPick, labelledBy }: { schedule:
           data-day={day}
           tabIndex={day === cursor ? 0 : -1}
           aria-label={`${formatPayDay(day, true)}${words ? `, ${words}` : ""}`}
-          aria-pressed={day === current.start}
+          aria-pressed={pick === "payday" ? payday : day === current.start}
           onClick={() => { setCursor(day); onPick(day); }}
           className={cn(styles.day, monthOf(day) !== month && styles.dayOutside)}
           data-period={period === current ? "this" : period ? "next" : undefined}

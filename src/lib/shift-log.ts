@@ -63,7 +63,7 @@ export function shiftLogHref(weeks: number, filters: ShiftFilters, extra: Record
 }
 
 /** What the shift actions add to the address they return to, read once by `SavedToast` and then taken off it. */
-export const SHIFT_SAVED_FLAGS = ["created", "skipped", "saved"];
+export const SHIFT_SAVED_FLAGS = ["created", "skipped", "saved", "first"];
 
 /** What a shift action that went back to a page did, for that page's toast. Empty when it did nothing. */
 export function shiftSavedMessage(params: Record<string, string | string[] | undefined>) {
@@ -71,8 +71,9 @@ export function shiftSavedMessage(params: Record<string, string | string[] | und
   if (saved === "shift") return "Shift saved";
   const created = Number(firstValue(params.created));
   if (!created) return "";
-  const added = created === 1 ? "Shift added" : `${created} shifts added`;
   const skipped = Number(firstValue(params.skipped));
+  if (firstValue(params.first) && !skipped) return created === 1 ? "First shift added. You're all set." : `First ${created} shifts added. You're all set.`;
+  const added = created === 1 ? "Shift added" : `${created} shifts added`;
   return skipped ? `${added}. ${skipped} skipped: they clash with an existing shift or a weekly limit.` : added;
 }
 

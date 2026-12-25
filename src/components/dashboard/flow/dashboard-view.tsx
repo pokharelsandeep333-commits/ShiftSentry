@@ -1,14 +1,14 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { formatInTimeZone } from "date-fns-tz";
 import classic from "@/components/dashboard/classic/dashboard.module.css";
 import { NextShiftCard } from "@/components/dashboard/classic/next-shift-card";
 import { WeekCard } from "@/components/dashboard/classic/week-card";
-import { DashboardHeading, PaycheckSplit, useClockAnchor, usePaychecks, weekRangeLabel, type DashboardViewProps } from "@/components/dashboard/dashboard-shared";
+import { ArchivedJobsOnly, DashboardHeading, PaycheckSplit, useClockAnchor, usePaychecks, weekRangeLabel, type DashboardViewProps } from "@/components/dashboard/dashboard-shared";
 import { useDisplay } from "@/components/display-provider";
+import { RowsToCome } from "@/components/first-step";
 import { ShiftClock } from "@/components/shifts/shift-clock";
 import { buttonVariants } from "@/components/ui/button";
 import { IntentLink } from "@/components/ui/intent-link";
@@ -26,27 +26,22 @@ import { arrangedCards } from "@/lib/dashboard-layout";
 import { EarningsCard } from "./earnings-card";
 import { HistoryCard } from "./history-card";
 import { PayClimb } from "./pay-climb";
+import { FirstStep } from "./first-look";
 import styles from "./dashboard.module.css";
-
-// Only for the first steps below, so everyone else goes without it.
-const ClassicDashboardView = dynamic(() => import("@/components/dashboard/classic/dashboard-view").then((module) => module.ClassicDashboardView));
 
 /**
  * Flow, the default Overview design: Classic's weekly limit card, then one column with the next shifts and
  * paydays beside it. Figures and remembered choices come from
- * `dashboard-shared.tsx`.
+ * `dashboard-shared.tsx`. An account with no shift yet gets the same page: Up
+ * next holds its first step, and the empty cards the shape of what will fill them.
  */
-export function FlowDashboardView(props: DashboardViewProps) {
-  const { data, timer = null, clock, preview } = props;
+export function FlowDashboardView({ data, timer = null, clock, preview }: DashboardViewProps) {
   const display = useDisplay();
   const cards = preview?.cards ?? display.cards;
   const options = preview?.options ?? display.dashboardOptions;
   useClockAnchor(Boolean(preview));
   const live = useLiveWeekJobs(data.weekCap.jobs, timer, data.snapshotAt, data.viewer.timeZone, data.viewer.weekStartsOn);
-  // An account with no job, or none of its shifts logged yet, has the same
-  // first steps in every design. Classic draws them.
-  const nothingYet = data.jobs.length > 0 ? !data.hasAnyShift : !data.isDemo && !live.jobs.some((job) => job.usedMinutes + job.scheduledMinutes > 0);
-  if (!timer && nothingYet) return <ClassicDashboardView {...props} />;
+  if (!timer && !data.isDemo && data.jobs.length === 0 && data.hasAnyShift && !live.jobs.some((job) => job.usedMinutes + job.scheduledMinutes > 0)) return <><DashboardHeading data={data} /><ArchivedJobsOnly /></>;
 
   const { timeZone, weekStartsOn } = data.viewer;
   const rangeLabel = weekRangeLabel(data.viewer, data.snapshotAt, display);
@@ -54,8 +49,8 @@ export function FlowDashboardView(props: DashboardViewProps) {
   const content = {
     cap: <div className={classic.root}><WeekCard jobs={live.jobs} workedMinutes={data.weekCap.workedMinutes + live.workedDelta} limitMinutes={data.globalLimitMinutes} activeBreakLabel={data.activeBreakLabel} rangeLabel={rangeLabel} upcomingCount={upcoming.size} detail={options.capDetail} /></div>,
     climb: <PayClimb steps={data.payClimb} days={data.weekDays} jobs={withLiveMinutes(data.jobs, live.jobs)} weekStartsAt={data.weekStartsAt} weekEndsAt={data.weekEndsAt} snapshotAt={data.snapshotAt} timeZone={timeZone} rangeLabel={rangeLabel} remainingShiftCount={data.weekForecast.remainingShiftCount} />,
-    next: <div className={cn(styles.card, styles.next)}><NextShiftCard current={data.currentShift} upcoming={data.upcomingShifts} timeZone={timeZone} snapshotAt={data.snapshotAt} count={options.nextCount} /></div>,
-    payday: <PaydayCard periods={data.payPeriods} snapshotAt={data.snapshotAt} timeZone={timeZone} />,
+    next: !timer && !preview && !data.hasAnyShift ? <FirstStep job={data.jobs[0]} /> : <div className={cn(styles.card, styles.next)}><NextShiftCard current={data.currentShift} upcoming={data.upcomingShifts} timeZone={timeZone} snapshotAt={data.snapshotAt} count={options.nextCount} /></div>,
+    payday: <PaydayCard noJob={data.jobs.length === 0} periods={data.payPeriods} snapshotAt={data.snapshotAt} timeZone={timeZone} />,
     earnings: <EarningsCard key={options.earningsDefault} data={data} openingRange={options.earningsDefault} preview={Boolean(preview)} timer={timer} />,
     history: <HistoryCard allocation={data.monthlyJobAllocation} />,
     periods: <PayPeriodsCard periods={data.payPeriods} />,
@@ -76,14 +71,14 @@ export function FlowDashboardView(props: DashboardViewProps) {
 }
 
 /** Every paycheck still to come by date, the next one largest. One row a job and period, never summed. */
-function PaydayCard({ periods, snapshotAt, timeZone }: { periods: PayPeriodSummary[]; snapshotAt: string; timeZone: string }) {
+function PaydayCard({ noJob, periods, snapshotAt, timeZone }: { noJob: boolean; periods: PayPeriodSummary[]; snapshotAt: string; timeZone: string }) {
   const { next, later, hiddenCount, showAll, hasDates, emptyNote } = usePaychecks(periods, snapshotAt, timeZone);
   return <section aria-labelledby="next-payday-title" className={styles.card}>
     <div className={styles.head}>
       <h2 id="next-payday-title" className={styles.title}>Payday</h2>
       {next || hasDates
         ? <Link href="/pay-periods" className={styles.link}><span className="sr-only">Pay </span>Periods<ArrowUpRight aria-hidden="true" /></Link>
-        : <Link href="/jobs" className={styles.link}>Set up<ArrowUpRight aria-hidden="true" /></Link>}
+        : !noJob && <Link href="/jobs" className={styles.link}>Set up<ArrowUpRight aria-hidden="true" /></Link>}
     </div>
     {next ? <ul className={styles.paychecks}>
       {[next, ...later].map((paycheck) => <li key={paycheck.key}>
@@ -95,7 +90,7 @@ function PaydayCard({ periods, snapshotAt, timeZone }: { periods: PayPeriodSumma
           {paycheck.toComeCents > 0 && <small><PaycheckSplit earnedCents={paycheck.earnedCents} toComeCents={paycheck.toComeCents} /></small>}
         </span>
       </li>)}
-    </ul> : <p className={cn(styles.sub, "mt-2")}>{emptyNote}</p>}
+    </ul> : <><p className={cn(styles.sub, "mt-1.5 mb-2")}>{noJob ? "Your next paychecks, by date." : emptyNote}</p>{!hasDates && <RowsToCome kind="paycheck" rows={2} />}</>}
     {hiddenCount > 0 && <button type="button" onClick={showAll} className={cn(styles.link, "mt-1")}>Show {hiddenCount} more</button>}
   </section>;
 }
@@ -126,7 +121,7 @@ function RecentShifts({ shifts, timeZone }: { shifts: RecentCompletedShift[]; ti
   return <section aria-labelledby="recent-shifts-title" className={styles.card}>
     <div className={cn(styles.head, "mb-2")}>
       <h2 id="recent-shifts-title" className={styles.title}>Recent shifts</h2>
-      <Link href="/shifts?show=worked" className={styles.link}><span className="sr-only">Shift </span>Log<ArrowUpRight aria-hidden="true" /></Link>
+      {shifts.length > 0 && <Link href="/shifts?show=worked" className={styles.link}><span className="sr-only">Shift </span>Log<ArrowUpRight aria-hidden="true" /></Link>}
     </div>
     {shifts.length > 0 ? <ul>
       {shifts.map((shift) => {
@@ -141,6 +136,6 @@ function RecentShifts({ shifts, timeZone }: { shifts: RecentCompletedShift[]; ti
           <span className={cn("text-right tabular-nums", shift.netCents > 0 ? styles.money : styles.plan)}>{formatCents(shift.netCents)}<span className="sr-only"> take-home</span></span>
         </IntentLink></li>;
       })}
-    </ul> : <p className={cn(styles.sub, "py-3")}>Completed shifts land here.</p>}
+    </ul> : <><p className={cn(styles.sub, "-mt-1 mb-1")}>Shifts you finish land here, with what each one paid.</p><RowsToCome kind="shift" rows={3} /></>}
   </section>;
 }

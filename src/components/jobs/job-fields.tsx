@@ -4,10 +4,12 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import Link from "next/link";
 import { ChevronUp, X } from "lucide-react";
 import { useDisplay } from "@/components/display-provider";
+import { CanWait, GuideButton, GuideTip, useGuide } from "@/components/guide/guide";
 import { CutAmount } from "@/components/jobs/job-deductions";
 import { ColorSwatches } from "@/components/jobs/color-swatches";
 import styles from "@/components/jobs/job-settings.module.css";
 import { PayCalendar } from "@/components/jobs/pay-calendar";
+import { PayDays } from "@/components/jobs/pay-days";
 import { PayStub, type StubPart } from "@/components/jobs/pay-stub";
 import { SettingsCard } from "@/components/jobs/settings-card";
 import { CardField, FieldAffix } from "@/components/settings/setting-row";
@@ -21,6 +23,8 @@ import type { FormValues } from "@/lib/auto-saver";
 import { calculateEarnings, formatCents, parseMoneyToCents, parsePercentToBasisPoints, type PaySnapshot } from "@/lib/earnings";
 import type { FieldErrors } from "@/lib/form-state";
 import { scheduleOfValues } from "@/lib/form-values";
+import type { GuideStep } from "@/lib/page-guides";
+import { cycleOf, offsetFor, pickWords, type PayDayPick } from "@/lib/pay-days";
 import { addDays, type PayFrequency } from "@/lib/pay-period";
 import { UNPAID_BREAK_CHOICES, unpaidBreakLabel } from "@/lib/unpaid-break";
 import { MAX_WEEKLY_HOURS, readWeeklyLimit } from "@/lib/weekly-limit";
@@ -143,7 +147,7 @@ function figuresOf({ hourlyRate, taxRate, weeklyLimitHours }: FormValues, before
  * `change` gets how long a save may wait, `underTax` is what else comes off the
  * hour (a saved job's deductions), and `isNew` is for a job not created yet.
  */
-export function JobCards({ values, pay, errors, today, change, underTax, status, problem, isNew = false }: {
+export function JobCards({ values, pay, errors, today, change, underTax, status, problem, isNew = false, payNew = false }: {
   values: FormValues;
   pay: PaySnapshot;
   errors: FieldErrors;
@@ -153,10 +157,20 @@ export function JobCards({ values, pay, errors, today, change, underTax, status,
   status?: (card: DetailCard) => ReactNode;
   problem?: (card: DetailCard) => ReactNode;
   isNew?: boolean;
+  /** No job of the account has a pay schedule yet. */
+  payNew?: boolean;
 }) {
   const { weekStartsOn } = useDisplay();
   // The schedule's first day was filled in for them and not clicked yet.
-  const [guessed, setGuessed] = useState(false);
+  const [, setGuessed] = useState(false);
+  /** Which of the two days a click on the calendar sets. */
+  const [pick, setPick] = useState<PayDayPick>("start");
+  const guide = useGuide(), at = guide?.at;
+  /** Marks a field while the tip about it is open. */
+  const tip = (step: GuideStep<"job">) => at?.guide === "job" && at.step === step || undefined;
+  const payStep = at?.guide === "pay-period" ? at.step : null;
+  // The first schedule on an account is explained as soon as there is a calendar to explain, once.
+  const [explain, setExplain] = useState(payNew);
   const paySchedule = scheduleOfValues(values);
   const field = (name: string) => `job-${name}`;
 
@@ -164,6 +178,10 @@ export function JobCards({ values, pay, errors, today, change, underTax, status,
     const needsDay = payFrequency !== "none" && payFrequency !== "monthly" && !values.payAnchorDate;
     const needsMonthDay = payFrequency === "monthly" && !values.payMonthDay;
     setGuessed(needsDay || needsMonthDay);
+    setPick("start");
+    if (payFrequency === "none") { if (payStep) guide?.open("pay-period"); }
+    else if (payStep || explain) guide?.open("pay-period", "start");
+    if (payFrequency !== "none") setExplain(false);
     // A start to correct on the calendar: this week's first day, or the 1st.
     const weekday = new Date(`${today}T12:00:00Z`).getUTCDay();
     change("pay-period", {
@@ -174,16 +192,23 @@ export function JobCards({ values, pay, errors, today, change, underTax, status,
   }
 
   function pickDay(day: string) {
+    if (pick === "payday" && paySchedule) return change("pay-period", { paydayOffsetDays: String(offsetFor(day, today, paySchedule)) }, PICK_DELAY_MS);
     setGuessed(false);
     change("pay-period", values.payFrequency === "monthly" ? { payMonthDay: String(Number(day.slice(8))) } : { payAnchorDate: day }, PICK_DELAY_MS);
+  }
+
+  function choosePick(next: PayDayPick) {
+    setPick(next);
+    if (payStep) guide?.open("pay-period", next);
   }
 
   return <>
     <SettingsCard id="details" title="Name and color" hint="How you spot this job everywhere in the app." status={status?.("details")}>
       <div className={styles.pair}>
         <CardField label="Job name" labelFor={field("name")}>
-          <input id={field("name")} name="name" required={isNew} value={values.name} maxLength={80} autoComplete="off" placeholder={isNew ? "e.g. Campus desk" : undefined} onChange={(event) => change("details", { name: event.target.value }, TYPING_PAUSE_MS)} className="field-control" {...fieldA11y(field("name-error"), errors.name)} />
+          <input id={field("name")} name="name" required={isNew} value={values.name} maxLength={80} autoComplete="off" placeholder={isNew ? "e.g. Campus desk" : undefined} onChange={(event) => change("details", { name: event.target.value }, TYPING_PAUSE_MS)} data-guide-on={tip("name")} className="field-control" {...fieldA11y(field("name-error"), errors.name)} />
           <FieldError id={field("name-error")} message={errors.name} />
+          <GuideTip guide="job" step="name" title="Name the job" text="Any name you'll recognize. It shows on every shift." next="Next" field={field("name")} need={!values.name.trim() && "Type a name first, such as Campus desk."} />
         </CardField>
         <CardField label="Color" labelId={field("color")}>
           <ColorSwatches value={values.color} onChange={(next, picked) => change("details", { color: next }, picked ? PICK_DELAY_MS : TYPING_PAUSE_MS)} labelledBy={field("color")} describedBy={errors.color ? field("color-error") : undefined} className="-ml-1.5" />
@@ -194,35 +219,37 @@ export function JobCards({ values, pay, errors, today, change, underTax, status,
     </SettingsCard>
 
     <SettingsCard id="pay" title="Pay" hint={isNew ? "Copied onto every shift you add for this job." : "Changes apply to shifts you add from now on. Logged shifts keep their pay."} status={status?.("pay")}>
-      <label className={styles.rate} data-invalid={errors.hourlyRate ? "" : undefined}>
+      <label className={styles.rate} data-guide-on={tip("rate") && "line"} data-invalid={errors.hourlyRate ? "" : undefined}>
         <span aria-hidden="true" className="text-3xl text-[var(--muted-foreground)]">$</span>
         <span className="sr-only">Hourly rate</span>
         <span className={styles.rateBox}>
           {/* The hidden copy sets the width, so "an hour" stays beside the amount. */}
           <span aria-hidden="true" className="invisible whitespace-pre pr-1">{values.hourlyRate || "0.00"}</span>
-          <input name="hourlyRate" required={isNew} value={values.hourlyRate} placeholder="0.00" inputMode="decimal" autoComplete="off" maxLength={9} onChange={(event) => change("pay", { hourlyRate: event.target.value }, TYPING_PAUSE_MS)} {...fieldA11y(field("rate-error"), errors.hourlyRate)} />
+          <input id={field("rate")} name="hourlyRate" required={isNew} value={values.hourlyRate} placeholder="0.00" inputMode="decimal" autoComplete="off" maxLength={9} onChange={(event) => change("pay", { hourlyRate: event.target.value }, TYPING_PAUSE_MS)} {...fieldA11y(field("rate-error"), errors.hourlyRate)} />
         </span>
         <span className="whitespace-nowrap font-sans text-[0.9375rem] font-normal text-[var(--muted-foreground)]">an hour</span>
       </label>
       <FieldError id={field("rate-error")} message={errors.hourlyRate} />
+      <GuideTip guide="job" step="rate" title="Type the hourly rate" text="Before tax. Your take-home is worked out from this." next="Next" field={field("rate")} need={!values.hourlyRate.trim() && "Type the hourly rate first, such as 16.00."} />
 
       <div className="mt-6">
         <div className={styles.cut}>
           <label htmlFor={field("tax")} className="min-w-0 py-1.5"><span className="block text-sm font-semibold">Tax</span><span id={field("tax-hint")} className="block text-[13px] leading-5 text-[var(--muted-foreground)]">Withheld from gross pay</span></label>
           <span className="relative">
-            <input id={field("tax")} name="taxRate" value={values.taxRate} inputMode="decimal" autoComplete="off" onChange={(event) => change("pay", { taxRate: event.target.value }, TYPING_PAUSE_MS)} className="field-control !pl-2 !pr-8 text-right tabular-nums" {...fieldA11y(field("tax-error"), errors.taxRate, field("tax-hint"))} />
+            <input id={field("tax")} name="taxRate" value={values.taxRate} inputMode="decimal" autoComplete="off" onChange={(event) => change("pay", { taxRate: event.target.value }, TYPING_PAUSE_MS)} data-guide-on={tip("tax")} className="field-control !pl-2 !pr-8 text-right tabular-nums" {...fieldA11y(field("tax-error"), errors.taxRate, field("tax-hint"))} />
             <FieldAffix>%</FieldAffix>
           </span>
           <CutAmount cents={calculateEarnings(60, pay).taxCents} />
           <span />
         </div>
         <FieldError id={field("tax-error")} message={errors.taxRate} />
+        <GuideTip guide="job" step="tax" title="Tax taken out" text="Look at a pay stub, or leave 0 if you're not sure. You can change it later." next="Next" field={field("tax")} />
         {underTax}
       </div>
       {problem?.("pay")}
     </SettingsCard>
 
-    <SettingsCard id="hours" title="Hours" hint="Your weekly limit here, and the unpaid break you usually take." status={status?.("hours")}>
+    <SettingsCard id="hours" title="Hours" hint="Your weekly limit here, and the unpaid break you usually take." status={isNew ? <CanWait guide="job" /> : status?.("hours")}>
       <div className={styles.pair}>
         <CardField label="Weekly limit for this job" labelFor={field("limit")} hintId={field("limit-hint")} hint={<>Leave it blank for none. Your limit across all jobs is in <Link href="/settings#week" className={linkClass}>Settings</Link>.</>}>
           <NumberStepper id={field("limit")} name="weeklyLimitHours" value={values.weeklyLimitHours} onChange={(next) => change("hours", { weeklyLimitHours: next }, TYPING_PAUSE_MS)} unit="hours" what="weekly limit" blank="No limit" min={1} max={MAX_WEEKLY_HOURS} start={20} {...fieldA11y(field("limit-error"), errors.weeklyLimitHours, field("limit-hint"))} />
@@ -236,21 +263,25 @@ export function JobCards({ values, pay, errors, today, change, underTax, status,
       {problem?.("hours")}
     </SettingsCard>
 
-    <SettingsCard id="pay-period" title="Pay period" status={status?.("pay-period")} hint={paySchedule ? <span id={field("day")}>Click any day a period started, like the first day on a pay stub.</span> : "Optional. Shows each pay period's hours and pay."}>
+    <SettingsCard id="pay-period" title="Pay period" status={<>{isNew ? <CanWait guide="job" /> : status?.("pay-period")}<GuideButton guide="pay-period" fresh={payNew} /></>} hint="The days one paycheck covers.">
       <div className={paySchedule ? styles.pair : undefined}>
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5.5">
           <CardField label="How often you're paid" labelId={field("frequency")}>
             <ChoiceTiles name="payFrequency" value={values.payFrequency as PayFrequency} options={FREQUENCIES} onChange={chooseFrequency} labelledBy={field("frequency")} className={paySchedule ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3"} tileClassName="px-1 text-[13px]" />
+            <GuideTip guide="pay-period" step="often" title="How often are you paid?" text={paySchedule ? "Choose the one on your pay stub." : "Choose the one on your pay stub. A calendar opens for the days."} next={paySchedule ? "Next" : undefined} onNext={() => setPick("start")} />
             <FieldError id={field("frequency-error")} message={errors.payFrequency ?? errors.payAnchorDate ?? errors.payMonthDay} />
           </CardField>
-          {paySchedule && <CardField label="Payday" labelFor={field("payday")} hintId={field("payday-hint")} hint="Days after a period ends. Optional.">
-            <NumberStepper id={field("payday")} name="paydayOffsetDays" value={values.paydayOffsetDays ?? ""} onChange={(next) => change("pay-period", { paydayOffsetDays: next }, TYPING_PAUSE_MS)} unit={values.paydayOffsetDays?.trim() === "1" ? "day after" : "days after"} what="days until payday" blank="Not set" min={0} max={31} {...fieldA11y(field("payday-error"), errors.paydayOffsetDays, field("payday-hint"))} />
+          {paySchedule && <CardField label="Set on the calendar" labelId={field("days")}>
+            <PayDays schedule={paySchedule} today={today} pick={pick} onPick={choosePick} onClear={() => change("pay-period", { paydayOffsetDays: "" }, PICK_DELAY_MS)} labelledBy={field("days")} />
+            <GuideTip guide="pay-period" step="start" on={field("calendar")} title={`First, the day your ${cycleOf(paySchedule)} starts`} text={paySchedule.kind === "monthly_day" ? "Click it on the calendar. Every month then starts on that day." : "Click it on the calendar. The rest follow from that day."} next="Next" onNext={() => setPick("payday")} />
+            <GuideTip guide="pay-period" step="payday" on={field("calendar")} title="Now the day you're paid" text={paySchedule.paydayOffsetDays === null ? "Click it on the calendar. Not sure? Skip it and set it after your next paycheck." : "That's set. Click another day to change it."} next={paySchedule.paydayOffsetDays === null ? "Skip" : "Done"} />
+            <input type="hidden" name="paydayOffsetDays" value={values.paydayOffsetDays ?? ""} />
             <FieldError id={field("payday-error")} message={errors.paydayOffsetDays} />
           </CardField>}
         </div>
-        {paySchedule && <div className={styles.cutIn}>
-          <PayCalendar schedule={paySchedule} today={today} onPick={pickDay} labelledBy={field("day")} />
-          <p role="status" className="mt-2 text-[13px] font-medium leading-5 text-[var(--primary-ink)] empty:hidden">{guessed && "We started with this one. Click the right day if it's different."}</p>
+        {paySchedule && <div id={field("calendar")} className={styles.cutIn} data-guide-on={payStep && payStep !== "often" ? "group" : undefined}>
+          <p id={field("day")} aria-live="polite" className="mb-1.5 text-sm font-semibold">{pickWords(paySchedule, pick)}</p>
+          <PayCalendar pick={pick} schedule={paySchedule} today={today} onPick={pickDay} labelledBy={field("day")} />
         </div>}
       </div>
       {problem?.("pay-period")}

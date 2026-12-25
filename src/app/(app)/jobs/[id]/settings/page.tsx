@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { formatInTimeZone } from "date-fns-tz";
+import { GuideProvider } from "@/components/guide/guide";
 import { JobEditor } from "@/components/jobs/job-editor";
 import { jobSavedMessage } from "@/components/jobs/saved-messages";
 import { ShiftSavedToast } from "@/components/shifts/shift-saved-toast";
@@ -25,12 +26,14 @@ export default async function JobSettingsPage({ params, searchParams }: { params
   // Google settings show for any connected account, even when Google is
   // unreachable -- turning sync off must never depend on Google answering.
   const googleOn = isGoogleCalendarEnabled();
-  const [jobRead, googleConnection, googleAccess, { data: otherJobs }] = await Promise.all([
+  const [jobRead, googleConnection, googleAccess, { data: others }, { data: anyShift }] = await Promise.all([
     supabase.from("jobs").select(`id,name,color,archived_at,weekly_limit_minutes,hourly_rate_cents,tax_rate_basis_points,usual_unpaid_break_minutes,google_keyword,google_color,google_calendar_id,google_whole_calendar,google_sync,${JOB_PAY_COLUMNS},job_deductions(id,name,rate_basis_points),shifts(count)`).eq("id", id).eq("user_id", profile.id).maybeSingle(),
     googleOn ? getConnectionSummary(profile.id) : Promise.resolve(null),
     googleOn ? withCalendarAccess(profile.id, (token) => listCalendars(token)) : Promise.resolve(null),
-    // What the other jobs look for, so the keywords can say when two jobs want the same events.
-    googleOn ? supabase.from("jobs").select("name,keyword:google_keyword,calendarId:google_calendar_id").eq("user_id", profile.id).neq("id", id).is("archived_at", null).order("name") : Promise.resolve({ data: [] }),
+    // What the other jobs look for, so the keywords can say when two jobs want the same events, and whether any has a pay schedule.
+    supabase.from("jobs").select("name,keyword:google_keyword,calendarId:google_calendar_id,archived_at,pay_schedule").eq("user_id", profile.id).neq("id", id).order("name"),
+    // Right after a job is created: with no shift at all, the page offers the first one.
+    query.saved === "job-created" ? supabase.from("shifts").select("id").eq("user_id", profile.id).limit(1) : Promise.resolve({ data: null }),
   ]);
   const job = must(jobRead, "the job");
   if (!job) notFound();
@@ -39,5 +42,11 @@ export default async function JobSettingsPage({ params, searchParams }: { params
 
   const googleCalendars = googleConnection ? (googleAccess?.status === "ok" ? googleAccess.value : []) : null;
   const today = formatInTimeZone(new Date(), profile.time_zone, "yyyy-MM-dd");
-  return <><ShiftSavedToast params={query} /><JobEditor archivedOn={null} job={job} googleOn={googleOn} googleCalendars={googleCalendars} otherJobs={otherJobs ?? []} today={today} savedMessage={jobSavedMessage(query.saved)} /></>;
+  const otherJobs = (others ?? []).filter((other) => !other.archived_at).map(({ name, keyword, calendarId }) => ({ name, keyword, calendarId }));
+  const payNew = job.pay_schedule === "none" && others !== null && others.every((other) => other.pay_schedule === "none");
+  const justAdded = anyShift?.length === 0;
+  return <GuideProvider>
+    <ShiftSavedToast params={query} stay />
+    <JobEditor archivedOn={null} job={job} googleOn={googleOn} googleCalendars={googleCalendars} otherJobs={otherJobs} today={today} payNew={payNew} justAdded={justAdded} savedMessage={justAdded ? undefined : jobSavedMessage(query.saved)} />
+  </GuideProvider>;
 }

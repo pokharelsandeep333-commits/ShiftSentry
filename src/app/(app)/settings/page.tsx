@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { formatInTimeZone } from "date-fns-tz";
 import { SavedToast } from "@/components/saved-toast";
+import { GuideProvider } from "@/components/guide/guide";
 import { AccountLinks } from "@/components/settings/account-links";
 import { BreakPeriodsForm } from "@/components/settings/break-periods-form";
 import { GoogleCalendarCard, GoogleCalendarCardSkeleton } from "@/components/settings/google-calendar-card";
@@ -19,6 +20,7 @@ import { PasswordSettings } from "@/components/settings/password-settings";
 import { hasPasswordSignIn } from "@/lib/password";
 import { turnstileSiteKey } from "@/lib/turnstile";
 import { requireUser } from "@/lib/auth";
+import { guideAt } from "@/lib/page-guides";
 import type { BreakPeriod } from "@/lib/break-periods";
 import { isGoogleCalendarEnabled } from "@/lib/google/config";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -62,14 +64,14 @@ async function hasAnyShift(userId: string) {
   return Boolean(error) || data!.length > 0;
 }
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string | string[]; google?: string | string[] }> }) {
-  const [profile, { saved, google }] = await Promise.all([requireUser(), searchParams]);
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ saved?: string | string[]; google?: string | string[]; guide?: string | string[] }> }) {
+  const [profile, { saved, google, guide }] = await Promise.all([requireUser(), searchParams]);
   const savedMessage = typeof saved === "string" ? SAVED_MESSAGES[saved] : undefined;
   const googleProblem = typeof google === "string" ? GOOGLE_PROBLEMS[google] : undefined;
   const googleOn = isGoogleCalendarEnabled();
   const [periods, photoVersion, hasPassword, hasShifts] = await Promise.all([loadBreakPeriods(profile.id), getProfilePhotoVersion(), signsInWithPassword(), hasAnyShift(profile.id)]);
-  /* Return to the relevant pane after saving or coming back from Google. */
-  const initial: SettingsSectionId | null = googleOn && (googleProblem || (typeof saved === "string" && saved.startsWith("google")))
+  /* Return to the relevant pane after saving, coming back from Google, or asking how to connect it. */
+  const initial: SettingsSectionId | null = googleOn && (googleProblem || guide === "google" || (typeof saved === "string" && saved.startsWith("google")))
     ? "google-calendar"
     : null;
 
@@ -107,9 +109,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   };
   const panes = SETTINGS_SECTIONS.filter((section) => googleOn || section.id !== "google-calendar").map((section) => ({ ...section, content: content[section.id] }));
 
-  return <>
+  // Fresh from connecting, the tips go on with the calendars.
+  return <GuideProvider start={saved === "google-connected" ? guideAt("google", "calendars") : null}>
     {savedMessage && <SavedToast message={savedMessage} />}
     {googleProblem && <SavedToast message={googleProblem} clearParams={["google"]} />}
     <SettingsDialog panes={panes} initial={initial} />
-  </>;
+  </GuideProvider>;
 }

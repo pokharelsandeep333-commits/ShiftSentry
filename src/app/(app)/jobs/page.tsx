@@ -3,13 +3,14 @@ export const metadata = { title: "Jobs | ShiftSentry" };
 import type { CSSProperties } from "react";
 import { displayFor } from "@/lib/display-preferences";
 import Link from "next/link";
-import { BriefcaseBusiness, ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { PageIntro } from "@/components/page-header";
 import { ActionForm } from "@/components/ui/action-form";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { deleteJob, unarchiveJob } from "@/app/actions/work";
+import { FirstJobSlip } from "@/components/jobs/first-job-slip";
 import { JobCard } from "@/components/jobs/job-card";
 import styles from "@/components/jobs/job-slips.module.css";
 import { JobAvatar } from "@/components/jobs/job-summary";
@@ -81,14 +82,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
 
     {jobs.length ? <div className={styles.list}><ul className={styles.slips}>
       {jobs.map((job, index) => <li key={job.id} className="grid min-w-0" style={{ "--n": Math.min(index, 5) } as CSSProperties}><JobCard display={display} job={job} stats={stats?.get(job.id)} clock={clock?.timer.jobId === job.id ? clock : null} /></li>)}
-    </ul></div> : <Card className="grid justify-items-center gap-4 px-6 py-12 text-center">
-      <span className="grid size-12 place-items-center rounded-2xl bg-[var(--primary-soft)] text-[var(--primary)]"><BriefcaseBusiness className="size-6" aria-hidden="true" /></span>
-      <div>
-        <h2 className="font-display text-xl font-semibold">Add your first job</h2>
-        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[var(--muted-foreground)]">A job holds the pay rate, tax and weekly limit that every shift you log against it uses. You need one before you can log a shift.</p>
-      </div>
-      {addJobLink}
-    </Card>}
+    </ul></div> : <FirstJobSlip again={archivedJobs.length > 0} />}
 
     {archivedJobs.length > 0 && <details className="group mt-8" open={saved === "job-archived" || undefined}>
       <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 rounded-xl px-2 text-sm font-semibold text-[var(--muted-foreground)] outline-none hover:text-[var(--foreground)] focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] [&::-webkit-details-marker]:hidden">

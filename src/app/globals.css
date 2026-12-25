@@ -212,7 +212,7 @@ body {
 /*
  * The collapsed desktop sidebar: the rail alone, its section panel hidden.
  * Keyed on <html data-sidebar="collapsed">, set before first paint by the
- * bootstrap in src/app/layout.tsx and on click by SidebarToggle. Unlayered on
+ * bootstrap in src/app/layout.tsx and on click by setSidebar (app-shell.tsx). Unlayered on
  * purpose, so it beats the Tailwind column utility without !important. The
  * width does not animate: that would re-lay out the whole page every frame.
  */
@@ -327,6 +327,30 @@ body {
 .field-control:not([role="combobox"])[aria-invalid="true"],
 .field-textarea[aria-invalid="true"] {
   border-color: var(--danger);
+}
+
+/* What an open tip is about (components/guide). The ring breathes twice and
+   then rests. "group" is for things with no edge of their own, "line" for the hourly rate. The attribute
+   is doubled to win over a field's own focus ring. */
+[data-guide-on][data-guide-on] {
+  --guide-ring: color-mix(in srgb, var(--primary) 24%, transparent);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px var(--guide-ring);
+  animation: guide-ring 1100ms ease-in-out 2;
+}
+
+[data-guide-on="group"][data-guide-on] {
+  border-radius: 0.875rem;
+  box-shadow: 0 0 0 6px var(--guide-ring);
+}
+
+[data-guide-on="line"][data-guide-on] {
+  box-shadow: 0 8px 0 -4px var(--guide-ring);
+  animation: none;
+}
+
+@keyframes guide-ring {
+  50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--primary) 12%, transparent); }
 }
 
 /* The dropdown trigger (PremiumSelect, the only role="combobox") keeps the

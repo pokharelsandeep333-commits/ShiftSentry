@@ -22,7 +22,7 @@ import { parseShiftDateTimeInput } from "@/lib/shift-date-time";
 import { weeklyOccurrences, type PickedTime } from "@/lib/limit-check";
 import { RETURN_PARAM, returnTarget, savedHref, withReturn } from "@/lib/return-path";
 import { forgetGoogleEvent } from "@/lib/shift-removal";
-import { emptyFormState, emptyTimerState, type FieldErrors, type FormActionState, type SavedFormState, type SetupJobState, type TimerActionState } from "@/lib/form-state";
+import { emptyTimerState, type FieldErrors, type FormActionState, type SavedFormState, type TimerActionState } from "@/lib/form-state";
 import { readDeductionForm, readJobChanges, readJobForm, readSettingsChanges, readWeeklyLimit } from "@/lib/form-input";
 import { ADOPT_EARLY_MINUTES, adoptableShift, timerEditorHref, timerShift } from "@/lib/shift-timer";
 import { readCapShifts } from "@/lib/cap-shifts";
@@ -32,8 +32,6 @@ import { breakThatFits, localToInstant, weekEndFor, weekStartDateFor } from "@/l
 import { weekStartOfLocalDate } from "@/lib/week-notes";
 import { UNPAID_BREAK_TOO_LONG, readUnpaidBreak, unpaidBreakLabel } from "@/lib/unpaid-break";
 import { forgetSession } from "@/lib/session-cache";
-import { isCalendarDate } from "@/lib/pay-period";
-import { areTrackHours, shiftOn } from "@/lib/setup";
 
 function fail(message: string): never { throw new Error(message); }
 /** `fail` for something that broke rather than something typed: its code goes to the server log, never its text. */
@@ -172,7 +170,6 @@ function parseShiftInput(formData: FormData, timeZone: string, savedBreak = 0): 
 }
 
 const NOT_SAVED = "We couldn't save this shift. Please try again.";
-const SHIFTS_NOT_SAVED = "We couldn't save these shifts. Please try again.";
 
 /** A rule the database refused a shift under, as the form says it. Anything else is logged and told in general words. */
 function shiftDatabaseError(error: { message: string; code?: string }): ShiftActionState {
@@ -265,7 +262,7 @@ export async function createShift(_previousState: ShiftActionState, formData: Fo
   const timer = timerStartedAtSchema.safeParse(formData.get("timerStartedAt"));
   if (firstCreated && timer.success) await supabase.from("shift_timers").delete().eq("user_id", profile.id).eq("started_at", timer.data);
   revalidatePath("/"); revalidatePath("/shifts"); revalidatePath("/calendar");
-  redirect(savedHref(formData.get(RETURN_PARAM), { created: String(created), skipped: String(weeks - created) }));
+  redirect(savedHref(formData.get(RETURN_PARAM), { created: String(created), skipped: String(weeks - created), ...(formData.get("first") ? { first: "1" } : {}) }));
 }
 
 type StoredShift = { job_id: string; starts_at: string; ends_at: string; unpaid_break_minutes: number; notes: string | null; jobs: { name: string } | null };
@@ -488,11 +485,10 @@ export async function discardShiftTimer(formData: FormData) {
   revalidateTimer();
 }
 
-/** Adds the job a form describes, or says what is wrong with it. */
-async function storeJob(formData: FormData): Promise<{ id: string } | { problem: FormActionState }> {
+export async function createJob(_previousState: FormActionState, formData: FormData): Promise<FormActionState> {
   const profile = await requireUser();
   const input = readJobForm(formData);
-  if (!input.ok) return { problem: rejected(input) };
+  if (!input.ok) return rejected(input);
   const job = input.data;
   let id = "";
   const problem = await attempt(async () => {
@@ -506,66 +502,10 @@ async function storeJob(formData: FormData): Promise<{ id: string } | { problem:
     if (error || !created) failed("job.create", error, "Unable to create the job. Please try again.");
     id = created.id;
   });
-  if (problem) return { problem: { message: problem } };
-  revalidatePath("/"); revalidatePath("/jobs");
-  return { id };
-}
-
-export async function createJob(_previousState: FormActionState, formData: FormData): Promise<FormActionState> {
-  const stored = await storeJob(formData);
-  if ("problem" in stored) return stored.problem;
-  // Land on the new job's page: deductions and Google settings are added there.
-  redirect(`/jobs/${stored.id}/settings?saved=job-created`);
-}
-
-/** The setup's job step (`/setup`): the same job, but the setup goes on instead of opening its page. */
-export async function createFirstJob(_previousState: SetupJobState, formData: FormData): Promise<SetupJobState> {
-  const stored = await storeJob(formData);
-  return "problem" in stored ? { ...stored.problem, jobId: null } : { message: "", jobId: stored.id };
-}
-
-/**
- * The setup's last step: the same hours on up to seven days of one week. They
- * go in as one insert, so either the whole week is saved or none of it, and the
- * triggers count each shift against the ones before it.
- */
-export async function planFirstWeek(_previousState: FormActionState, formData: FormData): Promise<FormActionState> {
-  const profile = await requireUser();
-  const hours = { from: Number(formData.get("from") || Number.NaN), to: Number(formData.get("to") || Number.NaN) };
-  const days = [...new Set(formData.getAll("day").map(String))];
-  if (!areTrackHours(hours)) return { message: "Choose a start and an end at least half an hour apart." };
-  if (!days.length || days.length > 7 || !days.every(isCalendarDate)) return { message: "Choose the days you work." };
-  const jobId = resourceIdSchema.safeParse(formData.get("jobId"));
-  if (!jobId.success) return { message: "Choose one of your active jobs." };
-
-  const problem = await attempt(async () => {
-    const { supabase, job, error: jobError } = await jobSnapshot(profile.id, jobId.data);
-    if (jobError) failed("setup.shifts", jobError, SHIFTS_NOT_SAVED);
-    if (!job || job.archived_at) fail("Choose one of your active jobs.");
-    const snapshot = paySnapshotFromJob(job);
-    const shifts = days.map((day) => {
-      const span = shiftOn(day, hours, profile.time_zone);
-      const parsed = shiftSchema.safeParse({ jobId: job.id, ...span, unpaidBreakMinutes: breakThatFits(job.usual_unpaid_break_minutes, paidShiftMinutes(span.startsAt, span.endsAt, 0)) });
-      if (!parsed.success) fail(parsed.error.issues[0]?.message ?? "Choose other hours.");
-      return parsed.data;
-    });
-    const { error } = await supabase.from("shifts").insert(shifts.map((shift) => ({ user_id: profile.id, ...shiftPayload(shift, snapshot) })));
-    if (!error) return;
-    // Sent again because the first answer was lost: the week is there already.
-    const { data: stored } = await supabase.from("shifts").select("starts_at,ends_at").eq("user_id", profile.id).eq("job_id", job.id).in("starts_at", shifts.map((shift) => shift.startsAt.toISOString()));
-    const saved = new Set((stored ?? []).map((shift) => `${Date.parse(shift.starts_at)}-${Date.parse(shift.ends_at)}`));
-    if (shifts.every((shift) => saved.has(`${shift.startsAt.getTime()}-${shift.endsAt.getTime()}`))) return;
-    switch (refusalOf(error)) {
-      case "global-limit": return fail("These shifts go over your weekly limit. Take off a day or shorten the hours.");
-      case "job-limit": return fail("These shifts go over this job's weekly limit. Take off a day or shorten the hours.");
-      case "duplicate":
-      case "overlap": return fail("One of these overlaps a shift you have already.");
-      default: return failed("setup.shifts", error, SHIFTS_NOT_SAVED);
-    }
-  });
   if (problem) return { message: problem };
-  revalidatePath("/"); revalidatePath("/shifts"); revalidatePath("/calendar");
-  return emptyFormState;
+  revalidatePath("/"); revalidatePath("/jobs");
+  // Land on the new job's page: deductions and Google settings are added there.
+  redirect(`/jobs/${id}/settings?saved=job-created`);
 }
 
 /** What an auto-saving form is told: the fields that were written, and a message at each one that was not. */

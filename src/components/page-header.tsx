@@ -21,7 +21,7 @@ export function PageIntro({ description, actions }: { description?: string; acti
  * itself; anything a label used to say that the title does not belongs in the
  * description.
  */
-export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
+export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
   return <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
     <div className="min-w-0">
       <h1 className="font-display text-[1.75rem] font-semibold leading-9 tracking-[-0.03em] [overflow-wrap:anywhere]">{title}</h1>

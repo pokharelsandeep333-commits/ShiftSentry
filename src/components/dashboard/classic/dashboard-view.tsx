@@ -22,7 +22,7 @@ import { PaydaySummary } from "@/components/dashboard/classic/payday-summary";
 import { RecentShifts } from "@/components/dashboard/classic/recent-shifts";
 import { moneyText } from "@/components/dashboard/classic/money-tone";
 import { ArchivedJobsOnly, DashboardHeading, breakdownFor, isClockOnly, payPeriodsPreference, useClockAnchor, useEarningsRange, useHistory, usePayPeriodsOpen, weekRangeLabel, withheld, type DashboardRange, type DashboardViewProps, type HistoryMetric, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
-import { SetupCard } from "@/components/setup/setup-card";
+import { FirstJobOrShift } from "@/components/first-step";
 import { LatePart } from "@/components/ui/late-part";
 import { NearScreen } from "@/components/ui/near-screen";
 import { PremiumSelect } from "@/components/ui/premium-select";
@@ -55,7 +55,7 @@ export function ClassicDashboardView({ data, timer = null, clock, preview }: Das
   // dashboard here is a wall of zeros -- an empty hero, four $0.00 metrics, two
   // blank charts and three separate empty states -- which says what is missing
   // without saying what to do about it.
-  if (!timer && !data.isDemo && data.jobs.length === 0 && !live.jobs.some((job) => job.usedMinutes + job.scheduledMinutes > 0)) return <div className={styles.root}><DashboardHeading data={data} />{data.hasAnyShift ? <ArchivedJobsOnly /> : <SetupCard data={data} />}</div>;
+  if (!timer && !data.isDemo && data.jobs.length === 0 && !live.jobs.some((job) => job.usedMinutes + job.scheduledMinutes > 0)) return <div className={styles.root}><DashboardHeading data={data} />{data.hasAnyShift ? <ArchivedJobsOnly /> : <FirstJobOrShift job={data.jobs[0]} from="/" className="max-w-xl" />}</div>;
 
   const upcomingShifts = data.weekDays.flatMap((day) => day.shifts)
     .filter((shift) => Date.parse(shift.startsAt) > Date.parse(data.snapshotAt));
@@ -76,7 +76,7 @@ export function ClassicDashboardView({ data, timer = null, clock, preview }: Das
   if (!data.hasAnyShift && data.jobs.length > 0 && !timer) {
     return <div className={styles.root}>
       <DashboardHeading data={data} />
-      <SetupCard data={data} />
+      <FirstJobOrShift job={data.jobs[0]} from="/" className="max-w-xl" />
       {cards.includes("cap") && <div className="mt-5">{capCard}</div>}
       {cards.includes("clock") && <div className="mt-5">{clockCard}</div>}
     </div>;

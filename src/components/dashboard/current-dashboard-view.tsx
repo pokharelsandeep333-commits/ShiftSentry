@@ -22,7 +22,7 @@ import { PaydaySummary } from "@/components/dashboard/payday-summary";
 import { RecentShifts } from "@/components/dashboard/recent-shifts";
 import { Amount, earnedTone } from "@/components/dashboard/money-tone";
 import { ArchivedJobsOnly, DashboardHeading, breakdownFor, isClockOnly, payPeriodsPreference, useClockAnchor, useEarningsRange, useHistory, usePayPeriodsOpen, weekRangeLabel, withheld, type DashboardRange, type DashboardViewProps, type HistoryMetric, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
-import { SetupCard } from "@/components/setup/setup-card";
+import { FirstJobOrShift } from "@/components/first-step";
 import { LatePart } from "@/components/ui/late-part";
 import { NearScreen } from "@/components/ui/near-screen";
 import { PremiumSelect } from "@/components/ui/premium-select";
@@ -51,7 +51,7 @@ export function CurrentDashboardView({ data, timer = null, clock, preview, bold 
   // dashboard here is a wall of zeros -- an empty hero, four $0.00 metrics, two
   // blank charts and three separate empty states -- which says what is missing
   // without saying what to do about it.
-  if (!timer && !data.isDemo && data.jobs.length === 0 && !live.jobs.some((job) => job.usedMinutes + job.scheduledMinutes > 0)) return <div className={root}><DashboardHeading data={data} />{data.hasAnyShift ? <ArchivedJobsOnly /> : <SetupCard data={data} />}</div>;
+  if (!timer && !data.isDemo && data.jobs.length === 0 && !live.jobs.some((job) => job.usedMinutes + job.scheduledMinutes > 0)) return <div className={root}><DashboardHeading data={data} />{data.hasAnyShift ? <ArchivedJobsOnly /> : <FirstJobOrShift job={data.jobs[0]} from="/" className="max-w-xl" />}</div>;
 
   const jobs = withLiveMinutes(data.jobs, live.jobs);
   const days = liveWeekDays(data.weekDays, timer, live.jobs.find((job) => job.id === timer?.jobId), new Date(data.snapshotAt), live.now, data.viewer.timeZone);
@@ -76,7 +76,7 @@ export function CurrentDashboardView({ data, timer = null, clock, preview, bold 
   if (!data.hasAnyShift && data.jobs.length > 0 && !timer) {
     return <div className={root}>
       <DashboardHeading data={data} />
-      <SetupCard data={data} />
+      <FirstJobOrShift job={data.jobs[0]} from="/" className="max-w-xl" />
       {cards.includes("cap") && <div className="mt-5">{capCard}</div>}
       {cards.includes("clock") && <div className="mt-5">{clockCard}</div>}
     </div>;

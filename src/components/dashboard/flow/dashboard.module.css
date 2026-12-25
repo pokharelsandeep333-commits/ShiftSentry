@@ -29,6 +29,11 @@
     .withSide > .side > .sideCards { animation: flow-side linear both; animation-timeline: --flow-side; animation-range: contain; }
   }
 }
+/* In one column the first step comes right after the weekly limit. */
+@container flow (max-width: 51.99rem) {
+  .withSide:has([data-first-step]) > .side { order: -1; }
+  .withSide:has([data-first-step]) > .lead { order: -2; }
+}
 @keyframes flow-side { from { top: 16px; } to { top: min(16px, calc(100dvh - 16px - var(--side-height, 0px))); } }
 
 .card { min-width: 0; padding: 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--card); }

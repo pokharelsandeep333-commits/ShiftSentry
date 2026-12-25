@@ -13,8 +13,8 @@ export type CalendarGoogleState = "off" | "not_connected" | "needs_reconnect" | 
 export type CalendarLegendEntry = { id: string; name: string; color: string };
 type CalendarJob = CalendarLegendEntry & { keyword: string | null; googleColor: number | null; calendarId: string | null; wholeCalendar: boolean };
 
-/** The fast half of the page: the range's shifts and the active jobs. Everything the grid needs to draw. */
-export type CalendarBase = { shifts: CalendarShiftInput[]; jobs: CalendarJob[] };
+/** The fast half of the page: the range's shifts and the active jobs. Everything the grid needs to draw. `started` is false until the account has a shift. */
+export type CalendarBase = { shifts: CalendarShiftInput[]; jobs: CalendarJob[]; started: boolean };
 
 /**
  * The slow half, Google, which streams in after the grid is on screen. The
@@ -44,11 +44,12 @@ export async function readCalendarShifts(supabase: Client, userId: string, range
 /** Shifts and active jobs, run together. The page awaits only this before it draws. */
 export async function loadCalendarBase(profile: { id: string }, range: CalendarRange): Promise<CalendarBase> {
   const supabase = await createServerSupabaseClient();
-  const [shifts, jobs] = await Promise.all([
+  const [shifts, jobs, { data: any }] = await Promise.all([
     readCalendarShifts(supabase, profile.id, range),
     supabase.from("jobs").select("id,name,color,keyword:google_keyword,googleColor:google_color,calendarId:google_calendar_id,wholeCalendar:google_whole_calendar").eq("user_id", profile.id).is("archived_at", null).order("name"),
+    supabase.from("shifts").select("id").eq("user_id", profile.id).limit(1),
   ]);
-  return { shifts, jobs: must(jobs, "your jobs") };
+  return { shifts, jobs: must(jobs, "your jobs"), started: any?.length !== 0 };
 }
 
 /**

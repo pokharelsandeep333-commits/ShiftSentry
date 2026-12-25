@@ -65,7 +65,7 @@
 
 | | Feature | What it does |
 |---|---|---|
-| 💼 | **Multiple jobs** | Each job has its own color, pay rate, tax and deductions, weekly cap and payday schedule. Its card shows the pay period so far, this week against the cap, and eight weeks of hours. Archiving preserves its shifts. After you create your first job, **Plan your first shift** opens the editor with that job selected |
+| 💼 | **Multiple jobs** | Each job has its own color, pay rate, tax and deductions, weekly cap and payday schedule. Its card shows what an hour leaves, the pay period so far and this week against the cap. Archiving preserves its shifts. Your first job and first shift are guided one tip at a time, on the real pages, and **Show me how** or Help opens a guide again |
 | ⚠️ | **Weekly limits** | A default cap across all jobs, optional break-period caps, and per-job caps. Archived-job shifts still count toward the global cap. For a weekly repeat, the editor shows how many shifts fit, their estimated net and why any dates would be skipped. A week that is already over can still be fixed: an edit is refused only when it adds time there |
 | ✍️ | **Shift editor** | Type the times or drag them on a day track, and repeat a shift weekly for up to 12 weeks. Limits and overlaps are checked as you fill it in, and a refused save keeps what you entered |
 | 💰 | **Earnings** | Gross, tax, deductions and net for this week, this month, the last 3 or 6 months, year to date, all time or a custom span. The Overview shows this week's pay climbing shift by shift |

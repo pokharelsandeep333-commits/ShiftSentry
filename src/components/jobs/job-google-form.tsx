@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Check } from "lucide-react";
 import { saveJobGoogleSettings } from "@/app/actions/calendar";
 import { syncAfterChange, useRefreshAfterSync } from "@/components/google-sync-trigger";
+import { GuideButton, GuideTip, useGuideStep } from "@/components/guide/guide";
 import styles from "@/components/jobs/job-settings.module.css";
 import { KeywordChips } from "@/components/jobs/keyword-chips";
 import { SettingsCard } from "@/components/jobs/settings-card";
@@ -53,6 +54,7 @@ const saveAndSync: typeof saveJobGoogleSettings = async (previous, form) => {
 export function JobGoogleForm({ jobId, jobName, keyword, googleColor, calendarId, wholeCalendar, sync, calendars, otherJobs }: Props) {
   const formRef = useRef<HTMLFormElement>(null);
   useRefreshAfterSync();
+  const wordsTip = useGuideStep("job-google", "words"), whereTip = useGuideStep("job-google", "where"), syncTip = useGuideStep("job-google", "sync");
   // The list as it stands, for a save sent before React has drawn it.
   const words = useRef(keyword ?? "");
   const [shownWords, setShownWords] = useState(keyword ?? "");
@@ -88,25 +90,30 @@ export function JobGoogleForm({ jobId, jobName, keyword, googleColor, calendarId
   // Google may be unreachable: keep the saved choice selectable rather than silently dropping it.
   if (calendarId && !options.some((option) => option.value === calendarId)) options.push({ value: calendarId, label: calendarId === "primary" ? "Primary calendar" : "Saved calendar" });
 
-  return <SettingsCard id="google-calendar" title="Google Calendar" hint="Which of your calendar events are this job's shifts, and whether they become shifts on their own." status={<AutoSaveStatus state={state} pending={pending} queued={queued} />}>
+  return <SettingsCard id="google-calendar" title="Google Calendar" hint="Which of your calendar events are this job's shifts, and whether they become shifts on their own." status={<><AutoSaveStatus state={state} pending={pending} queued={queued} /><GuideButton guide="job-google" fresh={!sync} /></>}>
     <form ref={formRef} onSubmit={(event) => { event.preventDefault(); flush(); }} onChange={(event) => { if ((event.target as EventTarget as HTMLInputElement).name) schedule(PICK_DELAY_MS); }} onBlur={flush} className="grid grid-cols-[minmax(0,1fr)] gap-5.5">
       <input type="hidden" name="jobId" value={jobId} />
       <CardField label="Words in the event title" labelFor={`${prefix}-keyword`} hintId={`${prefix}-keyword-hint`} hint="An event with any of these whole words is this job's. Press Enter after each. Blank uses the job name.">
-        <KeywordChips id={`${prefix}-keyword`} value={shownWords} onChange={changeWords} onLeave={(next) => { words.current = next; flush(); }} placeholder={jobName} invalid={Boolean(errors.keyword)} describedBy={errors.keyword ? `${prefix}-keyword-hint ${prefix}-keyword-error` : `${prefix}-keyword-hint`} />
+        <div data-guide-on={wordsTip ? "group" : undefined}><KeywordChips id={`${prefix}-keyword`} value={shownWords} onChange={changeWords} onLeave={(next) => { words.current = next; flush(); }} placeholder={jobName} invalid={Boolean(errors.keyword)} describedBy={errors.keyword ? `${prefix}-keyword-hint ${prefix}-keyword-error` : `${prefix}-keyword-hint`} /></div>
         <FieldError id={`${prefix}-keyword-error`} message={errors.keyword} />
+        <GuideTip guide="job-google" step="words" title="Which events are this job's?" text={<>Type a word from their titles, then press Enter. Left blank, it looks for “{jobName}”.</>} next="Next" />
         <div role="status">{shared && <p className="text-xs font-medium leading-5 text-[var(--warning-ink)] wrap-anywhere">Your job {shared.jobName} looks for “{shared.keyword}” too. An event goes to one job only, so give each its own keyword or calendar.</p>}</div>
       </CardField>
-      <div className={styles.pair}>
+      <div>
+      <div className={styles.pair} data-guide-on={whereTip ? "group" : undefined}>
         <GoogleColorField prefix={prefix} defaultValue={googleColor} error={errors.googleColor} />
         <CardField label="Calendar" labelId={`${prefix}-calendar`} hint="Where to look for them.">
           <PremiumSelect name="calendarId" defaultValue={calendarId ?? ""} options={options} onValueChange={(next) => { setChosenCalendar(next); schedule(PICK_DELAY_MS); }} labelledBy={`${prefix}-calendar`} invalid={Boolean(errors.calendarId)} describedBy={errors.calendarId ? `${prefix}-calendar-error` : undefined} />
           <FieldError id={`${prefix}-calendar-error`} message={errors.calendarId} />
         </CardField>
       </div>
+      <GuideTip guide="job-google" step="where" title="Or find them another way" text="Pick a color you give them in Google, or look in one calendar only. Both are optional." next="Next" />
+      </div>
       <div>
-        <SwitchRow id={`${prefix}-sync`} label="Add shifts automatically" hint="Matching events become shifts and follow changes in Google. An invite counts once you accept it. Worked shifts and ones you typed never change.">
+        <div data-guide-on={syncTip ? "group" : undefined}><SwitchRow id={`${prefix}-sync`} label="Add shifts automatically" hint="Matching events become shifts and follow changes in Google. An invite counts once you accept it. Worked shifts and ones you typed never change.">
           <Switch id={`${prefix}-sync`} name="sync" defaultChecked={sync} aria-describedby={`${prefix}-sync-hint`} />
-        </SwitchRow>
+        </SwitchRow></div>
+        <GuideTip guide="job-google" step="sync" title="Turn this on, and that's it" text="Matching events become shifts from then on. You can turn it off any time." next="Done" />
         <SwitchRow id={`${prefix}-whole`} label="Every event in this calendar is a shift" off={!canTakeWholeCalendar} hint={canTakeWholeCalendar ? "For a calendar that holds only this job's shifts, like a work app's feed. Titles don't need a keyword." : "Choose one calendar above, used only for this job's shifts, like a work app's feed."}>
           <Switch id={`${prefix}-whole`} name="wholeCalendar" defaultChecked={wholeCalendar} disabled={!canTakeWholeCalendar} {...fieldA11y(`${prefix}-whole-error`, errors.wholeCalendar, `${prefix}-whole-hint`)} />
         </SwitchRow>

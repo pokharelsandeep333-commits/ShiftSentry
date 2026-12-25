@@ -42,7 +42,7 @@ export default async function AcceptTermsPage({ searchParams }: { searchParams: 
   // A new account reads on into its setup, so this screen is the first of it.
   const now = new Date();
   const week = weekDaysFrom(now, timeZone, weekStartsOn);
-  return <SetupFrame stage={<SetupStage {...EXAMPLE} week={week} today={formatInTimeZone(now, timeZone, "yyyy-MM-dd")} blocks={EXAMPLE_SHIFTS.map(({ at, ...hours }) => ({ day: week[at], over: false, ...hours }))} />}>
+  return <SetupFrame stage={<SetupStage {...EXAMPLE} week={week} today={formatInTimeZone(now, timeZone, "yyyy-MM-dd")} blocks={EXAMPLE_SHIFTS.map(({ at, ...hours }) => ({ day: week[at], ...hours }))} />}>
     <div className="my-auto max-w-[32.5rem] py-3">
       <h1 className="font-display text-[clamp(1.75rem,3vw,2.375rem)] font-semibold leading-[1.08] tracking-[-0.035em] text-balance">{isNew ? "Welcome to ShiftSentry" : "Before you continue"}</h1>
       <p className="mt-2 text-[15px] leading-6 text-[var(--muted-strong)]">{isNew ? "Know your hours and your pay before the week starts. It's free, and your work records stay private." : "Please review the Terms and Privacy Policy. ShiftSentry is free, and your work records stay private."}</p>

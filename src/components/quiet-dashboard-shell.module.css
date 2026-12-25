@@ -45,9 +45,15 @@
   transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
 }
 
-/* The collapse button: at the panel's end beside the name, or under the logo
-   when the rail stands alone. */
+/* The collapse button, at the panel's end beside the name. */
 .toggle { position: absolute; right: 12px; }
+
+/* On the rail alone the logo opens the panel, and says so with an arrow. */
+.opener { position: relative; display: none; cursor: pointer; }
+.opener > svg { position: absolute; inset: 0; width: 22px; height: 22px; margin: auto; color: var(--primary-foreground); opacity: 0; scale: 0.5 1; transition: opacity 160ms var(--ease-out), scale 260ms var(--ease-out); }
+.opener > span > svg { transition: opacity 120ms var(--ease-out); }
+.opener:is(:hover, :focus-visible) > svg { opacity: 1; scale: 1; }
+.opener:is(:hover, :focus-visible) > span > svg { opacity: 0; }
 
 .identity { min-width: 0; margin: 0 14px 0 8px; padding: 0 12px; }
 
@@ -68,10 +74,12 @@
 
 @media (min-width: 64rem) {
   :global(:root[data-sidebar="collapsed"]) .panel,
+  :global(:root[data-sidebar="collapsed"]) .whenOpen,
+  :global(:root[data-sidebar="collapsed"]) .toggle,
   :global(:root[data-sidebar="collapsed"]) .label,
   :global(:root[data-sidebar="collapsed"]) .identity { display: none; }
   :global(:root[data-sidebar="collapsed"]) .row { grid-template-columns: 64px; }
-  :global(:root[data-sidebar="collapsed"]) .toggle { position: static; margin-top: 8px; justify-self: center; }
+  :global(:root[data-sidebar="collapsed"]) .opener { display: block; }
 }
 
 @media (max-height: 36rem) {

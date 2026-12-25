@@ -147,6 +147,8 @@
 
 .day { position: relative; display: grid; place-items: center; height: 2.75rem; font-size: 0.8125rem; font-weight: 500; font-variant-numeric: tabular-nums; outline: 0; transition: background-color 240ms ease-out; }
 @media (min-width: 40rem) { .day { height: 2.125rem; } }
+/* Above the next day, whose color otherwise paints over the edge of a circle or ring. */
+.day:is([data-start], [data-payday]) { z-index: 1; }
 .day > span { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; }
 .day:hover > span { background: color-mix(in srgb, var(--job) 22%, var(--card)); }
 .day:focus-visible > span { outline: 2px solid var(--primary); outline-offset: 1px; }

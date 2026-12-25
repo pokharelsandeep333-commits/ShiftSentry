@@ -54,7 +54,7 @@ async function route(request: NextRequest) {
   const userId = typeof claimsResult?.claims?.sub === "string" ? claimsResult.claims.sub : null;
   const user = userId ? { id: userId } : null;
   let sessionProfile: SessionProfile | null = null;
-  if (user && (request.nextUrl.pathname === "/" || /^\/(?:admin|game|shifts|jobs|calendar|pay-periods|settings|setup|integrations)(?:\/|$)/.test(request.nextUrl.pathname))) {
+  if (user && (request.nextUrl.pathname === "/" || /^\/(?:admin|game|shifts|jobs|calendar|pay-periods|settings|setup|how-to|integrations)(?:\/|$)/.test(request.nextUrl.pathname))) {
     // Profile and agreement in one call (get_session_context), not two, and
     // not even that when this server let the same user in under a minute ago
     // (session-cache.ts: only a passing answer is kept, and the app's own

@@ -1,12 +1,13 @@
 import type { CSSProperties } from "react";
-import Link from "next/link";
-import { ArrowUpRight, ChevronRight, FileSpreadsheet } from "lucide-react";
+import { ChevronRight, FileSpreadsheet } from "lucide-react";
+import { EmptyPage, FirstJobOrShift, FirstStepTile } from "@/components/first-step";
 import { PayPeriodsTabs } from "@/components/pay-periods/pay-periods-tabs";
 import { Paychecks } from "@/components/pay-periods/paychecks";
 import { buttonVariants } from "@/components/ui/button";
 import { IntentLink } from "@/components/ui/intent-link";
 import type { Display } from "@/lib/display-preferences";
 import { formatCents } from "@/lib/earnings";
+import { guideHref } from "@/lib/page-guides";
 import type { PayOverview } from "@/lib/pay-history";
 import { PAY_WEEKS_STEP, payDate, payMonths, type PayRow } from "@/lib/pay-overview";
 import { timesheetHref } from "@/lib/timesheet";
@@ -33,10 +34,11 @@ export function PayOverviewView({ display, data }: { display: Display; data: Pay
   const { jobs, jobId, next, all, rows, partlyListed, olderWeeks, today } = data;
   if (!jobs.length) return <>
     <PayPeriodsTabs current="periods" />
-    <div className="premium-card flex flex-col items-start gap-3 rounded-2xl border p-6">
-      <p className="font-medium">No pay schedule yet. The Report tab still totals every job by month.</p>
-      <Link href="/jobs" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-[var(--primary)] sm:min-h-8">Add one to a job<ArrowUpRight aria-hidden="true" className="size-4" /></Link>
-    </div>
+    <EmptyPage kind="paycheck" title="Your paychecks" note="What each pay period comes to, and the day it's paid. The Report tab totals your work by month either way.">
+      {data.unscheduled
+        ? <FirstStepTile icon="pay" color={data.unscheduled.color} title={`When does ${data.unscheduled.name} pay you?`} text="Pick the day its pay period starts and the day you're paid." href={guideHref(`/jobs/${data.unscheduled.id}/settings#pay-period`, "pay-period")} action="Set pay period" />
+        : <FirstJobOrShift job={undefined} from="/" />}
+    </EmptyPage>
   </>;
 
   return <div className={styles.page}>

@@ -13,18 +13,20 @@ import { RangeTotals } from "@/components/calendar/range-totals";
 import { ShiftCard } from "@/components/calendar/shift-card";
 import { useToday } from "@/components/calendar/use-today";
 import { WeekGrid } from "@/components/calendar/week-grid";
+import { CalendarStart } from "@/components/calendar/calendar-start";
 import { GoogleSyncTrigger, SyncNowButton } from "@/components/google-sync-trigger";
 import { useShiftDeletion } from "@/components/shifts/shift-deletion";
 import { buttonVariants } from "@/components/ui/button";
 import { buildCalendarItems, type CalendarShiftInput } from "@/lib/calendar-layout";
 import type { CalendarBase, CalendarGoogleData } from "@/lib/calendar-page-data";
 import { calendarRangeKey, localToday, resolveCalendarRange, validDate, type CalendarRange } from "@/lib/calendar-range";
+import { guideHref } from "@/lib/page-guides";
 import { withReturn } from "@/lib/return-path";
 import { cn } from "@/lib/utils";
 
 const linkClass = "font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]";
 const GOOGLE_NOTES = {
-  not_connected: <>See your Google Calendar events here too. <Link href="/settings#google-calendar" className={linkClass}>Connect in Settings</Link></>,
+  not_connected: <>See your Google Calendar events here too. <Link href={guideHref("/settings#google-calendar", "google")} className={linkClass}>Connect in Settings</Link></>,
   needs_reconnect: <>Google Calendar needs reconnecting. <Link href="/settings#google-calendar" className={linkClass}>Settings</Link></>,
   unavailable: <>Couldn&apos;t load your Google Calendar right now. Your shifts are shown.</>,
 };
@@ -160,9 +162,11 @@ export function CalendarBoard({ range, base, google, timeZone, weekStartsOn, syn
   const unknown = shifts === null;
   const googlePending = !googleData || (status === "ok" && googleData.rangeKey !== shownKey);
   const progress = isPending && <span aria-hidden="true" className="calendar-progress" />;
+  const here = calendarHref({ view: shown.view, date: shown.anchor });
+  const start = !base.started && <CalendarStart job={jobs[0]} from={here} />;
   const totals = { shifts, range: shown, timeZone, serverNow };
 
-  return <CalendarNavigateProvider value={navigate}><ShiftCard shifts={shifts ?? []} items={items} rangeKey={shownKey} from={calendarHref({ view: shown.view, date: shown.anchor })} timeZone={timeZone} serverNow={serverNow}>
+  return <CalendarNavigateProvider value={navigate}><ShiftCard shifts={shifts ?? []} items={items} rangeKey={shownKey} from={here} timeZone={timeZone} serverNow={serverNow}>
     {showSync && <GoogleSyncTrigger />}
     <div className="flex flex-col gap-4 lg:-mb-8 lg:h-[calc(100dvh-5.5rem)] lg:min-h-[34rem] xl:grid xl:grid-cols-[13.5rem_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)] xl:gap-5">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 lg:gap-2 xl:col-start-2 xl:row-start-1">
@@ -202,15 +206,17 @@ export function CalendarBoard({ range, base, google, timeZone, weekStartsOn, syn
           <div className={cn("h-full transition-opacity duration-150", unknown && "opacity-55")}>
             {desktopGrid}
           </div>
+          {start}
         </div>
         <div className="relative space-y-4 lg:hidden">
           {progress}
+          {start}
           <MobileCalendar range={shown} items={items} timeZone={timeZone} weekStartsOn={weekStartsOn} navigate={navigate} rangePending={unknown} googlePending={googlePending} />
           {note && <p className="text-sm text-[var(--muted-foreground)]">{note}</p>}
         </div>
       </div>
       <aside aria-label="Calendar tools" className="hidden min-h-0 xl:col-start-1 xl:row-start-1 xl:flex xl:flex-col">
-        <CalendarRail range={shown} addHref={withReturn("/shifts/new", calendarHref({ view: shown.view, date: shown.anchor }))} weekStartsOn={weekStartsOn} jobs={jobs} calendars={googleData?.calendars ?? []} note={note} />
+        <CalendarRail range={shown} addHref={withReturn("/shifts/new", here)} weekStartsOn={weekStartsOn} jobs={jobs} calendars={googleData?.calendars ?? []} note={note} />
       </aside>
     </div>
   </ShiftCard></CalendarNavigateProvider>;

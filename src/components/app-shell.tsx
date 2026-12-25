@@ -1,14 +1,15 @@
 "use client";
 
 import { useDisplay } from "@/components/display-provider";
-import { Suspense, use, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent } from "react";
+import { Suspense, use, useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { BriefcaseBusiness, CalendarDays, ChartNoAxesCombined, ChevronRight, CircleHelp, ClipboardClock, Drama, FileText, Lock, Mail, Menu, Moon, PanelLeftClose, PanelLeftOpen, Scale, Settings, ShieldCheck, Sun, Wallet, X } from "lucide-react";
+import { BriefcaseBusiness, CalendarDays, ChartNoAxesCombined, ChevronRight, CircleHelp, ClipboardClock, Drama, FileText, Lock, Mail, Menu, Moon, MoveHorizontal, PanelLeftClose, Scale, Settings, ShieldCheck, Sun, Wallet, X } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { createLocalPreference } from "@/lib/local-preference";
+import { HOW_TO } from "@/lib/page-guides";
 import { cn } from "@/lib/utils";
 import { formatElapsed } from "@/lib/shift-timer";
 import { buildWeekMeter, type WeekMeter, type WeekMeterSource } from "@/lib/week-meter";
@@ -119,17 +120,32 @@ export function ThemeToggle() {
 const SIDEBAR_KEY = "shiftsentry:sidebar";
 const sidebarPreference = createLocalPreference<"expanded" | "collapsed">(SIDEBAR_KEY, "expanded", (value) => (value === "expanded" || value === "collapsed" ? value : null));
 
-function SidebarToggle() {
-  const collapsed = useSyncExternalStore(sidebarPreference.subscribe, sidebarPreference.read, sidebarPreference.serverSnapshot) === "collapsed";
-  function toggle() {
-    const next = collapsed ? "expanded" : "collapsed";
-    if (next === "collapsed") document.documentElement.dataset.sidebar = "collapsed";
-    else delete document.documentElement.dataset.sidebar;
-    sidebarPreference.write(next);
-  }
-  return <Button variant="ghost" size="icon" className={headerIconButton} onClick={toggle} title="Toggle sidebar" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} aria-controls="desktop-sidebar">
-    {collapsed ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
-  </Button>;
+/** Opens or closes it, and hands the focus from the button that goes to the one that takes its place. */
+function setSidebar(next: "expanded" | "collapsed") {
+  if (next === "collapsed") document.documentElement.dataset.sidebar = "collapsed";
+  else delete document.documentElement.dataset.sidebar;
+  sidebarPreference.write(next);
+  document.getElementById(next === "collapsed" ? "open-sidebar" : "close-sidebar")?.focus({ preventScroll: true });
+}
+
+/**
+ * The logo at the head of the sidebar. Beside the open panel it leads to the
+ * Overview, and on the rail alone it opens the panel again, turning into a
+ * two-way arrow under the pointer (Sandy, 2026-12-25). Both are always drawn
+ * and CSS shows one, for the reason above.
+ */
+function SidebarLogo() {
+  const ref = useRef<HTMLButtonElement>(null);
+  const { tooltip, show, hide } = useRailTooltip();
+  const logo = "press justify-self-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]";
+  return <>
+    <Link href="/" aria-label="Go to ShiftSentry overview" className={cn(logo, dashboardShell.whenOpen)}><BrandMark /></Link>
+    <button ref={ref} type="button" id="open-sidebar" aria-label="Open sidebar" aria-expanded={false} aria-controls="desktop-sidebar" className={cn(logo, dashboardShell.opener)}
+      onClick={() => { hide(); setSidebar("expanded"); }} onMouseEnter={() => show(ref.current)} onMouseLeave={hide} onFocus={() => { if (ref.current?.matches(":focus-visible")) show(ref.current); }} onBlur={hide}>
+      <BrandMark /><MoveHorizontal aria-hidden="true" strokeWidth={2.2} />
+    </button>
+    <RailTooltip label="Open sidebar" position={tooltip} />
+  </>;
 }
 
 /**
@@ -234,8 +250,10 @@ const HELP_LINKS = [
   { label: "Open-source licenses", href: "/open-source-licenses", icon: Scale },
 ] as const;
 
-/** Help, under Settings: an icon like it, opening a short menu beside the rail. */
-function RailHelp() {
+const helpItem = "flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-[var(--foreground)] outline-none transition-colors hover:bg-[var(--surface-subtle)] focus:bg-[var(--surface-subtle)]";
+
+/** Help, under Settings: an icon like it, opening a short menu beside the rail. The guides need an account, so the demo has none. */
+function RailHelp({ isDemo }: { isDemo: boolean }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const { tooltip, show, hide } = useRailTooltip();
@@ -249,11 +267,16 @@ function RailHelp() {
     </div>
     <RailTooltip label="Help" position={tooltip} />
     <DropdownMenu.Portal>
-      <DropdownMenu.Content side="right" align="end" sideOffset={14} className="z-50 w-60 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-1.5 shadow-2xl shadow-black/15 outline-none menu-pop">
-        {HELP_LINKS.map((link, index) => <DropdownMenu.Item key={link.href} asChild>
-          <a href={link.href} className={cn("flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[var(--foreground)] outline-none transition-colors hover:bg-[var(--surface-subtle)] focus:bg-[var(--surface-subtle)]", index === 1 && "mt-1 border-t border-[var(--border)] pt-3.5")}>
-            <link.icon aria-hidden="true" className="size-4 text-[var(--muted-foreground)]" />{link.label}
-          </a>
+      <DropdownMenu.Content side="right" align="end" sideOffset={14} collisionPadding={8} className="z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] w-64 overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--card)] p-1.5 shadow-2xl shadow-black/15 outline-none menu-pop">
+        {!isDemo && <DropdownMenu.Group>
+          <DropdownMenu.Label className="px-3 pb-1 pt-2 text-[13px] font-medium text-[var(--muted-foreground)]">How to</DropdownMenu.Label>
+          {HOW_TO.map(({ topic, label }) => <DropdownMenu.Item key={topic} asChild>
+            <Link href={`/how-to/${topic}`} prefetch={false} className={helpItem}><CircleHelp aria-hidden="true" className="size-4 text-[var(--muted-foreground)]" />{label}</Link>
+          </DropdownMenu.Item>)}
+          <DropdownMenu.Separator className="my-1.5 h-px bg-[var(--border)]" />
+        </DropdownMenu.Group>}
+        {HELP_LINKS.map((link) => <DropdownMenu.Item key={link.href} asChild>
+          <a href={link.href} className={helpItem}><link.icon aria-hidden="true" className="size-4 text-[var(--muted-foreground)]" />{link.label}</a>
         </DropdownMenu.Item>)}
       </DropdownMenu.Content>
     </DropdownMenu.Portal>
@@ -363,7 +386,9 @@ function BottomNavigation({ pathname, week, isDemo }: { pathname: string; week: 
   </div>;
 }
 
-function MobileNavigation({ pathname, isAdmin }: { pathname: string; isAdmin: boolean }) {
+const drawerHelpItem = "flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-[var(--muted-foreground)] outline-none hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-[var(--primary)]";
+
+function MobileNavigation({ pathname, isAdmin, isDemo }: { pathname: string; isAdmin: boolean; isDemo: boolean }) {
   const [open, setOpen] = useState(false);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -433,7 +458,11 @@ function MobileNavigation({ pathname, isAdmin }: { pathname: string; isAdmin: bo
             {mobileItems.map((item) => <NavigationLink key={item.href} item={item} active={isNavigationActive(pathname, item.href)} onNavigate={() => closeMenu()} />)}
           </nav>
           <nav aria-label="Help" className="mt-auto border-t pt-3">
-            {HELP_LINKS.map((link) => <a key={link.href} href={link.href} onClick={() => closeMenu()} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-[var(--muted-foreground)] outline-none hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-[var(--primary)]"><link.icon aria-hidden="true" className="size-4" />{link.label}</a>)}
+            {!isDemo && <details className="group">
+              <summary className={cn(drawerHelpItem, "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}><CircleHelp aria-hidden="true" className="size-4" />How to<ChevronRight aria-hidden="true" className="ml-auto size-4 transition-transform group-open:rotate-90" /></summary>
+              <div className="ml-7 border-l pl-1">{HOW_TO.map(({ topic, label }) => <Link key={topic} href={`/how-to/${topic}`} prefetch={false} onClick={() => closeMenu()} className={drawerHelpItem}>{label}</Link>)}</div>
+            </details>}
+            {HELP_LINKS.map((link) => <a key={link.href} href={link.href} onClick={() => closeMenu()} className={drawerHelpItem}><link.icon aria-hidden="true" className="size-4" />{link.label}</a>)}
           </nav>
         </aside>
       </>, document.body)}
@@ -557,14 +586,14 @@ export function AppShell({ children, isAdmin = false, isDemo = false, userEmail,
       <div className={cn("flex w-full flex-col border bg-[var(--card)]", dashboardShell.sidebarCard)}>
         <span aria-hidden="true" className={dashboardShell.panel} />
         <div className={cn(dashboardShell.row, "mb-4")}>
-          <Link href="/" aria-label="Go to ShiftSentry overview" className="justify-self-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"><BrandMark /></Link>
+          <SidebarLogo />
           <p className={cn(dashboardShell.identity, "font-display text-[17px] font-semibold tracking-[-0.02em]")}>ShiftSentry</p>
-          <span className={dashboardShell.toggle}><SidebarToggle /></span>
+          <span className={dashboardShell.toggle}><Button id="close-sidebar" variant="ghost" size="icon" className={headerIconButton} onClick={() => setSidebar("collapsed")} title="Close sidebar" aria-label="Close sidebar" aria-expanded aria-controls="desktop-sidebar"><PanelLeftClose className="size-5" /></Button></span>
         </div>
         <nav aria-label="Main navigation" className={dashboardShell.navigation}>
           <div className={dashboardShell.group}>{railMainNavigation.map((item) => sidebarLink(item))}</div>
           <div className={dashboardShell.group}>{railExtras.map((item) => sidebarLink(item))}</div>
-          <div className={cn(dashboardShell.group, dashboardShell.foot)}>{railSettings.map((item) => sidebarLink(item, true))}<RailHelp /></div>
+          <div className={cn(dashboardShell.group, dashboardShell.foot)}>{railSettings.map((item) => sidebarLink(item, true))}<RailHelp isDemo={isDemo} /></div>
         </nav>
       </div>
     </aside>
@@ -577,7 +606,7 @@ export function AppShell({ children, isAdmin = false, isDemo = false, userEmail,
           of their own above the heading. */}
       <header className="mx-auto flex max-w-[96rem] flex-wrap items-center gap-x-2 px-4 pt-2 sm:px-6 lg:flex-nowrap lg:px-8 lg:pt-5">
         <div className="-ml-2.5 flex h-14 min-w-0 flex-1 items-center gap-1 sm:gap-2 lg:hidden print:hidden">
-          <MobileNavigation pathname={pathname} isAdmin={isAdmin} />
+          <MobileNavigation pathname={pathname} isAdmin={isAdmin} isDemo={isDemo} />
           <Link href="/" className="flex h-11 min-w-0 items-center" aria-label="Go to ShiftSentry overview"><Brand size="compact" className="gap-2 max-[379px]:[&>span:last-child]:hidden" /></Link>
         </div>
         <div className="order-last min-w-0 basis-full max-lg:[&>h1]:mt-1.5 lg:order-none lg:flex-1 lg:basis-0">{section && <PageTitle section={section} pathname={pathname} />}</div>
