@@ -1,20 +1,24 @@
 "use client";
 
 import { useActionState, useEffect } from "react";
+import type { StaticImageData } from "next/image";
 import { setPublicDesign } from "@/app/actions/admin";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useToast } from "@/components/ui/toast-provider";
 import { useActionForm } from "@/components/ui/use-action-form";
 import { emptySavedFormState, type SavedFormState } from "@/lib/form-state";
 import type { PublicDesign } from "@/lib/public-design-memory";
 import { keepForm } from "@/lib/save-failure";
+import currentPicture from "./design-current.webp";
+import newPicture from "./design-new.webp";
+import styles from "./admin.module.css";
 
-const DESIGNS: { value: PublicDesign; name: string; detail: string }[] = [
-  { value: "new", name: "New design", detail: "The December 2026 redesign. Visitors get this one unless you choose the other." },
-  { value: "current", name: "Previous design", detail: "The public pages as they were before the redesign." },
+/** The pictures are each design's landing page, 1280 by 800, in the light theme. */
+const DESIGNS: { value: PublicDesign; name: string; detail: string; picture: StaticImageData }[] = [
+  { value: "new", name: "New design", detail: "The December 2026 redesign. Visitors get this one unless you choose the other.", picture: newPicture },
+  { value: "current", name: "Previous design", detail: "The public pages as they were before the redesign.", picture: currentPicture },
 ];
 
 const save = keepForm<SavedFormState>(setPublicDesign, ({ message }) => ({ message, savedAt: null }));
@@ -28,24 +32,24 @@ export function DesignView({ live }: { live: PublicDesign }) {
     if (state.savedAt) toast("Public site design changed");
   }, [state.savedAt, toast]);
 
-  return <>
-    <PageHeader title="Public site design" description="For the landing page, sign-in, legal pages, guides, About and the account email pages, all together. Every visitor sees your choice the next time they open one." />
-    <Card>
-      <CardContent className="pt-2 sm:pt-3">
-        <form action={dispatch} onSubmit={onSubmit}>
-          <ul className="divide-y">
-            {DESIGNS.map(({ value, name, detail }) => <li key={value} data-design={value} className="flex min-h-20 flex-wrap items-center justify-between gap-3 py-4">
-              <div className="min-w-0 flex-1 basis-56">
-                <p className="text-sm font-semibold">{name}</p>
-                <p className="text-sm leading-6 text-[var(--muted-foreground)]">{detail}</p>
-              </div>
-              {value === live ? <Badge variant="success">Live now</Badge>
-                : <SubmitButton name="design" value={value} variant="outline" label="Use this design" pendingLabel="Switching…" />}
-            </li>)}
-          </ul>
-          {state.message && <p role="alert" className="pb-3 text-sm font-medium text-[var(--danger-ink)]">{state.message}</p>}
-        </form>
-      </CardContent>
-    </Card>
-  </>;
+  return <div className={styles.page}>
+    <PageHeader title="Site design" description="The landing page, sign-in, legal pages, guides, About and the account email pages change together. Visitors see your choice the next time they open one." />
+    <form action={dispatch} onSubmit={onSubmit}>
+      <ul className={styles.designs}>
+        {DESIGNS.map(({ value, name, detail, picture }) => <li key={value} data-design={value} data-live={value === live ? "" : undefined} className={styles.design}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- already the size it is shown at, in a small format */}
+          <img src={picture.src} width={picture.width} height={picture.height} alt={`The landing page in the ${name.toLowerCase()}`} />
+          <div>
+            <h2 className={styles.title}>{name}</h2>
+            <p className={`${styles.sub} mt-1`}>{detail}</p>
+          </div>
+          <div className={styles.choice}>
+            {value === live ? <Badge variant="success">Live now</Badge>
+              : <SubmitButton name="design" value={value} variant="outline" label="Use this design" pendingLabel="Switching…" />}
+          </div>
+        </li>)}
+      </ul>
+      {state.message && <p role="alert" className={`${styles.problem} mt-5`}>{state.message}</p>}
+    </form>
+  </div>;
 }

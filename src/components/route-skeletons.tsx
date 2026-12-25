@@ -14,10 +14,11 @@ import { cn } from "@/lib/utils";
  * `loading.tsx` borrowed the dashboard's shape: opening the calendar drew a
  * cap card and an earnings row, then swapped in a grid.
  *
- * Shifts, jobs and settings keep their own `loading.tsx` files. A page with
- * search params in its URL (calendar, pay periods, admin filters) must not get
- * one inside its own folder: that boundary re-keys on every `?date=` or
- * `?job=` change and would flash a skeleton over the page each time.
+ * Shifts, jobs, settings and admin keep their own `loading.tsx` files. A page
+ * with search params in its URL (calendar, pay periods, admin's users and
+ * audit) must not get one inside its own folder: that boundary re-keys on every
+ * `?date=` or `?job=` change and would flash a skeleton over the page each
+ * time. `admin/loading.tsx` sits a folder above those, keyed by section.
  */
 
 /** The loading view in the design the viewer chose. */
@@ -108,13 +109,37 @@ export function GameSkeleton() {
   </div>;
 }
 
-/** The admin section pills, a heading, four stat tiles and one table card. */
+const adminCard = "rounded-2xl border bg-[var(--card)]";
+
+/** An admin page under its menu: a heading, one strip, one large card and two beside each other. */
+export function AdminPageSkeleton() {
+  return <div>
+    <IntroSkeleton />
+    <div className="grid gap-5">
+      <div className={cn(adminCard, "flex items-center gap-4 p-5")}><Skeleton className="size-10 rounded-xl" /><Skeleton className="h-4 w-56 max-w-full" /></div>
+      <div className={cn(adminCard, "p-5 sm:p-6")}><Skeleton className="h-5 w-40" /><Skeleton className="mt-5 h-52 w-full rounded-xl" /></div>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">{[0, 1].map((card) => <div key={card} className={cn(adminCard, "p-5 sm:p-6")}><Skeleton className="h-5 w-32" /><div className="mt-5 grid gap-4">{[0, 1, 2, 3].map((row) => <Skeleton key={row} className="h-9 w-full" />)}</div></div>)}</div>
+    </div>
+  </div>;
+}
+
+/** The same with the admin menu above it, for a visit from outside the admin area. */
 export function AdminSkeleton() {
   return <div>
-    <div className="mb-6 flex gap-1.5 overflow-hidden">{[0, 1, 2, 3, 4, 5].map((pill) => <Skeleton key={pill} className="h-9 w-24 shrink-0 rounded-full" />)}</div>
-    <IntroSkeleton />
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{[0, 1, 2, 3].map((tile) => <div key={tile} className="premium-card rounded-2xl border p-5"><Skeleton className="h-4 w-20" /><Skeleton className="mt-3 h-8 w-16" /></div>)}</div>
-    <div className="premium-card mt-5 rounded-2xl border p-5"><Skeleton className="h-5 w-32" /><div className="mt-4 grid gap-3">{[0, 1, 2, 3].map((row) => <Skeleton key={row} className="h-10 w-full" />)}</div></div>
+    <div className={cn(adminCard, "mb-6 flex h-[54px] items-center gap-6 overflow-hidden px-4 sm:h-[50px]")}>{[0, 1, 2, 3, 4, 5, 6, 7].map((name) => <Skeleton key={name} className="h-4 w-20 shrink-0" />)}</div>
+    <AdminPageSkeleton />
+  </div>;
+}
+
+/** One account: the way back, its header with the record hanging over it, and the cards beside. */
+export function AdminUserSkeleton() {
+  return <div>
+    <Skeleton className="mb-5 mt-2 h-5 w-16" />
+    <div className="flex min-h-[98px] items-start gap-4 rounded-[22px] border bg-[var(--card)] p-5 sm:p-6 xl:min-h-[136px]"><Skeleton className="size-14 rounded-full" /><div className="pt-1"><Skeleton className="h-6 w-44" /><Skeleton className="mt-3 h-4 w-56 max-w-full" /></div></div>
+    <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_328px] xl:gap-[22px] xl:pr-6">
+      <div className={cn(adminCard, "p-5 xl:relative xl:col-start-2 xl:row-start-1 xl:-mt-[118px]")}>{[0, 1, 2, 3, 4, 5, 6].map((fact) => <div key={fact} className="flex justify-between gap-4 py-2"><Skeleton className="h-4 w-20" /><Skeleton className="h-4 w-32" /></div>)}<Skeleton className="mt-4 h-16 w-full" /></div>
+      <div className="grid content-start gap-5">{[0, 1].map((card) => <div key={card} className={cn(adminCard, "p-5 sm:p-6")}><Skeleton className="h-5 w-32" /><div className="mt-5 grid gap-5">{[0, 1, 2].map((row) => <Skeleton key={row} className="h-12 w-full" />)}</div></div>)}</div>
+    </div>
   </div>;
 }
 

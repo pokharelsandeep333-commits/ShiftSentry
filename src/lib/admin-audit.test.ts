@@ -1,17 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { auditActionLabel, auditHref, csvCell, csvRow, describeAuditEvent, readAuditFilters } from "./admin-audit";
+import { auditActionLabel, auditHref, csvCell, csvRow, readAuditFilters } from "./admin-audit";
 
 test("labels known actions and passes unknown codes through", () => {
   assert.equal(auditActionLabel("account.disabled"), "Account disabled");
   assert.equal(auditActionLabel("something.new"), "something.new");
-});
-
-test("describes an event with its actor and target", () => {
-  assert.equal(describeAuditEvent("account.disabled", "ava@x.test", "sam@y.test"), "ava@x.test disabled sam@y.test");
-  assert.equal(describeAuditEvent("audit.exported", "ava@x.test", null), "ava@x.test downloaded the audit log");
-  assert.equal(describeAuditEvent("account.enabled", null, "sam@y.test"), "System enabled sam@y.test");
-  assert.equal(describeAuditEvent("something.new", "ava@x.test", "sam@y.test"), "ava@x.test: something.new (sam@y.test)");
 });
 
 test("quotes every cell and doubles embedded quotes", () => {

@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Activity, CalendarDays, Gamepad2, LayoutDashboard, Megaphone, Palette, ScrollText, Users } from "lucide-react";
-import { cn } from "@/lib/utils";
+import styles from "./admin.module.css";
 
 const SECTIONS = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
@@ -20,43 +20,42 @@ const SECTIONS = [
 /**
  * The admin area's own menu, under the app's sidebar entry. A client component
  * only for the highlight: the admin layout is not re-rendered when you move
- * between its pages, so the active section has to come from the URL here.
- * One row that scrolls sideways on a phone rather than wrapping, and moves
- * itself so the section you are on is in view.
+ * between its pages, so the active section has to come from the URL here. The
+ * highlight is part of the active link, so it is right before any script runs;
+ * a move plays it from where the last one was. The row scrolls sideways on a
+ * phone rather than wrapping, and brings the section you are on into view.
  */
 export function AdminNav() {
   const pathname = usePathname();
   const row = useRef<HTMLUListElement>(null);
+  const last = useRef<{ x: number; width: number } | null>(null);
+  const current = SECTIONS.find(({ href }) => (href === "/admin" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`)))?.href;
+
+  useLayoutEffect(() => {
+    const link = row.current?.querySelector<HTMLElement>("[aria-current]");
+    if (!link) return;
+    const now = { x: link.offsetLeft, width: link.offsetWidth };
+    const from = last.current;
+    last.current = now;
+    if (!from || from.x === now.x) return;
+    link.querySelector("[data-lens]")?.animate([{ left: `${from.x - now.x}px`, width: `${from.width}px` }, { left: "0", width: `${now.width}px` }], { duration: 360, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
+  }, [current]);
 
   useEffect(() => {
     const list = row.current;
-    const item = list?.querySelector("[aria-current]")?.parentElement;
-    if (!list || !item) return;
-    const start = item.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft;
-    list.scrollLeft = start - (list.clientWidth - item.offsetWidth) / 2;
-  }, [pathname]);
+    const link = list?.querySelector<HTMLElement>("[aria-current]");
+    if (list && link) list.scrollLeft = link.offsetLeft - (list.clientWidth - link.offsetWidth) / 2;
+  }, [current]);
 
-  return <nav aria-label="Admin sections" className="mb-6">
-    <ul ref={row} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {SECTIONS.map((section) => {
-        const active = section.href === "/admin" ? pathname === "/admin" : pathname === section.href || pathname.startsWith(`${section.href}/`);
-        const Icon = section.icon;
-        return <li key={section.href} className="shrink-0">
-          <Link
-            href={section.href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "press flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl border px-3.5 sm:min-h-10 text-sm font-semibold outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]",
-              active
-                ? "border-[color-mix(in_srgb,var(--primary)_30%,var(--border))] bg-[var(--primary-soft)] text-[var(--primary-ink)]"
-                : "bg-[var(--card)]/60 text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]",
-            )}
-          >
-            <Icon className="size-4 shrink-0" aria-hidden="true" />
-            {section.label}
-          </Link>
-        </li>;
-      })}
+  return <nav aria-label="Admin sections" className={styles.nav}>
+    <ul ref={row} className={styles.sections}>
+      {SECTIONS.map(({ href, label, icon: Icon }) => <li key={href}>
+        <Link href={href} aria-current={current === href ? "page" : undefined} className={styles.section}>
+          {current === href && <span data-lens="" aria-hidden="true" className={styles.lens} />}
+          <Icon aria-hidden="true" />
+          <span>{label}</span>
+        </Link>
+      </li>)}
     </ul>
   </nav>;
 }

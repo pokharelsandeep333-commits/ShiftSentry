@@ -4,13 +4,14 @@ import type { Prisma } from "@prisma/client";
 import { UsersView } from "@/components/admin/users-view";
 import { SavedToast } from "@/components/saved-toast";
 import { requireAdmin } from "@/lib/auth";
+import { displayFor } from "@/lib/display-preferences";
 import { USERS_PAGE_SIZE, readUserFilters } from "@/lib/admin-users";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminUsersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const params = await searchParams;
   const filters = readUserFilters(params);
   const where: Prisma.ProfileWhereInput = {
@@ -26,5 +27,5 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
     prisma.profile.count({ where }),
   ]);
   // `?deleted=1` is where deleteAccountAsAdmin lands; the toast strips the flag.
-  return <>{params.deleted === "1" && <SavedToast message="Account deleted" clearParams={["deleted"]} />}<UsersView users={users} total={total} filters={filters} /></>;
+  return <>{params.deleted === "1" && <SavedToast message="Account deleted" clearParams={["deleted"]} />}<UsersView users={users} total={total} filters={filters} timeZone={admin.time_zone} display={displayFor(admin)} /></>;
 }
