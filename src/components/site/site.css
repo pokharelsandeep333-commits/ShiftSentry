@@ -123,7 +123,7 @@
 .site .nav .x { max-width: 9rem; overflow: clip; transition: max-width .6s var(--ease), padding .6s var(--ease), opacity .25s, color .2s, visibility .6s; }
 .site .nav.is-pill { padding-top: .75rem; }
 .site .nav.is-pill .nav__in {
-  width: 100%; max-width: 37rem; height: 3.4rem; padding: 0 .42rem 0 .5rem;
+  width: 100%; max-width: 38.5rem; height: 3.4rem; padding: 0 .42rem 0 .5rem;
   background: color-mix(in srgb, var(--card) 70%, transparent);
   -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
   box-shadow: var(--edge), 0 1px 2px rgb(var(--shadow) / .07), 0 10px 20px -12px rgb(var(--shadow) / .2), 0 30px 50px -28px rgb(var(--shadow) / .42);

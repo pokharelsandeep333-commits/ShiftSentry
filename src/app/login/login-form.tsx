@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { LoaderCircle, MailCheck, TriangleAlert } from "lucide-react";
+import { Check, LoaderCircle, MailCheck, TriangleAlert } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { NEXT_COOKIE, safeInternalRedirect } from "@/lib/request-origin";
 import { GoogleMark, GitHubMark } from "@/components/ui/brand-icons";
@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { acceptancePath } from "@/lib/legal-paths";
 import { CAPTCHA_PROBLEM, isCaptchaRefusal } from "@/lib/turnstile";
-import { signInProblem, type SignInProblem } from "@/lib/password";
+import { PASSWORD_CHECKS, signInProblem, type SignInProblem } from "@/lib/password";
 import { CaptchaError, useCaptcha } from "@/components/password/use-captcha";
 
 export type SignInMode = "signin" | "signup";
@@ -52,8 +52,12 @@ async function loadSupabase() {
  * Password sign-in and sign-up carry a Cloudflare Turnstile token when a site
  * key is configured (`useCaptcha`), because Supabase's CAPTCHA protection
  * covers both. Google and GitHub go through OAuth and need none.
+ *
+ * `compact` (the new public design) keeps Create account as tall as Sign in:
+ * the password rule is a live hint beside the label (`PasswordHint`) instead of
+ * two lines under the field, and Google and GitHub stand side by side.
  */
-export function LoginForm({ mode, onModeChange, captchaSiteKey }: { mode: SignInMode; onModeChange: (mode: SignInMode) => void; captchaSiteKey?: string }) {
+export function LoginForm({ mode, onModeChange, captchaSiteKey, compact = false }: { mode: SignInMode; onModeChange: (mode: SignInMode) => void; captchaSiteKey?: string; compact?: boolean }) {
   const search = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -145,12 +149,13 @@ export function LoginForm({ mode, onModeChange, captchaSiteKey }: { mode: SignIn
       <div className="mb-2 flex items-center justify-between gap-3">
         <label className="block text-sm font-semibold" htmlFor="password">Password</label>
         {mode === "signin" && <Link href="/forgot-password" className="-my-3 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] transition-opacity hover:opacity-75 sm:my-0 sm:min-h-0">Forgot password?</Link>}
+        {compact && mode === "signup" && <PasswordHint password={password} />}
       </div>
       <Input id="password" type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} minLength={8} pattern={mode === "signup" ? "(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,}" : undefined} title={mode === "signup" ? "At least 8 characters, including an uppercase letter, a lowercase letter and a number." : undefined} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === "signin" ? "Your password" : "At least 8 characters"} aria-describedby={mode === "signup" ? "password-requirements" : undefined} />
       {/* Always rendered so it can open and close; out of reach while closed. */}
-      <div className={cn("mode-reveal", mode === "signup" && "is-open")} inert={mode !== "signup"} aria-hidden={mode !== "signup"}>
+      {!compact && <div className={cn("mode-reveal", mode === "signup" && "is-open")} inert={mode !== "signup"} aria-hidden={mode !== "signup"}>
         <div><p id="password-requirements" className="pt-2 text-xs leading-5 text-[var(--muted-foreground)]">At least 8 characters, including an uppercase letter, a lowercase letter and a number.</p></div>
-      </div>
+      </div>}
     </div>
     {captcha.slot}
     {problem && <Notice tone="problem" title={problem.title} foot={problem.foot}>{problem.text}</Notice>}
@@ -158,14 +163,25 @@ export function LoginForm({ mode, onModeChange, captchaSiteKey }: { mode: SignIn
     {confirmSentTo && <Notice title="Check your email" foot="Nothing there yet? Check your spam folder.">We sent a link to <b className="font-semibold text-[var(--foreground)]">{confirmSentTo}</b>. Open it to confirm your account.</Notice>}
     {mode === "signup" && <p className="text-xs leading-5 text-[var(--muted-foreground)]">For ages 16+. After signing in, review and accept the Terms before entering your workspace.</p>}
     <Button className="w-full" disabled={busy}>{busy && <LoaderCircle className="size-4 animate-spin" />}<span key={mode} className="mode-swap inline-block">{mode === "signin" ? "Sign in" : "Create account"}</span></Button>
-    <div className="relative py-2 text-center text-xs text-[var(--muted-foreground)] before:absolute before:left-0 before:right-0 before:top-1/2 before:border-t"><span className="relative bg-[var(--card)] px-3">or</span></div>
+    <div className="site-or relative py-2 text-center text-xs text-[var(--muted-foreground)] before:absolute before:left-0 before:right-0 before:top-1/2 before:border-t"><span className="relative bg-[var(--card)] px-3">or</span></div>
     {/* Google's Sign in with Google branding guidelines require one of "Sign in /
         Sign up / Continue with Google" on the button -- "Google" alone is
         prohibited, and OAuth brand verification checks it. */}
-    <div className="grid gap-3"><Button type="button" variant="outline" className="h-11" onClick={() => oauth("google")} disabled={busy}><GoogleMark />Continue with Google</Button><Button type="button" variant="outline" className="h-11" onClick={() => oauth("github")} disabled={busy}><GitHubMark />Continue with GitHub</Button></div>
+    <div className={cn("grid gap-3", compact && mode === "signup" && "site-providers is-pair")}><Button type="button" variant="outline" className="h-11" onClick={() => oauth("google")} disabled={busy}><GoogleMark />Continue with Google</Button><Button type="button" variant="outline" className="h-11" onClick={() => oauth("github")} disabled={busy}><GitHubMark />Continue with GitHub</Button></div>
     {/* Only the words are keyed: the button itself stays mounted, so it keeps focus. */}
     <p className="pt-2 text-center text-sm text-[var(--muted-foreground)]"><span key={mode} className="mode-swap inline-block">{mode === "signin" ? "New to ShiftSentry?" : "Already have an account?"}</span> <button type="button" className="font-semibold text-[var(--primary)] transition-opacity hover:opacity-75" onClick={() => { onModeChange(mode === "signin" ? "signup" : "signin"); setProblem(null); setConfirmSentTo(null); }}><span key={mode} className="mode-swap inline-block">{mode === "signin" ? "Create one" : "Sign in"}</span></button></p>
   </form>;
+}
+
+/** The password rule beside its label: what it asks for, then what is still missing, as you type. */
+function PasswordHint({ password }: { password: string }) {
+  const missing = PASSWORD_CHECKS.filter(({ test }) => !test.test(password)).map(({ short }) => short);
+  return <>
+    <span aria-hidden="true" className={cn("mode-swap inline-flex items-center gap-1 text-right text-xs leading-5", missing.length ? "text-[var(--muted-foreground)]" : "font-semibold text-[var(--success-ink)]")}>
+      {missing.length ? `${password ? "Still needs " : ""}${missing.join(", ")}` : <><Check className="size-3.5" />Good password</>}
+    </span>
+    <span id="password-requirements" className="sr-only">At least 8 characters, including an uppercase letter, a lowercase letter and a number.</span>
+  </>;
 }
 
 /**
