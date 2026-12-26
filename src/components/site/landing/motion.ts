@@ -619,7 +619,7 @@ export function startLanding(root: HTMLElement, LenisScroll: LenisClass) {
   addEventListener("wheel", (event) => {
     if (swipe.classList.contains("off") || !(act.contains(event.target as Node) || (event.target === page && isStill()))) return;
     const turned = event.shiftKey && !event.deltaX;
-    const { taken, step } = pushed({ dx: turned ? event.deltaY : event.deltaX, dy: turned ? 0 : event.deltaY, at: performance.now(), busy: isStill() });
+    const { taken, step } = pushed({ dx: turned ? event.deltaY : event.deltaX, dy: turned ? 0 : event.deltaY, at: event.timeStamp, heard: performance.now(), busy: isStill() });
     if (!taken) return;
     event.preventDefault();
     event.stopPropagation();
