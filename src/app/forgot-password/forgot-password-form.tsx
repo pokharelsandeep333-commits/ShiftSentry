@@ -7,7 +7,7 @@ import { legalLink } from "@/components/legal-page";
 import { useResetRequest } from "@/components/password/use-reset-request";
 
 /** The reset request in the current design. What it does is `useResetRequest`, shared with the new design's box. */
-export function ForgotPasswordForm({ problem, captchaSiteKey }: { problem?: string; captchaSiteKey?: string }) {
+export function ForgotPasswordForm({ back, problem, captchaSiteKey }: { back: { href: string; label: string }; problem?: string; captchaSiteKey?: string }) {
   const { email, setEmail, sentTo, tryAnother, message, busy, submit, captchaSlot } = useResetRequest({ problem, captchaSiteKey });
 
   if (sentTo) return <div className="grid gap-4">
@@ -15,7 +15,7 @@ export function ForgotPasswordForm({ problem, captchaSiteKey }: { problem?: stri
       If an account uses <b className="break-all">{sentTo}</b>, a reset link is on its way. Open it within the hour. Check your spam folder if it doesn&apos;t arrive.
     </p>
     <p className="text-sm text-[var(--muted-foreground)]">Wrong address? <button type="button" className={legalLink} onClick={tryAnother}>Try another</button></p>
-    <Link href="/login" className={legalLink + " text-sm"}>Back to sign in</Link>
+    <Link href={back.href} className={legalLink + " text-sm"}>{back.label}</Link>
   </div>;
 
   return <form onSubmit={submit} className="grid gap-4" aria-busy={busy}>
@@ -23,6 +23,6 @@ export function ForgotPasswordForm({ problem, captchaSiteKey }: { problem?: stri
     {captchaSlot}
     {message && <p role="alert" className="text-sm leading-6 text-[var(--danger)]">{message}</p>}
     <Button disabled={busy}><PendingLabel pending={busy} label="Email me a reset link" pendingLabel="Sending" /></Button>
-    <p className="text-sm text-[var(--muted-foreground)]">Remembered it? <Link href="/login" className={legalLink}>Back to sign in</Link></p>
+    <p className="text-sm text-[var(--muted-foreground)]">Remembered it? <Link href={back.href} className={legalLink}>{back.label}</Link></p>
   </form>;
 }

@@ -9,3 +9,12 @@ import { cn } from "@/lib/utils";
 export function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return <div aria-hidden className={cn("skeleton", className)} {...props} />;
 }
+
+/**
+ * Text that never changes, as skeleton bars. The words are really there, only
+ * see-through, so they wrap where the page's own do and take the same height at
+ * every width: a bar of a guessed size does not, and the page jumps.
+ */
+export function SkeletonWords({ children }: { children: string }) {
+  return <span aria-hidden className="skeleton box-decoration-clone !rounded-lg text-transparent select-none">{children}</span>;
+}

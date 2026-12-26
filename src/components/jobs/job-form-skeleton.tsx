@@ -1,6 +1,9 @@
 import type { CSSProperties } from "react";
 import styles from "@/components/jobs/job-settings.module.css";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonWords } from "@/components/ui/skeleton";
+
+/** Under "Add a job"; new-job.tsx shows it. */
+export const NEW_JOB_INTRO = "Only the name and hourly rate are needed. You can change any of it later.";
 
 function CardSkeleton({ fields }: { fields: number }) {
   return <div className={styles.card}>
@@ -17,7 +20,8 @@ export function JobCardsSkeleton({ label, links = false }: { label: string; link
     <div className={styles.page} style={{ "--job": "var(--border)" } as CSSProperties}>
       <Skeleton className="mb-6 mt-3 h-5 w-16 lg:hidden" />
       <div className={styles.banner}>
-        <div className="flex min-h-13 items-center gap-3.5"><Skeleton className="size-12 shrink-0 rounded-xl" /><Skeleton className="h-8 w-56 max-w-full" /></div>
+        <div className="flex min-h-13 items-center gap-3.5"><Skeleton className="size-12 shrink-0 rounded-xl" />{links ? <Skeleton className="h-8 w-56 max-w-full" />
+          : <div className="min-w-0"><Skeleton className="h-[26px] w-36 lg:h-8" /><p className="mt-1.5 text-pretty text-sm leading-5"><SkeletonWords>{NEW_JOB_INTRO + " Show me how"}</SkeletonWords></p></div>}</div>
         {links && <div className="mt-4 flex gap-2"><Skeleton className="h-11 w-24 rounded-xl sm:h-10" /><Skeleton className="h-11 w-32 rounded-xl sm:h-10" /></div>}
       </div>
       <div className={styles.columns}>

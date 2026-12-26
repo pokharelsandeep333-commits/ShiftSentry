@@ -4,7 +4,7 @@ import { EmptyPage, FirstJobOrShift, FirstStepTile } from "@/components/first-st
 import { PayPeriodsTabs } from "@/components/pay-periods/pay-periods-tabs";
 import { Paychecks } from "@/components/pay-periods/paychecks";
 import { buttonVariants } from "@/components/ui/button";
-import { IntentLink } from "@/components/ui/intent-link";
+import { IntentLink, PickLink } from "@/components/ui/intent-link";
 import type { Display } from "@/lib/display-preferences";
 import { formatCents } from "@/lib/earnings";
 import { guideHref } from "@/lib/page-guides";
@@ -52,29 +52,31 @@ export function PayOverviewView({ display, data }: { display: Display; data: Pay
     <section aria-labelledby="all-paychecks" className="mt-8">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <h2 id="all-paychecks" className={styles.heading}>All paychecks</h2>
-        {jobs.length > 1 && <nav aria-label="Filter paychecks by job" className="flex min-w-0 flex-wrap gap-2">
+        {jobs.length > 1 && <nav aria-label="Filter paychecks by job" data-picks="chips" className="flex min-w-0 flex-wrap gap-2">
           {[{ id: null, name: "All jobs", color: null }, ...jobs].map((entry) => {
             const active = entry.id === jobId;
-            return <IntentLink key={entry.id ?? "all"} href={listHref(entry.id)} aria-current={active ? "true" : undefined} scroll={false} className={cn(
+            return <PickLink key={entry.id ?? "all"} href={listHref(entry.id)} aria-current={active ? "true" : undefined} scroll={false} className={cn(
               "press inline-flex min-h-11 max-w-full items-center gap-2 whitespace-nowrap rounded-full border px-3 text-xs font-semibold outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] sm:min-h-9",
               active ? "border-[color-mix(in_srgb,var(--primary)_35%,var(--border))] bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "bg-[var(--card)] text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]",
-            )}>{entry.color && <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: entry.color }} />}<span className="truncate">{entry.name}</span></IntentLink>;
+            )}>{entry.color && <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: entry.color }} />}<span className="truncate">{entry.name}</span></PickLink>;
           })}
         </nav>}
       </div>
-      {!rows.length && <p className="rounded-2xl border bg-[var(--card)] px-5 py-6 text-sm text-[var(--muted-foreground)] sm:px-6">{olderWeeks ? "No paychecks in these weeks. There are older ones." : "No paychecks yet. They show up here once this job has a shift."}</p>}
-      {payMonths(rows, partlyListed).map((group) => {
-        const count = `${group.rows.length} paycheck${group.rows.length === 1 ? "" : "s"}`;
-        return <section key={group.month} aria-labelledby={`paid-${group.month}`} className={styles.monthGroup}>
-          <header className={styles.monthHead}>
-            <h3 id={`paid-${group.month}`}>{display.dayLabel(`${group.month}-01`, group.month.slice(0, 4) === today.slice(0, 4) ? "MMMM" : "MMMM yyyy")}</h3>
-            {/* A month with older paychecks still to load has no sum of its own yet. */}
-            {group.whole && <p className={cn(styles.monthTotal, group.netCents > 0 ? "text-[var(--success-ink)]" : "text-[var(--muted-foreground)]")}>{formatCents(group.netCents)}</p>}
-            <p className="text-sm text-[var(--muted-foreground)]">{group.whole ? count : `${count} shown`}</p>
-          </header>
-          <ul className={styles.monthRows}>{group.rows.map((row) => <li key={`${row.job.id} ${row.period.start}`}><Paycheck display={display} row={row} /></li>)}</ul>
-        </section>;
-      })}
+      <div data-waits>
+        {!rows.length && <p className="rounded-2xl border bg-[var(--card)] px-5 py-6 text-sm text-[var(--muted-foreground)] sm:px-6">{olderWeeks ? "No paychecks in these weeks. There are older ones." : "No paychecks yet. They show up here once this job has a shift."}</p>}
+        {payMonths(rows, partlyListed).map((group) => {
+          const count = `${group.rows.length} paycheck${group.rows.length === 1 ? "" : "s"}`;
+          return <section key={group.month} aria-labelledby={`paid-${group.month}`} className={styles.monthGroup}>
+            <header className={styles.monthHead}>
+              <h3 id={`paid-${group.month}`}>{display.dayLabel(`${group.month}-01`, group.month.slice(0, 4) === today.slice(0, 4) ? "MMMM" : "MMMM yyyy")}</h3>
+              {/* A month with older paychecks still to load has no sum of its own yet. */}
+              {group.whole && <p className={cn(styles.monthTotal, group.netCents > 0 ? "text-[var(--success-ink)]" : "text-[var(--muted-foreground)]")}>{formatCents(group.netCents)}</p>}
+              <p className="text-sm text-[var(--muted-foreground)]">{group.whole ? count : `${count} shown`}</p>
+            </header>
+            <ul className={styles.monthRows}>{group.rows.map((row) => <li key={`${row.job.id} ${row.period.start}`}><Paycheck display={display} row={row} /></li>)}</ul>
+          </section>;
+        })}
+      </div>
       {olderWeeks && <p className="text-center">
         <IntentLink href={listHref(jobId, olderWeeks)} scroll={false} className="press inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-[var(--primary)] outline-none transition-colors hover:bg-[var(--primary-soft)] focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] sm:min-h-9">Load older</IntentLink>
       </p>}

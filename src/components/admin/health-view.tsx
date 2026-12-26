@@ -1,5 +1,6 @@
 import { Check as Tick, Database, GitCommitHorizontal, KeyRound, ServerCog, Trash2, TriangleAlert, type LucideIcon } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { ADMIN_INTROS } from "@/components/admin/intros";
 import { Badge } from "@/components/ui/badge";
 import { CheckAgain } from "@/components/admin/check-again";
 import type { Check, SystemHealth } from "@/lib/admin-health";
@@ -29,7 +30,7 @@ export function HealthView({ health }: { health: SystemHealth }) {
   const failing = [health.database, health.auth, health.retention].filter((check) => !check.ok).length;
 
   return <div className={styles.page}>
-    <PageHeader title="Health" description="Checked from this server when the page loaded." />
+    <PageHeader {...ADMIN_INTROS.health} />
     <section aria-label="Checks" className={`${styles.card} ${styles.flush}`}>
       <div className={styles.verdict}>
         <span aria-hidden="true" data-tone={failing ? "danger" : "good"} className={styles.icon}>{failing ? <TriangleAlert /> : <Tick />}</span>

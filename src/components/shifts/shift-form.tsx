@@ -346,7 +346,8 @@ function lengthOf(times: Pick<LastTimes, "start" | "end">) {
  * What Save would mean, beside the button: net pay as the figure, gross and
  * the deductions as its working, and the week's hours with this shift in. The
  * week line comes from the same limit check as the notices above; a shift
- * that would be refused leaves it to them.
+ * that would be refused leaves it to them. The line keeps its room while the
+ * check runs, so the footer does not grow under the pointer when it arrives.
  */
 function ShiftSum({ preview, unpaidBreakMinutes, repeatWeeks, check, checkStatus, timeZone, weekStartsOn }: { unpaidBreakMinutes: number; checkStatus: ReturnType<typeof useLimitCheck>["status"]; preview: { minutes: number; pay: ReturnType<typeof calculateEarnings>; snapshot: PaySnapshot } | null; repeatWeeks: number; check: LimitCheck | null; timeZone: string; weekStartsOn: number }) {
   const { formatMinutes, stamp } = useDisplay();
@@ -371,10 +372,10 @@ function ShiftSum({ preview, unpaidBreakMinutes, repeatWeeks, check, checkStatus
     <p className="sum-detail">{preview
       ? <>{formatMinutes(preview.minutes)}{unpaidBreakMinutes > 0 && ` paid, ${unpaidBreakLabel(unpaidBreakMinutes)} unpaid`} · {formatCents(preview.pay.grossCents)} gross − {formatCents(preview.pay.taxCents + preview.pay.deductionCents)} tax and deductions</>
       : "Set start and end times."}</p>
-    {check && week && <p className="sum-week" data-near={isNearLimit(check, week) || undefined}>
+    {check && week ? <p className="sum-week" data-near={isNearLimit(check, week) || undefined}>
       <span>{weekName} with it</span>
       <span><b>{formatMinutes(week.globalAfter)}</b>{week.globalLimit !== null && ` of ${formatMinutes(week.globalLimit)}`}</span>
       {check.jobLimit !== null && <span>{check.jobName} <b>{formatMinutes(week.jobAfter)}</b> of {formatMinutes(check.jobLimit)}</span>}
-    </p>}
+    </p> : preview && <p className="sum-week" aria-hidden="true">&nbsp;</p>}
   </div>;
 }

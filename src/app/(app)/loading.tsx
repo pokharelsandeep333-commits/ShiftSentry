@@ -22,7 +22,7 @@ export default function Loading() {
     : section(pathname, "/calendar") ? <CalendarSkeleton />
     : section(pathname, "/pay-periods") ? <PayPeriodsSkeleton />
     : section(pathname, "/game") ? <GameSkeleton />
-    : section(pathname, "/admin") ? <AdminSkeleton />
+    : section(pathname, "/admin") ? <AdminSkeleton pathname={pathname} />
     : <GenericSkeleton />;
   return <div aria-busy="true" aria-live="polite">
     <span className="sr-only">{label}</span>

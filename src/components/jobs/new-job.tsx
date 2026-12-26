@@ -7,6 +7,7 @@ import { textOn } from "@/components/calendar/item-style";
 import { GuideButton, GuideTip, useGuideStep } from "@/components/guide/guide";
 import { BackToJobs } from "@/components/jobs/back-to-jobs";
 import { JobCards, STUB_PARTS, StubBar, goToCard, useCardScroll, useJobValues } from "@/components/jobs/job-fields";
+import { NEW_JOB_INTRO } from "@/components/jobs/job-form-skeleton";
 import styles from "@/components/jobs/job-settings.module.css";
 import { JobAvatar } from "@/components/jobs/job-summary";
 import { PayStub } from "@/components/jobs/pay-stub";
@@ -48,7 +49,7 @@ export function NewJob({ color, today, payNew }: { color: string; today: string;
           : <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-xl bg-[var(--job)] text-[var(--job-ink)]"><BriefcaseBusiness className="size-5" /></span>}
         <div className="min-w-0">
           <h1 className="font-display text-2xl font-semibold leading-[1.1] tracking-[-0.035em] sm:text-[1.8125rem]">Add a job</h1>
-          <p className="mt-1.5 text-pretty text-sm leading-5 text-[var(--muted-strong)]">Only the name and hourly rate are needed. You can change any of it later. <GuideButton inline guide="job" /></p>
+          <p className="mt-1.5 text-pretty text-sm leading-5 text-[var(--muted-strong)]">{NEW_JOB_INTRO} <GuideButton inline guide="job" /></p>
         </div>
       </div>
     </header>

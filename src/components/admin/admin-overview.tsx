@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarX2, Check, ChevronRight, UserRoundX, UserX, type LucideIcon } from "lucide-react";
 import { PageIntro } from "@/components/page-header";
+import { ADMIN_INTROS } from "@/components/admin/intros";
 import { AuditRows } from "@/components/admin/audit-list";
 import { UsageTrends } from "@/components/admin/usage-trends";
 import type { AuditRow } from "@/lib/admin-audit-server";
@@ -40,7 +41,7 @@ export function AdminOverview({ stats, recent, timeZone, display, now }: { stats
   const notAccepted = stats.accounts - stats.acceptedCurrentTerms;
 
   return <div className={styles.page}>
-    <PageIntro description="Totals across every account. Nothing on this page shows one person's data." />
+    <PageIntro {...ADMIN_INTROS.overview} />
 
     <div className={styles.stack}>
       <section aria-label="Needs attention" className={`${styles.card} ${styles.flush}`}>
