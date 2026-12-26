@@ -65,24 +65,49 @@ export async function startSupabase({ pool, port }) {
     return claims.exp * 1000 > Date.now() ? claims : null;
   }
   const userOf = ({ id, email }) => ({ id, email, aud: "authenticated", role: "authenticated", email_confirmed_at: "2026-01-01T00:00:00Z", app_metadata: { provider: "email", providers: ["email"] }, user_metadata: {}, identities: [], created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" });
-  function session(user) {
+  /** The emails sent so far, newest first, each with the one-time token its link carries. */
+  const mail = [];
+  const send = (type, to, id) => { mail.unshift({ type, to, id, token_hash: `pkce_${crypto.randomBytes(24).toString("hex")}`, spent: false }); };
+  /** The passwords people chose here; everyone else has `PASSWORD`. */
+  const passwords = new Map();
+
+  function session(user, method = "password") {
     const now = Math.floor(Date.now() / 1000);
-    return { access_token: sign({ sub: user.id, email: user.email, role: "authenticated", aal: "aal1", session_id: crypto.randomUUID(), amr: [{ method: "password", timestamp: now }], is_anonymous: false }), token_type: "bearer", expires_in: 3600, expires_at: now + 3600, refresh_token: b64([user.id, user.email]), user: userOf(user) };
+    return { access_token: sign({ sub: user.id, email: user.email, role: "authenticated", aal: "aal1", session_id: crypto.randomUUID(), amr: [{ method, timestamp: now }], is_anonymous: false }), token_type: "bearer", expires_in: 3600, expires_at: now + 3600, refresh_token: b64([user.id, user.email]), user: userOf(user) };
   }
 
-  async function auth(path, query, token, body) {
+  async function auth(method, path, query, token, body) {
+    // Not in Supabase: the inbox, for the tests to read a link from.
+    if (path === "/inbox") return [200, mail.filter(({ to }) => to === query.get("to"))];
     if (path === "/.well-known/jwks.json") return [200, { keys: [jwk] }];
     if (path === "/logout") return [204];
     if (path === "/user") {
       const claims = read(token);
+      if (claims?.sub && method === "PUT") passwords.set(claims.sub, body.password);
       return claims?.sub ? [200, userOf({ id: claims.sub, email: claims.email })] : [403, { code: 403, error_code: "bad_jwt", msg: "invalid JWT" }];
     }
     if (path === "/token" && query.get("grant_type") === "password") {
       const { rows: [user] } = await pool.query("select id, email from auth.users where lower(email) = lower($1)", [body.email]);
-      return user && body.password === PASSWORD ? [200, session(user)] : [400, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" }];
+      return user && body.password === (passwords.get(user.id) ?? PASSWORD) ? [200, session(user)] : [400, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" }];
     }
     // With email confirmation on, as in production: a user and no session.
-    if (path === "/signup") return [200, { ...userOf({ id: crypto.randomUUID(), email: body.email }), email_confirmed_at: null }];
+    if (path === "/signup") {
+      const id = crypto.randomUUID();
+      send("email", body.email, id);
+      return [200, { ...userOf({ id, email: body.email }), email_confirmed_at: null }];
+    }
+    if (path === "/recover") {
+      const { rows: [user] } = await pool.query("select id from auth.users where lower(email) = lower($1)", [body.email]);
+      if (user) send("recovery", body.email, user.id);
+      return [200, {}];
+    }
+    if (path === "/verify") {
+      const letter = mail.find((one) => one.token_hash === body.token_hash && one.type === body.type && !one.spent);
+      if (!letter) return [403, { code: 403, error_code: "otp_expired", msg: "Email link is invalid or has expired" }];
+      letter.spent = true;
+      if (letter.type === "email") await pool.query("insert into auth.users (id, email) values ($1, $2)", [letter.id, letter.to]);
+      return [200, session({ id: letter.id, email: letter.to }, "otp")];
+    }
     if (path === "/token" && query.get("grant_type") === "refresh_token") {
       const [id, email] = JSON.parse(Buffer.from(body.refresh_token, "base64url"));
       return [200, session({ id, email })];
@@ -187,7 +212,7 @@ export async function startSupabase({ pool, port }) {
     let client;
     try {
       const body = chunks.length ? JSON.parse(Buffer.concat(chunks)) : null;
-      if (url.pathname.startsWith("/auth/v1")) return send(...await auth(url.pathname.slice(8), url.searchParams, token, body));
+      if (url.pathname.startsWith("/auth/v1")) return send(...await auth(request.method, url.pathname.slice(8), url.searchParams, token, body));
       if (!url.pathname.startsWith("/rest/v1/")) return send(404, { message: "Not part of the stand-in" });
       const claims = read(token);
       const role = claims ? "authenticated" : (request.headers.apikey ?? "").startsWith("sb_secret") ? "service_role" : "anon";

@@ -92,7 +92,7 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   step("app started");
-  code = await finish(spawn(process.execPath, ["--test", "--test-reporter=spec", path.join(import.meta.dirname, "app.test.mjs")], { cwd: ROOT, env: { ...process.env, SITE, SITE_LOG, TEST_DATABASE_URL: db.url }, stdio: "inherit" }));
+  code = await finish(spawn(process.execPath, ["--test", "--test-reporter=spec", path.join(import.meta.dirname, "app.test.mjs")], { cwd: ROOT, env: { ...process.env, SITE, SITE_LOG, INBOX: `http://127.0.0.1:${SUPABASE_PORT}/auth/v1/inbox`, TEST_DATABASE_URL: db.url }, stdio: "inherit" }));
   step("tests done");
 } catch (error) {
   console.error(error);
