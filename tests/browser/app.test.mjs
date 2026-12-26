@@ -169,6 +169,8 @@ test("the new landing's example week refuses a shift over the limit until it is 
       await hold("mousePressed", x, y);
       for (let step = 1; across && step <= 8; step += 1) await hold("mouseMoved", x + across * step / 8, y);
       await hold("mouseReleased", x + across, y);
+      // Chrome takes a tap within a moment of a flick (about 150 ms) for the finger that stops it, and gives no click.
+      if (across) await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 400)));
     };
     // The headline's own link glides to the week.
     await pull(".hero__copy a[href='#week']");
@@ -177,6 +179,7 @@ test("the new landing's example week refuses a shift over the limit until it is 
     assert.equal(await verdict(), "refused");
     await pull("[data-edge=end]", size.mobile ? -110 : -160);
     await page.until("the shorter shift to fit", () => !document.querySelector("[data-l=fits]").hidden);
+    assert.match(await page.text("[data-l=length]"), /^[23]h/, "the shift follows the whole drag");
     await pull("[data-job]");
     await page.until("the desk's own limit to refuse it", () => /over its 12h limit/.test(document.querySelector("[data-l=refusal]").textContent) && !document.querySelector("[data-l=refused]").hidden);
     await page.evaluate(() => document.querySelector("[data-edge=end]").focus());
