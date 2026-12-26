@@ -667,6 +667,45 @@ test("the closed sidebar is opened again by its logo, and stays as it was left",
   await page.until("the names", () => document.querySelector("#close-sidebar").checkVisibility() && !document.querySelector("#open-sidebar").checkVisibility());
 });
 
+test("the sidebar answers the click itself, and a page change leaves nothing behind", async () => {
+  const user = await person(20);
+  await shift(user, await job(user, "Campus desk"), `${nextWeek(1)} 09:00`, `${nextWeek(1)} 12:00`);
+  const page = await signIn(user, COMPUTER);
+  const link = (address) => `nav[aria-label='Main navigation'] a[href='${address}']`;
+  const lit = () => page.evaluate(() => [...document.querySelectorAll("[data-highlight=icon]")].map((part) => part.closest("a").getAttribute("href")));
+  const settled = (address) => page.until(`${address} to settle`, (wanted) => location.pathname === wanted
+    && !document.querySelector("#main-content > [aria-busy=true]")
+    && !document.querySelector(".page-leaving")
+    && !document.querySelector("#main-content").hasAttribute("data-arriving")
+    && document.querySelector("#main-content").getAnimations().length === 0, address);
+  for (const address of ["/shifts", "/calendar", "/jobs", "/"]) {
+    // In the same task as the click, before any answer could have come.
+    const { x, y } = await page.find(link(address));
+    await page.evaluate((wanted) => {
+      document.querySelector(wanted).addEventListener("click", () => queueMicrotask(() => setTimeout(() => {
+        window.litOnClick = document.querySelector("[data-highlight=icon]").closest("a").getAttribute("href");
+      })), { once: true });
+    }, link(address));
+    for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+    await settled(address);
+    assert.equal(await page.evaluate(() => window.litOnClick), address);
+    assert.deepEqual(await lit(), [address]);
+  }
+  // One click after another, without waiting: the last one wins.
+  for (const address of ["/jobs", "/calendar", "/shifts"]) await page.evaluate((wanted) => document.querySelector(wanted).click(), link(address));
+  await settled("/shifts");
+  assert.deepEqual(await lit(), ["/shifts"]);
+});
+
+test("a tab tapped earlier is not lit again on the way back", async () => {
+  const page = await signIn(await person(), PHONE);
+  await page.press("nav[aria-label=Primary] a[href='/shifts']");
+  await page.arrives("/shifts");
+  await page.evaluate(() => history.back());
+  await page.arrives("/");
+  await page.until("the Overview tab", () => document.querySelector(".app-tab-slide").style.getPropertyValue("--tab-index") === "0");
+});
+
 test("cards moved, sized and hidden on the canvas are saved, and the Overview is drawn that way", async () => {
   const user = await person(20);
   const desk = await job(user, "Campus desk");

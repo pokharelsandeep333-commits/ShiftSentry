@@ -45,6 +45,12 @@
   transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
 }
 
+/* The active row's highlight, in two pieces: a square behind the icon and a
+   pill behind the name. They glide between rows (section-motion.ts). */
+.iconHighlight, .nameHighlight { position: absolute; z-index: -1; }
+.iconHighlight { top: 0; left: 12px; width: 40px; height: 40px; border-radius: 11px; }
+.nameHighlight { top: 2px; right: 14px; left: 72px; height: 36px; border-radius: 10px; }
+
 /* The collapse button, at the panel's end beside the name. */
 .toggle { position: absolute; right: 12px; }
 
@@ -58,6 +64,7 @@
 .identity { min-width: 0; margin: 0 14px 0 8px; padding: 0 12px; }
 
 .navigation {
+  isolation: isolate;
   display: flex;
   min-height: 0;
   flex: 1;
@@ -77,6 +84,7 @@
   :global(:root[data-sidebar="collapsed"]) .whenOpen,
   :global(:root[data-sidebar="collapsed"]) .toggle,
   :global(:root[data-sidebar="collapsed"]) .label,
+  :global(:root[data-sidebar="collapsed"]) .nameHighlight,
   :global(:root[data-sidebar="collapsed"]) .identity { display: none; }
   :global(:root[data-sidebar="collapsed"]) .row { grid-template-columns: 64px; }
   :global(:root[data-sidebar="collapsed"]) .opener { display: block; }

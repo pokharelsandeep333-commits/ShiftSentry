@@ -21,6 +21,7 @@ import { QuickAdd, hasQuickAdd } from "@/components/quick-add";
 import { DrawerHelp, HelpMenuContent } from "@/components/help-menu";
 import dashboardShell from "./quiet-dashboard-shell.module.css";
 import { LAST_PAGE_KEY } from "@/components/settings/settings-dialog";
+import { useHighlightGlide, usePickedSection, useSectionArrival } from "@/components/section-motion";
 
 const overviewItem = { href: "/", label: "Overview", icon: ChartNoAxesCombined };
 const shiftsItem = { href: "/shifts", label: "Shifts", icon: ClipboardClock };
@@ -81,10 +82,9 @@ function isNavigationActive(pathname: string, href: string) {
 }
 
 /**
- * The active link's highlight, rendered only in the active link. Page changes
- * run no view transition (see the motion notes in src/components/CLAUDE.md),
- * so it moves at once, the way a desktop sidebar's selection does. The phone's
- * tab bar has its own sliding lens instead (`TabLens`).
+ * The highlight of the phone drawer's active link, rendered only in that link.
+ * It moves at once: the drawer closes on the tap. The sidebar's glides
+ * (section-motion.ts), and the phone's tab bar has its own sliding lens.
  */
 function NavPill({ className }: { className: string }) {
   return <span aria-hidden="true" className={cn("app-nav-highlight absolute inset-0 -z-10", className)} />;
@@ -223,19 +223,22 @@ function RailTooltip({ label, position }: { label: string; position: { left: num
  * the sidebar is collapsed the name is hidden and returns as a tooltip;
  * Settings, at the foot, is always just its icon.
  */
-function SidebarLink({ item, active, iconOnly = false }: { item: NavigationItem; active: boolean; iconOnly?: boolean }) {
+function SidebarLink({ item, active, shown, iconOnly = false, onPick }: { item: NavigationItem; active: boolean; shown: boolean; iconOnly?: boolean; onPick: (event: MouseEvent, href: string) => void }) {
   const Icon = item.icon;
   const ref = useRef<HTMLAnchorElement>(null);
   const { tooltip, show, hide } = useRailTooltip();
   const { prefetch, onIntent } = useIntentPrefetch(item.href, active);
   const showIfCollapsed = () => { onIntent(); if (iconOnly || document.documentElement.dataset.sidebar === "collapsed") show(ref.current); };
+  const highlight = "bg-[color-mix(in_srgb,var(--accent-wash,var(--primary))_var(--tint-strength,11%),var(--card))]";
   return <>
-    <Link ref={ref} href={item.href} prefetch={prefetch} aria-current={active ? "page" : undefined} aria-label={iconOnly ? item.label : undefined} onClick={hide} onMouseEnter={showIfCollapsed} onMouseLeave={hide} onFocus={showIfCollapsed} onBlur={hide} className={cn("group outline-none", dashboardShell.row)}>
-      <span className={cn("press relative isolate grid size-10 place-items-center justify-self-center rounded-[11px] transition-colors group-focus-visible:ring-2 group-focus-visible:ring-[var(--primary)]", active ? "text-[color-mix(in_srgb,var(--primary)_88%,var(--foreground))]" : "text-[var(--muted-foreground)] group-hover:bg-[var(--surface-subtle)] group-hover:text-[var(--foreground)]")}>
-        {active && <NavPill className="rounded-[11px] bg-[color-mix(in_srgb,var(--accent-wash,var(--primary))_var(--tint-strength,11%),var(--card))]" />}
+    <Link ref={ref} href={item.href} prefetch={prefetch} aria-current={active ? "page" : undefined} aria-label={iconOnly ? item.label : undefined} onClick={(event) => { hide(); onPick(event, item.href); }} onMouseEnter={showIfCollapsed} onMouseLeave={hide} onFocus={showIfCollapsed} onBlur={hide} className={cn("group relative outline-none", dashboardShell.row)}>
+      {/* Under every row's icon and name, so it passes behind them on its way (`.navigation` isolates). */}
+      {shown && <span aria-hidden="true" data-highlight="icon" className={cn(dashboardShell.iconHighlight, highlight)} />}
+      {shown && !iconOnly && <span aria-hidden="true" data-highlight="name" className={cn(dashboardShell.nameHighlight, highlight)} />}
+      <span className={cn("press grid size-10 place-items-center justify-self-center rounded-[11px] transition-colors group-focus-visible:ring-2 group-focus-visible:ring-[var(--primary)]", shown ? "text-[color-mix(in_srgb,var(--primary)_88%,var(--foreground))]" : "text-[var(--muted-foreground)] group-hover:bg-[var(--surface-subtle)] group-hover:text-[var(--foreground)]")}>
         <Icon aria-hidden="true" className="size-[18px]" strokeWidth={1.8} />
       </span>
-      {!iconOnly && <span className={cn(dashboardShell.label, active ? "bg-[color-mix(in_srgb,var(--accent-wash,var(--primary))_var(--tint-strength,11%),var(--card))] font-semibold text-[color-mix(in_srgb,var(--primary)_88%,var(--foreground))]" : "text-[var(--muted-foreground)] group-hover:bg-[var(--surface-subtle)] group-hover:text-[var(--foreground)]")}>{item.label}</span>}
+      {!iconOnly && <span data-name="" className={cn(dashboardShell.label, shown ? "font-semibold text-[color-mix(in_srgb,var(--primary)_88%,var(--foreground))]" : "text-[var(--muted-foreground)] group-hover:bg-[var(--surface-subtle)] group-hover:text-[var(--foreground)]")}>{item.label}</span>}
     </Link>
     <RailTooltip label={item.label} position={tooltip} />
   </>;
@@ -278,13 +281,10 @@ function PageTitle({ section, pathname }: { section: NavigationItem; pathname: s
   </p>;
 }
 
-function BottomNavigationLink({ item, active, shown, onTap }: { item: NavigationItem; active: boolean; shown: boolean; onTap: () => void }) {
+function BottomNavigationLink({ item, active, shown, onTap }: { item: NavigationItem; active: boolean; shown: boolean; onTap: (event: MouseEvent, href: string) => void }) {
   const Icon = item.icon;
   const { prefetch, onIntent } = useIntentPrefetch(item.href, active);
-  // A plain tap moves the lens before the page has answered; a modified click
-  // (new tab, new window) leaves this page where it is, so it moves nothing.
-  const tap = (event: MouseEvent<HTMLAnchorElement>) => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onTap(); };
-  return <Link href={item.href} prefetch={prefetch} onClick={tap} onPointerEnter={onIntent} onFocus={onIntent} aria-current={active ? "page" : undefined} aria-label={item.label} className={cn(
+  return <Link href={item.href} prefetch={prefetch} onClick={(event) => onTap(event, item.href)} onPointerEnter={onIntent} onFocus={onIntent} aria-current={active ? "page" : undefined} aria-label={item.label} className={cn(
     "app-tab press relative isolate flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center rounded-full px-0.5 font-medium leading-none outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
     shown ? "text-[color-mix(in_srgb,var(--primary)_88%,var(--foreground))]" : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]",
   )}>
@@ -350,14 +350,14 @@ function BottomNavigation({ pathname, week, isDemo }: { pathname: string; week: 
   // The demo has nothing to clock into and no form to open.
   const canAdd = !isDemo && hasQuickAdd(pathname);
   const compact = useCompactOnScroll();
-  const [tapped, setTapped] = useState<{ index: number; from: string } | null>(null);
+  const { picked, pick } = usePickedSection(pathname);
   const current = tabNavigation.findIndex((item) => isNavigationActive(pathname, item.href));
-  const shownIndex = tapped && tapped.from === pathname ? tapped.index : current;
+  const shownIndex = picked ? tabNavigation.findIndex((item) => item.href === picked) : current;
   return <div className="app-dock pointer-events-none fixed z-30 flex items-center justify-center gap-2.5 lg:hidden print:hidden">
     <nav aria-label="Primary" data-compact={compact ? "" : undefined} className={cn("app-tab-bar pointer-events-auto min-w-0 flex-1 rounded-full p-1.5", canAdd && "ml-auto")}>
       <div className="relative flex items-stretch">
         <span aria-hidden="true" className="app-tab-slide app-tab-lens" data-hidden={shownIndex < 0 ? "" : undefined} style={{ "--tab-index": Math.max(shownIndex, 0) } as CSSProperties} />
-        {tabNavigation.map((item, index) => <BottomNavigationLink key={item.href} item={item} active={index === current} shown={index === shownIndex} onTap={() => setTapped({ index, from: pathname })} />)}
+        {tabNavigation.map((item, index) => <BottomNavigationLink key={item.href} item={item} active={index === current} shown={index === shownIndex} onTap={pick} />)}
       </div>
     </nav>
     {canAdd && <QuickAdd week={week} />}
@@ -542,7 +542,22 @@ export function AppShell({ children, isAdmin = false, isDemo = false, userEmail,
   // without that card, shows this week's hours in the header.
   const { cards } = useDisplay();
   const showWeekHours = pathname !== "/calendar" && (pathname !== "/" || !cards.includes("cap"));
-  const sidebarLink = (item: NavigationItem, iconOnly = false) => <SidebarLink key={item.href} item={item} iconOnly={iconOnly} active={isNavigationActive(pathname, item.href)} />;
+  // The sidebar changes pages the way Settings changes sections (section-motion.ts).
+  const navRef = useRef<HTMLElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const { picked, pick } = usePickedSection(pathname);
+  const shownHref = picked ?? section?.href;
+  const holdHighlight = useHighlightGlide(navRef, shownHref);
+  const arrive = useSectionArrival(mainRef);
+  const pickSection = (event: MouseEvent, href: string) => {
+    if (!pick(event, href)) return;
+    holdHighlight();
+    // Settings is a window over the page and has a rise of its own; so does the page behind it.
+    const overlay = href === "/settings" || section?.href === "/settings";
+    const place = (of: string | undefined) => railItems.findIndex((item) => item.href === of);
+    arrive(href, overlay || href === pathname ? 0 : place(href) < place(section?.href) ? -1 : 1);
+  };
+  const sidebarLink = (item: NavigationItem, iconOnly = false) => <SidebarLink key={item.href} item={item} iconOnly={iconOnly} active={isNavigationActive(pathname, item.href)} shown={item.href === shownHref} onPick={pickSection} />;
 
   return <div className="app-canvas app-frame min-h-screen lg:grid lg:grid-cols-[296px_minmax(0,1fr)]">
     <a href="#main-content" onClick={skipToContent} className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-xl focus:bg-[var(--primary)] focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-[var(--primary-foreground)] focus:shadow-2xl focus:shadow-[var(--primary-glow)]">Skip to content</a>
@@ -560,7 +575,7 @@ export function AppShell({ children, isAdmin = false, isDemo = false, userEmail,
           <p className={cn(dashboardShell.identity, "font-display text-[17px] font-semibold tracking-[-0.02em]")}>ShiftSentry</p>
           <span className={dashboardShell.toggle}><Button id="close-sidebar" variant="ghost" size="icon" className={headerIconButton} onClick={() => setSidebar("collapsed")} title="Close sidebar" aria-label="Close sidebar" aria-expanded aria-controls="desktop-sidebar"><PanelLeftClose className="size-5" /></Button></span>
         </div>
-        <nav aria-label="Main navigation" className={dashboardShell.navigation}>
+        <nav ref={navRef} aria-label="Main navigation" className={dashboardShell.navigation}>
           <div className={dashboardShell.group}>{railMainNavigation.map((item) => sidebarLink(item))}</div>
           <div className={dashboardShell.group}>{railExtras.map((item) => sidebarLink(item))}</div>
           <div className={cn(dashboardShell.group, dashboardShell.foot)}>{railSettings.map((item) => sidebarLink(item, true))}<RailHelp isDemo={isDemo} /></div>
@@ -586,7 +601,7 @@ export function AppShell({ children, isAdmin = false, isDemo = false, userEmail,
           {!isDemo && <AccountMenu email={userEmail} name={userName} photo={userPhoto} />}
         </div>
       </header>
-      <main id="main-content" tabIndex={-1} className="mx-auto max-w-[96rem] px-4 pb-[calc(var(--tab-bar-top)+1.5rem)] pt-3 outline-none sm:px-6 lg:px-8 lg:pb-12 print:max-w-none print:p-0">{children}</main>
+      <main ref={mainRef} id="main-content" tabIndex={-1} className="mx-auto max-w-[96rem] px-4 pb-[calc(var(--tab-bar-top)+1.5rem)] pt-3 outline-none sm:px-6 lg:px-8 lg:pb-12 print:max-w-none print:p-0">{children}</main>
       <BottomNavigation pathname={pathname} week={week} isDemo={isDemo} />
     </div>
   </div>;
