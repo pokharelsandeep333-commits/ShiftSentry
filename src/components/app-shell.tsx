@@ -6,10 +6,9 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { BriefcaseBusiness, CalendarDays, ChartNoAxesCombined, ChevronRight, CircleHelp, ClipboardClock, Drama, FileText, Lock, Mail, Menu, Moon, MoveHorizontal, PanelLeftClose, Scale, Settings, ShieldCheck, Sun, Wallet, X } from "lucide-react";
+import { BriefcaseBusiness, CalendarDays, ChartNoAxesCombined, ChevronRight, CircleHelp, ClipboardClock, Drama, Menu, Moon, MoveHorizontal, PanelLeftClose, Settings, ShieldCheck, Sun, Wallet, X } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { createLocalPreference } from "@/lib/local-preference";
-import { HOW_TO } from "@/lib/page-guides";
 import { cn } from "@/lib/utils";
 import { formatElapsed } from "@/lib/shift-timer";
 import { buildWeekMeter, type WeekMeter, type WeekMeterSource } from "@/lib/week-meter";
@@ -19,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { AccountMenu } from "@/components/account-menu";
 import { Brand, BrandMark } from "@/components/brand";
 import { QuickAdd, hasQuickAdd } from "@/components/quick-add";
-import { LEGAL_CONTACT_EMAIL } from "@/components/legal-page";
+import { DrawerHelp, HelpMenuContent } from "@/components/help-menu";
 import dashboardShell from "./quiet-dashboard-shell.module.css";
 import { LAST_PAGE_KEY } from "@/components/settings/settings-dialog";
 
@@ -242,17 +241,7 @@ function SidebarLink({ item, active, iconOnly = false }: { item: NavigationItem;
   </>;
 }
 
-/** Support and the public pages, which otherwise only the landing's footer links. */
-const HELP_LINKS = [
-  { label: "Contact support", href: `mailto:${LEGAL_CONTACT_EMAIL}`, icon: Mail },
-  { label: "Privacy", href: "/privacy", icon: Lock },
-  { label: "Terms", href: "/terms", icon: FileText },
-  { label: "Open-source licenses", href: "/open-source-licenses", icon: Scale },
-] as const;
-
-const helpItem = "flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-[var(--foreground)] outline-none transition-colors hover:bg-[var(--surface-subtle)] focus:bg-[var(--surface-subtle)]";
-
-/** Help, under Settings: an icon like it, opening a short menu beside the rail. The guides need an account, so the demo has none. */
+/** Help, under Settings: an icon like it, opening a short menu beside the rail. */
 function RailHelp({ isDemo }: { isDemo: boolean }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -267,18 +256,7 @@ function RailHelp({ isDemo }: { isDemo: boolean }) {
     </div>
     <RailTooltip label="Help" position={tooltip} />
     <DropdownMenu.Portal>
-      <DropdownMenu.Content side="right" align="end" sideOffset={14} collisionPadding={8} className="z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] w-64 overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--card)] p-1.5 shadow-2xl shadow-black/15 outline-none menu-pop">
-        {!isDemo && <DropdownMenu.Group>
-          <DropdownMenu.Label className="px-3 pb-1 pt-2 text-[13px] font-medium text-[var(--muted-foreground)]">How to</DropdownMenu.Label>
-          {HOW_TO.map(({ topic, label }) => <DropdownMenu.Item key={topic} asChild>
-            <Link href={`/how-to/${topic}`} prefetch={false} className={helpItem}><CircleHelp aria-hidden="true" className="size-4 text-[var(--muted-foreground)]" />{label}</Link>
-          </DropdownMenu.Item>)}
-          <DropdownMenu.Separator className="my-1.5 h-px bg-[var(--border)]" />
-        </DropdownMenu.Group>}
-        {HELP_LINKS.map((link) => <DropdownMenu.Item key={link.href} asChild>
-          <a href={link.href} className={helpItem}><link.icon aria-hidden="true" className="size-4 text-[var(--muted-foreground)]" />{link.label}</a>
-        </DropdownMenu.Item>)}
-      </DropdownMenu.Content>
+      <HelpMenuContent isDemo={isDemo} />
     </DropdownMenu.Portal>
   </DropdownMenu.Root>;
 }
@@ -386,8 +364,6 @@ function BottomNavigation({ pathname, week, isDemo }: { pathname: string; week: 
   </div>;
 }
 
-const drawerHelpItem = "flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-[var(--muted-foreground)] outline-none hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)] focus-visible:ring-2 focus-visible:ring-[var(--primary)]";
-
 function MobileNavigation({ pathname, isAdmin, isDemo }: { pathname: string; isAdmin: boolean; isDemo: boolean }) {
   const [open, setOpen] = useState(false);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -457,13 +433,7 @@ function MobileNavigation({ pathname, isAdmin, isDemo }: { pathname: string; isA
           <nav className="mt-6 space-y-1" aria-label="Mobile navigation">
             {mobileItems.map((item) => <NavigationLink key={item.href} item={item} active={isNavigationActive(pathname, item.href)} onNavigate={() => closeMenu()} />)}
           </nav>
-          <nav aria-label="Help" className="mt-auto border-t pt-3">
-            {!isDemo && <details className="group">
-              <summary className={cn(drawerHelpItem, "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}><CircleHelp aria-hidden="true" className="size-4" />How to<ChevronRight aria-hidden="true" className="ml-auto size-4 transition-transform group-open:rotate-90" /></summary>
-              <div className="ml-7 border-l pl-1">{HOW_TO.map(({ topic, label }) => <Link key={topic} href={`/how-to/${topic}`} prefetch={false} onClick={() => closeMenu()} className={drawerHelpItem}>{label}</Link>)}</div>
-            </details>}
-            {HELP_LINKS.map((link) => <a key={link.href} href={link.href} onClick={() => closeMenu()} className={drawerHelpItem}><link.icon aria-hidden="true" className="size-4" />{link.label}</a>)}
-          </nav>
+          <DrawerHelp isDemo={isDemo} onNavigate={() => closeMenu()} />
         </aside>
       </>, document.body)}
   </>;
