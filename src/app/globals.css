@@ -1105,11 +1105,19 @@ html:active-view-transition-type(to-login)::view-transition-group(sign-in-box) {
  * skeleton at once, in the page's own shape, and the page replaces it with a
  * short opacity fade. Opacity only: a transform would make the page a
  * containing block for its fixed children (the shift clock pill, toasts).
- * The skeleton itself never fades in, so it is there on the first frame, and
+ * The skeleton itself does not fade in, so it is there on the first frame, and
  * the Settings <dialog> keeps its own rise.
  */
 #main-content > :not([aria-busy="true"]):not(dialog) { animation: page-arrive var(--dur-route) var(--ease-out) backwards; }
 @keyframes page-arrive { from { opacity: 0; } }
+/* After a click in the sidebar the page's parts also slide in, as a section of
+   Settings does (section-motion.ts). While they do, they stay inside the page:
+   no scrollbar for a page that fits, and nothing slides over its heading. */
+#main-content[data-arriving] { overflow-y: clip; }
+/* The page you came from, over the new one for as long as it takes to leave. */
+.page-leaving { position: fixed; bottom: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.page-leaving, .page-leaving * { animation: none !important; transition: none !important; }
+@media print { .page-leaving { display: none; } }
 
 /* Picks: a row of links that change the page you are on (`PickLink`), such as
    Periods and Report or the shift filters. No skeleton shows for those, so the
