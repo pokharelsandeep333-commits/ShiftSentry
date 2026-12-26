@@ -2,8 +2,10 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { SignInLink } from "@/components/welcome/sign-in-link";
 import { cn } from "@/lib/utils";
+import { LandingLink, OpenApp, SignedIn, SiteAccountMenu } from "./site-account";
 import { SiteBrand } from "./site-brand";
 import { ThemeButton } from "./theme-button";
 
@@ -15,7 +17,6 @@ const SECTIONS = [
   { href: "#faq", label: "Questions" },
 ];
 const PAGES = [
-  { href: "/#how", label: "How it works" },
   { href: "/guides", label: "Guides" },
   { href: "/about", label: "About" },
   { href: "/privacy", label: "Privacy" },
@@ -26,14 +27,19 @@ const SETTLE_MS = 750;
 /**
  * The top bar of the new public design: a clear row at the top of the page, a
  * compact glass pill once it scrolls. In the pill a soft mark sits behind the
- * section you are in (or, with `current`, the page), and slides to whatever the
+ * section you are in (or, off the landing, the page), and slides to whatever the
  * mouse points at.
  *
  * The script only toggles classes and moves the mark, so scrolling never
- * renders. `base="/"` is for every page that is not the landing; `current` is
- * the href of the page you are on.
+ * renders. `base="/"` is for every page that is not the landing; there the bar
+ * stays mounted from page to page and follows the address.
+ *
+ * Someone signed in gets the way back into the app and their account at the end
+ * of the bar, a visitor Sign in and Get started.
  */
-export function SiteNav({ base = "", current }: { base?: "" | "/"; current?: string }) {
+export function SiteNav({ base = "" }: { base?: "" | "/" }) {
+  const pathname = usePathname();
+  const current = base === "/" ? pathname : undefined;
   const bar = useRef<HTMLElement>(null);
   const links = base === "/" ? PAGES : SECTIONS;
 
@@ -101,12 +107,18 @@ export function SiteNav({ base = "", current }: { base?: "" | "/"; current?: str
       <nav className="nav__links" aria-label="Main">
         <i className="nav__on" aria-hidden="true" />
         {/* "Example week" is a place inside the first screen, not a section to be in, so the pill leaves it out. */}
-        {links.map(({ href, label }) => <Link key={href} href={href} prefetch={href.includes("#") ? false : undefined} data-mark={href === "#week" ? undefined : ""} aria-current={href === current ? "page" : undefined} className={cn(href === "#week" && "x")}>{label}</Link>)}
+        {base === "/" && <LandingLink section="#how" data-mark="">How it works</LandingLink>}
+        {links.map(({ href, label }) => <Link key={href} href={href} prefetch={!href.startsWith("#")} data-mark={href === "#week" ? undefined : ""} aria-current={href === current ? "page" : undefined} className={cn(href === "#week" && "x")}>{label}</Link>)}
       </nav>
       <div className="nav__end">
         <ThemeButton className="x" />
-        <SignInLink href="/login" prefetch className="nav__signin x">Sign in</SignInLink>
-        <SignInLink href="/login?mode=signup" prefetch className="btn btn--sm">Get started</SignInLink>
+        <SignedIn visitor={<>
+          <SignInLink href="/login" prefetch className="nav__signin x">Sign in</SignInLink>
+          <SignInLink href="/login?mode=signup" prefetch className="btn btn--sm">Get started</SignInLink>
+        </>}>
+          <OpenApp className="btn btn--sm" />
+          <SiteAccountMenu />
+        </SignedIn>
       </div>
     </div>
   </header>;

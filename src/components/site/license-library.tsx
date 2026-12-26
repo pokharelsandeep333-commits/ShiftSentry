@@ -15,7 +15,7 @@ const OTHERS = "others";
  * notices as `LicenseBrowser` (`NoticeContent` loads a text only when its row
  * opens), with the license types as a filter beside the list.
  */
-export function LicenseLibrary({ catalog, about, closing }: { catalog: LicenseCatalog; about: string; closing: string }) {
+export function LicenseLibrary({ catalog, intro, about, closing }: { catalog: LicenseCatalog; intro: string; about: string; closing: string }) {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<string | null>(null);
   const [visible, setVisible] = useState(PAGE_SIZE);
@@ -44,6 +44,7 @@ export function LicenseLibrary({ catalog, about, closing }: { catalog: LicenseCa
       <div role="group" aria-label="License" className="lic-kinds">{kinds.map(({ id, label, count }) => <button key={label} type="button" aria-pressed={kind === id} onClick={() => { setKind(id); setVisible(PAGE_SIZE); }}>{label}<span>{count}</span></button>)}</div>
     </div>
     <div className="min-w-0">
+      <p className="legal-intro lic-intro">{intro}</p>
       <p className="lic-note">{about}</p>
       <p role="status" className="lic-count">{!matches.length ? "No matching libraries. Try a package name or a license such as MIT."
         : search || kind ? `${matches.length} ${matches.length === 1 ? "library matches" : "libraries match"} your search`

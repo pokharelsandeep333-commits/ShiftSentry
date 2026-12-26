@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { NeedsDesign } from "@/components/public-design-frame";
 import { WelcomeFooter } from "@/components/welcome/welcome-footer";
 import { WelcomeNav } from "@/components/welcome/welcome-nav";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,7 @@ const panel = "welcome-panel welcome-container mx-auto rounded-[1.5rem]";
 
 export function PublicPage({ children, className }: { children: ReactNode; className?: string }) {
   return <div className="welcome-page relative flex min-h-dvh flex-col overflow-x-clip">
+    <NeedsDesign design="current" />
     <WelcomeNav base="/" />
     {/* The nav is fixed, so the top padding is what clears it. */}
     <main className={cn("flex-1 px-4 pb-16 pt-28 sm:px-8 sm:pb-20 sm:pt-32", className)}>{children}</main>

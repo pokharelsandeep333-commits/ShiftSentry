@@ -119,6 +119,9 @@
 .site .nav__on { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: color-mix(in srgb, var(--p) 8%, transparent); opacity: 0; transition: transform .5s var(--ease), width .5s var(--ease), opacity .3s; }
 .site .nav__end { display: flex; align-items: center; gap: .45rem; }
 .site .nav__signin { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 .8rem; font-weight: 600; font-size: .93rem; white-space: nowrap; }
+.site .nav__me { display: grid; margin-left: .3rem; }
+.site .nav__face { width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--primary-soft); }
+@media (max-width: 767px) { .site .nav__face { width: 2.75rem; height: 2.75rem; } }
 /* What the pill leaves out folds away sideways. */
 .site .nav .x { max-width: 9rem; overflow: clip; transition: max-width .6s var(--ease), padding .6s var(--ease), opacity .25s, color .2s, visibility .6s; }
 .site .nav.is-pill { padding-top: .75rem; }
@@ -132,6 +135,8 @@
 .site .nav.is-pill .mark { width: 1.95rem; height: 1.95rem; border-radius: .62rem; }
 .site .nav.is-pill .x { max-width: 0; padding-inline: 0; opacity: 0; visibility: hidden; }
 .site .nav.is-pill .nav__end { gap: 0; }
+.site .nav.is-pill .nav__me { margin-left: .4rem; }
+.site .nav.is-pill:has(.nav__me) .nav__in { max-width: 41.5rem; }
 .site .nav.is-pill .nav__links a { padding: .45rem .9rem; font-size: .92rem; }
 .site .nav.is-pill .nav__links :is(a:hover, a[aria-current]) { color: var(--ink); }
 .site .nav.is-pill .btn--sm {
@@ -177,6 +182,7 @@
   .site .nav__links { display: none; }
   .site .nav__end { margin-left: auto; }
   .site .nav.is-pill .nav__in { max-width: 21rem; }
+  .site .nav.is-pill:has(.nav__me) .nav__in { max-width: 23.5rem; }
 }
 /* Phones, and tablets held upright. */
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {

@@ -24,10 +24,9 @@ export default async function Page() {
   if (await getPublicDesign() === "new") return <ReadingPage
     current="/open-source-licenses"
     title={TITLE}
-    lede={LEDE}
-    aside={<a href="/third-party-notices.txt" download className="btn btn--ghost"><Download aria-hidden="true" />Download complete notices</a>}
-    tabs={{ label: "Legal pages", items: LEGAL_TABS }}
-  ><LicenseLibrary catalog={catalog} about={ABOUT_NOTICES} closing={CLOSING} /></ReadingPage>;
+    aside={<div><a href="/third-party-notices.txt" download className="btn btn--ghost"><Download aria-hidden="true" />Download complete notices</a></div>}
+    tabs={{ label: "Legal pages", steady: "legal", items: LEGAL_TABS }}
+  ><LicenseLibrary catalog={catalog} intro={LEDE} about={ABOUT_NOTICES} closing={CLOSING} /></ReadingPage>;
   // The landing's nav and footer frame it (`PublicPage`); the column stays
   // wider than the reading pages' for the license browser, and the prose in it
   // keeps its own 65ch measure.

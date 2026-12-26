@@ -7,13 +7,15 @@ import { LogOut, Settings } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { accountInitials } from "@/lib/initials";
+import { cn } from "@/lib/utils";
 
 /** The photo version streams in; until it does, the initials show. */
 function StreamedAvatar({ photo, initials }: { photo: Promise<string | null>; initials: string }) {
   return <ProfileAvatar version={use(photo)} initials={initials} className="size-full text-[13px]" />;
 }
 
-export function AccountMenu({ email = "", name, photo }: { email?: string; name?: string | null; photo?: Promise<string | null> }) {
+/** `outside` is the public pages, which have no other way to Settings and hand over a photo already read. */
+export function AccountMenu({ email = "", name, photo, outside = false }: { email?: string; name?: string | null; photo?: Promise<string | null> | string | null; outside?: boolean }) {
   const initial = accountInitials(name, email);
   const accountLabel = email || "Account";
   const [isSigningOut, startSignOut] = useTransition();
@@ -33,9 +35,9 @@ export function AccountMenu({ email = "", name, photo }: { email?: string; name?
   return <DropdownMenu.Root modal={false}>
     <DropdownMenu.Trigger asChild>
       <button type="button" aria-label={`Open account menu, ${initial}`} className="grid size-11 shrink-0 place-items-center rounded-full transition-[filter,box-shadow] duration-200 hover:brightness-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] data-[state=open]:shadow-[0_0_0_2px_var(--card),0_0_0_4px_var(--primary)] md:size-9">
-        {photo
+        {typeof photo === "object" && photo
           ? <Suspense fallback={<ProfileAvatar version={null} initials={initial} className="size-full text-[13px]" />}><StreamedAvatar photo={photo} initials={initial} /></Suspense>
-          : <ProfileAvatar version={null} initials={initial} className="size-full text-[13px]" />}
+          : <ProfileAvatar version={photo ?? null} initials={initial} className="size-full text-[13px]" />}
       </button>
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>
@@ -46,7 +48,7 @@ export function AccountMenu({ email = "", name, photo }: { email?: string; name?
         </DropdownMenu.Label>
         <DropdownMenu.Separator className="my-1 h-px bg-[var(--border)]" />
         {/* Below lg there is no sidebar, and the tab bar has no room for Settings. */}
-        <DropdownMenu.Item asChild className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold outline-none transition-colors hover:bg-[var(--surface-subtle)] focus:bg-[var(--surface-subtle)] lg:hidden">
+        <DropdownMenu.Item asChild className={cn("flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold outline-none transition-colors hover:bg-[var(--surface-subtle)] focus:bg-[var(--surface-subtle)]", !outside && "lg:hidden")}>
           <Link href="/settings"><Settings className="size-4 text-[var(--muted-foreground)]" />Settings</Link>
         </DropdownMenu.Item>
         <DropdownMenu.Item disabled={isSigningOut} onSelect={handleSignOut} className="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[var(--danger)] outline-none transition-colors hover:bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] focus:bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] data-[disabled]:cursor-wait data-[disabled]:opacity-60">

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArticlePage, ArticleSection } from "@/components/article-page";
 import { LEGAL_CONTACT_EMAIL, legalLink } from "@/components/legal-page";
 import { AboutReading } from "@/components/site/guide-reading";
+import { LandingLink } from "@/components/site/site-account";
 import { getPublicDesign } from "@/lib/public-design";
 import { publicMetadata } from "@/lib/public-metadata";
 
@@ -31,7 +32,7 @@ function parts(link: string) {
   return [
     { heading: "What it's for", body: <>
       <p>Each employer sees only its own hours, but a weekly limit usually applies to all of them together. ShiftSentry keeps that total: you add your jobs and a weekly limit, log the shifts you&apos;ve worked and the ones you&apos;ve planned, and it warns you at 80% and refuses a shift that would take you over.</p>
-      <p>It also estimates what each shift pays after tax and deductions, from the rates you enter. The <Link href="/#faq" className={link}>questions on the home page</Link> cover the rules in more detail.</p>
+      <p>It also estimates what each shift pays after tax and deductions, from the rates you enter. The <LandingLink section="#faq" className={link}>questions on the home page</LandingLink> cover the rules in more detail.</p>
     </> },
     { heading: "Who makes it", body: <>
       <p>ShiftSentry is an independent project by Sandeep Pokharel. It has no paid plans and no ads. The source code is public on <a href="https://github.com/pokharelsandeep333-commits/ShiftSentry" className={link}>GitHub</a>.</p>
