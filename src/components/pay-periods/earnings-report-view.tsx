@@ -1,4 +1,4 @@
-import { IntentLink } from "@/components/ui/intent-link";
+import { PickLink } from "@/components/ui/intent-link";
 import type { Display } from "@/lib/display-preferences";
 import type { ReactNode } from "react";
 import { Download } from "lucide-react";
@@ -78,72 +78,74 @@ export function EarningsReportView({ display, data, viewerName, timeZone, genera
       <PayPeriodsTabs current="report" />
       {years.length > 1 && <div className="mb-2">
         <p id="report-year" className="mb-1.5 text-xs font-semibold text-[var(--muted-foreground)]">Year</p>
-        <nav aria-labelledby="report-year" className="flex flex-wrap gap-2">
+        <nav aria-labelledby="report-year" data-picks="chips" className="flex flex-wrap gap-2">
           {years.map((year) => {
             const active = year === report.year;
-            return <IntentLink key={year} href={reportHref("/pay-periods", year)} aria-current={active ? "true" : undefined} scroll={false} className={cn(
+            return <PickLink key={year} href={reportHref("/pay-periods", year)} aria-current={active ? "true" : undefined} scroll={false} className={cn(
               "press inline-flex min-h-11 items-center rounded-full border px-3.5 text-xs font-semibold tabular-nums outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)] sm:min-h-9",
               active ? "border-[color-mix(in_srgb,var(--primary)_35%,var(--border))] bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "bg-[var(--card)]/60 text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]",
-            )}>{year}</IntentLink>;
+            )}>{year}</PickLink>;
           })}
         </nav>
       </div>}
     </div>
 
-    <Section title={`${report.year} summary`} className="timesheet-summary">
-      <div className="grid grid-cols-2 divide-x max-sm:[&>:nth-child(2)]:border-r-0 max-sm:[&>:last-child]:col-span-2 max-sm:[&>:last-child]:border-t sm:grid-cols-3 print:grid-cols-3 print:divide-x-0">
-        <Stat label="Worked" value={formatMinutes(report.total.minutes)} sub={`${workedMonths} ${workedMonths === 1 ? "month" : "months"} with work`} />
-        <Stat label="Take-home, estimated" value={formatCents(report.total.earnings.netCents)} sub={`${formatCents(report.total.earnings.grossCents)} gross`} money />
-        <Stat label="Best month" value={best ? monthName(best.month.key) : "None yet"} sub={!best ? "No work yet" : best.by === "pay" ? `${formatCents(best.month.earnings.netCents)} take-home` : `${formatMinutes(best.month.minutes)} worked`} />
-      </div>
-    </Section>
+    <div data-waits>
+      <Section title={`${report.year} summary`} className="timesheet-summary">
+        <div className="grid grid-cols-2 divide-x max-sm:[&>:nth-child(2)]:border-r-0 max-sm:[&>:last-child]:col-span-2 max-sm:[&>:last-child]:border-t sm:grid-cols-3 print:grid-cols-3 print:divide-x-0">
+          <Stat label="Worked" value={formatMinutes(report.total.minutes)} sub={`${workedMonths} ${workedMonths === 1 ? "month" : "months"} with work`} />
+          <Stat label="Take-home, estimated" value={formatCents(report.total.earnings.netCents)} sub={`${formatCents(report.total.earnings.grossCents)} gross`} money />
+          <Stat label="Best month" value={best ? monthName(best.month.key) : "None yet"} sub={!best ? "No work yet" : best.by === "pay" ? `${formatCents(best.month.earnings.netCents)} take-home` : `${formatMinutes(best.month.minutes)} worked`} />
+        </div>
+      </Section>
 
-    <Section title="By month">
-      {report.total.minutes === 0
-        ? <p className="px-5 py-6 text-sm text-[var(--muted-foreground)] sm:px-6 print:px-0">No worked shifts in {report.year}.</p>
-        : <><MonthChart display={display} report={report} />
-        <table className="w-full border-t text-sm">
+      <Section title="By month">
+        {report.total.minutes === 0
+          ? <p className="px-5 py-6 text-sm text-[var(--muted-foreground)] sm:px-6 print:px-0">No worked shifts in {report.year}.</p>
+          : <><MonthChart display={display} report={report} />
+          <table className="w-full border-t text-sm">
+            <thead><tr className="bg-[var(--surface-subtle)] print:bg-transparent">
+              <th scope="col" className={HEAD}>Month</th>
+              <th scope="col" className={cn(HEAD, NUM)}>Hours</th>
+              <th scope="col" className={cn(HEAD, NUM, WIDE)}>Gross</th>
+              <th scope="col" className={cn(HEAD, NUM)}>Take-home</th>
+            </tr></thead>
+            {report.months.filter((month) => month.minutes > 0).reverse().map((month) => <tbody key={month.key} className="timesheet-day">
+              <tr className={cn("border-t", multipleJobs && "bg-[color-mix(in_srgb,var(--muted)_45%,var(--card))] print:bg-transparent")}>
+                <th scope={multipleJobs ? "rowgroup" : "row"} className={cn(CELL, "text-left font-semibold")}>{monthName(month.key)}</th>
+                <td className={cn(CELL, NUM, multipleJobs && "font-semibold")}>{hours(month.minutes)}</td>
+                {moneyCells(month, multipleJobs ? "font-semibold" : undefined)}
+              </tr>
+              {multipleJobs && month.jobs.map((job) => <tr key={job.id} className="border-t border-dashed">
+                <td className={cn(CELL, "pl-8 sm:pl-10")}><JobName job={job} /></td>
+                <td className={cn(CELL, NUM)}>{hours(job.minutes)}</td>
+                {moneyCells(job)}
+              </tr>)}
+            </tbody>)}
+            <tfoot><tr className="border-t-2">
+              <th scope="row" className={cn(CELL, "text-left font-semibold")}>{report.year} total</th>
+              <td className={cn(CELL, NUM, "font-semibold")}>{formatMinutes(report.total.minutes)}</td>
+              {moneyCells(report.total, "font-semibold")}
+            </tr></tfoot>
+          </table></>}
+      </Section>
+
+      {report.jobs.length > 0 && <Section title="By job">
+        <table className="w-full text-sm">
           <thead><tr className="bg-[var(--surface-subtle)] print:bg-transparent">
-            <th scope="col" className={HEAD}>Month</th>
+            <th scope="col" className={HEAD}>Job</th>
             <th scope="col" className={cn(HEAD, NUM)}>Hours</th>
             <th scope="col" className={cn(HEAD, NUM, WIDE)}>Gross</th>
             <th scope="col" className={cn(HEAD, NUM)}>Take-home</th>
           </tr></thead>
-          {report.months.filter((month) => month.minutes > 0).reverse().map((month) => <tbody key={month.key} className="timesheet-day">
-            <tr className={cn("border-t", multipleJobs && "bg-[color-mix(in_srgb,var(--muted)_45%,var(--card))] print:bg-transparent")}>
-              <th scope={multipleJobs ? "rowgroup" : "row"} className={cn(CELL, "text-left font-semibold")}>{monthName(month.key)}</th>
-              <td className={cn(CELL, NUM, multipleJobs && "font-semibold")}>{hours(month.minutes)}</td>
-              {moneyCells(month, multipleJobs ? "font-semibold" : undefined)}
-            </tr>
-            {multipleJobs && month.jobs.map((job) => <tr key={job.id} className="border-t border-dashed">
-              <td className={cn(CELL, "pl-8 sm:pl-10")}><JobName job={job} /></td>
-              <td className={cn(CELL, NUM)}>{hours(job.minutes)}</td>
-              {moneyCells(job)}
-            </tr>)}
-          </tbody>)}
-          <tfoot><tr className="border-t-2">
-            <th scope="row" className={cn(CELL, "text-left font-semibold")}>{report.year} total</th>
-            <td className={cn(CELL, NUM, "font-semibold")}>{formatMinutes(report.total.minutes)}</td>
-            {moneyCells(report.total, "font-semibold")}
-          </tr></tfoot>
-        </table></>}
-    </Section>
-
-    {report.jobs.length > 0 && <Section title="By job">
-      <table className="w-full text-sm">
-        <thead><tr className="bg-[var(--surface-subtle)] print:bg-transparent">
-          <th scope="col" className={HEAD}>Job</th>
-          <th scope="col" className={cn(HEAD, NUM)}>Hours</th>
-          <th scope="col" className={cn(HEAD, NUM, WIDE)}>Gross</th>
-          <th scope="col" className={cn(HEAD, NUM)}>Take-home</th>
-        </tr></thead>
-        <tbody>{report.jobs.map((job) => <tr key={job.id} className="border-t">
-          <td className={cn(CELL, "font-medium")}><JobName job={job} /></td>
-          <td className={cn(CELL, NUM)}>{hours(job.minutes)}</td>
-          {moneyCells(job)}
-        </tr>)}</tbody>
-      </table>
-    </Section>}
+          <tbody>{report.jobs.map((job) => <tr key={job.id} className="border-t">
+            <td className={cn(CELL, "font-medium")}><JobName job={job} /></td>
+            <td className={cn(CELL, NUM)}>{hours(job.minutes)}</td>
+            {moneyCells(job)}
+          </tr>)}</tbody>
+        </table>
+      </Section>}
+    </div>
 
     <p className="timesheet-note mt-5 text-xs leading-5 text-[var(--muted-foreground)]">
       Calendar months in {timeZone}. Overnight shifts are split at midnight. Take-home estimates use each shift&apos;s saved rate, tax and deductions, for worked time only. Archived jobs are left out. Generated {stamp(generatedAt, timeZone, "MMM d, yyyy h:mm a")}.

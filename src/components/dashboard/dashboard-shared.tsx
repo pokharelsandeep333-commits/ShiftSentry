@@ -113,7 +113,11 @@ export function useClockAnchor(previewing: boolean) {
   }, [previewing]);
 }
 
-const HOVER_POINTER_QUERY = "(hover: hover) and (pointer: fine)";
+/** On the element around a month chart: only a pointer over one changes how it is read. */
+export const MONTH_CHART = { "data-month-chart": "" };
+
+/** A window as wide as a laptop's starts as a mouse: touchscreen laptops say they have none. */
+const HOVER_POINTER_QUERY = "((hover: hover) and (pointer: fine)) or (min-width: 64rem)";
 
 /**
  * The media query only describes the browser's idea of the *primary* pointer,
@@ -121,11 +125,15 @@ const HOVER_POINTER_QUERY = "(hover: hover) and (pointer: fine)";
  * coarse and the chart would sit in tap mode under a mouse. A real event is
  * definitive, so the first one observed overrides the guess -- and keeps
  * following the viewer, so a finger on that same laptop gets the tap readout.
+ * Only a pointer on the chart itself counts. The readout is over a hundred
+ * pixels tall, so changing on any pointer moved the whole page the first time
+ * someone reached for the mouse or scrolled with a finger.
  */
 let observedPointerType: "mouse" | "touch" | null = null;
 const pointerListeners = new Set<() => void>();
 
 function notePointerType(event: PointerEvent) {
+  if (!(event.target instanceof Element && event.target.closest("[data-month-chart]"))) return;
   const next = event.pointerType === "touch" ? "touch" : "mouse";
   if (next === observedPointerType) return;
   observedPointerType = next;

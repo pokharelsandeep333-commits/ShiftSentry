@@ -1,5 +1,6 @@
 import { MegaphoneOff } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { ADMIN_INTROS } from "@/components/admin/intros";
 import { Badge } from "@/components/ui/badge";
 import { AnnouncementForm, ClearAnnouncement } from "@/components/admin/announcement-form";
 import { Notice } from "@/components/admin/notice";
@@ -13,7 +14,7 @@ export function AnnouncementsView({ live, history, timeZone, display }: { live: 
   const when = (date: Date) => display.stamp(date, timeZone, "MMM d, h:mm a");
 
   return <div className={styles.page}>
-    <PageHeader title="Announcements" description="A short notice at the top of every signed-in page, for planned maintenance or a known problem. One at a time." />
+    <PageHeader {...ADMIN_INTROS.announcements} />
 
     <div className={styles.stack}>
       <section aria-labelledby="live-title" className={styles.card}>

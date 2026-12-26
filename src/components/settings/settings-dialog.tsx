@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, us
 import { useRouter } from "next/navigation";
 import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Clock3, Gauge, KeyRound, LayoutDashboard, Palette, ShieldCheck, UserRound, X, type LucideIcon } from "lucide-react";
 import type { SETTINGS_SECTIONS, SettingsSectionId } from "@/components/settings/sections";
+import { openingShown } from "@/components/settings/skeleton-mark";
 import { confirmLeaving } from "@/components/settings/use-settings-form-dirty";
 import { cn } from "@/lib/utils";
 import { SETTINGS_HEADER_CLASS, SETTINGS_NAV_CLASS, SETTINGS_NAV_LIST_CLASS, SETTINGS_NAV_ROW_HEIGHT, SETTINGS_PANE_CLASS, SETTINGS_WINDOW_CLASS } from "@/components/settings/window-frame";
@@ -30,6 +31,8 @@ function subscribeToHash(notify: () => void) {
   window.addEventListener("hashchange", notify);
   return () => window.removeEventListener("hashchange", notify);
 }
+
+const neverChanges = () => () => {};
 
 /** The pane the hash names, if it is one of `paneIds` (space-separated). */
 function paneFromHash(paneIds: string): SettingsSectionId | null {
@@ -91,6 +94,11 @@ type SettingsPane = (typeof SETTINGS_SECTIONS)[number] & { content: ReactNode };
  * without leaving a Settings entry in history: a step back when the page
  * behind is the app's, otherwise a replace with the last page that was not
  * Settings (`LAST_PAGE_KEY`, written by the app shell), or the dashboard.
+ *
+ * It opens with one short rise. After a click the loading skeleton plays it and
+ * the window takes the skeleton's place, carrying on where it was if the page
+ * came before the rise was over. A page straight from the server (a refresh) is
+ * simply there.
  *
  * Panes are rendered on the server and only hidden here, so a half-filled form
  * keeps its values when you switch away and back. The open pane is component
@@ -168,6 +176,23 @@ export function SettingsDialog({ panes, initial }: { panes: SettingsPane[]; init
     try { target = window.sessionStorage.getItem(LAST_PAGE_KEY) ?? "/"; } catch { /* storage blocked: the dashboard */ }
     router.replace(target.startsWith("/") && !target.startsWith("//") ? target : "/");
   }, [router]);
+
+  const fromServer = !useSyncExternalStore(neverChanges, () => true, () => false);
+  const opened = useRef(false);
+  useLayoutEffect(() => {
+    // The first run decides; a page from the server hydrates with `fromServer` true.
+    if (opened.current) return;
+    opened.current = true;
+    if (fromServer) return;
+    const shown = openingShown();
+    const open = (part: string, from: Keyframe, duration: number, easing: string) => {
+      if (shown >= duration) return;
+      const animation = dialogRef.current?.querySelector(part)?.animate([from, { opacity: 1, transform: "none" }], { duration, easing });
+      if (animation) animation.currentTime = shown;
+    };
+    open(".settings-backdrop", { opacity: 0, transform: "none" }, 180, "ease-out");
+    open(".settings-window", { opacity: 0, transform: "translateY(10px) scale(0.985)" }, 260, EASE_OUT);
+  }, [fromServer]);
 
   useEffect(() => {
     const dialog = dialogRef.current;

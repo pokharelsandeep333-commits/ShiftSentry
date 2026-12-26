@@ -1,5 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { SETTINGS_SECTIONS } from "@/components/settings/sections";
+import { SkeletonMark } from "@/components/settings/skeleton-mark";
 import { SETTINGS_HEADER_CLASS, SETTINGS_NAV_CLASS, SETTINGS_NAV_LIST_CLASS, SETTINGS_NAV_ROW_HEIGHT, SETTINGS_PANE_CLASS, SETTINGS_WINDOW_CLASS } from "@/components/settings/window-frame";
 import { cn } from "@/lib/utils";
 
@@ -7,6 +8,7 @@ import { cn } from "@/lib/utils";
 export default function Loading() {
   return <div aria-busy="true" aria-live="polite" className="fixed inset-0 z-[60] lg:flex lg:items-center lg:justify-center">
     <span className="sr-only">Loading settings</span>
+    <SkeletonMark />
     <div className="settings-backdrop absolute inset-0" aria-hidden="true" />
     <div className={SETTINGS_WINDOW_CLASS}>
       <div className={SETTINGS_HEADER_CLASS}><Skeleton className="h-6 w-24 lg:h-5" /><Skeleton className="size-11 rounded-full lg:size-10" /></div>

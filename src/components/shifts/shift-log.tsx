@@ -173,11 +173,11 @@ export function ShiftLogView({ display, groups, currentWeek, timeZone, weeks, fi
     <SyncIssuesNotice display={display} issues={issues} timeZone={timeZone} />
 
     {firstRun ? <EmptyPage kind="shift" title="This week" note={`${weekLabel(display, currentWeek)} · your shifts show up here, with their hours and pay`}><FirstJobOrShift job={jobs[0]} from="/shifts" /></EmptyPage>
-      : filtered && !groups.length ? <Card className="px-6 py-10 text-center">
+      : filtered && !groups.length ? <Card data-waits className="px-6 py-10 text-center">
         <p className="text-sm text-[var(--muted-foreground)]">No shifts match these filters{olderCount ? " in the weeks loaded" : ""}.</p>
         <IntentLink href={shiftLogHref(weeks, { show: "all", job: "" })} className="mt-3 inline-block text-sm font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Clear filters</IntentLink>
       </Card>
-      : <div className="shift-weeks">
+      : <div data-waits className="shift-weeks">
         {current && week(current)}
         {ahead.length > 0 && <section aria-labelledby="weeks-ahead"><h2 id="weeks-ahead" className="week-group-title">Coming up</h2><div className="week-group">{ahead.map(week)}</div></section>}
         {earlier.length > 0 && <section aria-labelledby="weeks-earlier"><h2 id="weeks-earlier" className="week-group-title">Earlier</h2><div className="week-group">{earlier.map(week)}</div></section>}

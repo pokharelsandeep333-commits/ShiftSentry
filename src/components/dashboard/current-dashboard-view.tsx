@@ -21,7 +21,7 @@ import { PayClimb } from "@/components/dashboard/pay-climb";
 import { PaydaySummary } from "@/components/dashboard/payday-summary";
 import { RecentShifts } from "@/components/dashboard/recent-shifts";
 import { Amount, earnedTone } from "@/components/dashboard/money-tone";
-import { ArchivedJobsOnly, DashboardHeading, breakdownFor, isClockOnly, payPeriodsPreference, useClockAnchor, useEarningsRange, useHistory, usePayPeriodsOpen, weekRangeLabel, withheld, type DashboardRange, type DashboardViewProps, type HistoryMetric, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
+import { ArchivedJobsOnly, DashboardHeading, breakdownFor, MONTH_CHART, isClockOnly, payPeriodsPreference, useClockAnchor, useEarningsRange, useHistory, usePayPeriodsOpen, weekRangeLabel, withheld, type DashboardRange, type DashboardViewProps, type HistoryMetric, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
 import { FirstJobOrShift } from "@/components/first-step";
 import { LatePart } from "@/components/ui/late-part";
 import { NearScreen } from "@/components/ui/near-screen";
@@ -292,7 +292,7 @@ function HistoryChart({ allocation }: { allocation: MonthlyJobAllocation }) {
       <div className="mb-2 mt-4 flex flex-wrap gap-x-4 gap-y-2" aria-label={`${title} legend`}>{allocation.series.map((series) => <span key={series.key} className="flex min-w-0 max-w-full items-center gap-2 text-xs text-[var(--muted-foreground)]"><i className={styles.dot} style={{ background: series.color }} /><span className="truncate" title={series.name}>{series.name}</span></span>)}</div>
       {/* A container so the tooltip can size itself against this chart's
           width rather than the viewport's. */}
-      <div className="@container relative min-h-64 flex-1">
+      <div {...MONTH_CHART} className="@container relative min-h-64 flex-1">
         <div className="absolute inset-0">
         <NearScreen><LatePart load={loadChart} failed="The chart didn't load.">{(HistoryBarChart) => <HistoryBarChart
           data={chartData}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Crown, Gamepad2 } from "lucide-react";
 import { formatDistanceStrict } from "date-fns";
 import { PageHeader } from "@/components/page-header";
+import { ADMIN_INTROS } from "@/components/admin/intros";
 import { Badge } from "@/components/ui/badge";
 import { PlayerAvatar } from "@/components/game/player-avatar";
 import { ModerationButton } from "@/components/admin/moderation-button";
@@ -23,7 +24,7 @@ function phaseOf(room: ModerationRoom) {
  */
 export function GamesView({ rooms, now }: { rooms: ModerationRoom[]; now: Date }) {
   return <div className={styles.page}>
-    <PageHeader title="Games" description="Live Imposter rooms. Reset a name or remove a player who breaks the Terms' acceptable-use rules, or end a room. Every action is in the audit log." />
+    <PageHeader {...ADMIN_INTROS.games} />
 
     {rooms.length ? <ul className={styles.stack}>
       {rooms.map((room) => {

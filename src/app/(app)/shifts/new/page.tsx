@@ -1,6 +1,7 @@
 export const metadata = { title: "New shift | ShiftSentry" };
 
 import { ShiftEditorPage } from "@/components/shifts/shift-editor-page";
+import { ADD_SHIFT_INTRO } from "@/components/shifts/shift-editor-skeleton";
 import { FirstStepTile } from "@/components/first-step";
 import { GuideButton, GuideProvider } from "@/components/guide/guide";
 import { formatInTimeZone } from "date-fns-tz";
@@ -73,7 +74,7 @@ export default async function NewShiftPage({ searchParams }: { searchParams: Pro
     <FirstStepTile title="A job comes first" text="Every shift belongs to a job, which holds its pay. Just a name and hourly rate." href="/jobs/new" action="Add a job" />
   </ShiftEditorPage>;
   return <GuideProvider start={first && !initialShift ? guideAt("shift") : null}>
-    <ShiftEditorPage back={back} title="Add shift" description={<>Pick the job and the times. You&apos;ll see your weekly totals before you save. <GuideButton inline guide="shift" /></>}>
+    <ShiftEditorPage back={back} title="Add shift" description={<>{ADD_SHIFT_INTRO} <GuideButton inline guide="shift" /></>}>
       <ShiftForm first={first} returnTo={back.href} calendarCheck={calendarCheck} lastTimes={lastTimes} weekStartsOn={profile.week_starts_on} mode="create" jobs={selectableJobs} timeZone={profile.time_zone} initialShift={initialShift} initialDate={initialDate} initialJobId={initialJobId} timerStartedAt={timerStartedAt} />
     </ShiftEditorPage>
   </GuideProvider>;

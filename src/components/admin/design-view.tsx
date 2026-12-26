@@ -4,6 +4,7 @@ import { useActionState, useEffect } from "react";
 import type { StaticImageData } from "next/image";
 import { setPublicDesign } from "@/app/actions/admin";
 import { PageHeader } from "@/components/page-header";
+import { ADMIN_INTROS } from "@/components/admin/intros";
 import { Badge } from "@/components/ui/badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useToast } from "@/components/ui/toast-provider";
@@ -33,7 +34,7 @@ export function DesignView({ live }: { live: PublicDesign }) {
   }, [state.savedAt, toast]);
 
   return <div className={styles.page}>
-    <PageHeader title="Site design" description="The landing page, sign-in, legal pages, guides, About and the account email pages change together. Visitors see your choice the next time they open one." />
+    <PageHeader {...ADMIN_INTROS.design} />
     <form action={dispatch} onSubmit={onSubmit}>
       <ul className={styles.designs}>
         {DESIGNS.map(({ value, name, detail, picture }) => <li key={value} data-design={value} data-live={value === live ? "" : undefined} className={styles.design}>

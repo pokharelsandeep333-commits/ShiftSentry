@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Download, ScrollText } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { ADMIN_INTROS } from "@/components/admin/intros";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { PremiumSelect } from "@/components/ui/premium-select";
 import { AuditDays } from "@/components/admin/audit-list";
@@ -26,8 +27,7 @@ export function AuditView({ rows, total, filters, admins, timeZone, display, now
 
   return <div className={styles.page}>
     <PageHeader
-      title="Audit log"
-      description={`Every admin action on an account, kept for ${AUDIT_WINDOW_DAYS} days and then deleted by the daily cleanup. A downloaded CSV includes account emails and is outside that cleanup, so delete it when you are done.`}
+      {...ADMIN_INTROS.audit}
       actions={<form method="post" action="/admin/audit/export">
         {filters.action && <input type="hidden" name="action" value={filters.action} />}
         {filters.actor && <input type="hidden" name="actor" value={filters.actor} />}
@@ -60,8 +60,8 @@ export function AuditView({ rows, total, filters, admins, timeZone, display, now
       </div>
     </form>
 
-    {rows.length ? <AuditDays rows={rows} timeZone={timeZone} display={display} now={now} />
-      : <div className={`${styles.card} ${styles.empty} mb-5`}><span aria-hidden="true" className={styles.icon}><ScrollText /></span>{filtered ? "No events match these filters." : "No admin activity recorded in the last 30 days."}</div>}
+    <div data-waits>{rows.length ? <AuditDays rows={rows} timeZone={timeZone} display={display} now={now} />
+      : <div className={`${styles.card} ${styles.empty} mb-5`}><span aria-hidden="true" className={styles.icon}><ScrollText /></span>{filtered ? "No events match these filters." : "No admin activity recorded in the last 30 days."}</div>}</div>
 
     <Pager
       position={total ? `${from}–${to} of ${total}` : "No events"}

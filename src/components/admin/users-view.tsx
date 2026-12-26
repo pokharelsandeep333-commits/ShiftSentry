@@ -2,8 +2,10 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronRight, Search, UsersRound } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { ADMIN_INTROS } from "@/components/admin/intros";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PickLink } from "@/components/ui/intent-link";
 import { Pager } from "@/components/admin/pager";
 import { USERS_PAGE_SIZE, usersHref, type UserFilters } from "@/lib/admin-users";
 import type { Display } from "@/lib/display-preferences";
@@ -16,7 +18,7 @@ const STATUS_LABELS: Record<UserFilters["status"], string> = { all: "All", activ
 const ROLE_LABELS: Record<UserFilters["role"], string> = { all: "Any role", admin: "Admins", user: "Users" };
 
 function Filter({ href, active, children }: { href: string; active: boolean; children: ReactNode }) {
-  return <Link href={href} aria-current={active ? "true" : undefined}>{children}</Link>;
+  return <PickLink href={href} aria-current={active ? "true" : undefined}>{children}</PickLink>;
 }
 
 /**
@@ -35,7 +37,7 @@ export function UsersView({ users, total, filters, timeZone, display }: { users:
   }
 
   return <div className={styles.page}>
-    <PageHeader title="Users" description="Find an account to see its status and act on it. Account pages show counts, not anyone's shifts." />
+    <PageHeader {...ADMIN_INTROS.users} />
 
     <section aria-label="Find an account" className={`${styles.card} mb-5`}>
       {/* A plain GET form: the filters live in the URL, so a filtered list can be bookmarked or shared between admins. */}
@@ -50,12 +52,12 @@ export function UsersView({ users, total, filters, timeZone, display }: { users:
         <Button type="submit" variant="outline">Search</Button>
       </form>
       <div className={styles.filters}>
-        <div role="group" aria-label="Status" className={styles.switch}>{(Object.keys(STATUS_LABELS) as UserFilters["status"][]).map((status) => <Filter key={status} href={usersHref(filters, { status })} active={filters.status === status}>{STATUS_LABELS[status]}</Filter>)}</div>
-        <div role="group" aria-label="Role" className={styles.switch}>{(Object.keys(ROLE_LABELS) as UserFilters["role"][]).map((role) => <Filter key={role} href={usersHref(filters, { role })} active={filters.role === role}>{ROLE_LABELS[role]}</Filter>)}</div>
+        <div role="group" aria-label="Status" data-picks className={styles.switch}>{(Object.keys(STATUS_LABELS) as UserFilters["status"][]).map((status) => <Filter key={status} href={usersHref(filters, { status })} active={filters.status === status}>{STATUS_LABELS[status]}</Filter>)}</div>
+        <div role="group" aria-label="Role" data-picks className={styles.switch}>{(Object.keys(ROLE_LABELS) as UserFilters["role"][]).map((role) => <Filter key={role} href={usersHref(filters, { role })} active={filters.role === role}>{ROLE_LABELS[role]}</Filter>)}</div>
       </div>
     </section>
 
-    {users.length ? months.map((month) => {
+    <div data-waits>{users.length ? months.map((month) => {
       const name = display.stamp(month.users[0].createdAt, timeZone, "MMMM");
       const year = month.key.slice(0, 4);
       return <section key={month.key} aria-label={`Joined in ${name} ${year}`} className={styles.group}>
@@ -78,7 +80,7 @@ export function UsersView({ users, total, filters, timeZone, display }: { users:
           </li>)}
         </ul>
       </section>;
-    }) : <div className={`${styles.card} ${styles.empty} mb-5`}><span aria-hidden="true" className={styles.icon}><UsersRound /></span>No accounts match.</div>}
+    }) : <div className={`${styles.card} ${styles.empty} mb-5`}><span aria-hidden="true" className={styles.icon}><UsersRound /></span>No accounts match.</div>}</div>
 
     <Pager
       position={total ? `${from}–${to} of ${total}` : "0 accounts"}

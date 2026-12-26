@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { breakdownFor, useHistory, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
+import { breakdownFor, MONTH_CHART, useHistory, type MonthBreakdownData } from "@/components/dashboard/dashboard-shared";
 import { useDisplay } from "@/components/display-provider";
 import { formatCents } from "@/lib/earnings";
 import type { MonthlyJobAllocation } from "@/lib/types";
@@ -42,7 +42,7 @@ export function HistoryCard({ allocation }: { allocation: MonthlyJobAllocation }
       <ul className="mt-3 flex flex-wrap gap-x-[18px] gap-y-1.5 text-sm text-[var(--muted-foreground)]" aria-label="Jobs">
         {allocation.series.map((series) => <li key={series.key} className="flex min-w-0 items-center gap-2"><i aria-hidden="true" className={styles.dot} style={{ background: series.color }} /><span className="min-w-0 [overflow-wrap:anywhere]">{series.name}</span></li>)}
       </ul>
-      <div ref={chart} className={cn(styles.chart, seen && styles.chartSeen)}>
+      <div ref={chart} {...MONTH_CHART} className={cn(styles.chart, seen && styles.chartSeen)}>
         <div aria-hidden="true" className={styles.axis}>
           <span>{tickLabel(top)}</span>
           {ticks.map((tick) => <span key={tick} style={{ bottom: `${tick / top * 100}%` }}>{tickLabel(tick)}</span>)}

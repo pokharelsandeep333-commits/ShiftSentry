@@ -1,10 +1,10 @@
-import { IntentLink } from "@/components/ui/intent-link";
+import { PickLink } from "@/components/ui/intent-link";
 import type { Display } from "@/lib/display-preferences";
 import Link from "next/link";
 import { Plus, TriangleAlert } from "lucide-react";
 import { PageIntro } from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
-import { isFiltered, shiftLogHref, type ShiftFilters, type ShiftShow } from "@/lib/shift-log";
+import { shiftLogHref, type ShiftFilters, type ShiftShow } from "@/lib/shift-log";
 import type { SyncIssue } from "@/lib/google-sync-plan";
 import { cn } from "@/lib/utils";
 
@@ -15,10 +15,10 @@ const SHOWS: { value: ShiftShow; label: string }[] = [
 ];
 
 function Chip({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
-  return <IntentLink href={href} aria-current={active ? "true" : undefined} scroll={false} className={cn(
+  return <PickLink href={href} aria-current={active ? "true" : undefined} scroll={false} className={cn(
     "press inline-flex min-h-11 sm:min-h-9 min-w-0 max-w-full items-center gap-2 whitespace-nowrap rounded-full border px-3 text-xs font-semibold outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]",
     active ? "border-[color-mix(in_srgb,var(--primary)_35%,var(--border))] bg-[var(--primary-soft)] text-[var(--primary-ink)]" : "bg-[var(--card)]/60 text-[var(--muted-foreground)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)]",
-  )}>{children}</IntentLink>;
+  )}>{children}</PickLink>;
 }
 
 /**
@@ -27,7 +27,9 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
  * there is no Expand all (same day): each week opens on its own. Filters are links
  * that rewrite the address (`?show=`, `?job=`), so a filtered view survives a
  * refresh, a save (which comes back to them) and the back button. The job
- * chips are the active jobs, in their colours.
+ * chips are the active jobs, in their colours. "All" and "All jobs" are the way
+ * back: a Clear filters link here wrapped onto a row of its own and pushed the
+ * weeks down as you picked.
  *
  * On a phone the sentence and Add shift both go, so this week starts higher:
  * the plus button beside the tab bar (quick-add.tsx) adds a shift from any page.
@@ -43,9 +45,9 @@ export function ShiftLogHeader({ weeks, filters, jobs, addHref }: { weeks: numbe
     {/* Wraps at every width: the sideways scroller it used on phones hid
         every job past the first one or two (owner's call, 2026-11-22). The
         divider only shows from sm, where the row rarely wraps. */}
-    {jobs.length > 0 && <nav aria-label="Filter shifts" className="mb-4 flex flex-wrap items-center gap-2 sm:mb-5">
-      <span className="shift-segment shrink-0">
-        {SHOWS.map((show) => <IntentLink key={show.value} href={shiftLogHref(weeks, { ...filters, show: show.value })} aria-current={filters.show === show.value ? "true" : undefined} scroll={false}>{show.label}</IntentLink>)}
+    {jobs.length > 0 && <nav aria-label="Filter shifts" data-picks="chips" className="mb-4 flex flex-wrap items-center gap-2 sm:mb-5">
+      <span data-picks className="shift-segment shrink-0">
+        {SHOWS.map((show) => <PickLink key={show.value} href={shiftLogHref(weeks, { ...filters, show: show.value })} aria-current={filters.show === show.value ? "true" : undefined} scroll={false}>{show.label}</PickLink>)}
       </span>
       {jobs.length > 1 && <>
         <span aria-hidden="true" className="mx-1 hidden h-5 w-px shrink-0 bg-[var(--border)] sm:block" />
@@ -55,9 +57,6 @@ export function ShiftLogHeader({ weeks, filters, jobs, addHref }: { weeks: numbe
           <span className="truncate">{job.name}</span>
         </Chip>)}
       </>}
-      {isFiltered(filters) && <span className="ml-auto flex shrink-0 items-center gap-1">
-        <IntentLink href={shiftLogHref(weeks, { show: "all", job: "" })} scroll={false} className="inline-flex min-h-11 items-center rounded-full px-3 text-xs font-semibold text-[var(--primary)] transition-colors sm:min-h-9 hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]">Clear filters</IntentLink>
-      </span>}
     </nav>}
   </>;
 }

@@ -1,6 +1,7 @@
 import type Lenis from "lenis";
 import capCard from "@/components/dashboard/classic/dashboard.module.css";
 import { ACCENTS, accentPreference, applyAccent } from "@/lib/accent";
+import { sidewaysWheel } from "@/lib/sideways-wheel";
 import { ALERT_PERCENT, clockTime, dollars, duration, durationParts, PAY_CLIMB, PAY_CLIMB_CENTS, PAY_CLIMB_NOW, refusal, SATURDAY, SATURDAY_STARTS, SITE_JOBS, SITE_SHIFTS, toQuarter, WEEK_LIMIT_HOURS, weekNumbers, type SiteShift } from "@/lib/site-week";
 import { between, clamp, follow, mix, pressSpring, settle, smooth } from "../ease";
 import { glassIn, holdStill, isStill } from "../glass";
@@ -611,22 +612,21 @@ export function startLanding(root: HTMLElement, LenisScroll: LenisClass) {
     if (event.type !== "pointercancel" && (Math.abs(moved) > 70 || (Math.abs(moved) > 18 && Math.abs(speed) > 0.45))) setTone(tone + (moved < 0 ? 1 : -1));
   };
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) swipe.addEventListener(type, drop, { signal });
-  // A sideways scroll on a trackpad, or a tilted wheel, does the same.
-  let sideways = 0, wheeledAt = 0, quietUntil = 0;
-  act.addEventListener("wheel", (event) => {
-    const dx = event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX;
-    if (Math.abs(dx) <= Math.abs(event.shiftKey ? 0 : event.deltaY) || swipe.classList.contains("off")) return;
+  // A sideways scroll on a trackpad, or a tilted wheel, does the same, one color for each push. While a color crosses
+  // the page the browser gives the scroll to the page itself, so it is caught on the window: left to Lenis, the tail of
+  // the push moved the page under the sweep, and every frame of it was drawn again.
+  const pushed = sidewaysWheel();
+  addEventListener("wheel", (event) => {
+    if (swipe.classList.contains("off") || !(act.contains(event.target as Node) || (event.target === page && isStill()))) return;
+    const turned = event.shiftKey && !event.deltaX;
+    const { taken, step } = pushed({ dx: turned ? event.deltaY : event.deltaX, dy: turned ? 0 : event.deltaY, at: performance.now(), busy: isStill() });
+    if (!taken) return;
     event.preventDefault();
     event.stopPropagation();
-    const time = performance.now();
-    if (time - wheeledAt > 220) sideways = 0;
-    wheeledAt = time;
-    if (time < quietUntil) return;
-    sideways += dx;
-    if (Math.abs(sideways) <= 90) return;
-    quietUntil = time + 650;
-    setTone(tone + (sideways > 0 ? 1 : -1));
-    sideways = 0;
+    if (!step) return;
+    // What is left of a scroll up or down would move the page under the sweep too.
+    lenis.scrollTo(scrollY, { immediate: true, force: true });
+    setTone(tone + step);
   }, { passive: false, capture: true, signal });
 
   /* ---- links to a place on this page glide there ---- */

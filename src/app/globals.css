@@ -1111,6 +1111,16 @@ html:active-view-transition-type(to-login)::view-transition-group(sign-in-box) {
 #main-content > :not([aria-busy="true"]):not(dialog) { animation: page-arrive var(--dur-route) var(--ease-out) backwards; }
 @keyframes page-arrive { from { opacity: 0; } }
 
+/* Picks: a row of links that change the page you are on (`PickLink`), such as
+   Periods and Report or the shift filters. No skeleton shows for those, so the
+   one you click takes the selected look at once, before the server answers,
+   and what it changes dims only if the answer takes a moment. */
+[data-picks][data-picks]:has(> a > [data-waiting]) > a[aria-current] { border-color: var(--border); background: transparent; color: var(--muted-foreground); }
+[data-picks][data-picks] > a:has(> [data-waiting]) { background: var(--primary-soft); color: var(--primary-ink); }
+[data-picks="chips"] > a:has(> [data-waiting]) { border-color: color-mix(in srgb, var(--primary) 35%, var(--border)); }
+[data-waits] { transition: opacity var(--dur-quick) var(--ease-out); }
+:root:has([data-waiting]) [data-waits] { opacity: 0.55; transition-delay: 300ms; }
+
 /* The calendar's wait bar (`CalendarBoard`): a thin sweep in the gap above
    the grid while a new range is on its way. It turns visible only after
    160ms, so a step whose shifts were prefetched never flashes it. */
@@ -1263,8 +1273,13 @@ html:active-view-transition-type(to-login)::view-transition-group(sign-in-box) {
    dialog `open`, in place) and after (`showModal()`, top layer). The page
    behind does not scroll while it is open. */
 .settings-dialog::backdrop { background: transparent; }
-.settings-backdrop { background: rgb(10 12 18 / 0.45); animation: settings-fade var(--dur-quick) ease-out both; }
-.settings-window { box-shadow: 0 40px 100px -30px rgb(0 0 0 / 0.45); animation: settings-rise var(--dur-page) var(--ease-out) both; }
+.settings-backdrop { background: rgb(10 12 18 / 0.45); }
+.settings-window { box-shadow: 0 40px 100px -30px rgb(0 0 0 / 0.45); }
+/* Only the skeleton rises by itself: the real window then takes its place
+   without moving. A window opened with no skeleton before it is raised by
+   hand (settings-dialog.tsx). */
+[aria-busy="true"] > .settings-backdrop { animation: settings-fade var(--dur-quick) ease-out both; }
+[aria-busy="true"] > .settings-window { animation: settings-rise var(--dur-page) var(--ease-out) both; }
 body:has(.settings-dialog[open]) { overflow: hidden; }
 @keyframes settings-fade { from { opacity: 0; } }
 @keyframes settings-rise { from { opacity: 0; translate: 0 10px; scale: 0.985; } }
@@ -1432,9 +1447,11 @@ body:has(.quick-add[open]) { overflow: hidden; }
   to { opacity: 1; }
 }
 
+/* See-through ink rather than a surface colour: that one is the page's own
+   ground, so a bar outside a card could not be seen and the page looked blank. */
 .skeleton {
   border-radius: 0.85rem;
-  background: var(--surface-subtle);
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
   animation: skeleton-pulse 1.15s ease-in-out infinite alternate;
 }
 

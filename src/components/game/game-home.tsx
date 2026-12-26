@@ -1,18 +1,11 @@
 import Link from "next/link";
-import { ArrowRight, Crown, KeyRound, LogIn, MessageSquare, Scale, Vote, type LucideIcon } from "lucide-react";
+import { ArrowRight, Crown, LogIn } from "lucide-react";
 import { PageIntro } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { SavedToast } from "@/components/saved-toast";
 import { CreateRoomForm, JoinRoomForm } from "@/components/game/game-forms";
-import { MIN_PLAYERS_TO_START } from "@/lib/game";
-
-const HOW_IT_WORKS: { icon: LucideIcon; title: string; body: string }[] = [
-  { icon: KeyRound, title: "Get the word", body: "Everyone in the room gets the same secret word. One player, the imposter, doesn't." },
-  { icon: MessageSquare, title: "Give a clue", body: "Take turns giving a one-word clue. Say too little and you look suspicious; say too much and you hand it to the imposter." },
-  { icon: Vote, title: "Vote", body: "Everyone votes. The imposter wins by surviving the vote, or by naming the word after being caught." },
-  { icon: Scale, title: "Ties", body: "If the vote ties, nobody goes out. One more clue each, then vote again. Twice at most, then the imposter takes it." },
-];
+import { GAME_INTRO, HOW_IT_WORKS } from "@/components/game/game-words";
 
 /**
  * The Imposter start page: host or join, then how a round goes. `/game` loads
@@ -22,9 +15,7 @@ const HOW_IT_WORKS: { icon: LucideIcon; title: string; body: string }[] = [
 export function GameHome({ activeCode, playingAs, initialCode, savedMessage }: { activeCode: string | null; playingAs: string; initialCode: string | null; savedMessage?: string }) {
   return <>
     {savedMessage && <SavedToast message={savedMessage} />}
-    <PageIntro
-      description={`A word game for ${MIN_PLAYERS_TO_START} or more. Everyone shares a secret word except one player, and the rest have to work out who.`}
-    />
+    <PageIntro description={GAME_INTRO} />
 
     {activeCode && <Card className="mb-6 border-[color-mix(in_srgb,var(--primary)_28%,var(--border))] bg-[var(--primary-soft)]">
       <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-5 sm:pt-6">

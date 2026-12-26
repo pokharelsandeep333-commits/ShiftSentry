@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { CalendarDays } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { ADMIN_INTROS } from "@/components/admin/intros";
 import { Badge } from "@/components/ui/badge";
 import type { GoogleHealth } from "@/lib/admin-integrations";
 import type { Display } from "@/lib/display-preferences";
@@ -20,7 +21,7 @@ export function IntegrationsView({ google, timeZone, display }: { google: Google
   const feature = FEATURE[google.feature];
 
   return <div className={styles.page}>
-    <PageHeader title="Integrations" description="How connected services are doing across all accounts. Counts and reasons only: no event titles, job names or times." />
+    <PageHeader {...ADMIN_INTROS.integrations} />
 
     <div className={styles.stack}>
       <section aria-labelledby="google-title" className={`${styles.card} ${styles.flush}`}>
