@@ -75,6 +75,8 @@ let pool;
 let supabase;
 let code = 1;
 try {
+  // As `npm run build` does first: /open-source-licenses reads the list this writes.
+  if (!process.argv.includes("--skip-build")) execFileSync(process.execPath, [path.join(ROOT, "scripts/generate-third-party-notices.mjs")], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
   const building = process.argv.includes("--skip-build") ? 0 : finish(next(["build"], "", BUILD_LOG)).then((result) => { step("app built"); return result; });
   const db = await database();
   pool = db.pool;
