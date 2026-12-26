@@ -1334,6 +1334,58 @@ body:has(.quick-add[open]) { overflow: hidden; }
 .menu-pop[data-state="open"] { animation: select-in 200ms var(--ease-out); transform-origin: var(--radix-dropdown-menu-content-transform-origin); }
 .menu-pop[data-state="closed"] { animation: select-out 120ms var(--ease-in); }
 
+/* The How to folder in Help (help-menu.tsx), in the rail's menu and the phone
+   drawer. It opens on a grid row. What is under it stays put where the list
+   stands on its bottom edge, so there the folder's own row rises. Each tutorial
+   hangs from a line that starts under the folder's icon: the rounded corner is
+   its own, the straight part runs on to the next. Closed, `visibility` keeps
+   the tutorials out of reach of the keyboard. */
+.help-folder {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows 380ms var(--ease-out), visibility 0s linear 380ms;
+}
+.help-folder[data-open="true"] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition: grid-template-rows 380ms var(--ease-out), visibility 0s;
+}
+.help-branches { min-height: 0; overflow: hidden; }
+.help-branch {
+  --branch-line: color-mix(in srgb, var(--muted-foreground) 38%, var(--card));
+  position: relative;
+  opacity: 0;
+  translate: 0 -6px;
+  transition: opacity 120ms ease, translate 200ms var(--ease-in);
+}
+.help-folder[data-open="true"] .help-branch {
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity 240ms ease, translate 380ms var(--ease-out);
+  transition-delay: calc(50ms + var(--branch, 0) * 35ms);
+}
+.help-branch::before,
+.help-branch::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  border-left: 1.5px solid var(--branch-line);
+  pointer-events: none;
+}
+.help-branch::before {
+  top: 0;
+  width: 14px;
+  height: 50%;
+  border-bottom: 1.5px solid var(--branch-line);
+  border-bottom-left-radius: 9px;
+  transition: border-color var(--dur-quick) ease;
+}
+.help-branch:not(:last-child)::after { top: 0; bottom: 0; }
+.help-branch:last-child::after { display: none; }
+.help-chevron { transition: rotate 380ms var(--ease-out); }
+.help-chevron[data-open="true"] { rotate: 90deg; }
+
 /* Switching the sign-in form between Sign in and Create account
    (sign-in-panel.tsx, login-form.tsx). The words that change are keyed on the
    mode, so each new one mounts and slides in: from the right into Create
