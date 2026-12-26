@@ -557,6 +557,27 @@ test("How to opens the right page with its first tip, and a save after it leaves
   await noTip(page);
 });
 
+test("Help keeps its tutorials in a folder that opens under the pointer", async () => {
+  const user = await person();
+  await job(user, "Campus desk");
+  const page = await signIn(user, COMPUTER);
+  const folder = "[role=menuitem][aria-expanded]";
+  await page.press("button[aria-haspopup=menu][aria-label=Help]");
+  await page.find(`${folder}[aria-expanded=false]`);
+  await page.find("[role=menuitem][href='/guides']");
+  const below = () => page.evaluate(() => document.querySelector("[role=menuitem][href='/privacy']").getBoundingClientRect().top);
+  const before = await below();
+  // Pointing opens it, and the press that follows at once neither closes it nor takes the tutorial that slid under it.
+  await page.press(folder);
+  await page.find(`${folder}[aria-expanded=true]`);
+  await page.find("[role=menuitem][href='/how-to/job-google']");
+  assert.equal(await below(), before, "nothing under the folder moves");
+  assert.equal(await page.evaluate(() => location.pathname), "/");
+  await page.press("[role=menuitem][href='/how-to/shift']");
+  await page.arrives("/shifts/new");
+  await page.find(TIP);
+});
+
 test("the closed sidebar is opened again by its logo, and stays as it was left", async () => {
   const page = await signIn(await person(), COMPUTER);
   const closed = () => page.evaluate(() => document.documentElement.dataset.sidebar === "collapsed");
