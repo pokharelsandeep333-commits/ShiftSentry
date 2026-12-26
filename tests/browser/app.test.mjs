@@ -403,7 +403,8 @@ test("going between the legal pages moves nothing: the tabs, the place on the pa
     const page = await open(size);
     await page.go("/privacy");
     const now = () => page.evaluate(() => ({ top: document.querySelector(".read-tabs").getBoundingClientRect().top, scrolled: scrollY }));
-    await page.until("the glass", () => { const glass = document.querySelector(".read-glass canvas"); if (glass) glass.dataset.first = "yes"; return glass !== null; });
+    // Its place, not the canvas in it: a machine without WebGL has none.
+    await page.evaluate(() => { document.querySelector(".read-glass .glass").dataset.first = "yes"; });
     await page.find(".read-tabs a[href='/terms']");
     await page.evaluate(() => scrollTo(0, 90));
     const before = await now();
@@ -414,7 +415,7 @@ test("going between the legal pages moves nothing: the tabs, the place on the pa
       await page.until(`${address} to be marked`, (selector) => document.querySelector(selector) !== null, `.read-tabs a[href='${address}'][aria-current=page]`);
       const after = await now();
       assert.ok(Math.abs(after.top - before.top) < 1 && after.scrolled === before.scrolled, `${address} moved the page: ${JSON.stringify({ before, after })}`);
-      assert.ok(await page.evaluate(() => document.querySelector(".read-glass canvas").dataset.first), "the glass is drawn once");
+      assert.ok(await page.evaluate(() => document.querySelector(".read-glass .glass").dataset.first), "the glass is drawn once");
     }
     // A page that is not a sibling opens at its top.
     await page.evaluate(() => scrollTo(0, 1500));
