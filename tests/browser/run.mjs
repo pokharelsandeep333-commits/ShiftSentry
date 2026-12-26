@@ -75,6 +75,8 @@ let pool;
 let supabase;
 let code = 1;
 try {
+  // As `npm run build` does first: /open-source-licenses reads the list this writes.
+  if (!process.argv.includes("--skip-build")) execFileSync(process.execPath, [path.join(ROOT, "scripts/generate-third-party-notices.mjs")], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
   const building = process.argv.includes("--skip-build") ? 0 : finish(next(["build"], "", BUILD_LOG)).then((result) => { step("app built"); return result; });
   const db = await database();
   pool = db.pool;
@@ -92,7 +94,7 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   step("app started");
-  code = await finish(spawn(process.execPath, ["--test", "--test-reporter=spec", path.join(import.meta.dirname, "app.test.mjs")], { cwd: ROOT, env: { ...process.env, SITE, SITE_LOG, TEST_DATABASE_URL: db.url }, stdio: "inherit" }));
+  code = await finish(spawn(process.execPath, ["--test", "--test-reporter=spec", path.join(import.meta.dirname, "app.test.mjs")], { cwd: ROOT, env: { ...process.env, SITE, SITE_LOG, INBOX: `http://127.0.0.1:${SUPABASE_PORT}/auth/v1/inbox`, TEST_DATABASE_URL: db.url }, stdio: "inherit" }));
   step("tests done");
 } catch (error) {
   console.error(error);

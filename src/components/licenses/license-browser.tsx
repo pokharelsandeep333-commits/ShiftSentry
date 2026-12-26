@@ -18,7 +18,7 @@ function LicenseLinks({ text }: { text: string }) {
   });
 }
 
-function NoticeContent({ url }: { url: string }) {
+export function NoticeContent({ url }: { url: string }) {
   const [texts, setTexts] = useState<LicenseNotice[] | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);

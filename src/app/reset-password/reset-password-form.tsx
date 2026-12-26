@@ -1,45 +1,14 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
 import { Button, PendingLabel, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PASSWORD_PATTERN, PASSWORD_RULE, newPasswordProblem, passwordUpdateMessage } from "@/lib/password";
+import { PASSWORD_PATTERN, PASSWORD_RULE } from "@/lib/password";
+import { useNewPassword } from "@/components/password/use-new-password";
 
-/**
- * Sets the new password for the session `/auth/reset` just opened. The browser
- * sends it straight to Supabase (`updateUser`), so it never passes through this
- * app's server. Afterwards every other session on the account is signed out, in
- * case the reset was because someone else got in.
- */
+/** The new password form in the current design. What it does is `useNewPassword`, shared with the new design's box. */
 export function ResetPasswordForm() {
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    const problem = newPasswordProblem(password, confirm);
-    if (problem) { setMessage(problem); return; }
-    setBusy(true);
-    setMessage("");
-    try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.updateUser({ password });
-      if (error) { setMessage(passwordUpdateMessage(error) ?? ""); return; }
-      await supabase.auth.signOut({ scope: "others" }).catch(() => undefined);
-      setPassword("");
-      setConfirm("");
-      setDone(true);
-    } catch {
-      setMessage("Couldn't change your password. Try again in a moment.");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { password, setPassword, confirm, setConfirm, message, busy, done, submit } = useNewPassword();
 
   if (done) return <div className="grid gap-4">
     <p role="status" className="rounded-2xl border border-[color-mix(in_srgb,var(--success)_25%,var(--border))] bg-[color-mix(in_srgb,var(--success)_10%,var(--card))] p-3 text-sm leading-6">Your password is changed, and any other devices signed in to your account have been signed out.</p>

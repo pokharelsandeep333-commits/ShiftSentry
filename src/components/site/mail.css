@@ -1,0 +1,123 @@
+/*
+ * The new design's pages around an email: confirm, reset, new password and the
+ * links that no longer work. One box where the sign-in box sits, with the blue
+ * striped header of the emails that lead here. Every rule sits under `.site`.
+ */
+.site.mail {
+  --hair: color-mix(in srgb, var(--p) 12%, var(--line));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 100vh;
+  min-height: 100svh;
+
+  & .mail-top { display: flex; align-items: center; justify-content: space-between; padding-block: 1rem 0; }
+  & .mail-top { padding-inline: calc(2.5rem + var(--in)); }
+  & .mail-top > div { display: flex; align-items: center; gap: 0.2rem; }
+  & .mail-back { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.75rem; padding: 0 0.9rem; border-radius: 99px; font-size: 0.95rem; font-weight: 500; color: var(--soft); transition: color 0.2s, background-color 0.2s; }
+  & .mail-back:hover { background: color-mix(in srgb, var(--p) 9%, transparent); color: var(--ink); }
+  & .mail-back svg { width: 1.05rem; }
+  & .mail-main { display: grid; grid-template-columns: minmax(0, 30rem); place-content: center; padding: 1.2rem 1rem; }
+  & .mail-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.2rem 1.5rem; padding: 0 1rem 1rem; font-size: 0.86rem; color: var(--soft); }
+  & .mail-foot a { padding: 0.4rem 0; transition: color 0.2s; }
+  & .mail-foot a:hover { color: var(--p); }
+}
+.site .mail-box {
+  --hair: color-mix(in srgb, var(--p) 12%, var(--line));
+  width: 100%;
+  border-radius: 1.75rem;
+  background: var(--card);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--p) 16%, var(--line)), 0 2px 4px rgb(var(--shadow) / 0.05), 0 18px 36px -20px rgb(var(--shadow) / 0.26), 0 60px 90px -44px rgb(var(--shadow) / 0.55);
+
+  & .mail-head {
+    padding: 1.7rem 2rem 1.5rem;
+    border-radius: 1.75rem 1.75rem 0 0;
+    background: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.11) 0, transparent 26px, rgb(0 0 0 / 0.05) 43px, rgb(255 255 255 / 0.13) 44px), radial-gradient(26rem 15rem at 88% -20%, rgb(255 255 255 / 0.26), transparent), var(--p);
+    color: var(--on-p);
+  }
+  & .mail-title { display: flex; align-items: center; gap: 1rem; }
+  & .mail-title span { display: grid; place-items: center; flex: none; width: 3.1rem; height: 3.1rem; border-radius: 1rem; background: var(--card); box-shadow: 0 10px 18px -10px rgb(0 0 0 / 0.4); color: var(--p); }
+  & .mail-title svg { width: 1.5rem; height: 1.5rem; }
+  & h1 { font: 600 1.72rem / 1.12 var(--font-display); letter-spacing: -0.035em; text-wrap: balance; }
+  & h1:focus { outline: none; }
+
+  /* Where you are in it: three pieces of the weekly limit bar */
+  & .mail-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 1.35rem; font-size: 0.84rem; font-weight: 500; }
+  & .mail-steps li::before { content: ""; display: block; height: 6px; margin-bottom: 0.5rem; border-radius: 6px; background: linear-gradient(currentColor, currentColor) 0 / var(--done, 0%) 100% no-repeat, color-mix(in srgb, currentColor 30%, transparent); }
+  & .mail-steps [data-step="done"] { --done: 100%; }
+  & .mail-steps [data-step="now"] { --done: 50%; font-weight: 600; }
+  & .mail-steps [data-step="now"]::before { animation: mail-step 0.9s 0.15s var(--ease) both; }
+
+  &.is-problem .mail-head { background: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.4) 0, transparent 26px, rgb(255 255 255 / 0.45) 44px), color-mix(in srgb, var(--danger) 13%, var(--card)); color: var(--ink); }
+  &.is-problem .mail-title span { background: var(--danger); color: #fff; }
+
+  & .mail-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; padding: 1.5rem 2rem 1.6rem; }
+  & .mail-body p { font-size: 0.985rem; line-height: 1.6; color: var(--soft); text-wrap: pretty; }
+  & .mail-body p b { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+  & form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  & label { display: block; margin-bottom: 0.45rem; font-size: 0.93rem; font-weight: 600; }
+  & .mail-input { display: block; width: 100%; height: 3rem; padding: 0 1rem; border: 1px solid color-mix(in srgb, var(--p) 16%, var(--line)); border-radius: 12px; background: var(--card); box-shadow: 0 1px 2px rgb(var(--shadow) / 0.05); color: var(--ink); font-size: 1rem; transition: border-color 0.2s, box-shadow 0.2s; }
+  & .mail-input::placeholder { color: var(--soft); }
+  & .mail-input:hover { border-color: color-mix(in srgb, var(--p) 36%, var(--line)); }
+  & .mail-input:focus { outline: 0; border-color: var(--p); box-shadow: 0 0 0 4px color-mix(in srgb, var(--p) 15%, transparent); }
+  & .mail-input[aria-invalid="true"] { border-color: var(--danger-ink); }
+  & .mail-body .btn { width: 100%; min-height: 3.05rem; background-image: linear-gradient(180deg, rgb(255 255 255 / 0.16), transparent 60%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.26), 0 14px 24px -14px color-mix(in srgb, var(--p) 80%, transparent); }
+  & .mail-body .btn:disabled { opacity: 0.6; }
+  & .mail-body .btn--ghost { background-image: none; box-shadow: none; }
+  & .mail-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+  & .mail-to { display: flex; align-items: center; gap: 0.8rem; min-height: 3.3rem; padding: 0.4rem 1rem; border-radius: 14px; background: color-mix(in srgb, var(--p) 7%, var(--card)); font-weight: 600; overflow-wrap: anywhere; }
+  & .mail-to svg { flex: none; width: 1.2rem; color: var(--p); }
+  & .mail-body .mail-small { padding-top: 1rem; border-top: 1px solid var(--hair); font-size: 0.92rem; }
+  & .mail-body .mail-error { font-size: 0.92rem; font-weight: 500; color: var(--danger-ink); }
+  & .mail-note { display: flex; gap: 0.75rem; padding: 0.85rem 1rem; border-radius: 14px; background: color-mix(in srgb, var(--danger) 9%, var(--card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 26%, var(--line)); }
+  & .mail-note svg { flex: none; width: 1.15rem; height: 1.6em; color: var(--danger-ink); }
+  & .mail-body .mail-note p { font-size: 0.94rem; color: var(--ink); }
+  & .mail-link { border-radius: 3px; font-weight: 600; color: var(--p); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--p) 30%, transparent); text-underline-offset: 0.22em; }
+  & .mail-link:hover { text-decoration-color: var(--p); }
+
+  /* The password rule, a part at a time, ticked while typing */
+  & .mail-rule { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 0.3rem 1.4rem; margin-top: 0.65rem; font-size: 0.88rem; color: var(--soft); }
+  & .mail-rule li { display: flex; align-items: center; gap: 0.45rem; transition: color 0.25s; }
+  & .mail-rule i { display: grid; place-items: center; width: 1.05rem; height: 1.05rem; border-radius: 50%; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--soft) 45%, transparent); transition: background-color 0.25s, box-shadow 0.25s; }
+  & .mail-rule svg { width: 0.72rem; color: var(--card); stroke-width: 3.4; opacity: 0; }
+  & .mail-rule [data-met] { color: var(--ink); }
+  & .mail-rule [data-met] i { background: var(--success-ink); box-shadow: none; }
+  & .mail-rule [data-met] svg { opacity: 1; }
+}
+/* In the sign-in box, which brings the card and its shadow. */
+.site .sign-in-box:has(.mail-box) { padding: 0; }
+.site .sign-in-box .mail-box { background: none; box-shadow: none; animation: mail-in 0.5s var(--ease) both; }
+.dark .site.mail .mail-box { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.11), 0 60px 90px -40px #000; }
+.dark .site .mail-box.is-problem .mail-head { background: color-mix(in srgb, var(--danger) 16%, var(--card)); }
+
+/* A short window keeps the whole box, its button included, in view. */
+@media (min-width: 761px) and (max-height: 680px) {
+  .site.mail .mail-main { grid-template-columns: minmax(0, 27.6rem); padding-block: 0.3rem; }
+  .site.mail .mail-foot { padding-bottom: 0.6rem; }
+  .site .mail-box {
+    & .mail-head { padding: 1.15rem 1.65rem 1rem; }
+    & .mail-title span { width: 2.55rem; height: 2.55rem; border-radius: 0.8rem; }
+    & .mail-title svg { width: 1.3rem; height: 1.3rem; }
+    & h1 { font-size: 1.43rem; }
+    & .mail-steps { margin-top: 0.9rem; font-size: 0.8rem; }
+    & .mail-body { gap: 0.8rem; padding: 1.05rem 1.65rem 1.15rem; }
+    & .mail-body p { font-size: 0.93rem; }
+    & form { gap: 0.8rem; }
+    & label { margin-bottom: 0.35rem; font-size: 0.88rem; }
+    & .mail-input { height: 2.6rem; }
+    & .mail-body .btn { min-height: 2.6rem; }
+    & .mail-rule { margin-top: 0.5rem; font-size: 0.82rem; }
+  }
+}
+@media (max-width: 760px) {
+  .site.mail .mail-top { padding-inline: 1.25rem; }
+  .site.mail .mail-main { place-content: start center; padding-top: 1.4rem; }
+  .site.mail .mail-foot a { padding: 0.75rem 0; }
+  .site .mail-box {
+    & .mail-head { padding: 1.5rem 1.35rem 1.3rem; }
+    & h1 { font-size: 1.5rem; }
+    & .mail-body { padding: 1.35rem 1.35rem 1.5rem; }
+    & .mail-rule { grid-template-columns: auto; }
+  }
+}
+@keyframes mail-step { from { background-size: 0% 100%, auto; } }
+@keyframes mail-in { from { opacity: 0; transform: translateY(14px); } }

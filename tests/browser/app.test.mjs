@@ -233,14 +233,132 @@ for (const design of DESIGNS) test(`creating an account says which inbox to open
   await page.type("#email", email);
   await page.type("#password", PASSWORD);
   await page.press("form button:not([type=button])", "^Create account$");
-  await page.find("form [role=status]", "Check your email");
-  await page.find("form [role=status] b", `^${email.replaceAll(".", "\\.")}$`);
+  const address = `^${email.replaceAll(".", "\\.")}$`;
+  if (design === "new") {
+    // The whole box says it, and its button leads back to the form.
+    await page.find(".mail-box h1", "Check your email");
+    await page.find(".mail-to", address);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.activeElement.tagName === "H1"), "it fits the phone and is read out");
+    await page.press(".mail-box button", "^Sign in$");
+  } else {
+    await page.find("form [role=status]", "Check your email");
+    await page.find("form [role=status] b", address);
+  }
   await page.find("form button:not([type=button])", "^Sign in$");
   assert.equal(await page.evaluate(() => document.querySelector("#email").value), email, "the email is kept for signing in");
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "a long address stays inside the phone");
 
   await page.press("form button[type=button]", "^Create one$");
   await page.until("the reminder to go", () => !document.querySelector("form [role=status]"));
+});
+
+/** The newest email to an address: its kind, its one-time token, and whether that was used. */
+async function newestMail(to) {
+  for (let tries = 0; tries < 100; tries += 1) {
+    const [letter] = await (await fetch(`${process.env.INBOX}?to=${encodeURIComponent(to)}`)).json();
+    if (letter) return letter;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`No email to ${to}.`);
+}
+const linkIn = ({ token_hash: token, type }) => `/auth/confirm?${new URLSearchParams({ token_hash: token, type })}`;
+
+for (const design of DESIGNS) {
+  test(`a forgotten password is reset from the email, and opening its link uses nothing until the button is pressed, in the ${design} design`, async () => {
+    await wear(design);
+    const user = await person();
+    const page = await open(PHONE);
+    await page.go("/forgot-password");
+    await page.type("#reset-email", user.email);
+    await page.press("form button:not([type=button])");
+    await page.until("the address to be shown", (email) => !document.querySelector("#reset-email") && document.querySelector("main").innerText.includes(email), user.email);
+
+    // A mail scanner opens the link first, on another computer.
+    const letter = await newestMail(user.email);
+    const scanner = await open();
+    await scanner.go(linkIn(letter));
+    await scanner.find("form button:not([type=button])");
+    assert.equal((await newestMail(user.email)).spent, false, "opening the link does not use it");
+
+    await page.go(linkIn(letter));
+    await page.press("form button:not([type=button])");
+    await page.arrives("/reset-password");
+    await page.type("#new-password", "Another1password");
+    await page.type("#confirm-password", "Another1passwore");
+    await page.press("form button:not([type=button])");
+    await page.find("form [role=alert]");
+    await page.type("#confirm-password", "Another1password");
+    await page.press("form button:not([type=button])");
+    await page.find("main [role=status]");
+
+    // The old password is gone, the new one works, and the link is used up.
+    const later = await open();
+    await later.go("/login");
+    await later.type("#email", user.email);
+    await later.type("#password", PASSWORD);
+    await later.press("form button:not([type=button])");
+    await later.find("form [role=alert]");
+    await later.type("#password", "Another1password");
+    await later.press("form button:not([type=button])");
+    await later.arrives("/");
+    await scanner.press("form button:not([type=button])");
+    await scanner.arrives("/forgot-password");
+    await scanner.find("main [role=alert]");
+  });
+
+  test(`a new account is confirmed with the button in the email's page, and the next page says whose it is, in the ${design} design`, async () => {
+    await wear(design);
+    const email = `${crypto.randomUUID().slice(0, 8)}@example.com`;
+    const page = await open();
+    await page.go("/login?mode=signup");
+    await page.type("#email", email);
+    await page.type("#password", PASSWORD);
+    await page.press("form button:not([type=button])", "^Create account$");
+    const letter = await newestMail(email);
+    await page.go(linkIn(letter));
+    await page.find("form button:not([type=button])");
+    assert.equal((await newestMail(email)).spent, false, "opening the link does not use it");
+    await page.press("form button:not([type=button])");
+    await page.arrives("/accept-terms");
+
+    // Once agreed, a confirmed link says which account it opened, with a way out.
+    const user = await person();
+    const other = await signIn(user, PHONE);
+    await other.go("/auth/signed-in?next=%2Fshifts");
+    await other.until("the account to be named", (address) => document.querySelector("main").innerText.includes(address), user.email);
+    await other.press("main a[href='/shifts']");
+    await other.arrives("/shifts");
+    await other.go("/auth/signed-in?next=%2Fshifts");
+    await other.press("main button", "^sign out$");
+    await other.arrives("/");
+    await other.go("/shifts");
+    await other.arrives("/login");
+  });
+}
+
+test("the public pages show the same words in both designs, and none scrolls sideways", async () => {
+  const addresses = ["/privacy", "/terms", "/cookies", "/open-source-licenses", "/guides", "/guides/track-hours-across-multiple-jobs", "/about", "/forgot-password", "/reset-password", "/auth/confirm"];
+  const said = { current: {}, new: {} };
+  for (const design of DESIGNS) {
+    await wear(design);
+    for (const size of [COMPUTER, PHONE]) {
+      const page = await open(size);
+      for (const address of addresses) {
+        await page.go(address);
+        assert.equal(await page.evaluate(() => document.querySelector(".site") !== null), design === "new", `${address} wears the ${design} design`);
+        const beyond = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        assert.ok(beyond <= 0, `${address} is ${beyond} pixels too wide at ${size.width}`);
+        said[design][address] = await page.evaluate(() => ({ title: document.title, all: document.querySelector("main").textContent, parts: [...document.querySelectorAll("main :is(h1, h2, p)")].map((element) => element.textContent.trim()) }));
+      }
+    }
+  }
+  const bare = (text) => text.replaceAll(/\s/g, "");
+  // Only the look may differ: every heading and paragraph is there, and so is the tab's title.
+  for (const address of ["/privacy", "/terms", "/cookies", "/about"]) {
+    const { title, parts } = said.current[address];
+    assert.equal(said.new[address].title, title);
+    assert.deepEqual(parts.filter((words) => !bare(said.new[address].all).includes(bare(words))), [], `${address} lost words`);
+  }
 });
 
 for (const design of DESIGNS) test(`a wrong password and an unknown email get the same answer, and it goes when the box turns, in the ${design} design`, async () => {

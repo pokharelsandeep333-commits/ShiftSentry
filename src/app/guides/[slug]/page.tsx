@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { ArticlePage, ArticleSection } from "@/components/article-page";
+import { GuideReading } from "@/components/site/guide-reading";
 import { GUIDES, guideBySlug } from "@/lib/guides";
+import { getPublicDesign } from "@/lib/public-design";
 import { publicMetadata } from "@/lib/public-metadata";
 
 const origin = "https://sentry.sandeeppokharel.com.np";
@@ -45,8 +47,10 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
       },
     ],
   };
+  const structured = <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />;
+  if (await getPublicDesign() === "new") return <>{structured}<GuideReading guide={guide} /></>;
   return <ArticlePage title={guide.heading} lede={guide.lede}>
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />
+    {structured}
     {guide.sections.map((section) => <ArticleSection key={section.heading} heading={section.heading}>
       {section.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
     </ArticleSection>)}

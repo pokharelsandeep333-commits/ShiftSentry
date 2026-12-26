@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { CheckEmailBox } from "@/components/site/sign-in/check-email-box";
 import { safeInternalRedirect } from "@/lib/request-origin";
 import { LoginForm, type SignInMode } from "./login-form";
 
@@ -29,12 +30,15 @@ const COMPACT_LEAD = "Add your jobs, and ShiftSentry does the counting.";
  * `data-mode` gives them their direction.
  *
  * `compact` is the new public design's box, where Create account has to be as
- * tall as Sign in: a one-line lead here, and tighter rows in `LoginForm`.
+ * tall as Sign in: a one-line lead here, and tighter rows in `LoginForm`. There a
+ * new account turns the whole box into `CheckEmailBox`; the form waits behind it,
+ * on Sign in, with the email kept.
  */
 export function SignInPanel({ captchaSiteKey, compact = false }: { captchaSiteKey?: string; compact?: boolean }) {
   const search = useSearchParams();
   const mode: SignInMode = search.get("mode") === "signup" ? "signup" : "signin";
   const [switched, setSwitched] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
   // Sent here from a page, because the session had ended or never began.
   const returning = mode === "signin" && safeInternalRedirect(search.get("next")) !== "/";
 
@@ -47,13 +51,16 @@ export function SignInPanel({ captchaSiteKey, compact = false }: { captchaSiteKe
     window.history.replaceState(null, "", url);
   }
 
-  return <div data-mode={mode} data-switched={switched ? "true" : undefined}>
-    <div key={mode} className="mode-swap">
-      <h1 className="font-display text-[1.75rem] font-semibold leading-tight sm:text-[2rem]">{COPY[mode].title}</h1>
-      <p className="mt-1.5 text-[15px] leading-6 text-[var(--muted-foreground)]">{returning ? "Sign in to go on to the page you opened." : compact && mode === "signup" ? COMPACT_LEAD : COPY[mode].lead}</p>
+  return <>
+    {sentTo && <CheckEmailBox email={sentTo} onSignIn={() => setSentTo(null)} />}
+    <div hidden={sentTo !== null} data-mode={mode} data-switched={switched ? "true" : undefined}>
+      <div key={mode} className="mode-swap">
+        <h1 className="font-display text-[1.75rem] font-semibold leading-tight sm:text-[2rem]">{COPY[mode].title}</h1>
+        <p className="mt-1.5 text-[15px] leading-6 text-[var(--muted-foreground)]">{returning ? "Sign in to go on to the page you opened." : compact && mode === "signup" ? COMPACT_LEAD : COPY[mode].lead}</p>
+      </div>
+      <div className="mt-7">
+        <LoginForm mode={mode} onModeChange={changeMode} captchaSiteKey={captchaSiteKey} compact={compact} onConfirmSent={compact ? setSentTo : undefined} />
+      </div>
     </div>
-    <div className="mt-7">
-      <LoginForm mode={mode} onModeChange={changeMode} captchaSiteKey={captchaSiteKey} compact={compact} />
-    </div>
-  </div>;
+  </>;
 }
