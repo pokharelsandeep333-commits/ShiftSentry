@@ -57,7 +57,7 @@ async function loadSupabase() {
  * the password rule is a live hint beside the label (`PasswordHint`) instead of
  * two lines under the field, and Google and GitHub stand side by side.
  */
-export function LoginForm({ mode, onModeChange, captchaSiteKey, compact = false }: { mode: SignInMode; onModeChange: (mode: SignInMode) => void; captchaSiteKey?: string; compact?: boolean }) {
+export function LoginForm({ mode, onModeChange, captchaSiteKey, compact = false, onConfirmSent }: { mode: SignInMode; onModeChange: (mode: SignInMode) => void; captchaSiteKey?: string; compact?: boolean; /** Shows the reminder in place of the form (the new design), instead of in it. */ onConfirmSent?: (email: string) => void }) {
   const search = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -105,7 +105,8 @@ export function LoginForm({ mode, onModeChange, captchaSiteKey, compact = false 
         // email kept and the reminder showing (the toggle's own clearing of
         // both does not run on this path).
         setPassword("");
-        setConfirmSentTo(email);
+        if (onConfirmSent) onConfirmSent(email);
+        else setConfirmSentTo(email);
         onModeChange("signin");
       }
       else {

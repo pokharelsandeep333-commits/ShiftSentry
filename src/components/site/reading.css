@@ -1,0 +1,188 @@
+/*
+ * The new design's reading pages: legal, licenses, guides and About. Every rule
+ * sits under `.site` (`SiteShell`), so the current design never sees one; the
+ * colors, buttons, glass and page width come from `site.css`.
+ *
+ * A page is a title on the striped glass and a white sheet in the frame the
+ * landing's Overview sits in, which runs down to the footer. Long text is set
+ * for reading: 17px, about 75 characters a line, no effect that holds it up.
+ */
+.site.read {
+  --hair: color-mix(in srgb, var(--p) 12%, var(--line));
+  display: flex;
+  flex-direction: column;
+
+  /* A hash link stops clear of the pill at the top. */
+  & [id] { scroll-margin-top: 5.6rem; }
+
+  & .read-main { flex: 1; position: relative; }
+  & .read-glass { position: absolute; inset: 0 0 auto; z-index: -1; height: 46rem; overflow: clip; }
+  & .read-glass::after { content: ""; position: absolute; inset: auto 0 0; height: 20rem; background: linear-gradient(transparent, var(--ground)); }
+
+  /* The title */
+  & .read-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 2rem 3rem;
+    padding: clamp(6.4rem, 15vh, 8.5rem) var(--in) clamp(1.6rem, 4.5vh, 2.6rem);
+  }
+  & .read-top h1 { max-width: 17ch; font: 700 clamp(2.35rem, 1.4rem + 2.3vw, 3.75rem) / 1.02 var(--font-display); letter-spacing: -0.045em; text-wrap: balance; }
+  & .read-top h1.is-long { max-width: none; font-size: clamp(2rem, 1rem + 2.35vw, 3.1rem); }
+  & .read-lede { max-width: 44rem; margin-top: 0.95rem; font-size: 1.09rem; line-height: 1.62; color: var(--soft); text-wrap: pretty; }
+  & .read-meta { display: grid; gap: 0.15rem; padding-bottom: 0.45rem; font-size: 0.93rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+  & .read-meta b { font-weight: 600; color: var(--ink); }
+
+  /* The frame and the sheet in it */
+  & .read-frame {
+    padding: 0 10px;
+    border-radius: 32px 32px 0 0;
+    background: color-mix(in srgb, var(--card) 52%, transparent);
+    box-shadow: var(--edge), 0 40px 90px -40px rgb(var(--shadow) / 0.45), 0 10px 24px -14px rgb(var(--shadow) / 0.2);
+  }
+  & .read-rim { height: 10px; }
+  & .read-tabs { display: flex; align-items: center; height: 54px; overflow-x: auto; scrollbar-width: none; }
+  & .read-tabs::-webkit-scrollbar { display: none; }
+  & .read-tabs ul { display: flex; margin-inline: auto; font-size: 0.9rem; font-weight: 600; }
+  & .read-tabs a { position: relative; display: grid; place-items: center; height: 2.2rem; padding: 0 1.1rem; border-radius: 99px; color: var(--soft); white-space: nowrap; transition: color 0.25s; }
+  & .read-tabs a:is(:hover, [aria-current]) { color: var(--ink); }
+  & .read-tabs a > span { position: relative; }
+  & .read-tabs i { position: absolute; inset: 0; border-radius: 99px; background: var(--card); box-shadow: 0 0 0 1px color-mix(in srgb, var(--p) 14%, var(--line)), 0 2px 6px -2px rgb(var(--shadow) / 0.2); }
+  & .read-sheet {
+    padding: 0 clamp(1.4rem, 4vw, 3.5rem) clamp(4rem, 11vh, 6.5rem);
+    border-radius: 22px 22px 0 0;
+    background: radial-gradient(48rem 26rem at 100% 0, color-mix(in srgb, var(--accent-wash, var(--p)) 13%, var(--card)), transparent), var(--card);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--p) 14%, var(--line));
+  }
+
+  /* Words */
+  & .read-link { border-radius: 3px; font-weight: 600; color: var(--p); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--p) 30%, transparent); text-underline-offset: 0.22em; overflow-wrap: anywhere; transition: text-decoration-color 0.2s; }
+  & .read-link:hover { text-decoration-color: var(--p); }
+  & .read-text { font-size: 1.0625rem; line-height: 1.76; color: color-mix(in srgb, var(--ink) 86%, var(--soft)); }
+  & .read-text :is(p, li) { text-wrap: pretty; }
+  & .read-text p + p { margin-top: 1.05rem; }
+
+  /* A legal page: contents on the left, the words on the right */
+  & .legal { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 43rem); justify-content: space-between; column-gap: clamp(2rem, 5vw, 5.5rem); padding-top: clamp(2.2rem, 6vh, 3.4rem); }
+  & .legal-contents { position: sticky; top: 5.4rem; align-self: start; max-height: calc(100vh - 6.2rem); padding-block: 0.2rem; overflow-y: auto; scrollbar-width: none; }
+  & .legal-contents a { position: relative; display: flex; align-items: center; min-height: 2.12rem; padding: 0.3rem 0.6rem 0.3rem 1.15rem; font-size: 0.92rem; line-height: 1.35; color: var(--soft); transition: color 0.2s; }
+  & .legal-contents a:is(:hover, [aria-current]) { color: var(--ink); }
+  & .legal-contents a[aria-current] { font-weight: 600; }
+  & .legal-contents a:focus-visible { outline-offset: -2px; }
+  /* The weekly limit bar, upright: a piece for each part, filling as it is read. */
+  & .legal-contents a::before, & .legal-contents a::after { content: ""; position: absolute; inset: 2px auto 2px 0; width: 4px; border-radius: 4px; background: color-mix(in srgb, var(--p) 14%, var(--line)); }
+  & .legal-contents a::after { background: var(--p); transform: scaleY(var(--read, 0)); transform-origin: 50% 0; }
+  & .legal-here { display: none; }
+  & .legal-intro { font-size: 1.2rem; line-height: 1.66; letter-spacing: -0.014em; color: var(--ink); }
+  & .legal-part { padding-top: clamp(2.6rem, 7vh, 3.6rem); scroll-margin-top: 2.6rem; }
+  & .legal-part h2 { margin-bottom: 0.85rem; font: 600 1.62rem / 1.2 var(--font-display); letter-spacing: -0.032em; color: var(--ink); text-wrap: balance; }
+  & .legal-part h2:focus { outline: none; }
+  & .legal-rows li { padding: 1rem 0; border-top: 1px solid var(--hair); }
+  & .legal-rows li:last-child { border-bottom: 1px solid var(--hair); }
+  & :is(p + .legal-rows, .legal-rows + p) { margin-top: 1.15rem; }
+  & code { padding: 0.12em 0.42em; border-radius: 6px; background: color-mix(in srgb, var(--p) 8%, var(--card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p) 12%, transparent); font-family: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace; font-size: 0.87em; color: var(--ink); overflow-wrap: anywhere; box-decoration-break: clone; }
+  & .legal-actions { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: clamp(2.4rem, 7vh, 3.4rem); }
+
+  /* A guide or About: a heading that stays while its part is read */
+  & .part { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 1rem clamp(2rem, 5vw, 5rem); padding-block: clamp(2.2rem, 6.5vh, 3.4rem); border-top: 1px solid var(--hair); }
+  & .part:first-child { border-top: 0; }
+  & .part h2 { position: sticky; top: 5.6rem; align-self: start; max-width: 15ch; font: 600 clamp(1.5rem, 1rem + 1.15vw, 2rem) / 1.14 var(--font-display); letter-spacing: -0.035em; text-wrap: balance; }
+  & .part .read-text { max-width: 41rem; }
+  & .part .fig { margin-top: 1.5rem; }
+  & .is-about .read-text { font-size: 1.14rem; }
+  & .guide-picture { padding-block: clamp(1.4rem, 3vw, 2.4rem) clamp(1.2rem, 3vh, 1.8rem); }
+
+  /* The guides list: each opens with its own picture, in turn right and left */
+  & .guide-row { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 1.6rem clamp(2rem, 5vw, 4.5rem); align-items: center; padding-block: clamp(2.6rem, 8vh, 4.4rem); border-top: 1px solid var(--hair); }
+  & .guide-row:first-child { border-top: 0; }
+  & .guide-row h2 { font: 600 clamp(1.65rem, 1rem + 1.75vw, 2.55rem) / 1.09 var(--font-display); letter-spacing: -0.04em; text-wrap: balance; }
+  & .guide-row h2 a::after { content: ""; position: absolute; inset: 0; border-radius: 22px; }
+  & .guide-row h2 a:focus-visible { outline: none; }
+  & .guide-row h2 a:focus-visible::after { outline: 2px solid var(--p); outline-offset: -8px; }
+  & .guide-row > :first-child > p { max-width: 30rem; margin-top: 0.8rem; font-size: 1.05rem; line-height: 1.65; color: var(--soft); text-wrap: pretty; }
+  & .guide-go { display: inline-flex; align-items: center; gap: 0.5rem; margin-top: 1.1rem; font-weight: 600; color: var(--p); }
+  & .guide-go svg { width: 1.05rem; transition: translate 0.3s var(--ease); }
+  & .guide-row:hover .guide-go svg { translate: 4px 0; }
+  & .guide-row:nth-child(even) { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+  & .guide-row:nth-child(even) > :first-child { order: 2; }
+
+  /* The line that ends a guide */
+  & .read-start { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.2rem 2rem; margin-top: clamp(1.5rem, 5vh, 2.5rem); padding: clamp(1.4rem, 3vw, 2.1rem) clamp(1.4rem, 3vw, 2.2rem); border-radius: 22px; background: color-mix(in srgb, var(--p) 9%, var(--card)); }
+  & .read-start p { max-width: 32ch; font: 600 clamp(1.2rem, 1rem + 0.7vw, 1.55rem) / 1.3 var(--font-display); letter-spacing: -0.025em; text-wrap: balance; }
+
+  /* Licenses: search and license types on the left, the libraries on the right */
+  & .lic { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: clamp(2rem, 4.5vw, 4.5rem); padding-top: clamp(2.2rem, 6vh, 3.2rem); }
+  & .lic-side { position: sticky; top: 5.4rem; align-self: start; }
+  & .lic-find { position: relative; color: var(--soft); }
+  & .lic-find svg { position: absolute; left: 1rem; top: 50%; width: 1.05rem; translate: 0 -50%; pointer-events: none; }
+  & .lic-find input { display: block; width: 100%; height: 3rem; padding: 0 1rem 0 2.7rem; border: 1px solid color-mix(in srgb, var(--p) 16%, var(--line)); border-radius: 12px; background: var(--card); color: var(--ink); font-size: 1rem; transition: border-color 0.2s, box-shadow 0.2s; }
+  & .lic-find input:hover { border-color: color-mix(in srgb, var(--p) 36%, var(--line)); }
+  & .lic-find input:focus { outline: 0; border-color: var(--p); box-shadow: 0 0 0 4px color-mix(in srgb, var(--p) 15%, transparent); }
+  & .lic-kinds { display: grid; margin-top: 1rem; }
+  & .lic-kinds button { display: flex; align-items: center; justify-content: space-between; min-height: 2.4rem; padding: 0 0.8rem; border-radius: 10px; font-size: 0.94rem; color: var(--soft); transition: background-color 0.2s, color 0.2s; }
+  & .lic-kinds button:hover { background: color-mix(in srgb, var(--p) 5%, transparent); color: var(--ink); }
+  & .lic-kinds button[aria-pressed="true"] { background: color-mix(in srgb, var(--p) 9%, var(--card)); color: var(--ink); font-weight: 600; }
+  & .lic-kinds span { font-variant-numeric: tabular-nums; }
+  & .lic-note { max-width: 43rem; line-height: 1.65; color: var(--soft); text-wrap: pretty; }
+  & .lic-count { margin: 1.4rem 0 0.7rem; font-size: 0.95rem; color: var(--soft); }
+  & .lic h2 { margin: 3.2rem 0 0.5rem; font: 600 1.62rem / 1.2 var(--font-display); letter-spacing: -0.032em; }
+  & .lic-row { border-top: 1px solid var(--hair); }
+  & .lic-row:last-child { border-bottom: 1px solid var(--hair); }
+  & .lic-row summary { display: grid; grid-template-columns: minmax(0, 1fr) auto 1.1rem; gap: 1rem; align-items: center; min-height: 3.6rem; padding: 0.5rem 0.6rem; border-radius: 12px; list-style: none; cursor: pointer; transition: background-color 0.2s; }
+  & .lic-row summary::-webkit-details-marker { display: none; }
+  & .lic-row summary:hover { background: color-mix(in srgb, var(--p) 5%, transparent); }
+  & .lic-row summary:focus-visible { outline-offset: -3px; }
+  & .lic-row summary b { font-weight: 600; overflow-wrap: anywhere; }
+  & .lic-row summary small { margin-left: 0.6rem; font-size: 0.86rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+  & .lic-row summary > span { max-width: 15rem; font-size: 0.92rem; color: var(--soft); text-align: right; }
+  & .lic-row summary svg { width: 1.05rem; color: var(--soft); transition: rotate 0.35s var(--ease); }
+  & .lic-row[open] summary svg { rotate: 180deg; }
+  & .lic-body { display: grid; gap: 1rem; padding: 0.4rem 0.6rem 1.6rem; }
+  & .lic-body > .read-link { justify-self: start; }
+
+  @media (min-width: 1180px) { & .legal { padding-right: clamp(0rem, 5vw, 5rem); } }
+  @media (min-width: 761px) and (max-height: 680px) { & .read-top { padding-top: 6.2rem; padding-bottom: 1.5rem; } }
+
+  @media (max-width: 900px) {
+    & :is(.legal, .lic, .part, .guide-row, .guide-row:nth-child(even)) { grid-template-columns: minmax(0, 1fr); }
+    & :is(.legal, .lic) { padding-top: 1.4rem; }
+    & :is(.part, .guide-row):first-child { padding-top: 1.4rem; }
+    & .part h2 { position: static; max-width: none; }
+    & .guide-row:nth-child(even) > :first-child { order: 0; }
+    & .lic-side { position: static; min-width: 0; }
+    & .lic-kinds { display: flex; gap: 0.4rem; margin-inline: -1.4rem; padding: 2px 1.4rem; overflow-x: auto; scrollbar-width: none; }
+    & .lic-kinds button { flex: none; gap: 0.5rem; min-height: 2.75rem; box-shadow: inset 0 0 0 1px var(--hair); }
+
+    /* The contents become one line that stays in view: the part being read. */
+    & .legal-contents { display: none; }
+    & .legal-here { display: block; position: sticky; top: 4.95rem; z-index: 5; margin-bottom: 1.6rem; }
+    & .legal-here > button { display: flex; align-items: center; gap: 0.7rem; width: 100%; min-height: 3rem; padding: 0 1rem; border-radius: 14px; background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(18px); box-shadow: 0 0 0 1px var(--hair), 0 14px 24px -18px rgb(var(--shadow) / 0.6); font-size: 0.95rem; font-weight: 600; text-align: left; }
+    & .legal-here > button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & .legal-here > button svg { width: 1.05rem; transition: rotate 0.3s var(--ease); }
+    & .legal-here > button[aria-expanded="true"] svg { rotate: 180deg; }
+    & .legal-here > button::before { content: ""; flex: none; width: 1.15rem; height: 1.15rem; border-radius: 50%; background: conic-gradient(var(--p) calc(var(--read, 0) * 360deg), color-mix(in srgb, var(--p) 16%, var(--line)) 0); mask: radial-gradient(circle, transparent 32%, #000 35%); }
+    & .legal-here > div { position: absolute; inset: calc(100% + 0.4rem) 0 auto; max-height: 60vh; padding: 0.5rem; border-radius: 16px; overflow: auto; background: var(--card); box-shadow: 0 0 0 1px var(--hair), 0 30px 50px -20px rgb(var(--shadow) / 0.5); }
+    & .legal-here > div a { display: flex; align-items: center; min-height: 2.75rem; padding: 0.3rem 0.8rem; border-radius: 10px; color: var(--soft); }
+    & .legal-here > div a[aria-current] { background: color-mix(in srgb, var(--p) 9%, var(--card)); color: var(--ink); font-weight: 600; }
+    & .legal-part { scroll-margin-top: 5.6rem; }
+  }
+
+  @media (max-width: 760px) {
+    & .read-top { padding-top: 5.6rem; padding-bottom: 1.5rem; }
+    & .read-frame { margin-inline: -0.65rem; padding-inline: 7px; border-radius: 26px 26px 0 0; }
+    & .read-sheet { padding-inline: 1.25rem; border-radius: 19px 19px 0 0; }
+    & .read-tabs { padding-inline: 4px; }
+    & .read-tabs a { height: 2.75rem; padding: 0 0.95rem; }
+    & .read-lede { font-size: 1.03rem; }
+    & .read-text { font-size: 1.03rem; line-height: 1.72; }
+    & .is-about .read-text { font-size: 1.05rem; }
+    & .read-start .btn { width: 100%; }
+    & .lic-kinds { margin-inline: -1.25rem; padding-inline: 1.25rem; }
+    & .lic-row summary { grid-template-columns: minmax(0, 1fr) 1.1rem; row-gap: 0.1rem; padding-block: 0.7rem; }
+    & .lic-row summary > span { grid-area: 2 / 1; max-width: none; text-align: left; }
+    & .lic-row summary svg { grid-area: 1 / 2; }
+  }
+}
+.dark .site.read .read-frame { background: rgb(255 255 255 / 0.05); }
+.dark .site.read .read-tabs i { background: color-mix(in srgb, var(--p) 16%, var(--card)); }

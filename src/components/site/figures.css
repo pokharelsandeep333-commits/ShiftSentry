@@ -1,0 +1,89 @@
+/* The guides' pictures, drawn from the app's own parts (`guide-figures.tsx`). */
+.site .fig {
+  --campus: #6b9bff;
+  --cafe: #32d583;
+  --hair: color-mix(in srgb, var(--p) 12%, var(--line));
+  padding: clamp(1rem, 2.2vw, 1.6rem);
+  border: 1px solid var(--hair);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--p) 4%, var(--card));
+  font-variant-numeric: tabular-nums;
+
+  /* A lane of days or hours with shifts in it */
+  & .fig-lane { position: relative; height: 46px; border: 1px solid var(--hair); border-radius: 12px; background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 9%, transparent) 1px, transparent 1px) -1px 0 / calc(100% / var(--cells, 7)) 100%, var(--card); }
+  & .fig-shift { position: absolute; inset-block: 6px; display: grid; place-items: center; border-radius: 7px; background: color-mix(in srgb, var(--job) 30%, var(--card)); box-shadow: inset 0 0 0 1.5px var(--job); font-size: 0.9rem; font-weight: 600; color: color-mix(in srgb, var(--job) 40%, var(--ink)); }
+
+  /* Two jobs, one week */
+  & .fig-line { display: grid; grid-template-columns: 7.2rem minmax(0, 1fr) 3.4rem; gap: 0.9rem; align-items: center; margin-top: 0.55rem; }
+  & .fig-days { display: grid; grid-template-columns: repeat(7, 1fr); grid-column: 2; font-size: 0.83rem; text-align: center; color: var(--soft); }
+  & .fig-days-line { margin: 0 0 -0.2rem; }
+  & .fig-line > b { font-size: 0.95rem; font-weight: 600; line-height: 1.25; }
+  & .fig-line > b small { display: block; font-size: 0.83rem; font-weight: 500; color: var(--soft); }
+  & .fig-line > strong { font: 600 1.45rem / 1 var(--font-display); letter-spacing: -0.03em; text-align: right; }
+  & .fig-total { margin-top: 0.95rem; padding-top: 1rem; border-top: 1px dashed color-mix(in srgb, var(--p) 26%, var(--line)); }
+  & .fig-total .fig-lane { height: 60px; }
+  & .fig-total > strong { font-size: 2.1rem; color: var(--p); }
+
+  /* A big number with something at its right */
+  & .fig-big { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; }
+  & .fig-big strong { font: 600 clamp(2.6rem, 1.6rem + 2.6vw, 4rem) / 0.95 var(--font-display); letter-spacing: -0.05em; }
+  & .fig-big strong small { margin-left: 0.35rem; font-size: 0.42em; font-weight: 500; letter-spacing: -0.02em; color: var(--soft); }
+
+  /* The weekly limit */
+  & .fig-tag { display: inline-flex; align-items: center; min-height: 2rem; padding: 0 0.85rem; border-radius: 99px; background: color-mix(in srgb, var(--tone) 11%, var(--card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 31%, var(--line)); font-size: 0.88rem; font-weight: 600; color: var(--tone-ink); }
+  &[data-state="near"] { --tone: var(--warning); --tone-ink: var(--warning-ink); }
+  &[data-state="full"] { --tone: var(--success); --tone-ink: var(--success-ink); }
+  &[data-state="over"] { --tone: var(--danger); --tone-ink: var(--danger-ink); }
+  &[data-state="over"] .fig-big strong { color: var(--danger-ink); }
+  /* The bar's own width is the limit; what goes over runs past its end. */
+  & .fig-limit { height: 18px; margin-top: 1.3rem; padding-right: 4.76%; }
+  & .fig-limit > div { position: relative; height: 100%; border-radius: 6px; background: color-mix(in srgb, var(--p) 12%, var(--line)); }
+  & .fig-limit i { position: absolute; inset-block: 0; border-radius: 5px; transition: width 0.5s var(--ease), background-color 0.2s; }
+  & .fig-limit em { position: absolute; inset: -7px -1px -7px auto; width: 2px; background: var(--ink); }
+  & .fig-axis { display: flex; justify-content: space-between; margin-top: 0.7rem; padding-right: 4.76%; font-size: 0.88rem; color: var(--soft); }
+  & .fig-picks { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.15rem; }
+  & .fig-picks button { min-height: 2.75rem; padding: 0 1.1rem; border: 1px solid var(--line); border-radius: 99px; background: var(--card); font-size: 0.92rem; font-weight: 600; transition: background-color 0.16s, border-color 0.16s; }
+  & .fig-picks button:hover { border-color: color-mix(in srgb, var(--p) 40%, var(--line)); }
+  & .fig-picks button[aria-pressed="true"] { border-color: color-mix(in srgb, var(--p) 45%, var(--line)); background: color-mix(in srgb, var(--p) 11%, var(--card)); color: var(--primary-ink); }
+
+  /* A shift's pay */
+  &.fig-pay .fig-big strong { color: var(--success-ink); }
+  & .fig-cut { display: flex; gap: 3px; height: 18px; margin-top: 1.25rem; }
+  & .fig-cut i { border-radius: 5px; }
+  & .fig-step { display: inline-flex; align-items: center; gap: 0.2rem; padding: 0.15rem; border: 1px solid var(--hair); border-radius: 99px; background: var(--card); font-size: 0.95rem; }
+  & .fig-step button { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; transition: background-color 0.2s; }
+  & .fig-step button:hover { background: color-mix(in srgb, var(--p) 10%, transparent); }
+  & .fig-step button:disabled { opacity: 0.35; }
+  & .fig-step svg { width: 1rem; }
+  & .fig-step b { min-width: 4.8rem; font-weight: 600; text-align: center; }
+  & dl { display: grid; grid-template-columns: 1fr auto; row-gap: 0.5rem; margin-top: 1.2rem; }
+  & dt { color: var(--soft); }
+  & dd { font-weight: 600; text-align: right; }
+  & .fig-sum { margin-top: 0.2rem; padding-top: 0.7rem; border-top: 1px solid var(--hair); font-weight: 600; color: var(--ink); }
+
+  /* An overnight shift */
+  & .fig-hours { position: relative; height: 1.5rem; font-size: 0.84rem; color: var(--soft); }
+  & .fig-hours span { position: absolute; translate: -50% 0; white-space: nowrap; }
+  & .fig-hours span:first-child { translate: 0 0; }
+  & .fig-hours span:last-child { translate: -100% 0; }
+  & .fig-midnight { position: absolute; inset: -7px auto -7px 50%; width: 2px; margin-left: -1px; background: var(--p); }
+  & .fig-halves { display: grid; grid-template-columns: 1fr 1fr; margin-top: 0.9rem; color: var(--soft); }
+  & .fig-halves p { display: flex; align-items: baseline; gap: 0.6rem; margin: 0; }
+  & .fig-halves p:first-child { justify-content: end; padding-right: 1.2rem; }
+  & .fig-halves p:last-child { padding-left: 1.2rem; }
+  & .fig-halves b { font: 600 1.9rem / 1 var(--font-display); letter-spacing: -0.04em; color: var(--ink); }
+
+  @media (max-width: 760px) {
+    & .fig-line { grid-template-columns: minmax(0, 1fr) auto; gap: 0.3rem 0.8rem; margin-top: 0.9rem; }
+    & .fig-days { grid-column: 1 / -1; font-size: 0.78rem; }
+    & .fig-days-line { margin: 0; }
+    & .fig-line > b small { display: inline; margin-left: 0.4rem; }
+    & .fig-line > .fig-lane { grid-area: 2 / 1 / auto / -1; }
+    & .fig-shift { font-size: 0.82rem; }
+  }
+}
+/* At the top of its guide the pay slip has room for two columns. */
+@media (min-width: 901px) {
+  .site .guide-picture .fig-pay { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(2rem, 5vw, 4.5rem); align-items: center; }
+  .site .guide-picture .fig-pay dl { margin-top: 0; }
+}
