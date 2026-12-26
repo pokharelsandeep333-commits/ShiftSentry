@@ -1,7 +1,9 @@
 import { ViewTransition } from "react";
 import { SiteLanding } from "@/components/site/landing/site-landing";
+import { SiteAccountProvider } from "@/components/site/site-account";
 import { WelcomeLanding } from "@/components/welcome/welcome-landing";
 import { getPublicDesign } from "@/lib/public-design";
+import { getSiteAccount } from "@/lib/site-account";
 
 /**
  * The public home page. `src/proxy.ts` rewrites a signed-out visit to `/` here;
@@ -23,6 +25,6 @@ export const metadata = {
 export default async function WelcomePage() {
   const design = await getPublicDesign();
   return <ViewTransition exit={{ "to-login": "page-leave", default: "none" }} default="none">
-    {design === "new" ? <SiteLanding /> : <WelcomeLanding />}
+    {design === "new" ? <SiteAccountProvider account={await getSiteAccount()}><SiteLanding /></SiteAccountProvider> : <WelcomeLanding />}
   </ViewTransition>;
 }

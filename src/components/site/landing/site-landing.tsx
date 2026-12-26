@@ -16,6 +16,7 @@ import { Reveal } from "../reveal";
 import { SiteFooter } from "../site-footer";
 import { SiteGlass } from "../site-glass";
 import { SiteNav } from "../site-nav";
+import { OpenApp, SignedIn } from "../site-account";
 import { SiteShell } from "../site-shell";
 import { LandingMotion } from "./landing-motion";
 import { OverviewSheet, Segment, WeekDays, WeeklyLimitCard } from "./overview-sheet";
@@ -140,9 +141,11 @@ function Glyph({ icon: Icon, order }: { icon: LucideIcon; order: number }) {
 }
 
 function GetStarted({ prefetch }: { prefetch?: boolean }) {
-  return <SignInLink href="/login?mode=signup" prefetch={prefetch} className="welcome-pill group inline-flex h-12 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full pl-5 pr-1.5 text-[15px] font-semibold transition-transform duration-300 ease-out hover:-translate-y-0.5 active:translate-y-px">
-    Get started<span className="pill-disc grid size-9 place-items-center rounded-full"><ArrowUpRight className="size-4" strokeWidth={2.25} /></span>
-  </SignInLink>;
+  const look = "welcome-pill group inline-flex h-12 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full pl-5 pr-1.5 text-[15px] font-semibold transition-transform duration-300 ease-out hover:-translate-y-0.5 active:translate-y-px";
+  const disc = <span className="pill-disc grid size-9 place-items-center rounded-full"><ArrowUpRight className="size-4" strokeWidth={2.25} /></span>;
+  return <SignedIn visitor={<SignInLink href="/login?mode=signup" prefetch={prefetch} className={look}>Get started{disc}</SignInLink>}>
+    <OpenApp className={look}>Open app{disc}</OpenApp>
+  </SignedIn>;
 }
 
 function ExampleWeek() {

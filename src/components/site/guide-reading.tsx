@@ -8,7 +8,7 @@ import { Reveal } from "./reveal";
 
 /** /guides in the new design: each guide with the picture it opens with. */
 export function GuidesReading({ title, lede }: { title: string; lede: string }) {
-  return <ReadingPage current="/guides" title={title} lede={lede} tabs={{ label: "Guides", items: GUIDE_TABS }}>
+  return <ReadingPage current="/guides" title={title} lede={lede} tabs={{ label: "Guides", steady: "guides", items: GUIDE_TABS }}>
     {GUIDES.map((guide) => <Reveal as="article" key={guide.slug} className="guide-row">
       <div>
         <h2><Link href={`/guides/${guide.slug}`}>{keepTogether(guide.heading)}</Link></h2>
@@ -24,7 +24,7 @@ export function GuidesReading({ title, lede }: { title: string; lede: string }) 
 
 /** One guide in the new design. The text is `src/lib/guides.ts`, as in the current one. */
 export function GuideReading({ guide }: { guide: Guide }) {
-  return <ReadingPage current={`/guides/${guide.slug}`} title={guide.heading} longTitle lede={guide.lede} tabs={{ label: "Guides", items: GUIDE_TABS }}>
+  return <ReadingPage current={`/guides/${guide.slug}`} title={guide.heading} longTitle lede={guide.lede} tabs={{ label: "Guides", steady: "guides", items: GUIDE_TABS }}>
     <div className="guide-picture empty:hidden"><GuidePicture slug={guide.slug} /></div>
     {guide.sections.map((section) => <ReadingPart key={section.heading} heading={section.heading}>
       {section.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}

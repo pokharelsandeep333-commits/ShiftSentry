@@ -34,6 +34,13 @@
   & .read-meta { display: grid; gap: 0.15rem; padding-bottom: 0.45rem; font-size: 0.93rem; color: var(--soft); font-variant-numeric: tabular-nums; }
   & .read-meta b { font-weight: 600; color: var(--ink); }
 
+  /* Pages that share a row of tabs share the height above it, so the row stays put as you switch. */
+  & .read-top[data-steady="legal"] { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  & .read-top[data-steady="legal"] h1 { max-width: none; white-space: nowrap; }
+  & .read-top[data-steady="legal"] > :nth-child(2) { min-height: 3.75rem; }
+  & .read-top[data-steady="guides"] h1 { align-content: end; min-height: calc(1.02 * clamp(2.35rem, 1.4rem + 2.3vw, 3.75rem)); }
+  @media (min-width: 761px) { & .read-top[data-steady="guides"] .read-lede { min-height: 3lh; } }
+
   /* The frame and the sheet in it */
   & .read-frame {
     padding: 0 10px;
@@ -125,6 +132,7 @@
   & .lic-kinds button[aria-pressed="true"] { background: color-mix(in srgb, var(--p) 9%, var(--card)); color: var(--ink); font-weight: 600; }
   & .lic-kinds span { font-variant-numeric: tabular-nums; }
   & .lic-note { max-width: 43rem; line-height: 1.65; color: var(--soft); text-wrap: pretty; }
+  & .lic-intro { max-width: 43rem; margin-bottom: 1rem; }
   & .lic-count { margin: 1.4rem 0 0.7rem; font-size: 0.95rem; color: var(--soft); }
   & .lic h2 { margin: 3.2rem 0 0.5rem; font: 600 1.62rem / 1.2 var(--font-display); letter-spacing: -0.032em; }
   & .lic-row { border-top: 1px solid var(--hair); }
@@ -143,6 +151,10 @@
 
   @media (min-width: 1180px) { & .legal { padding-right: clamp(0rem, 5vw, 5rem); } }
   @media (min-width: 761px) and (max-height: 680px) { & .read-top { padding-top: 6.2rem; padding-bottom: 1.5rem; } }
+
+  /* The longest legal title needs the whole width; on a phone it takes two lines, so each title has room for two. */
+  @media (max-width: 1040px) { & .read-top[data-steady="legal"] { grid-template-columns: minmax(0, 1fr); gap: 1.1rem; } }
+  @media (max-width: 540px) { & .read-top[data-steady="legal"] h1 { align-content: end; min-height: 2.04em; white-space: normal; } }
 
   @media (max-width: 900px) {
     & :is(.legal, .lic, .part, .guide-row, .guide-row:nth-child(even)) { grid-template-columns: minmax(0, 1fr); }

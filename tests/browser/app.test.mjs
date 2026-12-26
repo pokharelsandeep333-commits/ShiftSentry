@@ -361,6 +361,83 @@ test("the public pages show the same words in both designs, and none scrolls sid
   }
 });
 
+const TO_SIGN_IN = "a[href^='/login']";
+
+test("someone signed in finds their account on every public page and never Sign in, and logging out there brings Sign in back", async () => {
+  await wear("new");
+  const user = await person();
+  await db.query("update public.profiles set display_name = 'Maya Lee' where id = $1", [user.id]);
+  for (const size of [COMPUTER, PHONE]) {
+    const page = await signIn(user, size);
+    for (const address of ["/privacy", "/terms", "/cookies", "/open-source-licenses", "/guides", "/guides/track-hours-across-multiple-jobs", "/about", "/welcome"]) {
+      await page.go(address);
+      await page.until("the account", () => document.querySelector(".nav__me button")?.innerText === "ML");
+      assert.equal(await page.evaluate((links) => document.querySelectorAll(links).length, TO_SIGN_IN), 0, `${address} offers no sign-in`);
+      const beyond = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(beyond <= 0, `${address} is ${beyond} pixels too wide at ${size.width}`);
+    }
+    // The way back in, and the sign-in page itself, both lead to the app.
+    await page.press(".nav [data-leaves]");
+    await page.arrives("/");
+    await page.find("a[href='/shifts']");
+    await page.go("/login");
+    await page.arrives("/");
+    // `/` is the dashboard now, so the landing's sections are reached at /welcome.
+    await page.go("/about");
+    await page.press("main a[href$='#faq']");
+    await page.arrives("/welcome");
+
+    await page.go("/privacy");
+    await page.press(".nav__me button");
+    await page.press("[role=menuitem]", "log out");
+    await page.arrives("/");
+    await page.until("the landing with its sign-in", (links) => document.querySelector(".site-landing") && document.querySelectorAll(`.nav ${links}`).length === 2 && !document.querySelector(".nav__me"), TO_SIGN_IN);
+    await page.press(`.nav ${TO_SIGN_IN}.btn`);
+    await page.arrives("/login");
+  }
+});
+
+test("going between the legal pages moves nothing: the tabs, the place on the page and the glass stay", async () => {
+  await wear("new");
+  for (const size of [COMPUTER, PHONE]) {
+    const page = await open(size);
+    await page.go("/privacy");
+    const now = () => page.evaluate(() => ({ top: document.querySelector(".read-tabs").getBoundingClientRect().top, scrolled: scrollY }));
+    // Its place, not the canvas in it: a machine without WebGL has none.
+    await page.evaluate(() => { document.querySelector(".read-glass .glass").dataset.first = "yes"; });
+    await page.find(".read-tabs a[href='/terms']");
+    await page.evaluate(() => scrollTo(0, 90));
+    const before = await now();
+    for (const address of ["/terms", "/cookies", "/open-source-licenses", "/privacy"]) {
+      // Clicked where it is: `press` would scroll it to the middle first.
+      await page.evaluate((selector) => document.querySelector(selector).click(), `.read-tabs a[href='${address}']`);
+      await page.arrives(address);
+      await page.until(`${address} to be marked`, (selector) => document.querySelector(selector) !== null, `.read-tabs a[href='${address}'][aria-current=page]`);
+      const after = await now();
+      assert.ok(Math.abs(after.top - before.top) < 1 && after.scrolled === before.scrolled, `${address} moved the page: ${JSON.stringify({ before, after })}`);
+      assert.ok(await page.evaluate(() => document.querySelector(".read-glass .glass").dataset.first), "the glass is drawn once");
+    }
+    // A page that is not a sibling opens at its top.
+    await page.evaluate(() => scrollTo(0, 1500));
+    await page.press(".foot a[href='/about']");
+    await page.arrives("/about");
+    await page.until("the top of the page", () => scrollY === 0);
+  }
+});
+
+test("a public page left open while an admin switches the design is whole on the next click", async () => {
+  await wear("new");
+  const page = await open();
+  // Guides, which the footer does not fetch ahead of the click.
+  for (const [design, address] of [["current", "/guides/stay-under-weekly-hour-limit"], ["new", "/guides/track-hours-across-multiple-jobs"]]) {
+    await page.go("/privacy");
+    await wear(design);
+    await page.press(`footer a[href='${address}']`);
+    await page.arrives(address);
+    await page.until(`one ${design} frame`, (wanted) => document.querySelectorAll("main").length === 1 && document.querySelectorAll("footer").length === 1 && (document.querySelector(".site") !== null) === (wanted === "new"), design);
+  }
+});
+
 for (const design of DESIGNS) test(`a wrong password and an unknown email get the same answer, and it goes when the box turns, in the ${design} design`, async () => {
   await wear(design);
   const user = await person();

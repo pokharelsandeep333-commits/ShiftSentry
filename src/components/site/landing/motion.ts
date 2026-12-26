@@ -639,7 +639,7 @@ export function startLanding(root: HTMLElement, LenisScroll: LenisClass) {
     if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = (event.target as Element).closest("a");
     const href = link?.getAttribute("href");
-    if (!href || !(href === "/" || href.startsWith("#") || href.startsWith("/#"))) return;
+    if (!link || !href || "leaves" in link.dataset || !(href === "/" || href.startsWith("#") || href.startsWith("/#"))) return;
     const id = href.split("#")[1], y = id ? placeOf(id) : 0;
     if (y === null) return;
     // Seen here before Next's own click handler, which leaves a prevented click alone.

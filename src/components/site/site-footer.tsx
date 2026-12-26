@@ -5,8 +5,11 @@ import { SOCIAL_LINKS } from "@/components/welcome/welcome-footer";
 import { LEGAL_CONTACT_EMAIL } from "@/lib/contact";
 import { GUIDES } from "@/lib/guides";
 import { Reveal } from "./reveal";
+import { LandingLink, OpenApp, SignedIn } from "./site-account";
 import { SiteBrand } from "./site-brand";
 import { ThemeButton } from "./theme-button";
+
+const SECTIONS = [["#how", "How it works"], ["#week", "Example week"], ["#pay", "Your pay"], ["#faq", "Questions"]] as const;
 
 /**
  * The footer of the new public design, with every link the current one has.
@@ -23,10 +26,7 @@ export function SiteFooter({ base = "" }: { base?: "" | "/" }) {
         </ul>
       </div>
       <Column title="Product">
-        <Link href={`${base}#how`} prefetch={false}>How it works</Link>
-        <Link href={`${base}#week`} prefetch={false}>Example week</Link>
-        <Link href={`${base}#pay`} prefetch={false}>Your pay</Link>
-        <Link href={`${base}#faq`} prefetch={false}>Questions</Link>
+        {SECTIONS.map(([section, label]) => base ? <LandingLink key={section} section={section}>{label}</LandingLink> : <Link key={section} href={section} prefetch={false}>{label}</Link>)}
         <Link href="/about">About</Link>
       </Column>
       <Column title="Guides">
@@ -34,8 +34,14 @@ export function SiteFooter({ base = "" }: { base?: "" | "/" }) {
         <Link href="/guides">All guides</Link>
       </Column>
       <Column title="Account">
-        <SignInLink href="/login">Sign in</SignInLink>
-        <SignInLink href="/login?mode=signup">Get started</SignInLink>
+        <SignedIn visitor={<>
+          <SignInLink href="/login">Sign in</SignInLink>
+          <SignInLink href="/login?mode=signup">Get started</SignInLink>
+        </>}>
+          <OpenApp />
+          <Link href="/settings">Settings</Link>
+          <Link href="/account">Account and privacy</Link>
+        </SignedIn>
       </Column>
       <Column title="Legal">
         <Link href="/privacy">Privacy Policy</Link>

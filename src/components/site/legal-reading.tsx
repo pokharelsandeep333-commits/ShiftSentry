@@ -25,7 +25,7 @@ export function LegalReading({ documents, kind }: { documents: LegalDocuments; k
     current={`/${kind}`}
     title={document.title}
     aside={<p className="read-meta"><b>Effective {documents.effectiveDate}</b><span>Version {documents.version}</span></p>}
-    tabs={{ label: "Legal pages", items: LEGAL_TABS.map((tab) => tab.href === "/open-source-licenses" ? tab : { ...tab, href: tab.href + version }) }}
+    tabs={{ label: "Legal pages", steady: "legal", items: LEGAL_TABS.map((tab) => tab.href === "/open-source-licenses" ? tab : { ...tab, href: tab.href + version }) }}
   >
     <LegalContents parts={parts}>
       <article className="read-text">
