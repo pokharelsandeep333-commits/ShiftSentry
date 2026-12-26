@@ -1,0 +1,194 @@
+/*
+ * The new public design ("new" in `getPublicDesign()`): the pieces every page of
+ * it shares. The current design's pages never carry `.site`, and nothing here
+ * applies outside it, so the two live side by side without touching each other.
+ *
+ * - The ground is one color, a little of the accent in --background, under a
+ *   striped glass drawn on a canvas (`SiteGlass`). Until the canvas has drawn,
+ *   and where WebGL is off, its place holds the gradient in `.glass`.
+ * - Everything that floats has one edge (`--edge`): a bright inner line, then a
+ *   hairline in the accent, then a soft fall of shadow.
+ * - The accent is always `var(--primary)`, or `--accent-wash` where a theme
+ *   brings its own (Wasp's yellow), so light, dark and the eight themes follow.
+ *
+ * These rules are unlayered, so they win over Tailwind's utilities.
+ * Motion plays whatever the visitor's reduced-motion setting, as everywhere.
+ */
+.site {
+  --ink: var(--foreground);
+  --soft: var(--muted-strong);
+  --line: var(--border);
+  --p: var(--primary);
+  --on-p: var(--primary-foreground);
+  --ground: color-mix(in srgb, var(--primary) 6%, var(--background));
+  /* The glass: its shadow side, its lit side and the light behind it. */
+  --gl-base: #e3ebfa;
+  --gl-lift: #f8faff;
+  --gl-accent: #c3d4f8;
+  --shadow: 40 62 120;
+  --edge: inset 0 1px 0 rgb(255 255 255 / .85), inset 0 0 0 1px rgb(255 255 255 / .4), 0 0 0 1px color-mix(in srgb, var(--p) 13%, var(--line));
+  --ease: var(--ease-out);
+  /* The content's width, and how much further in the first screen and the bar sit. */
+  --wrap: 82rem;
+  --in: 0px;
+  --t: clamp(2.1rem, 1.25rem + 2.1vw, 3.4rem);
+  --sec: clamp(4rem, 11vh, 7rem);
+  --gap: 1.25rem;
+  --r: 1.75rem;
+  --pad: clamp(1.35rem, 2.4vw, 2.1rem);
+
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background: var(--ground);
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+.dark .site {
+  --ground: #101318;
+  --gl-base: #121721;
+  --gl-lift: #171d29;
+  --gl-accent: #22335a;
+  --shadow: 0 0 0;
+  --soft: #aab3c2;
+  --edge: inset 0 1px 0 rgb(255 255 255 / .09), 0 0 0 1px color-mix(in srgb, var(--p) 14%, #ffffff1f);
+}
+:root[data-accent] .site {
+  --ground: color-mix(in srgb, var(--accent-wash, var(--primary)) 6%, var(--background));
+  --gl-base: color-mix(in srgb, var(--accent-wash, var(--primary)) 11%, var(--background));
+  --gl-lift: color-mix(in srgb, var(--accent-wash, var(--primary)) 2.5%, var(--card));
+  --gl-accent: color-mix(in srgb, var(--accent-wash, var(--primary)) 26%, var(--card));
+}
+:root.dark[data-accent] .site {
+  --ground: var(--background);
+  --gl-base: color-mix(in srgb, var(--primary) 5%, var(--background));
+  --gl-lift: color-mix(in srgb, var(--primary) 5%, var(--card));
+  --gl-accent: color-mix(in srgb, var(--primary) 20%, var(--card));
+}
+@media (min-width: 1100px) { .site { --in: clamp(1rem, (100vw - 1100px) * .2, 5rem); } }
+@media (min-width: 1760px) { .site { --wrap: 94rem; } }
+
+/* ---- words, buttons, width ---- */
+.site .wrap { width: 100%; max-width: calc(var(--wrap) + 5rem); margin-inline: auto; padding-inline: 2.5rem; }
+.site .t { font-family: var(--font-display); font-weight: 600; font-size: var(--t); line-height: 1.06; letter-spacing: -.04em; text-wrap: balance; }
+.site .d { color: var(--soft); font-size: 1rem; line-height: 1.6; text-wrap: pretty; }
+.site .t + .d { margin-top: .75rem; }
+.site .btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .6rem;
+  min-height: 3rem; padding: 0 1.45rem; border: 1px solid transparent; border-radius: 99px;
+  background: var(--p); color: var(--on-p); font-weight: 600; font-size: .98rem; white-space: nowrap; cursor: pointer;
+  transition: background-color .2s, border-color .2s, scale .15s;
+}
+.site .btn:hover { background: color-mix(in srgb, var(--p) 88%, var(--ink)); }
+.site .btn:active { scale: .98; }
+.site .btn svg { width: 1.15rem; height: 1.15rem; }
+.site .btn--ghost { background: var(--card); color: var(--ink); border-color: color-mix(in srgb, var(--p) 18%, var(--line)); }
+.site .btn--ghost:hover { background: color-mix(in srgb, var(--p) 7%, var(--card)); border-color: color-mix(in srgb, var(--p) 42%, var(--line)); }
+.site .btn--sm { min-height: 2.5rem; padding: 0 1.1rem; font-size: .9rem; }
+.site .icon-btn { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%; background: none; cursor: pointer; transition: background-color .2s; }
+.site .icon-btn:hover { background: color-mix(in srgb, var(--p) 11%, transparent); }
+.site .icon-btn svg { width: 1.15rem; height: 1.15rem; }
+/* The sun shows in the dark and the moon in the light: what a tap brings. */
+.site .icon-btn .i-sun, .dark .site .icon-btn .i-moon { display: none; }
+.dark .site .icon-btn .i-sun { display: block; }
+.site :is(a, button, summary):focus-visible { outline: 2px solid var(--p); outline-offset: 3px; }
+
+/* ---- the striped glass ---- */
+.site .glass { position: absolute; inset: 0; overflow: clip; background: linear-gradient(160deg, var(--gl-lift), var(--gl-base)); pointer-events: none; }
+.site .glass > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.site .glass.is-fixed { position: fixed; z-index: -1; }
+
+/* ---- the top bar: a full row at the top, a compact pill once you scroll ---- */
+.site .nav { position: fixed; inset: 0 0 auto; z-index: 50; display: flex; justify-content: center; padding: 1rem 2.5rem 0; pointer-events: none; transition: padding .6s var(--ease); }
+.site .nav__in {
+  pointer-events: auto; display: flex; align-items: center; height: 3.5rem;
+  width: calc(100% - var(--in) * 2); max-width: calc(var(--wrap) - var(--in) * 2);
+  border: 1px solid transparent; border-radius: 99px;
+  transition: max-width .7s var(--ease), height .7s var(--ease), background-color .4s, padding .7s var(--ease), box-shadow .4s;
+}
+.site .brand { display: inline-flex; align-items: center; gap: .6rem; height: 2.75rem; border-radius: 99px; font: 600 1.06rem/1 var(--font-display); letter-spacing: -.02em; transition: padding .7s var(--ease), height .7s var(--ease); }
+.site .mark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: .6rem; background: var(--p); color: var(--on-p); box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 1px 2px rgb(var(--shadow) / .25); }
+.site .mark svg { width: 1.1rem; height: 1.1rem; }
+.site .nav__links { position: relative; display: flex; margin-inline: auto; font-size: .93rem; font-weight: 500; color: var(--soft); }
+.site .nav__links a { position: relative; padding: .6rem .95rem; white-space: nowrap; border-radius: 99px; transition: color .2s; }
+.site .nav__links a:hover, .site .nav__signin:hover { color: var(--p); }
+/* Off the landing the page you are on is marked in the full bar too. */
+.site .nav__links a[aria-current="page"] { color: var(--ink); }
+.site .nav__on { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: color-mix(in srgb, var(--p) 8%, transparent); opacity: 0; transition: transform .5s var(--ease), width .5s var(--ease), opacity .3s; }
+.site .nav__end { display: flex; align-items: center; gap: .45rem; }
+.site .nav__signin { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 .8rem; font-weight: 600; font-size: .93rem; white-space: nowrap; }
+/* What the pill leaves out folds away sideways. */
+.site .nav .x { max-width: 9rem; overflow: clip; transition: max-width .6s var(--ease), padding .6s var(--ease), opacity .25s, color .2s, visibility .6s; }
+.site .nav.is-pill { padding-top: .75rem; }
+.site .nav.is-pill .nav__in {
+  width: 100%; max-width: 38.5rem; height: 3.4rem; padding: 0 .42rem 0 .5rem;
+  background: color-mix(in srgb, var(--card) 70%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: var(--edge), 0 1px 2px rgb(var(--shadow) / .07), 0 10px 20px -12px rgb(var(--shadow) / .2), 0 30px 50px -28px rgb(var(--shadow) / .42);
+}
+.site .nav.is-pill .brand { height: 2.5rem; padding: 0 .5rem 0 .3rem; }
+.site .nav.is-pill .mark { width: 1.95rem; height: 1.95rem; border-radius: .62rem; }
+.site .nav.is-pill .x { max-width: 0; padding-inline: 0; opacity: 0; visibility: hidden; }
+.site .nav.is-pill .nav__end { gap: 0; }
+.site .nav.is-pill .nav__links a { padding: .45rem .9rem; font-size: .92rem; }
+.site .nav.is-pill .nav__links :is(a:hover, a[aria-current]) { color: var(--ink); }
+.site .nav.is-pill .btn--sm {
+  min-height: 2.55rem; padding: 0 1.15rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--p) 88%, #fff), var(--p));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 1px 2px rgb(var(--shadow) / .3), 0 8px 16px -8px color-mix(in srgb, var(--p) 65%, transparent);
+}
+.site .nav.is-pill .btn--sm:hover { background: linear-gradient(180deg, var(--p), color-mix(in srgb, var(--p) 88%, var(--ink))); }
+
+/* ---- the footer: the current footer's own colors (`.welcome-page` brings --w-*) ---- */
+.site .foot.welcome-page {
+  --w-container: 82rem;
+  position: relative;
+  border-top: 1px solid color-mix(in srgb, var(--p) 24%, var(--line));
+  background:
+    linear-gradient(165deg, var(--w-glass-tile), var(--w-glass) 42%),
+    radial-gradient(52rem 40rem at 106% 0, var(--w-sheen), transparent 70%),
+    radial-gradient(64rem 42rem at 26% 100%, var(--w-glow), transparent 70%),
+    var(--w-ground);
+}
+.site .foot .wrap { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, .85fr) minmax(0, 1.35fr) minmax(0, .7fr) minmax(0, 1fr); gap: 2.5rem 1.75rem; padding-block: 3rem 0; }
+.site .foot__a p { margin-top: .8rem; max-width: 20rem; color: var(--soft); font-size: .93rem; }
+.site .social { display: flex; gap: .5rem; margin-top: 1.4rem; }
+.site .social a { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid color-mix(in srgb, var(--p) 14%, var(--line)); border-radius: 50%; background: color-mix(in srgb, var(--card) 60%, transparent); color: var(--soft); transition: color .2s, border-color .2s; }
+.site .social a:hover { color: var(--p); border-color: var(--p); }
+.site .foot__c { display: flex; flex-direction: column; align-items: flex-start; font-size: .93rem; color: var(--soft); }
+.site .foot__c p { font-weight: 600; color: var(--ink); margin-bottom: .5rem; }
+.site .foot__c a { padding: .32rem 0; transition: color .2s; }
+.site .foot__c a:hover { color: var(--p); }
+.site .foot__e { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid color-mix(in srgb, var(--p) 14%, var(--line)); padding: .7rem 0; font-size: .86rem; color: var(--soft); }
+
+/* ---- words rise in as they arrive (`Reveal`), at the current page's own distance, timing and curve.
+        Only what waits below the window is ever hidden, and only once the script runs. ---- */
+.site [data-rise="wait"] > * { opacity: 0; transform: translate3d(0, 18px, 0); }
+.site [data-rise="in"] > * { transition: opacity .7s cubic-bezier(.16, 1, .3, 1), transform .9s cubic-bezier(.16, 1, .3, 1); transition-delay: calc(var(--rise-n, 0) * var(--rise-gap, 90ms)); }
+@media print { .site [data-rise] > * { opacity: 1; transform: none; } .site .nav { display: none; } }
+
+/* ---- light and dark open as a circle from the button (`turnPage`) ---- */
+:root[data-site-turn]::view-transition-old(root), :root[data-site-turn]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+@media (min-width: 1760px) { .site .d { font-size: 1.125rem; } }
+@media (max-width: 1000px) {
+  .site .nav__links { display: none; }
+  .site .nav__end { margin-left: auto; }
+  .site .nav.is-pill .nav__in { max-width: 21rem; }
+}
+/* Phones, and tablets held upright. */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  .site .wrap { padding-inline: 1.25rem; }
+  .site .nav { padding: .6rem .75rem 0; }
+  .site .nav__in { padding: 0 .35rem; }
+  .site .foot .wrap { grid-template-columns: 1fr 1fr; }
+  .site .foot__a { grid-column: 1 / -1; }
+  .site .foot__c a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0; }
+}
+/* Fingers need 44px. */
+@media (max-width: 40rem) { .site .btn--sm, .site .nav.is-pill .btn--sm { min-height: 2.75rem; } }
+/* The full row is wider than a narrow phone; the footer has the light and dark button too. */
+@media (max-width: 460px) { .site .nav .icon-btn { display: none; } }
+@media (max-width: 370px) { .site .nav__signin { padding: 0 .55rem; } .site .nav .brand > span:last-child { display: none; } }

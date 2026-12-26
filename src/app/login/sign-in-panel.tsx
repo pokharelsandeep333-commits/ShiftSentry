@@ -10,6 +10,8 @@ const COPY: Record<SignInMode, { title: string; lead: string }> = {
   signup: { title: "Create your account", lead: "Add your jobs and your weekly limit. ShiftSentry does the counting." },
 };
 
+const COMPACT_LEAD = "Add your jobs, and ShiftSentry does the counting.";
+
 /**
  * What the sign-in box holds: a heading and the form, switching together
  * between Sign in and Create account.
@@ -25,8 +27,11 @@ const COPY: Record<SignInMode, { title: string; lead: string }> = {
  * `data-switched` is set on the first switch only, so the swap animations in
  * globals.css (`.mode-swap`) play on a switch and not on page load, and
  * `data-mode` gives them their direction.
+ *
+ * `compact` is the new public design's box, where Create account has to be as
+ * tall as Sign in: a one-line lead here, and tighter rows in `LoginForm`.
  */
-export function SignInPanel({ captchaSiteKey }: { captchaSiteKey?: string }) {
+export function SignInPanel({ captchaSiteKey, compact = false }: { captchaSiteKey?: string; compact?: boolean }) {
   const search = useSearchParams();
   const mode: SignInMode = search.get("mode") === "signup" ? "signup" : "signin";
   const [switched, setSwitched] = useState(false);
@@ -45,10 +50,10 @@ export function SignInPanel({ captchaSiteKey }: { captchaSiteKey?: string }) {
   return <div data-mode={mode} data-switched={switched ? "true" : undefined}>
     <div key={mode} className="mode-swap">
       <h1 className="font-display text-[1.75rem] font-semibold leading-tight sm:text-[2rem]">{COPY[mode].title}</h1>
-      <p className="mt-1.5 text-[15px] leading-6 text-[var(--muted-foreground)]">{returning ? "Sign in to go on to the page you opened." : COPY[mode].lead}</p>
+      <p className="mt-1.5 text-[15px] leading-6 text-[var(--muted-foreground)]">{returning ? "Sign in to go on to the page you opened." : compact && mode === "signup" ? COMPACT_LEAD : COPY[mode].lead}</p>
     </div>
     <div className="mt-7">
-      <LoginForm mode={mode} onModeChange={changeMode} captchaSiteKey={captchaSiteKey} />
+      <LoginForm mode={mode} onModeChange={changeMode} captchaSiteKey={captchaSiteKey} compact={compact} />
     </div>
   </div>;
 }

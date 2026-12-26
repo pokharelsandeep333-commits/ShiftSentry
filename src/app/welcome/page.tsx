@@ -1,10 +1,13 @@
 import { ViewTransition } from "react";
+import { SiteLanding } from "@/components/site/landing/site-landing";
 import { WelcomeLanding } from "@/components/welcome/welcome-landing";
+import { getPublicDesign } from "@/lib/public-design";
 
 /**
  * The public home page. `src/proxy.ts` rewrites a signed-out visit to `/` here;
  * signed-in visitors get their dashboard at the same URL. The page itself lives
- * in `WelcomeLanding`.
+ * in `WelcomeLanding`, or in `SiteLanding` when an admin has the public pages on
+ * the new design.
  *
  * The boundary is the front page's half of the move to /login: on a
  * `to-login` navigation (the `SignInLink`s) the page fades out while the
@@ -17,8 +20,9 @@ export const metadata = {
   description: "Track hours across every job, get warned before you pass your weekly limit, and see what you earned after tax. A free work hours tracker for students.",
 };
 
-export default function WelcomePage() {
+export default async function WelcomePage() {
+  const design = await getPublicDesign();
   return <ViewTransition exit={{ "to-login": "page-leave", default: "none" }} default="none">
-    <WelcomeLanding />
+    {design === "new" ? <SiteLanding /> : <WelcomeLanding />}
   </ViewTransition>;
 }
