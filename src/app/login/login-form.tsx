@@ -55,7 +55,8 @@ async function loadSupabase() {
  *
  * `compact` (the new public design) keeps Create account as tall as Sign in:
  * the password rule is a live hint beside the label (`PasswordHint`) instead of
- * two lines under the field, and Google and GitHub stand side by side.
+ * two lines under the field, and the age and Terms line is left to
+ * `/accept-terms`, which asks for both before the workspace opens.
  */
 export function LoginForm({ mode, onModeChange, captchaSiteKey, compact = false, onConfirmSent }: { mode: SignInMode; onModeChange: (mode: SignInMode) => void; captchaSiteKey?: string; compact?: boolean; /** Shows the reminder in place of the form (the new design), instead of in it. */ onConfirmSent?: (email: string) => void }) {
   const search = useSearchParams();
@@ -162,13 +163,13 @@ export function LoginForm({ mode, onModeChange, captchaSiteKey, compact = false,
     {problem && <Notice tone="problem" title={problem.title} foot={problem.foot}>{problem.text}</Notice>}
     {/* What a new account sees next: which inbox to open and what to do there. */}
     {confirmSentTo && <Notice title="Check your email" foot="Nothing there yet? Check your spam folder.">We sent a link to <b className="font-semibold text-[var(--foreground)]">{confirmSentTo}</b>. Open it to confirm your account.</Notice>}
-    {mode === "signup" && <p className="text-xs leading-5 text-[var(--muted-foreground)]">For ages 16+. After signing in, review and accept the Terms before entering your workspace.</p>}
+    {!compact && mode === "signup" && <p className="text-xs leading-5 text-[var(--muted-foreground)]">For ages 16+. After signing in, review and accept the Terms before entering your workspace.</p>}
     <Button className="w-full" disabled={busy}>{busy && <LoaderCircle className="size-4 animate-spin" />}<span key={mode} className="mode-swap inline-block">{mode === "signin" ? "Sign in" : "Create account"}</span></Button>
     <div className="site-or relative py-2 text-center text-xs text-[var(--muted-foreground)] before:absolute before:left-0 before:right-0 before:top-1/2 before:border-t"><span className="relative bg-[var(--card)] px-3">or</span></div>
     {/* Google's Sign in with Google branding guidelines require one of "Sign in /
         Sign up / Continue with Google" on the button -- "Google" alone is
         prohibited, and OAuth brand verification checks it. */}
-    <div className={cn("grid gap-3", compact && mode === "signup" && "site-providers is-pair")}><Button type="button" variant="outline" className="h-11" onClick={() => oauth("google")} disabled={busy}><GoogleMark />Continue with Google</Button><Button type="button" variant="outline" className="h-11" onClick={() => oauth("github")} disabled={busy}><GitHubMark />Continue with GitHub</Button></div>
+    <div className="grid gap-3"><Button type="button" variant="outline" className="h-11" onClick={() => oauth("google")} disabled={busy}><GoogleMark />Continue with Google</Button><Button type="button" variant="outline" className="h-11" onClick={() => oauth("github")} disabled={busy}><GitHubMark />Continue with GitHub</Button></div>
     {/* Only the words are keyed: the button itself stays mounted, so it keeps focus. */}
     <p className="pt-2 text-center text-sm text-[var(--muted-foreground)]"><span key={mode} className="mode-swap inline-block">{mode === "signin" ? "New to ShiftSentry?" : "Already have an account?"}</span> <button type="button" className="font-semibold text-[var(--primary)] transition-opacity hover:opacity-75" onClick={() => { onModeChange(mode === "signin" ? "signup" : "signin"); setProblem(null); setConfirmSentTo(null); }}><span key={mode} className="mode-swap inline-block">{mode === "signin" ? "Create one" : "Sign in"}</span></button></p>
   </form>;
