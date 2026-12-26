@@ -36,9 +36,6 @@
 /* The line on both sides of "or", with nothing painted behind the word: the box is a gradient. */
 .site-sign-in .site-or::before { height: 1px; border: 0; background: linear-gradient(90deg, var(--border) calc(50% - 1.5rem), transparent 0 calc(50% + 1.5rem), var(--border) 0); }
 .site-sign-in .site-or > span { background: none; }
-/* Google and GitHub side by side, wherever the box is wide enough for their whole names. */
-.site-sign-in .site-providers { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.75rem), 1fr)); }
-.site-sign-in .site-providers.is-pair button { gap: .45rem; padding-inline: .5rem; font-size: .8125rem; }
 
 /* What is in the box rises into place, one line after another, once as the page arrives. */
 .site-sign-in [data-mode]:not([data-switched]) :is(.mode-swap:not(form *), form > *) { animation: site-rise .7s calc(.1s + var(--i, 0) * .045s) cubic-bezier(.16, 1, .3, 1) both; }
