@@ -94,9 +94,9 @@ export function PayPeriodsSkeleton() {
     <div className="mb-5 flex items-center justify-between gap-3"><Skeleton className="h-[50px] w-40 rounded-full sm:h-[38px]" /><Skeleton className="h-11 w-32 rounded-xl" /></div>
     <div className={cn(pay.hero, pay.heroBeside)}>
       <Skeleton className="h-[29.375rem] rounded-[20px] sm:h-[17.25rem]" />
-      <div className={pay.nextList}>{[0, 1, 2].map((job) => <div key={job} className={pay.nextRow}>
+      <div className={pay.nextList}>{[0, 1, 2].map((job) => <div key={job}><div className={pay.nextRow}>
         <Skeleton className="h-12 w-[46px] rounded-xl" /><div><Skeleton className="h-4 w-24 max-w-full" /><Skeleton className="mt-2 h-3.5 w-20 max-w-full" /></div><Skeleton className="h-6 w-20" />
-      </div>)}</div>
+      </div></div>)}</div>
     </div>
     <div className={cn(pay.timeline, "p-5 sm:p-6")}><Skeleton className="h-6 w-44" /><Skeleton className="mt-2 h-4 w-96 max-w-full" /><Skeleton className="mt-6 h-[21rem] w-full sm:h-[17.5rem]" /></div>
     <Skeleton className="mb-3 mt-8 h-7 w-32" />

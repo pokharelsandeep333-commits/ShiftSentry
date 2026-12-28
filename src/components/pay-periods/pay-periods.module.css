@@ -36,13 +36,15 @@
   .stubAmount { margin-top: auto; font-size: min(4.125rem, 9cqi); }
 }
 .nextList { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 12px; }
+/* Each box answers to its own width: how many share a line depends on the jobs. */
+.nextList > * { container: next / inline-size; min-width: 0; }
 .nextRow { display: grid; width: 100%; height: 100%; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--card); text-align: left; transition: border-color 160ms var(--ease-out); }
 .nextRow:hover, .nextRow[aria-pressed="true"] { border-color: var(--job); }
 .nextRow[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--job); }
 .nextRow:focus-visible, .period:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
-/* Too narrow for all three side by side: the amount goes under the name. */
-@container pay (max-width: 21rem) {
+/* Too narrow for a long word beside the amount: the amount goes under the name. */
+@container next (max-width: 22rem) {
   .nextRow { grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; }
   .nextRow > :first-child { grid-row: 1 / 3; }
   .nextRow > :last-child { grid-column: 2; text-align: left; }
