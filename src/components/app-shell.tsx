@@ -589,7 +589,7 @@ export function AppShell({ children, isAdmin = false, isDemo = false, userEmail,
           starts 72px down. The calendar page's `100dvh - 5.5rem` counts this:
           change both together. Below lg the menu, logo and controls take a row
           of their own above the heading. */}
-      <header className="mx-auto flex max-w-[96rem] flex-wrap items-center gap-x-2 px-4 pt-2 sm:px-6 lg:flex-nowrap lg:px-8 lg:pt-5">
+      <header className="mx-auto flex max-w-[96rem] min-[2200px]:max-w-[116rem] flex-wrap items-center gap-x-2 px-4 pt-2 sm:px-6 lg:flex-nowrap lg:px-8 lg:pt-5">
         <div className="-ml-2.5 flex h-14 min-w-0 flex-1 items-center gap-1 sm:gap-2 lg:hidden print:hidden">
           <MobileNavigation pathname={pathname} isAdmin={isAdmin} isDemo={isDemo} />
           <Link href="/" className="flex h-11 min-w-0 items-center" aria-label="Go to ShiftSentry overview"><Brand size="compact" className="gap-2 max-[379px]:[&>span:last-child]:hidden" /></Link>
@@ -601,7 +601,7 @@ export function AppShell({ children, isAdmin = false, isDemo = false, userEmail,
           {!isDemo && <AccountMenu email={userEmail} name={userName} photo={userPhoto} />}
         </div>
       </header>
-      <main ref={mainRef} id="main-content" tabIndex={-1} className="mx-auto max-w-[96rem] px-4 pb-[calc(var(--tab-bar-top)+1.5rem)] pt-3 outline-none sm:px-6 lg:px-8 lg:pb-12 print:max-w-none print:p-0">{children}</main>
+      <main ref={mainRef} id="main-content" tabIndex={-1} className="mx-auto max-w-[96rem] min-[2200px]:max-w-[116rem] px-4 pb-[calc(var(--tab-bar-top)+1.5rem)] pt-3 outline-none sm:px-6 lg:px-8 lg:pb-12 print:max-w-none print:p-0">{children}</main>
       <BottomNavigation pathname={pathname} week={week} isDemo={isDemo} />
     </div>
   </div>;

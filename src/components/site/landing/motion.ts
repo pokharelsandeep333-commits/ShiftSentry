@@ -34,9 +34,9 @@ const PLAY = [[1.4, 5], [1.46, 9], [1.68, 13], [1.76, 40], [1.98, 45], [2.08, 60
 const WEEK_AT = 3.25;
 const LIVE_AT = 3.06;
 /** How far each card floats above the page before it settles in, in pixels. */
-const LIFT = { cap: 14, climb: 10, next: 12, payday: 8 } as const;
-const CARDS = ["cap", "climb", "next", "payday"] as const;
-const TWIN_REST = [52, 34, 44, 26];
+const LIFT = { cap: 14, climb: 10, next: 12, payday: 8, recent: 6 } as const;
+const CARDS = ["cap", "climb", "next", "payday", "recent"] as const;
+const TWIN_REST = [52, 34, 44, 26, 20];
 
 const shift3 = (x: number, y: number, z = 0) => `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,${z.toFixed(1)}px)`;
 
@@ -110,7 +110,7 @@ export function startLanding(root: HTMLElement, LenisScroll: LenisClass) {
     const { vw, vh, small, side } = at;
     const words = Math.max(...all(".hero-line > span, p", hero).map((node) => node.getBoundingClientRect().width));
     const x = small ? 10 : hero.getBoundingClientRect().left + words + (vw < 1100 ? 26 : clamp(vw * 0.044, 40, 76));
-    const frame = { x, y: small ? heroBottom + 18 : 84, w: (small ? vw - 10 : vw - Math.max(24, side * 0.66)) - x, h: 0, inset: small ? 0 : 10 };
+    const frame = { x, y: small ? heroBottom + 18 : 84 + clamp((vh - 800) * 0.1, 0, 40), w: (small ? vw - 10 : vw - side) - x, h: 0, inset: small ? 0 : 10 };
     const bar = small ? 0 : 50, edge = small ? 8 : 10;
     const x0 = frame.x + edge, x1 = frame.x + frame.w - edge, y0 = frame.y + (small ? edge : bar);
     const corners: [number, number, number][] = [[0, 0, 0], [at.width, 0, 0], [0, at.height, 0], [at.width, at.height, 0]];
@@ -136,14 +136,15 @@ export function startLanding(root: HTMLElement, LenisScroll: LenisClass) {
     }
     frame.h = vh + 60 - frame.y;
     if (!small) {
-      // In a tall window it comes down a little, so it still runs off the bottom of the screen.
-      const reach = bar + at.height * k, down = clamp(vh + 16 - frame.y - reach, 0, vh * 0.17);
+      // It always runs off the bottom of the screen: in a tall window it comes down a little, and then its page is longer.
+      const missing = Math.max(0, vh + 16 - frame.y - bar - at.height * k), down = Math.min(missing, vh * 0.09);
+      const longer = (missing - down) / k;
+      if (longer) sheet.style.minHeight = `${at.height += longer}px`;
       frame.y += down;
-      Y += down;
-      const open = frame.y + reach >= vh - 2;
-      frame.h = open ? vh + 60 - frame.y : reach + 10;
-      frame.inset = open ? 0 : 10;
-      pane.toggleAttribute("data-open", open);
+      Y += down + longer * k / 2;
+      frame.h = vh + 60 - frame.y;
+      frame.inset = 0;
+      pane.dataset.open = "";
     }
     at.frame = frame;
     at.pose = { x: X, y: Y, k };
@@ -161,6 +162,7 @@ export function startLanding(root: HTMLElement, LenisScroll: LenisClass) {
 
   function layout() {
     const vw = at.vw = page.clientWidth, vh = at.vh = innerHeight, isSmall = at.small = small.matches;
+    sheet.style.minHeight = "";
     twin.style.width = sheet.style.width = isSmall ? `${vw < 700 ? vw - 16 : Math.min(820, vw - 40)}px` : "";
     for (const part of Object.values(parts)) {
       let node: HTMLElement | null = part.el, x = 0, y = 0;
@@ -174,7 +176,7 @@ export function startLanding(root: HTMLElement, LenisScroll: LenisClass) {
     at.height = sheet.offsetHeight;
     at.wrap = low.clientWidth - 2 * parseFloat(getComputedStyle(low).paddingLeft);
     at.side = (vw - at.wrap) / 2;
-    at.scale = isSmall ? 1 : Math.min((at.wrap + 40) / at.width, 1.12);
+    at.scale = isSmall ? 1 : Math.min((at.wrap + 40) / at.width, clamp(vh / 760, 1.12, 1.5));
     at.left = (vw - at.width * at.scale) / 2;
     at.top = meet.offsetTop + meet.offsetHeight + (isSmall ? 18 : 20);
     fitFirstScreen(hero.offsetTop + hero.offsetHeight);
@@ -186,10 +188,10 @@ export function startLanding(root: HTMLElement, LenisScroll: LenisClass) {
     // On a phone the card has to be low, so its two facts fold away as it docks.
     at.dockFacts = isSmall && cap.w < 600 ? facts.offsetHeight + 16 : 0;
     const docked = at.dockHeight - at.dockFacts;
-    at.dockScale = isSmall ? (vw - 24) / cap.w : Math.min(vh * 0.262 / docked, (at.wrap - (vw < 1000 ? 210 : 300)) / cap.w, 1);
+    at.dockScale = isSmall ? (vw - 24) / cap.w : Math.min(vh * 0.262 / docked, (at.wrap - (vw < 1000 ? 210 : 300)) / cap.w, clamp(vh / 950, 1, 1.35));
     at.dockLeft = isSmall ? 12 : at.side;
     at.labels = blocks.map((block) => (block.firstElementChild as HTMLElement).scrollWidth + 46);
-    const laneHeight = Math.round(isSmall ? clamp(vh * 0.128, 80, 120) : clamp(vh * (vh < 620 ? 0.137 : 0.16), 76, 170));
+    const laneHeight = Math.round(isSmall ? clamp(vh * 0.128, 80, 120) : clamp(vh * (vh < 620 ? 0.137 : 0.16), 76, 220));
     at.day = Math.max(vw * (isSmall ? 1.75 : 0.66), isSmall ? 0 : 760);
     at.zoom = isSmall ? 1.9 : 1.75;
     const over = isSmall ? (vh < 760 ? 34 : 40) : clamp(vh * 0.07, 38, 64), under = isSmall ? (vh < 760 ? 14 : 22) : clamp(vh * 0.04, 18, 40);
@@ -399,7 +401,7 @@ export function startLanding(root: HTMLElement, LenisScroll: LenisClass) {
     for (const name of ["side", "head"]) parts[name].el.style.opacity = (1 - leaving).toFixed(3);
     CARDS.forEach((name, index) => {
       const { style } = parts[name].el;
-      const wait = [0, 0.06, 0.1, 0.04][index];
+      const wait = [0, 0.06, 0.1, 0.04, 0.08][index];
       const up = (1 - smooth(between(t, 0.03 + wait, 0.72 + wait))), landed = settle((time - began) / 1000 - index * 0.14, 4);
       const drop = name === "cap" ? 0 : smooth(between(t, 0.98 + index * 0.03, 1.2 + index * 0.03));
       style.opacity = (1 - drop).toFixed(3);

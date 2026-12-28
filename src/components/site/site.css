@@ -28,10 +28,9 @@
   --shadow: 40 62 120;
   --edge: inset 0 1px 0 rgb(255 255 255 / .85), inset 0 0 0 1px rgb(255 255 255 / .4), 0 0 0 1px color-mix(in srgb, var(--p) 13%, var(--line));
   --ease: var(--ease-out);
-  /* The content's width, and how much further in the first screen and the bar sit. */
-  --wrap: 82rem;
-  --in: 0px;
-  --t: clamp(2.1rem, 1.25rem + 2.1vw, 3.4rem);
+  /* The content's width. It and the titles keep growing with a desktop window, so the page fills it. */
+  --wrap: clamp(82rem, 90vw, 1952px);
+  --t: clamp(2.1rem, 1.25rem + 2.1vw, 4.6rem);
   --sec: clamp(4rem, 11vh, 7rem);
   --gap: 1.25rem;
   --r: 1.75rem;
@@ -67,8 +66,6 @@
   --gl-lift: color-mix(in srgb, var(--primary) 5%, var(--card));
   --gl-accent: color-mix(in srgb, var(--primary) 20%, var(--card));
 }
-@media (min-width: 1100px) { .site { --in: clamp(1rem, (100vw - 1100px) * .2, 5rem); } }
-@media (min-width: 1760px) { .site { --wrap: 94rem; } }
 
 /* ---- words, buttons, width ---- */
 .site .wrap { width: 100%; max-width: calc(var(--wrap) + 5rem); margin-inline: auto; padding-inline: 2.5rem; }
@@ -104,7 +101,7 @@
 .site .nav { position: fixed; inset: 0 0 auto; z-index: 50; display: flex; justify-content: center; padding: 1rem 2.5rem 0; pointer-events: none; transition: padding .6s var(--ease); }
 .site .nav__in {
   pointer-events: auto; display: flex; align-items: center; height: 3.5rem;
-  width: calc(100% - var(--in) * 2); max-width: calc(var(--wrap) - var(--in) * 2);
+  width: 100%; max-width: var(--wrap);
   border: 1px solid transparent; border-radius: 99px;
   transition: max-width .7s var(--ease), height .7s var(--ease), background-color .4s, padding .7s var(--ease), box-shadow .4s;
 }
@@ -126,7 +123,7 @@
 .site .nav .x { max-width: 9rem; overflow: clip; transition: max-width .6s var(--ease), padding .6s var(--ease), opacity .25s, color .2s, visibility .6s; }
 .site .nav.is-pill { padding-top: .75rem; }
 .site .nav.is-pill .nav__in {
-  width: 100%; max-width: 38.5rem; height: 3.4rem; padding: 0 .42rem 0 .5rem;
+  max-width: 38.5rem; height: 3.4rem; padding: 0 .42rem 0 .5rem;
   background: color-mix(in srgb, var(--card) 70%, transparent);
   -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
   box-shadow: var(--edge), 0 1px 2px rgb(var(--shadow) / .07), 0 10px 20px -12px rgb(var(--shadow) / .2), 0 30px 50px -28px rgb(var(--shadow) / .42);
@@ -178,6 +175,40 @@
 :root[data-site-turn]::view-transition-old(root), :root[data-site-turn]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 
 @media (min-width: 1760px) { .site .d { font-size: 1.125rem; } }
+/* Large desktop windows: everything a quarter larger. The landing sizes its parts by hand, because the
+   Overview in it is drawn to scale; the other pages are in rem all through, so there the rem grows. */
+@media (min-width: 2200px) and (min-height: 800px) { :root:has(> body .site:is(.read, .mail, .site-sign-in)) { font-size: 125%; } }
+@media (min-width: 2200px) {
+  .site-landing { --gap: 1.6rem; --r: 2.1rem; --pad: 2.75rem; }
+  .site-landing .d { font-size: 1.35rem; }
+  .site-landing .btn { min-height: 3.75rem; padding-inline: 1.8rem; font-size: 1.225rem; }
+  .site-landing .btn svg { width: 1.44rem; height: 1.44rem; }
+  .site-landing .btn--sm { min-height: 3.125rem; padding-inline: 1.375rem; font-size: 1.125rem; }
+  .site-landing .icon-btn { width: 3.44rem; height: 3.44rem; }
+  .site-landing .icon-btn svg { width: 1.44rem; height: 1.44rem; }
+  .site-landing .nav { padding-top: 1.25rem; }
+  .site-landing .nav__in { height: 4.375rem; }
+  .site-landing .nav__end { gap: .56rem; }
+  .site-landing .brand { gap: .75rem; height: 3.44rem; font-size: 1.325rem; }
+  .site-landing .mark { width: 2.5rem; height: 2.5rem; border-radius: .75rem; }
+  .site-landing .mark svg { width: 1.375rem; height: 1.375rem; }
+  .site-landing .nav :is(.nav__links, .nav__signin) { font-size: 1.16rem; }
+  .site-landing .nav__links a { padding: .75rem 1.19rem; }
+  .site-landing .nav__signin { padding-inline: 1rem; }
+  .site-landing .nav:not(.is-pill) .x { max-width: 11.25rem; }
+  .site-landing .nav.is-pill { padding-top: .94rem; }
+  .site-landing .nav.is-pill .nav__in { max-width: 48.1rem; height: 4.25rem; }
+  .site-landing .nav.is-pill:has(.nav__me) .nav__in { max-width: 51.9rem; }
+  .site-landing .nav.is-pill .brand { height: 3.125rem; }
+  .site-landing .nav.is-pill .mark { width: 2.44rem; height: 2.44rem; }
+  .site-landing .nav.is-pill .nav__links a { padding: .56rem 1.125rem; font-size: 1.15rem; }
+  .site-landing .nav.is-pill .btn--sm { min-height: 3.19rem; padding-inline: 1.44rem; }
+  .site-landing .foot .wrap { gap: 3.1rem 2.2rem; padding-top: 3.75rem; }
+  .site-landing .foot__a p { max-width: 25rem; }
+  .site-landing :is(.foot__a p, .foot__c) { font-size: 1.16rem; }
+  .site-landing .social a { width: 3.44rem; height: 3.44rem; }
+  .site-landing .foot__e { font-size: 1.075rem; }
+}
 @media (max-width: 1000px) {
   .site .nav__links { display: none; }
   .site .nav__end { margin-left: auto; }

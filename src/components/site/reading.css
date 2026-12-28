@@ -26,7 +26,7 @@
     align-items: end;
     justify-content: space-between;
     gap: 2rem 3rem;
-    padding: clamp(6.4rem, 15vh, 8.5rem) var(--in) clamp(1.6rem, 4.5vh, 2.6rem);
+    padding: clamp(6.4rem, 15vh, 8.5rem) 0 clamp(1.6rem, 4.5vh, 2.6rem);
   }
   & .read-top h1 { max-width: 17ch; font: 700 clamp(2.35rem, 1.4rem + 2.3vw, 3.75rem) / 1.02 var(--font-display); letter-spacing: -0.045em; text-wrap: balance; }
   & .read-top h1.is-long { max-width: none; font-size: clamp(2rem, 1rem + 2.35vw, 3.1rem); }
@@ -150,6 +150,14 @@
   & .lic-body > .read-link { justify-self: start; }
 
   @media (min-width: 1180px) { & .legal { padding-right: clamp(0rem, 5vw, 5rem); } }
+  /* On a desktop the words are larger and stand in the middle of the sheet, with the contents at its edge. */
+  @media (min-width: 1600px) {
+    & .legal { grid-template-columns: minmax(0, 17rem) minmax(0, 48rem) minmax(0, 17rem); padding-right: 0; }
+    & .read-text { font-size: 1.125rem; }
+    & .part .read-text { max-width: 48rem; }
+    & .is-about .read-text { font-size: 1.2rem; }
+    & .guide-row > :first-child > p { max-width: 34rem; font-size: 1.125rem; }
+  }
   @media (min-width: 761px) and (max-height: 680px) { & .read-top { padding-top: 6.2rem; padding-bottom: 1.5rem; } }
 
   /* The longest legal title needs the whole width; on a phone it takes two lines, so each title has room for two. */
@@ -187,6 +195,7 @@
     & .read-tabs { padding-inline: 4px; }
     & .read-tabs a { height: 2.75rem; padding: 0 0.95rem; }
     & .read-lede { font-size: 1.03rem; }
+    & .legal-intro { font-size: 1.12rem; }
     & .read-text { font-size: 1.03rem; line-height: 1.72; }
     & .is-about .read-text { font-size: 1.05rem; }
     & .read-start .btn { width: 100%; }

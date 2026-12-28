@@ -226,6 +226,8 @@ details.shift-check { display: block; }
    (owner's pick, 2026-11-17); the footer carries net pay, the week with
    the shift in, and Save. */
 .shift-page { max-width:72rem; }
+/* A large desktop has room for a wider form. The heading above it starts on the same line. */
+@media (min-width:1760px) { .shift-page { max-width:1320px; } }
 .shift-page-back { display:inline-flex; align-items:center; gap:6px; min-height:36px; margin:-4px 0 10px -6px; padding:0 8px; border-radius:10px; color:var(--muted-foreground); font-size:13px; font-weight:600; }
 .shift-page-back:hover { background:var(--primary-soft); color:var(--primary); }
 .shift-page-back > svg { width:16px; height:16px; }
