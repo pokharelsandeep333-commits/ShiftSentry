@@ -40,6 +40,7 @@ export function OverviewSheet() {
             </WeeklyLimitCard>
           </div>
           <div data-part="climb"><PayCard /></div>
+          <div data-part="recent"><RecentCard /></div>
           <aside className={cn(flow.side, "ov__aside")}>
             <div className={cn(flow.sideCards, "ov__cards")}>
               <div data-part="next"><UpNextCard /></div>
@@ -150,6 +151,22 @@ function PaydayCard() {
       <li><Dot color={CAFE} /><span className="min-w-0"><b>Fri, Dec 25</b> <span className={flow.when}>today</span><small>River café</small></span><span className="text-right"><b className={cn(flow.paycheck, flow.money)}>$135.52</b></span></li>
       <li><Dot color={DESK} /><span className="min-w-0"><b>Fri, Jan 1</b> <span className={flow.when}>in 7 days</span><small>Campus desk</small></span><span className="text-right"><b className={cn(flow.paycheck, flow.plan)}>$209.00</b><small><span className={earned}>$176.00 earned</span></small></span></li>
       <li><Dot color={CAFE} /><span className="min-w-0"><b>Fri, Jan 8</b> <span className={flow.when}>in 14 days</span><small>River café</small></span><span className="text-right"><b className={cn(flow.paycheck, flow.plan)}>$135.52</b><small><span className={earned}>$48.40 earned</span></small></span></li>
+    </ul>
+  </section>;
+}
+
+/** What was worked before this Friday morning. It shows in a tall window, where the page has room under the pay chart. */
+function RecentCard() {
+  const worked = [["23", "Wed", "12:00 PM – 4:00 PM", "4h", "$44.00", "Campus desk", DESK], ["22", "Tue", "4:00 PM – 9:00 PM", "5h", "$48.40", "River café", CAFE], ["21", "Mon", "9:00 AM – 1:00 PM", "4h", "$44.00", "Campus desk", DESK], ["19", "Sat", "10:00 AM – 3:00 PM", "5h", "$48.40", "River café", CAFE], ["18", "Fri", "9:00 AM – 1:00 PM", "4h", "$44.00", "Campus desk", DESK]];
+  return <section className={flow.card}>
+    <div className={cn(flow.head, "mb-2")}><h2 className={flow.title}>Recent shifts</h2><span className={flow.link}>Log<ArrowUpRight /></span></div>
+    <ul>
+      {worked.map(([date, day, times, length, net, job, color]) => <li key={date}><span className={flow.recent}>
+        <span className={flow.tile}><span>Dec</span><b>{date}</b></span>
+        <span className="min-w-0"><span className="flex items-baseline gap-2 font-semibold"><Dot color={color} /><span className="min-w-0">{job}</span></span><span className={cn(flow.sub, "block tabular-nums")}>{day}, {times}</span></span>
+        <span className={flow.recentHours}>{length}</span>
+        <span className={cn("text-right tabular-nums", flow.money)}>{net}</span>
+      </span></li>)}
     </ul>
   </section>;
 }

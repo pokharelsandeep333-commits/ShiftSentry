@@ -11,7 +11,7 @@
   min-height: 100svh;
 
   & .mail-top { display: flex; align-items: center; justify-content: space-between; padding-block: 1rem 0; }
-  & .mail-top { padding-inline: calc(2.5rem + var(--in)); }
+  & .mail-top { padding-inline: 2.5rem; }
   & .mail-top > div { display: flex; align-items: center; gap: 0.2rem; }
   & .mail-back { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.75rem; padding: 0 0.9rem; border-radius: 99px; font-size: 0.95rem; font-weight: 500; color: var(--soft); transition: color 0.2s, background-color 0.2s; }
   & .mail-back:hover { background: color-mix(in srgb, var(--p) 9%, transparent); color: var(--ink); }
@@ -110,6 +110,7 @@
 }
 @media (max-width: 760px) {
   .site.mail .mail-top { padding-inline: 1.25rem; }
+  .site.mail .mail-back { white-space: nowrap; }
   .site.mail .mail-main { place-content: start center; padding-top: 1.4rem; }
   .site.mail .mail-foot a { padding: 0.75rem 0; }
   .site .mail-box {
@@ -119,5 +120,6 @@
     & .mail-rule { grid-template-columns: auto; }
   }
 }
+@media (max-width: 370px) { .site.mail .mail-top .brand > span:last-child { display: none; } }
 @keyframes mail-step { from { background-size: 0% 100%, auto; } }
 @keyframes mail-in { from { opacity: 0; transform: translateY(14px); } }

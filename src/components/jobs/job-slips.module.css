@@ -9,6 +9,7 @@
 .slips { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem 1.25rem; }
 @container (min-width: 35rem) { .slips { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; } }
 @container (min-width: 54rem) { .slips { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (min-width: 98rem) { .slips { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 .job { display: flex; flex-direction: column; min-width: 0; border-radius: 1.375rem; outline: 0; }
 .job:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }

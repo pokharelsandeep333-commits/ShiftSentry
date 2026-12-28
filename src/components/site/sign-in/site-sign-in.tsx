@@ -21,7 +21,7 @@ const FOOT_LINKS = [["/privacy", "Privacy Policy"], ["/terms", "Terms of Service
 export function SiteSignIn({ captchaSiteKey }: { captchaSiteKey?: string }) {
   return <SiteShell className="site-sign-in welcome-page relative flex min-h-dvh flex-col overflow-x-clip">
     <SiteGlass light="middle" className="is-fixed" />
-    <header className="relative z-10 mx-auto flex w-full max-w-[96rem] items-center justify-between gap-4 px-4 pt-4 sm:px-8 sm:pt-6 lg:absolute lg:inset-x-0 lg:top-0 lg:px-12 short:sm:pt-4">
+    <header className="relative z-10 mx-auto flex w-full max-w-[calc(var(--wrap)+5rem)] items-center justify-between gap-4 px-4 pt-4 sm:px-8 sm:pt-6 lg:absolute lg:inset-x-0 lg:top-0 lg:px-10 short:sm:pt-4">
       <Link href="/" transitionTypes={toHome} aria-label="ShiftSentry home" className="rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-soft)]">
         <Brand size="compact" markClassName="size-9 rounded-xl" className="gap-2.5 text-[1.0625rem]" />
       </Link>
