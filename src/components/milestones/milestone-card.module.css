@@ -1,0 +1,45 @@
+/* Low in the middle: clear of the toasts on the right and of the phone's tab bar. */
+.card {
+  position: fixed;
+  z-index: 50;
+  right: 0;
+  bottom: calc(var(--tab-bar-top) + 0.75rem);
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: min(26rem, calc(100vw - 1.5rem));
+  margin-inline: auto;
+  padding: 1rem 0.5rem 1rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--card);
+  box-shadow: 0 18px 50px -12px rgb(16 24 40 / 0.28);
+  animation: arrive 620ms var(--ease-out) both;
+}
+@media (min-width: 64rem) { .card { bottom: max(1.25rem, env(safe-area-inset-bottom)); } }
+@media print { .card { display: none; } }
+@keyframes arrive { from { opacity: 0; transform: translateY(2rem) scale(0.96); } }
+
+.badge { position: relative; flex: none; display: grid; place-items: center; width: 5.25rem; height: 5.25rem; }
+.badge svg { position: absolute; inset: 0; }
+.badge circle { fill: var(--primary); transform-box: fill-box; transform-origin: center; animation: dot 420ms var(--ease-out) both; }
+@keyframes dot { from { transform: scale(0); } }
+.badge span { font-size: 1.625rem; font-weight: 650; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.badge span[data-long] { font-size: 1.25rem; }
+
+.words { flex: 1; min-width: 0; }
+.words h2 { font-size: 1.1875rem; font-weight: 600; line-height: 1.25; }
+.words p { margin-top: 0.25rem; font-size: 0.8125rem; line-height: 1.45; color: var(--muted-foreground); }
+
+.card button { flex: none; align-self: flex-start; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-top: -0.625rem; border-radius: 0.75rem; color: var(--muted-foreground); outline: none; }
+.card button:hover { background: var(--muted); color: var(--foreground); }
+.card button:focus-visible { box-shadow: 0 0 0 2px var(--primary); }
+
+/* The smallest phones: the ring gives its room to the words. */
+@media (max-width: 22rem) {
+  .card { gap: 0.75rem; padding-left: 0.75rem; }
+  .badge { width: 4rem; height: 4rem; }
+  .badge span { font-size: 1.1875rem; }
+  .badge span[data-long] { font-size: 0.9375rem; }
+}

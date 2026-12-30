@@ -1,0 +1,168 @@
+/* The year story (/year/[year]): full screen, one figure at a time. The slide's
+   ground and ink come from the page as --ground and --ink. */
+.screen {
+  --edge: clamp(1.25rem, 4.5vw, 5.5rem);
+  --bar: 4.75rem;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  background: var(--under);
+  color: var(--ink);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  cursor: default;
+}
+.screen:not([data-ground="accent"], [data-ground="job"]) { --quiet: var(--muted-foreground); }
+.screen[data-ground="accent"], .screen[data-ground="job"] { --quiet: var(--ink); }
+
+/* A new ground opens from the picture and covers the old one. */
+.flood {
+  position: absolute;
+  inset: 0;
+  background: var(--ground);
+  animation: flood 900ms cubic-bezier(0.65, 0, 0.2, 1) both;
+}
+@keyframes flood {
+  from { clip-path: circle(0 at 66% 55%); }
+  to { clip-path: circle(120vmax at 66% 55%); }
+}
+.dots { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+.top {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  padding: calc(env(safe-area-inset-top) + 0.75rem) var(--edge) 0;
+}
+.bars { display: flex; gap: 0.375rem; }
+.bars span {
+  position: relative;
+  flex: 1;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+}
+.bars i, .bars span[data-done]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--ink);
+}
+.bars i { transform-origin: left; animation: fill linear both; }
+.screen[data-stopped] .bars i { animation-play-state: paused; }
+@keyframes fill { from { transform: scaleX(0); } }
+
+.controls { display: flex; align-items: center; justify-content: flex-end; margin-right: -0.625rem; padding-top: 0.375rem; }
+.controls p { margin-right: auto; font-size: 0.8125rem; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--quiet); }
+.controls a, .controls button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  color: var(--ink);
+  outline: none;
+  transition: background-color 160ms ease, opacity 160ms ease;
+}
+.controls svg { width: 1.25rem; height: 1.25rem; }
+.controls :is(a, button):hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.controls :is(a, button):focus-visible { box-shadow: inset 0 0 0 2px var(--ink); }
+.controls button:disabled { opacity: 0.3; background: none; }
+
+.slide {
+  position: absolute;
+  inset: calc(env(safe-area-inset-top) + var(--bar)) 0 env(safe-area-inset-bottom);
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 5rem);
+  padding: 0 var(--edge) clamp(1rem, 4vh, 3rem);
+}
+.slide[data-wide] { grid-template-columns: minmax(0, 1fr); }
+.picture { align-self: stretch; min-height: 0; }
+.text { min-width: 0; }
+.slide[data-wide] .text { justify-self: start; }
+
+/* Each part of the words rises in after the one before. */
+.text > *, .words > * { animation: rise 720ms var(--ease-out) both; }
+.text > :nth-child(1) { animation-delay: 160ms; }
+.text > :nth-child(2) { animation-delay: 240ms; }
+.text > :nth-child(3) { animation-delay: 320ms; }
+.text > :nth-child(4) { animation-delay: 400ms; }
+.words > :nth-child(1) { animation-delay: 420ms; }
+.words > :nth-child(2) { animation-delay: 620ms; }
+@keyframes rise { from { opacity: 0; transform: translateY(1.5rem); } }
+
+.figure {
+  font-size: clamp(3.25rem, min(8.4vw, 17vh), 9rem);
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+.slide:not([data-wide]) .figure { font-size: clamp(3rem, min(6.4vw, 15vh), 7.5rem); }
+.slide:not([data-wide]) .name { font-size: clamp(2.25rem, min(5vw, 12vh), 5.75rem); line-height: 1.02; letter-spacing: -0.035em; text-wrap: balance; overflow-wrap: anywhere; }
+.money { color: var(--success-ink); }
+.runUp { position: relative; display: inline-grid; white-space: nowrap; }
+.runUp > :not(:first-child) { grid-area: 1 / 1; }
+.runUpRoom { visibility: hidden; }
+
+.words {
+  margin-top: clamp(1rem, 3vh, 1.75rem);
+  max-width: 30rem;
+  font-size: clamp(1.0625rem, min(1.55vw, 3.2vh), 1.5rem);
+  line-height: 1.45;
+  letter-spacing: -0.015em;
+  text-wrap: pretty;
+}
+.words p + p, .words p + ul { margin-top: 0.75em; }
+.words p + p { color: var(--quiet); }
+
+.others { display: grid; gap: 0.375rem; font-size: 0.8em; }
+.others li { display: flex; justify-content: space-between; gap: 1.5rem; padding-top: 0.375rem; border-top: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); }
+.others span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.others span:last-child:not(:first-child) { flex: none; font-variant-numeric: tabular-nums; }
+
+/* The dots pile up along the bottom, so the words keep to the top. */
+.screen[data-slide="milestones"] .slide { align-items: start; padding-top: clamp(0.5rem, 6vh, 5rem); }
+.screen[data-slide="milestones"] .words { max-width: none; }
+.marks { display: flex; flex-wrap: wrap; gap: clamp(1.25rem, 3vw, 3.5rem) clamp(2rem, 5vw, 5rem); }
+.marks li { display: grid; font-size: clamp(0.9375rem, 1.2vw, 1.125rem); line-height: 1.4; }
+.marks strong { font-size: clamp(2rem, min(4vw, 9vh), 3.75rem); font-weight: 600; line-height: 1.05; color: var(--primary); }
+.marks span { font-weight: 600; }
+.marks time { color: var(--quiet); }
+
+.last { font-size: clamp(1.75rem, min(3.2vw, 7vh), 3.25rem); font-weight: 650; line-height: 1.05; letter-spacing: -0.035em; text-wrap: balance; }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(0.75rem, 2.4vh, 1.5rem) 1.5rem; margin-top: clamp(1rem, 4vh, 2.5rem); max-width: 34rem; }
+.facts dt { font-size: 0.8125rem; font-weight: 500; color: var(--muted-foreground); }
+.facts dd { font-size: clamp(1.25rem, min(1.9vw, 4vh), 1.875rem); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.625rem; margin-top: clamp(1rem, 4vh, 2.25rem); }
+.note { margin-top: 0.875rem; max-width: 30rem; font-size: 0.75rem; line-height: 1.5; color: var(--muted-foreground); }
+
+/* Taller than wide: the words over the picture. */
+@media (max-aspect-ratio: 1/1) {
+  .slide { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); align-items: start; gap: 1.25rem; padding-top: 1rem; }
+  .slide[data-wide] { grid-template-rows: minmax(0, 1fr); align-items: center; }
+  .figure, .slide:not([data-wide]) .figure { font-size: clamp(2.75rem, 15vw, 7rem); }
+  .slide:not([data-wide]) .name { font-size: clamp(2.25rem, 11vw, 5rem); }
+  .screen[data-slide="end"] .slide { grid-template-rows: minmax(4rem, 1fr) auto; }
+  .screen[data-slide="end"] .picture { order: -1; }
+  @keyframes flood {
+    from { clip-path: circle(0 at 50% 68%); }
+    to { clip-path: circle(120vmax at 50% 68%); }
+  }
+}
+/* A phone on its side. */
+@media (max-height: 27rem) and (min-aspect-ratio: 1/1) {
+  .screen { --bar: 3.75rem; }
+  .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem 1rem; margin-top: 0.75rem; }
+  .facts dd { font-size: 1.125rem; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+  .actions { margin-top: 0.75rem; }
+  .screen[data-slide="end"] .slide { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .others { display: none; }
+  .words p + p { margin-top: 0.35em; }
+}

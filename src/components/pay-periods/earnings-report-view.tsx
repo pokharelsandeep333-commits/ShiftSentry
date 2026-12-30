@@ -1,7 +1,8 @@
 import { PickLink } from "@/components/ui/intent-link";
 import type { Display } from "@/lib/display-preferences";
 import type { ReactNode } from "react";
-import { Download } from "lucide-react";
+import Link from "next/link";
+import { Download, Play } from "lucide-react";
 import { PageIntro } from "@/components/page-header";
 import { MonthChart } from "@/components/pay-periods/month-chart";
 import { PayPeriodsTabs } from "@/components/pay-periods/pay-periods-tabs";
@@ -10,6 +11,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { formatCents } from "@/lib/earnings";
 import { bestMonth, monthName, reportHref, type ReportAmount, type ReportJobAmount } from "@/lib/earnings-report";
 import type { EarningsReportData } from "@/lib/earnings-report-data";
+import { storyHref } from "@/lib/year-story-link";
 import { cn } from "@/lib/utils";
 
 // Shares the timesheet's print rules (`.timesheet` in globals.css), so Print
@@ -70,7 +72,8 @@ export function EarningsReportView({ display, data, viewerName, timeZone, genera
     <div className="print:hidden">
       <PageIntro
         description="Hours and estimated take-home by month for every active job, with or without a pay schedule."
-        actions={<div className="flex gap-2">
+        actions={<div className="flex flex-wrap gap-2">
+          {report.total.minutes > 0 && <Link href={storyHref(report.year, "report")} className={buttonVariants({ variant: "outline" })}><Play aria-hidden="true" className="size-4 fill-current" />{report.year} story</Link>}
           <a href={reportHref("/pay-periods/report/export", report.year)} download className={buttonVariants({ variant: "outline" })}><Download aria-hidden="true" className="size-4" />CSV</a>
           <PrintButton />
         </div>}

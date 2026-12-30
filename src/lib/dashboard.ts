@@ -11,6 +11,8 @@ import { readCapShifts } from "@/lib/cap-shifts";
 import { getRunningTimer } from "@/lib/shift-timer-server";
 import { JOB_PAY_COLUMNS, payPeriodQueryWindow, payScheduleFromColumns, summarizePayPeriods, type JobPayColumns } from "@/lib/pay-period";
 import { buildDashboardInsights } from "@/lib/dashboard-insights";
+import { milestoneFacts, type MilestoneFacts } from "@/lib/milestones";
+import { storyOnOffer } from "@/lib/year-story";
 import { readMonthTotals, readNextShifts, readPaidShifts, readRecentShifts } from "@/lib/shifts-read";
 
 type JobRow = JobPayColumns & { id: string; name: string; color: string; weekly_limit_minutes: number | null };
@@ -69,7 +71,7 @@ const loadCapWeek = cache(async (userId: string, timeZone: string, weekStartsOn:
   return { ...summarizeCapWeek(shifts, now, timeZone, weekStartsOn, timerJob), openShifts };
 });
 
-export async function getDashboardData(profile: { id: string; email: string; display_name: string | null; time_zone: string; week_starts_on: number; global_weekly_limit_minutes: number | null; dashboard_options?: unknown }): Promise<DashboardData> {
+export async function getDashboardData(profile: { id: string; email: string; display_name: string | null; time_zone: string; week_starts_on: number; global_weekly_limit_minutes: number | null; dashboard_options?: unknown }): Promise<{ data: DashboardData; milestones: MilestoneFacts }> {
   const options = dashboardOptionsFor(profile.dashboard_options);
   const now = renderTime();
   const weekStartDate = weekStartDateFor(now, profile.time_zone, profile.week_starts_on);
@@ -121,5 +123,9 @@ export async function getDashboardData(profile: { id: string; email: string; dis
     window: allocationWindow,
   });
   const payPeriods = summarizePayPeriods({ jobs: jobRows.map((job) => ({ id: job.id, name: job.name, color: job.color, schedule: payScheduleFromColumns(job) })), shifts, now, timeZone: profile.time_zone });
-  return { ...buildDashboardInsights(shifts, now, profile.time_zone, profile.week_starts_on), recentShifts, weekCap, hasAnyShift: firstShift.data.length > 0, viewer: { email: profile.email, name: profile.display_name, timeZone: profile.time_zone, weekStartsOn: profile.week_starts_on }, globalLimitMinutes: breakPeriod?.weekly_limit_minutes ?? profile.global_weekly_limit_minutes, activeBreakLabel: breakPeriod ? breakPeriod.label ?? "Break period" : null, loggedMinutes, scheduledMinutes, jobs, currentShift: next.current, upcomingShifts: next.upcoming, totals: { week: finalizeTotals(week), months }, monthlyJobAllocation, payPeriods };
+  // From the reads above, so an ordinary visit costs nothing more. The page
+  // hands them to `MilestoneSlot`, which asks the rest only when there is news.
+  const milestones = milestoneFacts({ shifts, readFrom: shiftQueryStart, workedMinutes: months.reduce((total, month) => total + month.minutes, 0), now, timeZone: profile.time_zone, weekStartsOn: profile.week_starts_on });
+  const data: DashboardData = { ...buildDashboardInsights(shifts, now, profile.time_zone, profile.week_starts_on), recentShifts, weekCap, hasAnyShift: firstShift.data.length > 0, viewer: { email: profile.email, name: profile.display_name, timeZone: profile.time_zone, weekStartsOn: profile.week_starts_on }, globalLimitMinutes: breakPeriod?.weekly_limit_minutes ?? profile.global_weekly_limit_minutes, activeBreakLabel: breakPeriod ? breakPeriod.label ?? "Break period" : null, loggedMinutes, scheduledMinutes, jobs, currentShift: next.current, upcomingShifts: next.upcoming, totals: { week: finalizeTotals(week), months }, monthlyJobAllocation, payPeriods, storyYear: storyOnOffer(months, now, profile.time_zone) };
+  return { data, milestones };
 }

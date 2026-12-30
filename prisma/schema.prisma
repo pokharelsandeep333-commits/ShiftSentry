@@ -25,6 +25,7 @@ model Profile {
   hoursFormat              String       @default("duration") @map("hours_format")
   dashboardCards           String[]     @default(["cap", "climb", "next", "payday", "earnings", "history", "periods", "recent", "clock"]) @map("dashboard_cards")
   dashboardOptions         Json         @default("{}") @map("dashboard_options")
+  milestonesSeen           String[]     @default([]) @map("milestones_seen")
   globalWeeklyLimitMinutes Int?         @map("global_weekly_limit_minutes")
   disabledAt               DateTime?    @map("disabled_at") @db.Timestamptz(6)
   deletionPendingAt        DateTime?    @map("deletion_pending_at") @db.Timestamptz(6)
