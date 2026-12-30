@@ -53,6 +53,15 @@ export async function readPaidShifts(client: Client, userId: string, { from, to,
   return data.map(paidShift);
 }
 
+/** One job's shifts that have not started, earliest first, with the pay each was saved with. */
+export async function readPlannedShifts(client: Client, userId: string, jobId: string, now: Date): Promise<PaidShift[]> {
+  const { data, error } = await readAllPages((first, last) => client.from("shifts").select(PAID_COLUMNS)
+    .eq("user_id", userId).eq("job_id", jobId).is("jobs.archived_at", null).gt("starts_at", now.toISOString())
+    .order("starts_at").order("id").range(first, last));
+  if (error) throw error;
+  return data.map(paidShift);
+}
+
 /** Hours and pay per calendar month and job since the first shift, added up in the database (`shift_month_totals`). */
 export async function readMonthTotals(client: Client, now: Date, timeZone: string): Promise<MonthTotals[]> {
   const { data, error } = await client.rpc("shift_month_totals", { p_time_zone: timeZone, p_now: now.toISOString() });

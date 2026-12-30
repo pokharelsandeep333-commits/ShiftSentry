@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { guideHref } from "@/lib/page-guides";
 import type { JobPayColumns } from "@/lib/pay-period";
+import type { OlderPay } from "@/lib/planned-pay";
 import type { JobClaim } from "@/lib/shift-match";
 
 const linkClass = "font-semibold text-[var(--primary)] transition-colors hover:text-[color-mix(in_srgb,var(--primary)_72%,var(--foreground))]";
@@ -46,8 +47,9 @@ export type EditorJob = JobPayColumns & {
  * list when connected but unreachable, or when neither could be read.
  * `otherJobs` are the other active jobs. `payNew`: no job of the account has a
  * pay schedule yet. `justAdded`: this is its first job, created a moment ago.
+ * `olderPay`: planned shifts still at other pay than the job has now.
  */
-export function JobEditor({ archivedOn, job, googleOn, googleCalendars, otherJobs, today, savedMessage, payNew = false, justAdded = false }: { archivedOn: string | null; job: EditorJob; googleOn: boolean; googleCalendars: { id: string; summary: string; primary: boolean }[] | null; otherJobs: JobClaim[]; today: string; savedMessage?: string; payNew?: boolean; justAdded?: boolean }) {
+export function JobEditor({ archivedOn, job, googleOn, googleCalendars, otherJobs, today, savedMessage, payNew = false, justAdded = false, olderPay = [] }: { archivedOn: string | null; job: EditorJob; googleOn: boolean; googleCalendars: { id: string; summary: string; primary: boolean }[] | null; otherJobs: JobClaim[]; today: string; savedMessage?: string; payNew?: boolean; justAdded?: boolean; olderPay?: OlderPay[] }) {
   const shifts = job.shifts[0]?.count ?? 0;
 
   if (job.archived_at) return <>
@@ -74,7 +76,7 @@ export function JobEditor({ archivedOn, job, googleOn, googleCalendars, otherJob
 
   return <>
     {savedMessage && <SavedToast message={savedMessage} stay />}
-    <JobSettings job={job} shifts={shifts} today={today} payNew={payNew} justAdded={justAdded}>
+    <JobSettings job={job} shifts={shifts} today={today} payNew={payNew} justAdded={justAdded} olderPay={olderPay}>
       {googleOn && (googleCalendars
         ? <JobGoogleForm jobId={job.id} jobName={job.name} keyword={job.google_keyword} googleColor={job.google_color} calendarId={job.google_calendar_id} wholeCalendar={job.google_whole_calendar} sync={job.google_sync} calendars={googleCalendars} otherJobs={otherJobs} />
         : <SettingsCard id="google-calendar" title="Google Calendar" hint={<>Connect Google Calendar in <Link href={guideHref("/settings#google-calendar", "google")} className={linkClass}>Settings</Link> first. Then you can have this job&apos;s events added as shifts automatically.</>} />)}

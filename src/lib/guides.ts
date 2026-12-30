@@ -133,6 +133,7 @@ export const GUIDES: Guide[] = [
         heading: "Each shift keeps its own rate",
         paragraphs: [
           "When you change a job's rate, shifts you've already worked don't change. Every shift keeps the rate, tax and deductions it was saved with, so a raise next month doesn't rewrite last month's pay.",
+          "Shifts you've planned but not started keep the old rate too, until you say otherwise: the job's page asks if they should use the new pay, and from which day.",
         ],
       },
       {

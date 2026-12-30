@@ -12,13 +12,15 @@ import type { EditorJob } from "@/components/jobs/job-editor";
 import { JobCards, STUB_PARTS, StubBar, goToCard, useCardScroll, useJobValues, type DetailCard } from "@/components/jobs/job-fields";
 import styles from "@/components/jobs/job-settings.module.css";
 import { JobAvatar } from "@/components/jobs/job-summary";
+import { PlannedPay } from "@/components/jobs/planned-pay";
 import { PayStub } from "@/components/jobs/pay-stub";
 import { buttonVariants } from "@/components/ui/button";
 import { IntentLink } from "@/components/ui/intent-link";
 import { AutoSaveProblem, AutoSaveStatus, useAutoSave } from "@/components/ui/use-auto-save";
 import type { FormValues } from "@/lib/auto-saver";
-import type { PaySnapshot } from "@/lib/earnings";
+import { payOfJob, type PaySnapshot } from "@/lib/earnings";
 import { PAY_FIELDS, jobFormValues, postedJobValues, sameFieldValue, scheduleOfValues } from "@/lib/form-values";
+import type { OlderPay } from "@/lib/planned-pay";
 import { useDropParams } from "@/lib/use-drop-params";
 import { cn } from "@/lib/utils";
 
@@ -33,9 +35,11 @@ import { cn } from "@/lib/utils";
  * `justAdded` is the account's first job, created a moment ago: the page says
  * what comes next until it is put off.
  *
+ * `olderPay` are the planned shifts still at other pay than the job is saved with.
+ *
  * `children` are the cards that save on their own (Google Calendar, archiving).
  */
-export function JobSettings({ job, shifts, today, payNew, justAdded, children }: { job: EditorJob; shifts: number; today: string; payNew: boolean; justAdded: boolean; children: ReactNode }) {
+export function JobSettings({ job, shifts, today, payNew, justAdded, olderPay, children }: { job: EditorJob; shifts: number; today: string; payNew: boolean; justAdded: boolean; olderPay: OlderPay[]; children: ReactNode }) {
   const { values, figures, latest, show } = useJobValues(() => jobFormValues(job));
   const [edited, setEdited] = useState<DetailCard>("details");
   const { state, pending, queued, schedule, flush, retry } = useAutoSave(updateJobDetails, () => {
@@ -64,7 +68,8 @@ export function JobSettings({ job, shifts, today, payNew, justAdded, children }:
   }
 
   const name = values.name.trim() || "Untitled job";
-  const pay: PaySnapshot = { hourlyRateCents: figures.rate, taxRateBasisPoints: figures.tax, deductions: job.job_deductions.map((deduction) => ({ name: deduction.name, rateBasisPoints: deduction.rate_basis_points })) };
+  const savedPay = payOfJob(job);
+  const pay: PaySnapshot = { ...savedPay, hourlyRateCents: figures.rate, taxRateBasisPoints: figures.tax };
   const stub = { name, pay, limitMinutes: figures.limit, schedule: scheduleOfValues(values), today };
   const status = (card: DetailCard) => edited === card && <AutoSaveStatus state={state} pending={pending} queued={queued} />;
   const problem = (card: DetailCard) => edited === card && state.message && <div className="mt-4"><AutoSaveProblem state={state} pending={pending} retry={retry} /></div>;
@@ -90,7 +95,8 @@ export function JobSettings({ job, shifts, today, payNew, justAdded, children }:
       <div ref={cards} className={styles.cards} onFocus={(event) => { const card = event.target.closest("[data-card]"); if (card) setActive(STUB_PARTS[card.id] ?? null); }}>
         <div className="contents" onBlur={flush} onKeyDown={(event: KeyboardEvent) => { if (event.key === "Enter" && event.target instanceof HTMLInputElement) flush(); }}>
           <JobCards payNew={payNew} values={values} pay={pay} errors={state.fieldErrors ?? {}} today={today} change={change} status={status} problem={problem}
-            underTax={<JobDeductions jobId={job.id} deductions={job.job_deductions} hourCents={figures.rate} taxBasisPoints={figures.tax} />} />
+            underTax={<JobDeductions jobId={job.id} deductions={job.job_deductions} hourCents={figures.rate} taxBasisPoints={figures.tax} />}
+            underPay={<PlannedPay jobId={job.id} pay={savedPay} older={olderPay} today={today} unsaved={figures.rate !== savedPay.hourlyRateCents || figures.tax !== savedPay.taxRateBasisPoints} />} />
         </div>
 
         {children}
