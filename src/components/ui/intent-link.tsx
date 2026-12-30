@@ -6,6 +6,8 @@ import Link, { useLinkStatus } from "next/link";
 type IntentLinkProps = Omit<ComponentProps<typeof Link>, "prefetch"> & {
   /** Loads the whole page on intent, data included, not only its shell. */
   full?: boolean;
+  /** Asked when the pointer comes in. False for a link that moved under a pointer that stood still: that is no intent. */
+  meant?: () => boolean;
 };
 
 /**
@@ -15,12 +17,12 @@ type IntentLinkProps = Omit<ComponentProps<typeof Link>, "prefetch"> & {
  * costs the server a request each and most are never opened. What it loads is
  * Link's own default, the page's loading shell.
  */
-export function IntentLink({ onPointerEnter, onFocus, full = false, ...props }: IntentLinkProps) {
+export function IntentLink({ onPointerEnter, onFocus, full = false, meant, ...props }: IntentLinkProps) {
   const [intent, setIntent] = useState(false);
   return <Link
     {...props}
     prefetch={!intent ? false : full ? true : null}
-    onPointerEnter={(event) => { setIntent(true); onPointerEnter?.(event); }}
+    onPointerEnter={(event) => { if (!meant || meant()) setIntent(true); onPointerEnter?.(event); }}
     onFocus={(event) => { setIntent(true); onFocus?.(event); }}
   />;
 }

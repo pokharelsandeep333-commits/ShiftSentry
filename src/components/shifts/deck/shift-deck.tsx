@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type CSSProperties } from "react";
+import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useDisplay } from "@/components/display-provider";
@@ -91,14 +91,12 @@ export function ShiftDeck({ shifts, jobs, notes, clock, timeZone, filters: asked
   useLayoutEffect(() => {
     const track = document.getElementById("main-content")!.parentElement!;
     const detach = motion.attach(stage.current!, track);
+    document.documentElement.dataset.deck = "";
     motion.placed();
-    return detach;
+    return () => { delete document.documentElement.dataset.deck; detach(); };
   }, [motion]);
   // The router puts a new page at its top once it is in: the deck then puts the scroll where its card is.
-  useEffect(() => {
-    motion.lay();
-    if (!loaded) motion.flyIn();
-  }, [motion, loaded]);
+  useEffect(() => motion.lay(), [motion]);
   useEffect(() => {
     if (motion.open !== deck) motion.fold(deck, true);
   }, [motion, deck]);
@@ -175,6 +173,7 @@ export function ShiftDeck({ shifts, jobs, notes, clock, timeZone, filters: asked
       }, 420);
     },
     dive: (month) => goTo("month", month),
+    still: () => motion.still,
   }), [motion, goTo]);
 
   const filter = useCallback((next: ShiftFilters) => {
@@ -207,8 +206,8 @@ export function ShiftDeck({ shifts, jobs, notes, clock, timeZone, filters: asked
 
   const opened = useMemo(() => ({ deck, week: openWeek }), [deck, openWeek]);
   return <DeckDataContext value={data}><DeckActionsContext value={actions}><DeckOpenContext value={opened}>
-    <SyncIssuesNotice issues={issues} timeZone={timeZone} />
     <DeckBar motion={motion} view={view} openWeek={openWeek} onView={goTo} onFilter={filter} />
+    <SyncIssuesNotice issues={issues} timeZone={timeZone} />
     <div ref={stage} className={styles.stage} style={{ "--cards": keys.length - 1 } as CSSProperties} data-still={hydrating ? "" : undefined} data-long-dates={display.date_format === "named" ? undefined : ""}>
       {keys.length
         ? <Scene key={view} motion={motion} view={view} keys={keys} filters={filters} />
@@ -220,13 +219,25 @@ export function ShiftDeck({ shifts, jobs, notes, clock, timeZone, filters: asked
 }
 
 /** The cards of one view, only the few around the front one. */
-function Scene({ motion, view, keys, filters }: { motion: DeckMotion; view: LogView; keys: string[]; filters: ShiftFilters }) {
+const Scene = memo(function Scene({ motion, view, keys, filters }: { motion: DeckMotion; view: LogView; keys: string[]; filters: ShiftFilters }) {
   const box = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState<Shown>(() => motion.shown);
   const [first] = useState(() => motion.index);
+  const [opening, setOpening] = useState(() => motion.opening);
+
+  // The stylesheet deals the first cards, from the first paint on: it runs beside this script, not in it.
+  useEffect(() => {
+    if (!opening) return;
+    const timer = window.setTimeout(() => { motion.opening = false; setOpening(false); }, 700);
+    return () => window.clearTimeout(timer);
+  }, [motion, opening]);
 
   useLayoutEffect(() => {
-    return motion.enter(box.current!, (next, now) => { if (now) flushSync(() => setShown(next)); else setShown(next); });
+    return motion.enter(box.current!, (next, when) => {
+      if (when === "now") flushSync(() => setShown(next));
+      else if (when === "next") setShown(next);
+      else startTransition(() => setShown(next));
+    });
   }, [motion]);
   const dealt = useRef(filters);
   useLayoutEffect(() => {
@@ -235,15 +246,15 @@ function Scene({ motion, view, keys, filters }: { motion: DeckMotion; view: LogV
     dealt.current = filters;
     motion.swap();
   }, [motion, keys, filters]);
-  useLayoutEffect(() => motion.placed());
+  useLayoutEffect(() => { motion.placed(shown); motion.prepare(); });
 
-  return <div ref={box} className={styles.scene}>
+  return <div ref={box} className={styles.scene} data-opening={opening || undefined}>
     {keys.map((key, index) => {
       const level = shown.get(key);
       return level === undefined ? null : <DeckCard key={key} motion={motion} view={view} id={key} level={level} place={index - first} />;
     })}
   </div>;
-}
+});
 
 /** Past the last card: what is older than the log goes back. */
 function OlderNote({ motion, keys, count }: { motion: DeckMotion; keys: string[]; count: number }) {

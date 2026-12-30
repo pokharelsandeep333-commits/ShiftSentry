@@ -585,7 +585,8 @@ export function AppShell({ children, isAdmin = false, isDemo = false, userEmail,
         </nav>
       </div>
     </aside>
-    <div className="min-w-0">
+    {/* The Shifts page is one screen that its own scroll turns (shifts.css). */}
+    <div className="min-w-0" data-deck={pathname === "/shifts" || undefined}>
       {/* No bar: the section's name as the page's heading, with the controls
           at the end of its row (Sandy's call, 2026-12-23). From lg the row is
           40px tall and 20px down, level with the sidebar's logo, and `main`

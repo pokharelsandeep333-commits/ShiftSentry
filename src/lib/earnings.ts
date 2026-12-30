@@ -24,8 +24,11 @@ export function parsePercentToBasisPoints(value: string) {
   return total <= 10_000 ? total : null;
 }
 
+/** Made once: making one takes far longer than using it, and a page writes hundreds of amounts. */
+const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
 export function formatCents(cents: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
+  return dollars.format(cents / 100);
 }
 
 export function calculateEarnings(minutes: number, snapshot: PaySnapshot): Earnings {

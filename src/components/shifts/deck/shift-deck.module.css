@@ -1,6 +1,8 @@
 /* The Shifts page: weeks, months or years as a deck of cards that the page's
    own scroll turns. deck-motion.ts writes where each card stands and reads the
    sizes from the custom properties of .stage, so a size changes here only.
+   No :has() in this file: every card that is drawn would make the browser work
+   out the style of all the others again.
    Until it starts, [data-still] puts the server's cards on the same spots. */
 
 /* ---------- the page: exactly one screen, under the shell's heading ---------- */
@@ -8,14 +10,14 @@
    without it the three ran together. */
 .stage {
   --rail: 74px;
-  --strip: 25px;
+  --strip: 24px;
   --most: 3;
   --peek: 35px;
   --air: 4px;
   --foot: 8px;
-  --large-head: 78px;
+  --large-head: 72px;
   --small-head: 66px;
-  --row: 48px;
+  --row: 44px;
   --stack: min(var(--most), max(1, var(--cards)));
   --top: calc(var(--stack) * var(--strip) + var(--air));
   --hair: color-mix(in srgb, var(--border) 70%, transparent);
@@ -54,8 +56,8 @@
 :global(.dark) .card { box-shadow: 0 1px 0 rgb(255 255 255 / .05) inset, 0 -12px 28px -18px rgb(0 0 0 / .8); }
 .scene[data-moving] .card { will-change: transform; }
 .card[data-front] { border-color: color-mix(in srgb, var(--primary) 24%, var(--border)); }
-.card[data-folded] { min-height: 0; overflow: clip; border-radius: 16px; border-color: var(--border); box-shadow: 0 1px 2px rgb(var(--lift) / .05); }
-.card[data-folded]:hover { border-color: color-mix(in srgb, var(--primary) 32%, var(--border)); }
+.card[data-listed] { height: calc(var(--small-head) + 2px); min-height: 0; overflow: clip; border-radius: 16px; border-color: var(--border); box-shadow: 0 1px 2px rgb(var(--lift) / .05); }
+.card[data-listed]:hover { border-color: color-mix(in srgb, var(--primary) 32%, var(--border)); }
 .shade { position: absolute; inset: 0; border-radius: 19px; background: var(--background); opacity: 0; pointer-events: none; }
 
 /* The edge of a card that waits: enough to read it by, and a press brings it to the front. */
@@ -66,7 +68,7 @@
 .edge i { margin-left: auto; color: var(--success-ink); font-variant-numeric: tabular-nums; }
 .edge i[data-planned] { color: var(--muted-foreground); }
 .card[data-front] > .edge { pointer-events: none; }
-.card:not([data-front]):hover > .edge b { color: var(--primary-ink); }
+.edge:hover b { color: var(--primary-ink); }
 .stage .edge:focus-visible { outline-offset: -3px; }
 
 /* Before the motion starts: the places deck-motion.ts works out, for whole cards. */
@@ -76,6 +78,10 @@
 .stage[data-still] .card:not([data-behind="0"]) > .edge { opacity: 1; }
 .stage[data-still] .card > .shade { opacity: min(.62, .2 * max(0, var(--behind))); }
 .stage[data-still] .card:is([data-behind="-2"], [data-behind="-3"], [data-behind="-4"]) { visibility: hidden; }
+
+/* As the page opens, the cards behind rise from the front one, which is there from the first paint. */
+.scene[data-opening] .card:not([data-behind="0"], [data-behind^="-"]) { animation: deal .52s var(--ease-out) backwards; }
+@keyframes deal { from { translate: 0 calc(var(--behind) * var(--strip) * .85); } }
 
 /* ---------- headings ---------- */
 .title { min-width: 0; }
@@ -89,8 +95,8 @@
 .weekHeading > button { position: relative; display: block; width: 100%; height: var(--large-head); border-radius: 19px 19px 0 0; text-align: left; }
 .card[data-listed] .weekHeading > button { height: var(--small-head); }
 .stage .weekHeading > button:focus-visible { outline-offset: -4px; border-radius: 19px; }
-.card[data-folded] .weekHeading > button { transition: background-color .16s; }
-.card[data-folded] .weekHeading > button:hover { background: color-mix(in srgb, var(--muted) 60%, var(--card)); }
+.card[data-listed] .weekHeading > button { transition: background-color .16s; }
+.card[data-listed] .weekHeading > button:hover { background: color-mix(in srgb, var(--muted) 60%, var(--card)); }
 .large, .small, .sheetHeading { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0 16px; padding: 0 20px 0 24px; }
 .large, .small { position: absolute; inset: 0 0 auto; }
 .large { height: var(--large-head); }
@@ -102,7 +108,8 @@
 .big { text-align: right; white-space: nowrap; font: 600 34px/1.05 var(--font-display); letter-spacing: -.045em; color: var(--success-ink); font-variant-numeric: tabular-nums; }
 .big[data-planned] { color: var(--muted-foreground); }
 .big small { display: block; font: 500 13px/1.45 var(--font-sans); letter-spacing: -.01em; color: var(--muted-foreground); }
-.weekHeading svg, .monthWeek h3 svg:last-child { width: 19px; height: 19px; color: var(--muted-foreground); transition: rotate .34s var(--ease-out), color .16s; }
+.weekHeading svg, .monthWeek h3 svg:last-child { width: 19px; height: 19px; color: var(--muted-foreground); transition: color .16s; }
+.monthWeek h3 svg:last-child, .card[data-front] .chevron { transition: rotate .34s var(--ease-out), color .16s; }
 .weekHeading .large svg { width: 22px; height: 22px; }
 .weekHeading > button[aria-expanded="true"] svg, .monthWeek[data-open] h3 svg:last-child { rotate: 180deg; }
 .weekHeading > button:hover svg, .monthWeek h3 > button:hover svg:last-child { color: var(--primary); }
@@ -122,18 +129,24 @@
 .sheetHeading .textButton svg { width: 13px; height: 13px; margin-right: 6px; }
 
 /* ---------- a week: its note, its days, its shifts ---------- */
+/* The text of the rows is the size the page has always had. On a laptop larger
+   rows crowded the card and ran out of it (Sandy, 2026-12-30); a desktop's
+   screen has the room, and takes them larger further down. */
 .week { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "note copy" "days days" "rest rest"; border-top: 1px solid var(--hair); }
-.week > :global(.week-note-line) { grid-area: note; align-items: center; min-height: 46px; padding: 6px 14px 6px 24px; border-bottom: 0; font-size: 14px; }
+.week > :global(.week-note-line) { grid-area: note; align-items: center; min-height: min(46px, calc(var(--row) - 1px)); padding: 5px 14px 5px 24px; border-bottom: 0; font-size: 13px; }
 .week > :global(.week-note-line) > svg { margin-top: 0; }
 .stage .week > :global(.week-note-line):focus-visible { outline-offset: -3px; }
 .week > :global(.week-note-editor) { grid-area: note; padding-inline: 24px; border-bottom: 0; }
-.week:has(> :global(.week-note-editor)) { grid-template-areas: "note note" "days days" "copy copy" "rest rest"; }
-.copy { grid-area: copy; align-self: center; justify-self: end; padding: 6px 20px 6px 0; }
+/* While a note is written it takes the whole line, and Copy goes under the days. */
+.week > :global(.week-note-editor) { grid-column: 1 / -1; }
+.week > :global(.week-note-editor) ~ .copy { grid-area: 3 / 1 / auto / -1; }
+.week > :global(.week-note-editor) ~ .rest { grid-area: 4 / 1 / auto / -1; }
+.copy { grid-area: copy; align-self: center; justify-self: end; padding: 5px 20px 5px 0; }
 .days { grid-area: days; padding: 3px 0 6px; border-top: 1px solid var(--hair); }
 .day { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; padding: 3px 12px 3px 24px; }
 .day + .day { border-top: 1px solid var(--hair); }
 .day > time { display: grid; place-content: center; justify-items: center; gap: 3px; width: 46px; height: 44px; margin-top: calc((var(--row) - 44px) / 2); border-radius: 12px; background: var(--surface-subtle); line-height: 1; }
-.day > time span { font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
+.day > time span { font-size: 11px; font-weight: 600; color: var(--muted-foreground); }
 .day > time b { font: 600 18px/1 var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .day > time[data-today] { background: var(--primary-soft); }
 .day > time[data-today] > * { color: var(--primary-ink); }
@@ -141,39 +154,31 @@
 .rest { grid-area: rest; padding: 6px 16px; border-top: 1px solid var(--hair); }
 
 /* One shift. The job's link is stretched over the row; the menu sits above it. */
-.shift { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 168px 58px 74px auto; grid-template-areas: "job time paid net menu"; align-items: center; gap: 0 14px; min-height: var(--row); padding: 3px 4px 3px 12px; border-radius: 12px; transition: background-color .16s; }
+.shift { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 168px 58px 74px auto; grid-template-areas: "job time paid net menu"; align-items: center; gap: 0 14px; min-height: var(--row); padding: 3px 4px 3px 12px; border-radius: 12px; }
+/* At once, without a transition: a turning card passes several rows under a mouse that stands still. */
 .shift:hover { background: color-mix(in srgb, var(--muted) 72%, var(--card)); }
 .job { grid-area: job; min-width: 0; }
-.job > a { display: flex; align-items: baseline; gap: 10px; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
-.job > a > i { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--job); transition: transform .3s var(--spring); }
+.job > a { display: flex; align-items: baseline; gap: 9px; font-size: 14px; font-weight: 550; line-height: 1.35; overflow-wrap: anywhere; }
+.job > a > i { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--job); }
 .job > a::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
 .stage .job > a:focus-visible { outline: 0; }
 .job > a:focus-visible::after { outline: 2px solid var(--primary); outline-offset: -2px; }
 .shift:hover .job > a > i { transform: scale(1.3); }
-.shift:has(.job > a:active) { background: var(--primary-soft); }
-.extra { display: flex; flex-wrap: wrap; gap: 1px 12px; padding-left: 20px; font-size: 13px; color: var(--muted-foreground); }
+.job > a:active::after { background: color-mix(in srgb, var(--primary) 9%, transparent); }
+.extra { display: flex; flex-wrap: wrap; gap: 1px 12px; padding-left: 18px; font-size: 12px; color: var(--muted-foreground); }
 .extra > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
 .extra svg { width: 13px; height: 13px; flex: none; color: var(--primary); }
 .extra > [data-tag] { font-weight: 600; color: var(--primary); }
-.time { grid-area: time; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.time small { display: block; white-space: normal; font-size: 13px; line-height: 1.35; color: var(--muted-foreground); }
-.paid { grid-area: paid; text-align: right; white-space: nowrap; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
-.net { grid-area: net; text-align: right; white-space: nowrap; font: 600 16px var(--font-display); letter-spacing: -.02em; color: var(--success-ink); font-variant-numeric: tabular-nums; }
+.time { grid-area: time; white-space: nowrap; font-size: 13px; font-variant-numeric: tabular-nums; }
+.time small { display: block; white-space: normal; font-size: 12px; line-height: 1.35; color: var(--muted-foreground); }
+.paid { grid-area: paid; font-size: 13px; text-align: right; white-space: nowrap; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.net { grid-area: net; text-align: right; white-space: nowrap; font: 600 15px var(--font-display); letter-spacing: -.02em; color: var(--success-ink); font-variant-numeric: tabular-nums; }
 .shift[data-upcoming] .net { color: var(--muted-foreground); }
 .menu { grid-area: menu; position: relative; z-index: 1; }
 /* Deleted, with Undo still open (shift-row-actions.tsx): out of the way but in its place. */
-.shift:has([data-deleted]) { background: none; }
-.shift:has([data-deleted]) :is(.job > *, .time, .paid, .net) { opacity: .45; text-decoration: line-through; pointer-events: none; }
-.shift:has([data-deleted]) .job > a::after { content: none; }
-
-/* Months and years keep the page's small text; only a week in the deck is large. */
-.card:not([data-view="week"]) .job > a { font-size: 14px; font-weight: 550; }
-.card:not([data-view="week"]) .job > a > i { width: 9px; height: 9px; }
-.card:not([data-view="week"]) :where(.time, .paid) { font-size: 13px; }
-.card:not([data-view="week"]) .week > :global(.week-note-line) { font-size: 13px; }
-.card:not([data-view="week"]) .net { font-size: 15px; }
-.card:not([data-view="week"]) :is(.extra, .time small) { font-size: 12px; }
-.card:not([data-view="week"]) .day > time span { font-size: 11px; }
+.shift[data-deleted] { background: none; }
+.shift[data-deleted] :is(.job > *, .time, .paid, .net) { opacity: .45; text-decoration: line-through; pointer-events: none; }
+.shift[data-deleted] .job > a::after { content: none; }
 
 /* ---------- a month: its weeks as rows, each with an arrow of its own ---------- */
 .monthWeeks { border-top: 1px solid var(--hair); }
@@ -199,7 +204,7 @@
 .fold > div { min-height: 0; overflow: hidden; visibility: hidden; transition: visibility 0s .34s; }
 .fold .week { opacity: 0; transform: translateY(-10px); transition: opacity .2s, transform .34s var(--ease-out); }
 .monthWeek[data-open] > .fold { grid-template-rows: 1fr; }
-.monthWeek[data-open] > .fold > div { visibility: visible; transition-delay: 0s; }
+.monthWeek[data-open] > .fold > div { visibility: inherit; transition-delay: 0s; }
 .monthWeek[data-open] > .fold .week { opacity: 1; transform: none; }
 
 /* ---------- a year: every month is a small pile of its weeks ---------- */
@@ -230,7 +235,7 @@
 .rail > span { position: absolute; right: 24px; margin-top: -8px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); transition: color .16s; }
 .rail > span[data-strong] { font-weight: 600; color: var(--foreground); }
 .rail > span[data-on] { font-weight: 600; color: var(--primary-ink); }
-.rail > b { position: absolute; top: 0; right: 0; width: 20px; height: 6px; margin-top: -3px; border-radius: 6px; background: var(--primary); box-shadow: 0 0 0 3px var(--background); }
+.rail > b { will-change: transform; position: absolute; top: 0; right: 0; width: 20px; height: 6px; margin-top: -3px; border-radius: 6px; background: var(--primary); box-shadow: 0 0 0 3px var(--background); }
 .rail > em { position: absolute; right: 66px; margin-top: -16px; display: flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 10px; background: var(--foreground); color: var(--background); font-size: 13px; font-style: normal; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
 
 /* A card that slides up fades out under the bar, not against a hard line. */
@@ -241,7 +246,7 @@
 /* Behind the last card there is nothing, so the words stand there. In the closed list the room is under it. */
 .older { position: absolute; right: var(--rail); top: 0; left: 0; z-index: 3; display: grid; align-content: center; height: var(--top); padding-inline: 12px; font-size: 13px; line-height: 1.45; text-align: center; color: var(--muted-foreground); animation: older .3s .16s backwards; }
 @keyframes older { from { opacity: 0; } }
-.stage:has(.card[data-folded]) .older { top: auto; bottom: var(--foot); height: auto; }
+.stage[data-list] .older { top: auto; bottom: var(--foot); height: auto; }
 .older a { font-weight: 600; color: var(--primary); }
 .older a:hover { text-decoration: underline; }
 
@@ -280,7 +285,7 @@
 .filters { display: flex; gap: 2px; margin-left: auto; }
 .filter { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 9px 0 11px; border-radius: 11px; font-weight: 600; color: var(--muted-foreground); white-space: nowrap; transition: background-color .16s, color .16s; }
 .filter:hover, .filter[aria-expanded="true"] { background: color-mix(in srgb, var(--foreground) 6%, var(--background)); color: var(--foreground); }
-.filter:has([data-on]) { background: var(--primary-soft); color: var(--primary-ink); }
+.picked, .picked:is(:hover, [aria-expanded="true"]) { background: var(--primary-soft); color: var(--primary-ink); }
 .filter > [data-label] { max-width: 150px; }
 .filter > [data-chevron] { width: 15px; height: 15px; opacity: .7; }
 .filter > [data-mark] { display: none; }
@@ -321,10 +326,10 @@
   .bar[data-long-dates] .zoom svg { display: none; }
   .label { width: 118px; }
   .filter > [data-label] { max-width: 84px; }
-  .bar:not(:has(.back)) .filter > [data-label] { max-width: 116px; }
+  .bar:not([data-away]) .filter > [data-label] { max-width: 116px; }
   .add > span > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .bar:has(.filters[data-set]) .back { width: 38px; justify-content: center; padding: 0; }
-  .bar:has(.filters[data-set]) .back span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .bar[data-set] .back { width: 38px; justify-content: center; padding: 0; }
+  .bar[data-set] .back span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @container deck (max-width: 880px) {
   .filter { justify-content: center; width: 42px; min-height: 42px; padding: 0; }
@@ -348,6 +353,15 @@
   .stage { --strip: 31px; --most: 5; --row: 56px; }
   .yearMonths { --square: 10px; }
 }
+@media (min-height: 720px) and (min-width: 1024px) {
+  .card[data-view="week"] .job > a { gap: 10px; font-size: 15px; font-weight: 600; }
+  .card[data-view="week"] .job > a > i { width: 10px; height: 10px; }
+  .card[data-view="week"] :is(.time, .paid), .card[data-view="week"] .week > :global(.week-note-line) { font-size: 14px; }
+  .card[data-view="week"] :is(.extra, .time small) { font-size: 13px; }
+  .card[data-view="week"] .extra { padding-left: 20px; }
+  .card[data-view="week"] .net { font-size: 16px; }
+  .card[data-view="week"] .day > time span { font-size: 12px; }
+}
 @media (min-height: 1100px) { .stage { --strip: 38px; --most: 8; --row: 58px; } }
 @media (max-height: 560px) { .stage { --most: 2; } }
 /* A phone's tab bar floats over the foot of the page. */
@@ -362,8 +376,8 @@
   .zoom svg { display: block; }
   .filters { gap: 0; margin: 0; }
   .filter { width: 44px; min-height: 44px; }
-  .back, .bar:has(.filters[data-set]) .back { position: absolute; z-index: 21; top: -50px; right: 0; width: auto; min-height: 44px; padding: 0 12px; }
-  .bar .back span, .bar:has(.filters[data-set]) .back span { position: static; width: auto; height: auto; clip-path: none; }
+  .back, .bar[data-set] .back { position: absolute; z-index: 21; top: -50px; right: 0; width: auto; min-height: 44px; padding: 0 12px; }
+  .bar .back span, .bar[data-set] .back span { position: static; width: auto; height: auto; clip-path: none; }
   .rail { right: -14px; width: 28px; }
   .rail > span { display: none; }
   .rail > i { width: 6px; }
@@ -389,7 +403,7 @@
   .squares { display: none; }
   .issues > button { min-height: 32px; padding: 0 9px; font-size: 12px; }
   .older > span > span { display: none; }
-  .issues:has(+ .bar .back) > button span span { display: none; }
+  .bar[data-away] + .issues > button span span { display: none; }
 }
 @media (max-width: 760px) and (min-height: 700px) { .stage { --most: 3; } }
 @media (max-width: 760px) and (max-height: 520px) { .stage { --most: 1; } }
@@ -413,7 +427,7 @@
 @container (min-width: 1000px) { .shift { grid-template-columns: minmax(0, 1fr) 230px 80px 100px auto; } }
 @container (max-width: 800px) {
   .shift { grid-template-columns: minmax(0, 1fr) 62px 78px auto; grid-template-areas: "job paid net menu" "time paid net menu"; gap: 0 10px; }
-  .time { padding-left: 20px; font-size: 13px; color: var(--muted-foreground); }
+  .time { padding-left: 18px; font-size: 13px; color: var(--muted-foreground); }
   .time small { display: inline; }
   .time small::before { content: " · "; }
   .monthWeek h3 > button { grid-template-columns: minmax(0, 1fr) 70px 74px 112px 22px; gap: 0 12px; }
@@ -429,7 +443,6 @@
   .rowTitle > .narrow { display: block; }
   .rowTitle > span > .narrow { display: inline; }
   .week { grid-template-columns: minmax(0, 1fr); grid-template-areas: "note" "days" "copy" "rest"; }
-  .week:has(> :global(.week-note-editor)) { grid-template-areas: "note" "days" "copy" "rest"; }
   .copy { justify-self: stretch; padding: 6px 16px 14px; }
   .copy > button { width: 100%; }
   .day { grid-template-columns: 42px minmax(0, 1fr); gap: 4px; padding: 3px 4px 3px 16px; }

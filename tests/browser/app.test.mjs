@@ -887,6 +887,9 @@ test("the shift log turns week by week, zooms out to its month and year, filters
   await page.until("its shift", () => document.querySelector("[data-front]").innerText.includes("Campus desk"));
   await wheel(-100);
   await front(page, "This week");
+  // The mouse stood still while the rows went by under it: that asks the server for nothing.
+  const asked = await page.evaluate(() => performance.getEntriesByType("resource").map(({ name }) => new URL(name).pathname).filter((path) => /^\/shifts\/(new|.+\/edit)$/.test(path)));
+  assert.deepEqual(asked, []);
   await page.press("button[aria-label='Earlier week']");
   await front(page, "Last week");
 

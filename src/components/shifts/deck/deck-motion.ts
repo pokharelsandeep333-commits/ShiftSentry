@@ -15,6 +15,9 @@ import { scrollQuietly } from "@/lib/quiet-scroll";
 /** What a card holds: its edge alone, its heading too (the closed list), or everything. */
 export type Level = 0 | 1 | 2;
 export type Shown = ReadonlyMap<string, Level>;
+/** When cards are drawn: for the frame that is being made, before the next paint, or in the time that is left between frames. */
+export type When = "now" | "next" | "ahead";
+type Draw = (shown: Shown, when: When) => void;
 
 type Heading = { box: HTMLElement; title: HTMLElement; sum: HTMLElement; arrow: HTMLElement };
 type Card = {
@@ -27,6 +30,7 @@ type Card = {
   full: number;
   over: number;
   pan: number;
+  speed: number;
   goal: number;
   growing: number;
   folded?: boolean;
@@ -38,17 +42,30 @@ type Card = {
 /** Page scroll that turns one card, in pixels: a wheel's click, and a flick of a thumb. */
 const STEP = 100;
 const THUMB_STEP = 150;
-/** How quickly things reach their goal, in milliseconds. */
-const EASE_MS = 78;
+/**
+ * How quickly things reach their goal, in milliseconds. They pick up speed and
+ * lose it again, like something with weight: a browser with its own smooth
+ * scrolling turned off (Windows without animations) moves the page in one jump
+ * per click of the wheel, and the deck must not jump with it.
+ */
+const EASE_MS = 42;
 /** A few pixels too tall is not worth a stop. */
 const SLACK = 14;
 const GAP = 8;
+/** This many cards before the end of a flick, the cards are whole again. */
+const NEAR = 1.5;
 const EASE = "cubic-bezier(.16,1,.3,1)";
 const CAMERA = "cubic-bezier(.3,.9,.25,1)";
 const CAMERA_MS = 560;
 
 const lerp = (from: number, to: number, at: number) => from + (to - from) * at;
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+
+/** One frame on the way to `goal`, for any length of frame: critically damped, so it never swings past. */
+function spring(value: number, speed: number, goal: number, elapsed: number): [value: number, speed: number] {
+  const left = value - goal, push = (speed + left / EASE_MS) * elapsed, fade = Math.exp(-elapsed / EASE_MS);
+  return [goal + (left + push) * fade, (speed - push / EASE_MS) * fade];
+}
 
 const written = new WeakMap<HTMLElement, Record<string, string>>();
 /** Writes a style only when it changed. */
@@ -70,9 +87,11 @@ export class DeckMotion {
   /** Whether the weeks stand as a deck. False folds them into the closed list. */
   open = true;
   weeks = true;
+  /** The page has just been opened: its cards are still being dealt (`.scene[data-opening]`). */
+  opening = true;
   shown: Shown = new Map();
 
-  private draw: (shown: Shown, now: boolean) => void = () => {};
+  private draw: Draw = () => {};
   private onPosition: (pos: number) => void = () => {};
   private stage: HTMLElement | null = null;
   private scene: HTMLElement | null = null;
@@ -80,6 +99,11 @@ export class DeckMotion {
   private cards = new Map<string, Card>();
   private part = 0;
   private out = 1;
+  private speed = 0;
+  private outSpeed = 0;
+  /** What is being drawn ahead of time, until React has put it in the page. */
+  private coming: Shown | null = null;
+  private idle = 0;
   private way: 1 | -1 = 1;
   private room = { height: 0, top: 0, bottom: 0, most: 9, strip: 25, front: 180, large: 80, small: 68 };
   private frame = 0;
@@ -108,6 +132,7 @@ export class DeckMotion {
   readonly near = () => clamp(Math.round(this.index + this.part), 0, Math.max(0, this.keys.length - 1));
   readonly nearKey = () => this.keys[this.near()] ?? "";
   get direction() { return this.way; }
+  get still() { return !this.frame; }
 
   private tell() { for (const listener of this.listeners) listener(); }
   private card(index = this.index) { return this.cards.get(this.keys[index]); }
@@ -117,9 +142,10 @@ export class DeckMotion {
   deal(keys: string[], index: number, weeks: boolean) {
     this.keys = keys;
     this.index = this.pos = clamp(index, 0, Math.max(0, keys.length - 1));
-    this.part = 0;
+    this.part = this.speed = this.outSpeed = 0;
     this.weeks = weeks;
     this.out = this.open || !weeks ? 1 : 0;
+    this.coming = null;
     this.shown = this.wanted(true);
   }
 
@@ -183,14 +209,15 @@ export class DeckMotion {
       window.clearTimeout(this.resting);
       cancelAnimationFrame(this.frame);
       this.frame = 0;
+      this.rested();
       this.sizes?.disconnect();
       this.sizes = this.stage = this.track = null;
       track.style.removeProperty("height");
     };
   }
 
-  /** The box the cards of one view stand in. `draw` draws other cards: at once when `now`, for the frame that is being made. */
-  enter(scene: HTMLElement, draw: (shown: Shown, now: boolean) => void) {
+  /** The box the cards of one view stand in. */
+  enter(scene: HTMLElement, draw: Draw) {
     this.draw = draw;
     this.scene = scene;
     this.fit();
@@ -199,7 +226,7 @@ export class DeckMotion {
 
   readonly register = (key: string, box: HTMLElement) => {
     const [face, shade, edge] = box.children as unknown as [HTMLElement, HTMLElement, HTMLButtonElement];
-    const card: Card = { key, box, face, shade, edge, watched: false, full: this.room.front, over: 0, pan: 0, goal: 0, growing: 0 };
+    const card: Card = { key, box, face, shade, edge, watched: false, full: this.room.front, over: 0, pan: 0, speed: 0, goal: 0, growing: 0 };
     this.cards.set(key, card);
     return () => {
       this.sizes?.unobserve(box);
@@ -207,8 +234,9 @@ export class DeckMotion {
     };
   };
 
-  /** After every draw: takes in what is new and puts each card in its place before it is painted. */
-  placed() {
+  /** After every draw: takes in what is new and puts each card in its place before it is painted. `shown` is what React has drawn. */
+  placed(shown?: Shown) {
+    if (shown) { this.shown = shown; if (shown === this.coming) this.coming = null; }
     if (this.drawing || !this.scene || !this.stage) return;
     for (const card of this.cards.values()) this.watch(card);
     this.render();
@@ -217,7 +245,7 @@ export class DeckMotion {
   private watch(card: Card) {
     if (card.watched || this.shown.get(card.key) !== 2) return;
     card.watched = true;
-    if (this.out === 1) {
+    if (this.out > 0) {
       card.full = card.box.offsetHeight;
       card.over = this.past(card.full);
     }
@@ -225,7 +253,7 @@ export class DeckMotion {
   }
 
   private measure(card: Card) {
-    if (this.out !== 1 || !card.watched || !card.box.isConnected) return;
+    if (!this.out || !card.watched || !card.box.isConnected) return;
     card.full = card.box.offsetHeight;
     const over = this.past(card.full);
     if (over === card.over) return;
@@ -252,7 +280,7 @@ export class DeckMotion {
     this.room = { height, top, bottom, most, strip, front: Math.max(140, bottom - top - 10), large: this.weeks ? read("--large-head") + 2 : small, small };
     for (const card of this.cards.values()) {
       card.headings = undefined;
-      if (card.watched && this.out === 1) { card.full = card.box.offsetHeight; card.over = this.past(card.full); card.goal = Math.min(card.goal, card.over); }
+      if (card.watched && this.out > 0) { card.full = card.box.offsetHeight; card.over = this.past(card.full); card.goal = Math.min(card.goal, card.over); }
     }
   }
 
@@ -268,20 +296,26 @@ export class DeckMotion {
     return [Math.max(0, from), Math.min(end, to)];
   }
 
+  /** The closed list holds this many weeks, so their headings are drawn before it is asked for. */
+  private get listed() { return this.weeks ? Math.ceil((this.room.height || 700) / (this.room.small + GAP)) + 1 : 0; }
+
   private levelAt(index: number): Level {
     const front = index === clamp(Math.round(this.pos), 0, this.keys.length - 1);
     if (this.out < 1) return this.out > 0.02 && front && this.open ? 2 : 1;
-    return Math.abs(index - this.pos) < 0.999 ? 2 : 0;
+    if (Math.abs(index - this.pos) >= 0.999) return 0;
+    // A long flick goes past most cards in a few frames: only where it ends are the shifts drawn.
+    return Math.abs(index - this.index - this.part) > NEAR ? 1 : 2;
   }
 
   /** The cards to have now. The same map when what is drawn will do. */
   private wanted(fresh = false): Shown {
     const [from, to] = this.range(), had = fresh ? new Map<string, Level>() : this.shown;
-    let missing = had.size > to - from + 9;
+    const last = Math.min(this.keys.length - 1, Math.max(to, Math.ceil(this.pos) + this.listed) + 2);
+    let missing = had.size > last - from + 12;
     for (let index = from; index <= to && !missing; index++) missing = (had.get(this.keys[index]) ?? -1) < this.levelAt(index);
     if (!missing && !fresh) return this.shown;
     const next = new Map<string, Level>();
-    for (let index = Math.max(0, from - 2); index <= Math.min(this.keys.length - 1, to + 2); index++) {
+    for (let index = Math.max(0, from - 2); index <= last; index++) {
       const key = this.keys[index], needs = index >= from && index <= to ? this.levelAt(index) : undefined, has = had.get(key);
       if (needs !== undefined || has !== undefined) next.set(key, Math.max(needs ?? 0, has ?? 0) as Level);
     }
@@ -289,16 +323,17 @@ export class DeckMotion {
     return next;
   }
 
-  private ask(next: Shown, now: boolean) {
-    this.shown = next;
-    this.drawing = now;
-    this.draw(next, now);
+  private ask(next: Shown, when: When) {
+    this.coming = when === "ahead" ? next : null;
+    if (when !== "ahead") this.shown = next;
+    this.drawing = when === "now";
+    this.draw(next, when);
     this.drawing = false;
-    if (now) for (const card of this.cards.values()) this.watch(card);
+    if (when === "now") for (const card of this.cards.values()) this.watch(card);
   }
 
-  /** A week's large heading and its small one share a spot. Matched in size at every moment, one becomes the other. */
-  private turnHeadings(card: Card) {
+  /** The sizes of a week's two headings. Read while nothing moves: in a frame it would make the browser work out the page twice. */
+  private readHeadings(card: Card) {
     if (card.headings === undefined) {
       const both = card.face.querySelector<HTMLElement>("[data-heading]");
       if (!both) return;
@@ -310,6 +345,10 @@ export class DeckMotion {
       const size = (heading: Heading) => parseFloat(getComputedStyle(heading.title.firstElementChild!).fontSize);
       card.headings = { large, small, ratio: size(small) / size(large), gap: (this.room.large - this.room.small) / 2 };
     }
+  }
+
+  /** A week's large heading and its small one share a spot. Matched in size at every moment, one becomes the other. */
+  private turnHeadings(card: Card) {
     if (!card.headings) return;
     const { large, small, ratio, gap } = card.headings, out = this.out, still = out === 1 || out === 0;
     const title = lerp(ratio, 1, out), sum = lerp(0.5, 1, out);
@@ -327,9 +366,10 @@ export class DeckMotion {
 
   private render(now = false) {
     const next = this.wanted();
-    if (next !== this.shown) this.ask(next, now);
+    if (next !== this.shown) this.ask(next, now ? "now" : "next");
     const { top, bottom, most, strip, front: tall, small, height } = this.room;
     const pos = this.pos, out = this.out, fan = 1 - out, front = Math.round(pos), [from, to] = this.range();
+    if (this.weeks && (fan > 0 || !this.frame)) for (const card of this.cards.values()) this.readHeadings(card);
     const at = new Map(this.keys.slice(from, to + 1).map((key, index) => [key, from + index]));
     for (const card of this.cards.values()) {
       const index = at.get(card.key);
@@ -365,15 +405,24 @@ export class DeckMotion {
       write(box, "transform", `translate3d(0,${y.toFixed(2)}px,0) scale(${scale.toFixed(4)})${tilt ? ` rotateX(${tilt.toFixed(2)}deg)` : ""}`);
       write(box, "z-index", String(900 - index));
       write(card.shade, "opacity", shade.toFixed(3));
-      write(card.edge, "opacity", clamp(edge * 2 - 1, 0, 1).toFixed(3));
-      write(card.face, "opacity", edge > 0.001 ? clamp(1 - edge * 2, 0, 1).toFixed(3) : "");
+      // What cannot be seen cannot be reached either. `inert` would say the same, but the browser then works out the style of everything in the card again.
+      const strap = clamp(edge * 2 - 1, 0, 1), face = clamp(1 - edge * 2, 0, 1);
+      write(card.edge, "opacity", strap.toFixed(3));
+      write(card.edge, "visibility", strap > 0 ? "" : "hidden");
+      write(card.face, "opacity", edge > 0.001 ? face.toFixed(3) : "");
+      const seen = face > 0 ? "" : "hidden", [heading, body] = card.face.children as unknown as (HTMLElement | undefined)[];
+      if (!this.weeks) write(card.face, "visibility", seen);
+      else {
+        if (heading) write(heading, "visibility", seen);
+        if (body) write(body, "visibility", fan > 0 && index !== front ? "hidden" : seen);
+      }
+      // On its way to a row of the list a card is cut off, not made shorter: a new height would lay it out and paint it again in every frame.
+      // It shrinks ahead of the move, so that it uncovers the headings below it early.
+      const whole = Math.max(card.full, tall);
       // A longer week never sticks out under the shorter one in front of it.
       const spare = fan > 0 || d < 0.5 ? 0 : Math.round(card.full - tall);
-      write(box, "clip-path", spare > 0 ? `inset(-60px -60px ${spare}px)` : "");
-      write(box, "height", fan > 0 ? `${lerp(small, Math.max(card.full, tall), out).toFixed(1)}px` : "");
-      const folded = fan > 0;
-      if (folded !== card.folded) { card.folded = folded; box.toggleAttribute("data-folded", folded); }
-      box.toggleAttribute("data-listed", out === 0);
+      write(box, "clip-path", !out ? "" : fan > 0 ? `inset(-24px 0 ${(whole - lerp(small, whole, out ** 3)).toFixed(1)}px round 0 0 18px 18px)` : spare > 0 ? `inset(-60px -60px ${spare}px)` : "");
+      if (card.folded !== !out) { card.folded = !out; box.toggleAttribute("data-listed", !out); }
       if (this.weeks) this.turnHeadings(card);
       const isFront = index === front, listed = fan > 0.5;
       if (isFront === card.front && listed === card.listed) continue;
@@ -381,34 +430,33 @@ export class DeckMotion {
       const live = isFront || listed;
       box.toggleAttribute("data-front", live);
       card.edge.tabIndex = live ? -1 : 0;
-      card.edge.inert = live;
-      card.face.inert = !live;
     }
+    this.stage?.toggleAttribute("data-list", fan > 0);
     this.stage?.toggleAttribute("data-under", fan > 0.5 ? pos > 1.02 : (this.card(front)?.pan ?? 0) > 1);
     this.onPosition(pos);
   }
 
   private readonly tick = (time: number) => {
-    const elapsed = Math.min(50, time - this.last || 16), pace = 1 - Math.exp(-elapsed / EASE_MS);
+    const elapsed = Math.min(50, time - this.last || 16);
     this.last = time;
     let moving = false;
-    const follow = (value: number, goal: number, close: number) => {
-      if (Math.abs(goal - value) < close) return goal;
+    const follow = (value: number, speed: number, goal: number, close: number): [number, number] => {
+      if (Math.abs(goal - value) < close && Math.abs(speed) * EASE_MS < close) return [goal, 0];
       moving = true;
-      return value + (goal - value) * pace;
+      return spring(value, speed, goal, elapsed);
     };
-    this.pos = follow(this.pos, this.index + this.part, 0.0015);
-    this.out = follow(this.out, this.open || !this.weeks ? 1 : 0, 0.003);
+    [this.pos, this.speed] = follow(this.pos, this.speed, this.index + this.part, 0.0015);
+    [this.out, this.outSpeed] = follow(this.out, this.outSpeed, this.open || !this.weeks ? 1 : 0, 0.003);
     const front = this.card();
     for (const card of this.cards.values()) {
       const beside = Math.abs(this.keys.indexOf(card.key) - this.pos) < 1;
-      card.pan = follow(card.pan, card === front ? card.goal : beside ? card.pan : 0, 0.3);
+      [card.pan, card.speed] = follow(card.pan, card.speed, card === front ? card.goal : beside ? card.pan : 0, 0.3);
     }
     this.frame = 0;
     this.render(true);
     if (!this.scene) return;
-    if (moving) { this.frame = this.frame || requestAnimationFrame(this.tick); return; }
-    this.scene.removeAttribute("data-moving");
+    if (moving) this.frame = this.frame || requestAnimationFrame(this.tick);
+    else this.scene.removeAttribute("data-moving");
     this.prepare();
   };
 
@@ -419,17 +467,37 @@ export class DeckMotion {
     this.frame = requestAnimationFrame(this.tick);
   }
 
-  /** The cards next to the front one are filled while nothing moves, so turning to them costs nothing. */
-  private prepare() {
-    const idle = (run: () => void) => { if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 400 }); else window.setTimeout(run, 60); };
+  /**
+   * Draws ahead, in the time that is left between frames: what is in the cards
+   * the deck is about to turn to, then the headings the closed list needs. A
+   * card that is drawn in the frame that shows it holds that frame up.
+   */
+  prepare() {
+    if (this.idle || this.coming || !this.next()) return;
     const run = () => {
-      if (this.frame || !this.scene || this.out < 1) return;
-      const key = [this.index + 1, this.index - 1, this.index + 2].map((index) => this.keys[index]).find((key) => key !== undefined && this.shown.get(key) !== 2);
-      if (key === undefined) return;
-      this.ask(new Map(this.shown).set(key, 2), false);
-      idle(run);
+      this.idle = 0;
+      const next = this.scene && !this.coming ? this.next() : null;
+      if (next) this.ask(next, "ahead");
     };
-    idle(run);
+    this.idle = window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 300 }) : window.setTimeout(run, 30);
+  }
+
+  /** The cards with one more of them ready, or null when all are. */
+  private next(): Shown | null {
+    if (this.out < 1) return null;
+    const { index, way, frame } = this, at = (by: number) => this.keys[index + by];
+    const key = [0, way, 2 * way, -way, 3 * way].map(at).find((key) => key !== undefined && this.shown.get(key) !== 2);
+    if (key !== undefined) return new Map(this.shown).set(key, 2);
+    if (frame || !this.weeks) return null;
+    const next = new Map(this.shown);
+    for (let by = -2; by <= this.listed; by++) if (at(by) !== undefined && !next.get(at(by))) next.set(at(by), 1);
+    for (const key of next.keys()) if ((next.get(key) ?? 0) !== (this.shown.get(key) ?? -1)) return next;
+    return null;
+  }
+
+  private rested() {
+    if (window.cancelIdleCallback) window.cancelIdleCallback(this.idle); else window.clearTimeout(this.idle);
+    this.idle = 0;
   }
 
   /* ---------- the page's scroll ---------- */
@@ -582,21 +650,18 @@ export class DeckMotion {
   /** `now` skips the way there: what was remembered is how the page opens. */
   fold(open: boolean, now = false) {
     this.open = open;
-    if (now) { this.out = open || !this.weeks ? 1 : 0; this.lay(); }
-    if (open) for (const card of this.cards.values()) card.goal = card.pan = 0;
+    if (now) { this.out = open || !this.weeks ? 1 : 0; this.outSpeed = 0; this.lay(); }
+    if (open) {
+      for (const card of this.cards.values()) card.goal = card.pan = card.speed = 0;
+      // The week that opens is drawn before it moves, not on the way.
+      const key = this.keys[this.index];
+      if (!now && key !== undefined && this.shown.get(key) !== 2) this.ask(new Map(this.shown).set(key, 2), "now");
+    }
     this.wake();
   }
 
   /** A view that is about to be drawn has its weeks as a deck. */
   unfold() { this.open = true; }
-
-  /** From a few cards back to the one in front, when the page opens. */
-  flyIn() {
-    if (this.keys.length < 2) return;
-    this.pos = Math.min(this.keys.length - 1, this.index + 5);
-    this.placed();
-    this.wake();
-  }
 
   /**
    * A week inside a month opens or closes. The sheet slides up only when the
@@ -652,7 +717,7 @@ export class DeckMotion {
     cancelAnimationFrame(this.frame);
     this.frame = 0;
     this.pos = this.index;
-    this.part = 0;
+    this.part = this.speed = 0;
     this.render(true);
     const frame = stage.getBoundingClientRect(), front = this.card()?.box ?? before;
     const from = (out ? front : part(before) ?? front).getBoundingClientRect();
@@ -664,6 +729,7 @@ export class DeckMotion {
     old.dataset.leaving = "";
 
     this.zooming++;
+    this.opening = false;
     change();
     const scene = this.scene as HTMLElement | null;
     if (!scene) { this.zooming--; return; }
