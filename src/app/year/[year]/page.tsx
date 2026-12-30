@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { dashboardOptionsFor } from "@/lib/dashboard-options";
 import { cardsFor, formatsFor } from "@/lib/display-preferences";
 import { reportHref } from "@/lib/earnings-report";
+import { shiftLogHref } from "@/lib/shift-log";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { finishedYear } from "@/lib/year-story";
 import { getYearStory } from "@/lib/year-story-data";
@@ -14,13 +15,14 @@ import { getYearStory } from "@/lib/year-story-data";
 export const metadata = { title: "Your year in shifts | ShiftSentry", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-/** A year's story, full screen and outside the app's shell. `from=report` sends Close back to the Report tab. */
+/** A year's story, full screen and outside the app's shell. `from=report` and `from=shifts` send Close back to the Report tab and the year on Shifts. */
 export default async function YearPage({ params, searchParams }: { params: Promise<{ year: string }>; searchParams: Promise<{ from?: string | string[] }> }) {
   if (!isSupabaseConfigured()) redirect("/");
   const { year: asked } = await params;
   if (!/^(?:19|20|21)\d{2}$/.test(asked)) notFound();
   const year = Number(asked);
-  const close = (await searchParams).from === "report" ? reportHref("/pay-periods", year) : "/";
+  const { from } = await searchParams;
+  const close = from === "report" ? reportHref("/pay-periods", year) : from === "shifts" ? shiftLogHref({ show: "all", job: "" }, { view: "year", at: String(year), open: "" }) : "/";
   const profile = await requireUser();
   const now = new Date();
   const story = await getYearStory(profile, year, now);

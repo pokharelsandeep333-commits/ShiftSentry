@@ -9,6 +9,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { BriefcaseBusiness, CalendarDays, ChartNoAxesCombined, ChevronRight, CircleHelp, ClipboardClock, Drama, Menu, Moon, MoveHorizontal, PanelLeftClose, Settings, ShieldCheck, Sun, Wallet, X } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { createLocalPreference } from "@/lib/local-preference";
+import { isQuietScroll } from "@/lib/quiet-scroll";
 import { cn } from "@/lib/utils";
 import { formatElapsed } from "@/lib/shift-timer";
 import { buildWeekMeter, type WeekMeter, type WeekMeterSource } from "@/lib/week-meter";
@@ -311,6 +312,8 @@ function useCompactOnScroll() {
       frame = requestAnimationFrame(() => {
         frame = 0;
         const y = window.scrollY;
+        // The shift log puts the scroll where its deck is: nobody scrolled.
+        if (isQuietScroll(y)) { last = y; return; }
         const delta = y - last;
         if (y < 48) setCompact(false);
         else if (delta > 10) setCompact(true);

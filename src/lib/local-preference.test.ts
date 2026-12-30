@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test, { afterEach } from "node:test";
-import { createLocalPreference, keepNewestKeys } from "./local-preference";
+import { createLocalPreference } from "./local-preference";
 
 type Store = { getItem: (key: string) => string | null; setItem: (key: string, value: string) => void };
 
@@ -89,13 +89,6 @@ test("notifies subscribers on write and stops after unsubscribe", () => {
   unsubscribe();
   preference.write(3);
   assert.equal(calls, 2);
-});
-
-test("keepNewestKeys drops the lowest keys once past the limit", () => {
-  const record = { "2026-01": true, "2026-03": false, "2026-02": true, "2026-04": true };
-
-  assert.deepEqual(keepNewestKeys(record, 10), record);
-  assert.deepEqual(keepNewestKeys(record, 2), { "2026-03": false, "2026-04": true });
 });
 
 test("follows a choice made in another tab", () => {

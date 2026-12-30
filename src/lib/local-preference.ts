@@ -63,15 +63,3 @@ export function createLocalPreference<T>(storageKey: string, fallback: T, revive
     },
   };
 }
-
-/**
- * The last `limit` entries by key order, for records that would otherwise grow
- * without bound. Keys here are sortable stamps, so "newest" is simply "largest"
- * -- the entries dropped are the ones furthest in the past, which is what the
- * viewer is least likely to scroll back to.
- */
-export function keepNewestKeys<T>(record: Record<string, T>, limit: number): Record<string, T> {
-  const keys = Object.keys(record);
-  if (keys.length <= limit) return record;
-  return Object.fromEntries(keys.sort().slice(keys.length - limit).map((key) => [key, record[key]]));
-}

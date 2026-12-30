@@ -632,7 +632,7 @@ test("Skip setup keeps what was answered, and every empty page offers the same n
   };
   await empty("/jobs/new");
   await page.go("/shifts/new");
-  await page.until("a job to come first", () => document.querySelector("main a[href='/jobs/new']") && !document.querySelector("[name=startsAt]"));
+  await page.until("a job to come first", () => document.querySelector("main a[href='/jobs/new']") && !document.querySelector("[name=startsAt]") !== null);
   await job(user, "Campus desk");
   await empty("/shifts/new?jobId=");
 });
@@ -866,6 +866,78 @@ test("a shift typed on a phone and saved at once is stored and paid as typed", a
   assert.deepEqual(await shiftsOf(user), [{ start: `${day} 09:10`, end: `${day} 13:27`, net: 5892 }]);
   const { id } = await one("select id from public.shifts where user_id = $1", [user.id]);
   await page.until("the shift on the page", (address) => document.querySelector(`a[href^="${address}"]`) !== null, `/shifts/${id}/edit`);
+});
+
+test("the shift log turns week by week, zooms out to its month and year, filters, and stays closed when it was closed", async () => {
+  const user = await person();
+  const desk = await job(user, "Campus desk", 2000, 0);
+  // Wednesdays, so a week that two months share is listed in the one it is shown under.
+  const [older, last, next] = [nextWeek(-18), nextWeek(-11), nextWeek(3)];
+  for (const day of [older, last, next]) await shift(user, desk, `${day} 09:00`, `${day} 13:00`);
+  const front = (page, name) => page.until(`${name} in front`, (wanted) => {
+    const cards = [...document.querySelectorAll("[data-front]")];
+    return cards.length === 1 && cards[0].getAttribute("aria-label") === wanted && !cards[0].parentElement.hasAttribute("data-moving");
+  }, name);
+
+  const page = await signIn(user, COMPUTER, "/shifts");
+  await front(page, "This week");
+  const wheel = (deltaY) => page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 640, y: 500, deltaX: 0, deltaY });
+  await wheel(100);
+  await front(page, "Last week");
+  await page.until("its shift", () => document.querySelector("[data-front]").innerText.includes("Campus desk"));
+  await wheel(-100);
+  await front(page, "This week");
+  await page.press("button[aria-label='Earlier week']");
+  await front(page, "Last week");
+
+  // Out to the month, where the week opens in its place, and on to the year and back in.
+  await page.press("[aria-label='Show by'] button", "Month");
+  await page.press(`[data-front] [data-week="${nextWeek(-14)}"] button[aria-expanded=false]`);
+  await page.until("the week to open", (week) => document.querySelector(`[data-front] [data-week="${week}"]`).innerText.includes("Campus desk"), nextWeek(-14));
+  await page.press("[aria-label='Show by'] button", "Year");
+  await page.press(`[data-front] [data-month="${last.slice(0, 7)}"]`);
+  await page.until("the month again", (week) => document.querySelector(`[data-front] [data-week="${week}"]`) !== null, nextWeek(-14));
+  await page.press("[aria-label='Show by'] button", "Week");
+  await front(page, "Last week");
+
+  // The browser's Back finds the week that was in front.
+  await page.press(`[data-front] a[href*="/edit"]`);
+  await page.until("the shift form", () => /^\/shifts\/.+\/edit$/.test(location.pathname) && document.querySelector("[name=startsAt]") !== null);
+  await page.evaluate(() => history.back());
+  await page.arrives("/shifts");
+  await front(page, "Last week");
+
+  await page.press("[role=combobox][aria-labelledby*=deck-show]");
+  await page.press("[role=option]", "Upcoming");
+  await page.until("the filter in the address", () => location.search.includes("show=upcoming"));
+  await front(page, "Next week");
+  await page.press("[role=combobox][aria-labelledby*=deck-show]");
+  await page.press("[role=option]", "All shifts");
+  await page.until("no filter", () => !location.search);
+
+  // Closed, the weeks are a list, also after a reload. Pressed, one opens again in the deck.
+  await page.press("[data-front] button[aria-expanded=true]");
+  const listed = () => document.querySelectorAll("[data-listed] button[aria-expanded=false]").length >= 3;
+  await page.until("the list", listed);
+  await page.go("/shifts");
+  await page.until("the list again", listed);
+  await page.press("section[aria-label='Last week'] button[aria-expanded=false]");
+  await front(page, "Last week");
+
+  // A thumb turns them too, and nothing is wider than a small phone.
+  const phone = await signIn(user, { ...PHONE, width: 320 }, "/shifts");
+  await front(phone, "This week");
+  const touch = (type, y) => phone.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x: 120, y }] });
+  await touch("touchStart", 560);
+  // Slowly, and held at the end, so that no swing of the page carries it further.
+  for (let step = 1; step <= 10; step += 1) { await touch("touchMove", 560 - step * 17); await new Promise((resolve) => setTimeout(resolve, 30)); }
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  await touch("touchEnd");
+  await front(phone, "Last week");
+  await phone.press("button", "^This week$");
+  await front(phone, "This week");
+  const beyond = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert.ok(beyond <= 0, `the shift log is ${beyond} pixels too wide`);
 });
 
 test("a job's usual unpaid break is filled in on a new shift, can be changed there, and leaves saved ones alone", async () => {

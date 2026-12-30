@@ -1,0 +1,476 @@
+/* The Shifts page: weeks, months or years as a deck of cards that the page's
+   own scroll turns. deck-motion.ts writes where each card stands and reads the
+   sizes from the custom properties of .stage, so a size changes here only.
+   Until it starts, [data-still] puts the server's cards on the same spots. */
+
+/* ---------- the page: exactly one screen, under the shell's heading ---------- */
+/* The room between the heading, the bar and the weeks is Sandy's (2026-12-29):
+   without it the three ran together. */
+.stage {
+  --rail: 74px;
+  --strip: 25px;
+  --most: 3;
+  --peek: 35px;
+  --air: 4px;
+  --foot: 8px;
+  --large-head: 78px;
+  --small-head: 66px;
+  --row: 48px;
+  --stack: min(var(--most), max(1, var(--cards)));
+  --top: calc(var(--stack) * var(--strip) + var(--air));
+  --hair: color-mix(in srgb, var(--border) 70%, transparent);
+  --shift-copy: var(--muted-foreground);
+  --lift: 18 24 38;
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  padding-bottom: var(--foot);
+  overflow-x: visible;
+  overflow-y: clip;
+  font-size: 14px;
+  color: var(--foreground);
+}
+:global(.dark) .stage { --lift: 0 0 0; }
+.scene { position: absolute; inset: 0 var(--rail) 0 0; z-index: 1; container-type: size; perspective: 1500px; perspective-origin: 50% 30%; }
+.stage :is(button, a) { cursor: pointer; }
+.stage :is(button, a):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* ---------- a card ---------- */
+.card {
+  --front: max(140px, calc(100cqh - var(--foot) - var(--peek) - var(--top) - 10px));
+  position: absolute;
+  inset: 0 0 auto;
+  min-height: var(--front);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--card);
+  transform-origin: 50% 0;
+  container-type: inline-size;
+  contain: layout style;
+  visibility: hidden;
+  box-shadow: 0 -10px 26px -22px rgb(var(--lift) / .5), 0 22px 44px -34px rgb(var(--lift) / .55);
+}
+:global(.dark) .card { box-shadow: 0 1px 0 rgb(255 255 255 / .05) inset, 0 -12px 28px -18px rgb(0 0 0 / .8); }
+.scene[data-moving] .card { will-change: transform; }
+.card[data-front] { border-color: color-mix(in srgb, var(--primary) 24%, var(--border)); }
+.card[data-folded] { min-height: 0; overflow: clip; border-radius: 16px; border-color: var(--border); box-shadow: 0 1px 2px rgb(var(--lift) / .05); }
+.card[data-folded]:hover { border-color: color-mix(in srgb, var(--primary) 32%, var(--border)); }
+.shade { position: absolute; inset: 0; border-radius: 19px; background: var(--background); opacity: 0; pointer-events: none; }
+
+/* The edge of a card that waits: enough to read it by, and a press brings it to the front. */
+.edge { position: absolute; inset: 0 0 auto; z-index: 2; display: flex; align-items: center; gap: 12px; width: 100%; height: 32px; padding: 0 24px; border-radius: 19px; font-size: 13px; color: var(--muted-foreground); white-space: nowrap; opacity: 0; }
+.edge b, .edge i { font: 600 14px var(--font-display); letter-spacing: -.02em; }
+.edge b { color: var(--foreground); }
+.edge > span:not(:global(.sr-only)) { overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.edge i { margin-left: auto; color: var(--success-ink); font-variant-numeric: tabular-nums; }
+.edge i[data-planned] { color: var(--muted-foreground); }
+.card[data-front] > .edge { pointer-events: none; }
+.card:not([data-front]):hover > .edge b { color: var(--primary-ink); }
+.stage .edge:focus-visible { outline-offset: -3px; }
+
+/* Before the motion starts: the places deck-motion.ts works out, for whole cards. */
+.stage[data-still] .card { --depth: max(0, var(--behind)); visibility: visible; z-index: calc(900 - var(--behind)); opacity: calc(var(--stack) + 1 - var(--depth)); transform: translateY(calc(var(--top) - var(--strip) * (var(--depth) - .0225 * var(--depth) * (var(--depth) - 1)))) scale(calc(1 - .032 * var(--depth))); }
+.stage[data-still] .card[data-behind^="-"] { transform: translateY(calc(100cqh - var(--foot) - var(--peek))); }
+.stage[data-still] .card:not([data-behind="0"]) > .face { opacity: 0; }
+.stage[data-still] .card:not([data-behind="0"]) > .edge { opacity: 1; }
+.stage[data-still] .card > .shade { opacity: min(.62, .2 * max(0, var(--behind))); }
+.stage[data-still] .card:is([data-behind="-2"], [data-behind="-3"], [data-behind="-4"]) { visibility: hidden; }
+
+/* ---------- headings ---------- */
+.title { min-width: 0; }
+.title > :is(b, h2) { display: block; font: 600 17px/1.25 var(--font-display); letter-spacing: -.03em; white-space: nowrap; }
+.title[data-present] > :is(b, h2) { font-size: 20px; }
+.title > span { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 13px; line-height: 1.5; color: var(--muted-foreground); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.count { white-space: pre-wrap; }
+
+/* A week has two headings on one spot: large in the deck, small in the closed
+   list (Sandy's choice: small only there). They grow into each other. */
+.weekHeading > button { position: relative; display: block; width: 100%; height: var(--large-head); border-radius: 19px 19px 0 0; text-align: left; }
+.card[data-listed] .weekHeading > button { height: var(--small-head); }
+.stage .weekHeading > button:focus-visible { outline-offset: -4px; border-radius: 19px; }
+.card[data-folded] .weekHeading > button { transition: background-color .16s; }
+.card[data-folded] .weekHeading > button:hover { background: color-mix(in srgb, var(--muted) 60%, var(--card)); }
+.large, .small, .sheetHeading { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0 16px; padding: 0 20px 0 24px; }
+.large, .small { position: absolute; inset: 0 0 auto; }
+.large { height: var(--large-head); }
+.small { height: var(--small-head); visibility: hidden; }
+.large .title > b { font-size: 27px; line-height: 1.15; letter-spacing: -.04em; }
+.large .title > span { font-size: 14px; }
+.large .title, .small .title { transform-origin: 0 50%; }
+.big, .small .totals { transform-origin: 100% 50%; }
+.big { text-align: right; white-space: nowrap; font: 600 34px/1.05 var(--font-display); letter-spacing: -.045em; color: var(--success-ink); font-variant-numeric: tabular-nums; }
+.big[data-planned] { color: var(--muted-foreground); }
+.big small { display: block; font: 500 13px/1.45 var(--font-sans); letter-spacing: -.01em; color: var(--muted-foreground); }
+.weekHeading svg, .monthWeek h3 svg:last-child { width: 19px; height: 19px; color: var(--muted-foreground); transition: rotate .34s var(--ease-out), color .16s; }
+.weekHeading .large svg { width: 22px; height: 22px; }
+.weekHeading > button[aria-expanded="true"] svg, .monthWeek[data-open] h3 svg:last-child { rotate: 180deg; }
+.weekHeading > button:hover svg, .monthWeek h3 > button:hover svg:last-child { color: var(--primary); }
+
+.totals { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hours { min-width: 84px; text-align: right; font: 600 19px/1.3 var(--font-display); letter-spacing: -.03em; }
+.money { display: grid; justify-items: end; min-width: 132px; font-size: 13px; font-weight: 500; line-height: 1.3; color: var(--muted-foreground); }
+.money b { font: 600 15px/1.35 var(--font-display); letter-spacing: -.02em; color: var(--success-ink); }
+.money b[data-planned] { color: var(--muted-foreground); }
+.money b i { font: 500 12px/1 var(--font-sans); letter-spacing: 0; }
+
+.sheetHeading { grid-template-columns: minmax(0, 1fr) auto; height: var(--small-head); }
+.textButton { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 8px; border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--primary); white-space: nowrap; transition: background-color .16s; }
+.textButton:hover { background: var(--primary-soft); }
+.textButton svg { width: 15px; height: 15px; }
+.sheetHeading .textButton { gap: 0; min-height: 0; margin-left: 4px; padding: 0 6px; }
+.sheetHeading .textButton svg { width: 13px; height: 13px; margin-right: 6px; }
+
+/* ---------- a week: its note, its days, its shifts ---------- */
+.week { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "note copy" "days days" "rest rest"; border-top: 1px solid var(--hair); }
+.week > :global(.week-note-line) { grid-area: note; align-items: center; min-height: 46px; padding: 6px 14px 6px 24px; border-bottom: 0; font-size: 14px; }
+.week > :global(.week-note-line) > svg { margin-top: 0; }
+.stage .week > :global(.week-note-line):focus-visible { outline-offset: -3px; }
+.week > :global(.week-note-editor) { grid-area: note; padding-inline: 24px; border-bottom: 0; }
+.week:has(> :global(.week-note-editor)) { grid-template-areas: "note note" "days days" "copy copy" "rest rest"; }
+.copy { grid-area: copy; align-self: center; justify-self: end; padding: 6px 20px 6px 0; }
+.days { grid-area: days; padding: 3px 0 6px; border-top: 1px solid var(--hair); }
+.day { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; padding: 3px 12px 3px 24px; }
+.day + .day { border-top: 1px solid var(--hair); }
+.day > time { display: grid; place-content: center; justify-items: center; gap: 3px; width: 46px; height: 44px; margin-top: calc((var(--row) - 44px) / 2); border-radius: 12px; background: var(--surface-subtle); line-height: 1; }
+.day > time span { font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
+.day > time b { font: 600 18px/1 var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.day > time[data-today] { background: var(--primary-soft); }
+.day > time[data-today] > * { color: var(--primary-ink); }
+.nothing { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 18px 24px; color: var(--muted-foreground); }
+.rest { grid-area: rest; padding: 6px 16px; border-top: 1px solid var(--hair); }
+
+/* One shift. The job's link is stretched over the row; the menu sits above it. */
+.shift { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 168px 58px 74px auto; grid-template-areas: "job time paid net menu"; align-items: center; gap: 0 14px; min-height: var(--row); padding: 3px 4px 3px 12px; border-radius: 12px; transition: background-color .16s; }
+.shift:hover { background: color-mix(in srgb, var(--muted) 72%, var(--card)); }
+.job { grid-area: job; min-width: 0; }
+.job > a { display: flex; align-items: baseline; gap: 10px; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.job > a > i { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--job); transition: transform .3s var(--spring); }
+.job > a::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+.stage .job > a:focus-visible { outline: 0; }
+.job > a:focus-visible::after { outline: 2px solid var(--primary); outline-offset: -2px; }
+.shift:hover .job > a > i { transform: scale(1.3); }
+.shift:has(.job > a:active) { background: var(--primary-soft); }
+.extra { display: flex; flex-wrap: wrap; gap: 1px 12px; padding-left: 20px; font-size: 13px; color: var(--muted-foreground); }
+.extra > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.extra svg { width: 13px; height: 13px; flex: none; color: var(--primary); }
+.extra > [data-tag] { font-weight: 600; color: var(--primary); }
+.time { grid-area: time; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.time small { display: block; white-space: normal; font-size: 13px; line-height: 1.35; color: var(--muted-foreground); }
+.paid { grid-area: paid; text-align: right; white-space: nowrap; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.net { grid-area: net; text-align: right; white-space: nowrap; font: 600 16px var(--font-display); letter-spacing: -.02em; color: var(--success-ink); font-variant-numeric: tabular-nums; }
+.shift[data-upcoming] .net { color: var(--muted-foreground); }
+.menu { grid-area: menu; position: relative; z-index: 1; }
+/* Deleted, with Undo still open (shift-row-actions.tsx): out of the way but in its place. */
+.shift:has([data-deleted]) { background: none; }
+.shift:has([data-deleted]) :is(.job > *, .time, .paid, .net) { opacity: .45; text-decoration: line-through; pointer-events: none; }
+.shift:has([data-deleted]) .job > a::after { content: none; }
+
+/* Months and years keep the page's small text; only a week in the deck is large. */
+.card:not([data-view="week"]) .job > a { font-size: 14px; font-weight: 550; }
+.card:not([data-view="week"]) .job > a > i { width: 9px; height: 9px; }
+.card:not([data-view="week"]) :where(.time, .paid) { font-size: 13px; }
+.card:not([data-view="week"]) .week > :global(.week-note-line) { font-size: 13px; }
+.card:not([data-view="week"]) .net { font-size: 15px; }
+.card:not([data-view="week"]) :is(.extra, .time small) { font-size: 12px; }
+.card:not([data-view="week"]) .day > time span { font-size: 11px; }
+
+/* ---------- a month: its weeks as rows, each with an arrow of its own ---------- */
+.monthWeeks { border-top: 1px solid var(--hair); }
+.monthWeek + .monthWeek { border-top: 1px solid var(--hair); }
+.monthWeek[data-open] { background: color-mix(in srgb, var(--primary) 3%, var(--card)); }
+.monthWeek:last-child { border-radius: 0 0 19px 19px; }
+.monthWeek h3 > button { display: grid; grid-template-columns: minmax(0, 1fr) 84px 84px 128px 22px; align-items: center; gap: 0 18px; width: 100%; min-height: 56px; padding: 7px 20px 7px 24px; text-align: left; transition: background-color .16s; }
+.monthWeek h3 > button:hover { background: color-mix(in srgb, var(--muted) 60%, var(--card)); }
+.monthWeek:last-child:not([data-open]) h3 > button { border-radius: 0 0 19px 19px; }
+.stage .monthWeek h3 > button:focus-visible { outline-offset: -3px; }
+.rowTitle > b { display: flex; align-items: center; gap: 8px; font: 600 17px/1.3 var(--font-display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.rowTitle > b svg { width: 15px; height: 15px; flex: none; color: var(--primary); }
+.monthWeek[data-open] .rowTitle > b svg { display: none; }
+.monthWeek[data-present] .rowTitle > b { color: var(--primary-ink); }
+.rowTitle > span { display: block; font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.narrow, .rowTitle > .narrow { display: none; }
+.rowCount, .rowHours { text-align: right; white-space: nowrap; font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.rowMoney { text-align: right; white-space: nowrap; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.rowMoney b { font: 600 15px/1.25 var(--font-display); letter-spacing: -.02em; color: var(--success-ink); }
+.rowMoney b[data-planned] { color: var(--muted-foreground); }
+.rowMoney small { display: block; font-size: 12px; color: var(--muted-foreground); }
+.fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .34s var(--ease-out); }
+.fold > div { min-height: 0; overflow: hidden; visibility: hidden; transition: visibility 0s .34s; }
+.fold .week { opacity: 0; transform: translateY(-10px); transition: opacity .2s, transform .34s var(--ease-out); }
+.monthWeek[data-open] > .fold { grid-template-rows: 1fr; }
+.monthWeek[data-open] > .fold > div { visibility: visible; transition-delay: 0s; }
+.monthWeek[data-open] > .fold .week { opacity: 1; transform: none; }
+
+/* ---------- a year: every month is a small pile of its weeks ---------- */
+.yearMonths { --rows: 3; --square: 8px; isolation: isolate; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px 12px; padding: 10px 20px 14px; border-top: 1px solid var(--hair); }
+.yearMonth { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto 1fr; gap: 0 8px; min-height: clamp(86px, calc((var(--front) - var(--small-head) - 24px) / var(--rows) - 16px), 150px); margin-top: 7px; padding: 9px 14px 8px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); text-align: left; line-height: 1.35; transition: border-color .16s, transform .2s var(--ease-out); }
+.yearMonth:not(:disabled)::before { content: ""; position: absolute; inset: -5px 7px auto; z-index: -1; height: 12px; border: 1px solid var(--border); border-bottom: 0; border-radius: 11px 11px 0 0; background: var(--card); box-shadow: 0 -4px 0 -1px var(--card), 0 -4px 0 0 var(--border); transition: transform .3s var(--spring); }
+.yearMonth:not(:disabled):hover { border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); }
+.yearMonth:not(:disabled):hover::before { transform: translateY(-4px); }
+.yearMonth:not(:disabled):active { transform: scale(.98); transition-duration: 70ms; }
+.stage .yearMonth:disabled { border-style: dashed; background: none; cursor: default; }
+.yearMonth:disabled * { color: var(--muted-foreground); }
+.yearMonth[data-present] { border-color: color-mix(in srgb, var(--primary) 55%, var(--border)); }
+.yearMonth[data-present] > b { color: var(--primary-ink); }
+.yearMonth > b { font: 600 15px/1.35 var(--font-display); letter-spacing: -.03em; }
+.monthHours { white-space: nowrap; font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.monthSum { align-self: end; font: 600 14px/1.35 var(--font-display); letter-spacing: -.02em; color: var(--success-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.monthSum[data-planned] { color: var(--muted-foreground); }
+.monthSum small { display: block; font: 500 12px/1.35 var(--font-sans); letter-spacing: -.01em; color: var(--muted-foreground); }
+.squares { grid-column: 2; grid-row: 1 / 4; display: grid; grid-template-columns: repeat(7, var(--square)); grid-auto-rows: var(--square); gap: 3px; align-self: start; margin-top: 3px; }
+.squares i { border-radius: 3px; background: var(--muted); }
+.squares i[data-kind="planned"] { background: none; box-shadow: inset 0 0 0 1.5px var(--job); }
+.squares i[data-today] { outline: 1.5px solid var(--primary); outline-offset: 1px; }
+
+/* ---------- time down the side ---------- */
+.rail { position: absolute; inset: 0 0 var(--foot) auto; z-index: 5; width: 64px; border-radius: 12px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.rail > i { position: absolute; right: 4px; width: 12px; height: 2px; margin-top: -1px; border-radius: 2px; background: color-mix(in srgb, var(--muted-foreground) 45%, var(--background)); transform-origin: 100% 50%; transform: scaleX(calc(1 + var(--near, 0) * .9)); transition: transform .18s var(--ease-out); }
+.rail > i[data-present] { background: var(--primary); }
+.rail > span { position: absolute; right: 24px; margin-top: -8px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); transition: color .16s; }
+.rail > span[data-strong] { font-weight: 600; color: var(--foreground); }
+.rail > span[data-on] { font-weight: 600; color: var(--primary-ink); }
+.rail > b { position: absolute; top: 0; right: 0; width: 20px; height: 6px; margin-top: -3px; border-radius: 6px; background: var(--primary); box-shadow: 0 0 0 3px var(--background); }
+.rail > em { position: absolute; right: 66px; margin-top: -16px; display: flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 10px; background: var(--foreground); color: var(--background); font-size: 13px; font-style: normal; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
+
+/* A card that slides up fades out under the bar, not against a hard line. */
+.stage::before { content: ""; position: absolute; inset: 0 var(--rail) auto -4px; z-index: 4; height: 14px; background: linear-gradient(var(--background), transparent); opacity: 0; transition: opacity .16s; pointer-events: none; }
+.stage[data-under]::before { opacity: 1; }
+
+.none { position: absolute; inset: 24px 0 auto; display: grid; justify-items: center; gap: 8px; padding: 36px 24px; border: 1px solid var(--border); border-radius: 20px; background: var(--card); text-align: center; color: var(--muted-foreground); }
+/* Behind the last card there is nothing, so the words stand there. In the closed list the room is under it. */
+.older { position: absolute; right: var(--rail); top: 0; left: 0; z-index: 3; display: grid; align-content: center; height: var(--top); padding-inline: 12px; font-size: 13px; line-height: 1.45; text-align: center; color: var(--muted-foreground); animation: older .3s .16s backwards; }
+@keyframes older { from { opacity: 0; } }
+.stage:has(.card[data-folded]) .older { top: auto; bottom: var(--foot); height: auto; }
+.older a { font-weight: 600; color: var(--primary); }
+.older a:hover { text-decoration: underline; }
+
+/* ---------- the bar: how far it is zoomed out, where it is, what is shown ---------- */
+.bar { flex: none; display: flex; align-items: center; gap: 10px; min-height: 42px; margin-bottom: 14px; font-size: 13.5px; }
+.bar > * { flex: none; }
+.bar :is(button, a) { cursor: pointer; }
+.bar :is(button, a):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.zoom { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: 13px; background: color-mix(in srgb, var(--foreground) 6%, var(--background)); }
+.zoom > i { position: absolute; inset: 3px auto 3px 3px; width: calc((100% - 6px) / 3); border-radius: 10px; background: var(--card); box-shadow: 0 1px 2px rgb(18 24 38 / .1), 0 4px 10px -5px rgb(18 24 38 / .28); transition: transform .42s cubic-bezier(.3, 1.32, .5, 1); }
+:global(.dark) .zoom > i { background: color-mix(in srgb, var(--foreground) 12%, var(--card)); }
+.zoom[data-view="month"] > i { transform: translateX(100%); }
+.zoom[data-view="year"] > i { transform: translateX(200%); }
+.zoom button { position: relative; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 13px; border-radius: 10px; font-weight: 600; color: var(--muted-foreground); white-space: nowrap; transition: color .18s, scale .32s var(--spring); }
+.zoom button:hover { color: var(--foreground); }
+.zoom button:active { scale: .955; transition-duration: 70ms; }
+.zoom button[aria-pressed="true"] { color: var(--primary-ink); }
+.zoom svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .75; transition: scale .42s var(--spring), opacity .18s; }
+.zoom button[aria-pressed="true"] svg { opacity: 1; scale: 1.08; fill: color-mix(in srgb, var(--primary) 16%, transparent); }
+
+.when { display: flex; align-items: center; height: 42px; padding: 3px; border: 1px solid var(--border); border-radius: 13px; background: var(--card); }
+.when button { display: grid; place-items: center; width: 32px; height: 34px; border-radius: 9px; color: var(--muted-foreground); transition: background-color .16s, color .16s, scale .32s var(--spring); }
+.when button:hover { background: var(--muted); color: var(--foreground); }
+.when button:active { scale: .9; transition-duration: 70ms; }
+.bar .when button:disabled { opacity: .3; background: none; cursor: default; }
+.when svg { width: 17px; height: 17px; }
+.label { position: relative; display: block; width: 126px; height: 34px; overflow: hidden; font-weight: 600; line-height: 34px; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.label > span { position: absolute; inset: 0; }
+.bar[data-long-dates] .label { width: 176px; }
+
+.back { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 11px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--primary-ink); white-space: nowrap; transition: background-color .16s, scale .32s var(--spring); }
+.back:hover { background: var(--primary-soft); }
+.back:active { scale: .955; transition-duration: 70ms; }
+.back svg { width: 15px; height: 15px; }
+
+.filters { display: flex; gap: 2px; margin-left: auto; }
+.filter { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 9px 0 11px; border-radius: 11px; font-weight: 600; color: var(--muted-foreground); white-space: nowrap; transition: background-color .16s, color .16s; }
+.filter:hover, .filter[aria-expanded="true"] { background: color-mix(in srgb, var(--foreground) 6%, var(--background)); color: var(--foreground); }
+.filter:has([data-on]) { background: var(--primary-soft); color: var(--primary-ink); }
+.filter > [data-label] { max-width: 150px; }
+.filter > [data-chevron] { width: 15px; height: 15px; opacity: .7; }
+.filter > [data-mark] { display: none; }
+.dots { display: inline-flex; }
+.dots i { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 2px var(--background); }
+.dots i + i { margin-left: -3px; }
+
+.add { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 16px 0 13px; border-radius: 13px; background: var(--primary); font-weight: 600; color: var(--primary-foreground); white-space: nowrap; box-shadow: 0 8px 16px -10px color-mix(in srgb, var(--primary) 80%, transparent); transition: background-color .16s, scale .32s var(--spring); }
+.bar > .add:nth-last-child(1):nth-child(3) { margin-left: auto; }
+.add:hover { background: color-mix(in srgb, var(--primary) 90%, #000); }
+.add:active { scale: .955; transition-duration: 70ms; }
+.add svg { width: 18px; height: 18px; transition: rotate .4s var(--spring); }
+.add:hover svg { rotate: 90deg; }
+
+/* Beside the page's name, in the heading row above. */
+.issues { position: absolute; z-index: 40; top: -46px; left: 96px; font-size: 13px; }
+.issues > button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 11px; border: 1px solid color-mix(in srgb, var(--warning) 40%, var(--border)); border-radius: 99px; background: color-mix(in srgb, var(--warning) 12%, var(--card)); font-weight: 600; color: var(--warning-ink); white-space: nowrap; cursor: pointer; }
+.issues > button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.issues > button svg { width: 15px; height: 15px; }
+.issues > div { position: absolute; top: calc(100% + 8px); left: 0; width: min(26rem, calc(100vw - 2rem)); max-height: min(22rem, 60dvh); overflow-y: auto; padding: 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--card); box-shadow: 0 18px 44px -14px rgb(18 24 38 / .34); }
+.issues ul { display: grid; gap: 6px; margin: 8px 0; color: var(--muted-foreground); }
+.issues li { overflow-wrap: anywhere; }
+.issues li > span { font-weight: 500; color: var(--foreground); }
+.issues p { font-size: 12px; color: var(--muted-foreground); }
+
+/* ---------- by the room there is ---------- */
+/* The deck page measures itself (shifts.css), so these follow the space beside the sidebar. */
+@container deck (min-width: 1120px) {
+  .bar { gap: 14px; }
+  .label { width: 150px; }
+  .zoom button { padding: 0 17px; }
+  .filters { gap: 6px; }
+}
+@container deck (max-width: 1010px) {
+  .bar { gap: 8px; }
+  .dots { display: none; }
+  .zoom button { padding: 0 11px; }
+  .bar[data-long-dates] .zoom svg { display: none; }
+  .label { width: 118px; }
+  .filter > [data-label] { max-width: 84px; }
+  .bar:not(:has(.back)) .filter > [data-label] { max-width: 116px; }
+  .add > span > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .bar:has(.filters[data-set]) .back { width: 38px; justify-content: center; padding: 0; }
+  .bar:has(.filters[data-set]) .back span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container deck (max-width: 880px) {
+  .filter { justify-content: center; width: 42px; min-height: 42px; padding: 0; }
+  .filter > :is([data-label], [data-chevron], .dots) { display: none; }
+  .filter > [data-mark] { display: block; width: 19px; height: 19px; }
+}
+@container deck (max-width: 730px) {
+  .zoom svg { display: none; }
+  .back { width: 38px; justify-content: center; padding: 0; }
+  .back span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .label { width: 118px; }
+  .bar[data-long-dates] .label { width: 164px; font-size: 13px; }
+}
+
+@media (min-height: 720px) {
+  .stage { --strip: 28px; --most: 4; --air: 8px; --large-head: 88px; --small-head: 76px; --row: 52px; }
+  .large .title > b { font-size: 30px; }
+  .big { font-size: 38px; }
+}
+@media (min-height: 860px) {
+  .stage { --strip: 31px; --most: 5; --row: 56px; }
+  .yearMonths { --square: 10px; }
+}
+@media (min-height: 1100px) { .stage { --strip: 38px; --most: 8; --row: 58px; } }
+@media (max-height: 560px) { .stage { --most: 2; } }
+/* A phone's tab bar floats over the foot of the page. */
+@media (max-width: 1023px) { .stage { --foot: calc(var(--tab-bar-top) - env(safe-area-inset-bottom) + 10px); } }
+
+@media (max-width: 760px) {
+  .stage { --rail: 14px; --large-head: 74px; --small-head: 72px; --strip: 27px; --most: 2; --row: 50px; }
+  .bar { gap: 6px; }
+  .when, .add { display: none; }
+  .zoom { flex: 1; }
+  .zoom button { min-height: 40px; padding: 0 6px; }
+  .zoom svg { display: block; }
+  .filters { gap: 0; margin: 0; }
+  .filter { width: 44px; min-height: 44px; }
+  .back, .bar:has(.filters[data-set]) .back { position: absolute; z-index: 21; top: -50px; right: 0; width: auto; min-height: 44px; padding: 0 12px; }
+  .bar .back span, .bar:has(.filters[data-set]) .back span { position: static; width: auto; height: auto; clip-path: none; }
+  .rail { right: -14px; width: 28px; }
+  .rail > span { display: none; }
+  .rail > i { width: 6px; }
+  .rail > b { right: 2px; width: 10px; }
+  .rail > em { right: 34px; }
+  .large, .small, .sheetHeading { gap: 0 8px; padding: 0 10px 0 16px; }
+  .sheetHeading { padding-right: 16px; }
+  .large .title > b { font-size: 22px; }
+  .large .title > span { font-size: 13px; }
+  .big { font-size: 25px; }
+  .big small { font-size: 12px; }
+  .totals { flex-direction: column; align-items: flex-end; gap: 1px; }
+  .hours, .money { min-width: 0; }
+  .hours { font-size: 17px; line-height: 1.2; }
+  .money { font-size: 12px; }
+  .money b { font-size: 13px; }
+  .edge { padding: 0 16px; }
+  .textButton { min-height: 44px; }
+  .week > :global(.week-note-line), .week > :global(.week-note-editor) { padding-inline: 16px; }
+  .monthWeek h3 > button { min-height: 64px; padding-inline: 16px 12px; }
+  .yearMonths { gap: 12px 10px; padding: 10px 12px 16px; }
+  .yearMonth { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; min-height: 0; padding: 9px 12px; }
+  .squares { display: none; }
+  .issues > button { min-height: 32px; padding: 0 9px; font-size: 12px; }
+  .older > span > span { display: none; }
+  .issues:has(+ .bar .back) > button span span { display: none; }
+}
+@media (max-width: 760px) and (min-height: 700px) { .stage { --most: 3; } }
+@media (max-width: 760px) and (max-height: 520px) { .stage { --most: 1; } }
+/* A phone on its side: the whole card, and no other cards around it. */
+@media (max-width: 1023px) and (max-height: 500px) {
+  .older { display: none; }
+  .issues { top: -44px; left: 134px; }
+  .stage { --most: 0; --peek: 0px; --stack: 0; --large-head: 64px; --small-head: 60px; --row: 46px; }
+  .bar { margin-bottom: 8px; }
+}
+@media (max-width: 350px) {
+  .zoom svg { display: none; }
+  .big { font-size: 21px; }
+  .large .title > span { font-size: 12px; letter-spacing: -.02em; }
+  .money b i, .tail { display: none; }
+  .sheetHeading .textButton { margin-left: 0; padding-left: 0; }
+  .issues > button span span { display: none; }
+}
+
+/* A card by its own width. */
+@container (min-width: 1000px) { .shift { grid-template-columns: minmax(0, 1fr) 230px 80px 100px auto; } }
+@container (max-width: 800px) {
+  .shift { grid-template-columns: minmax(0, 1fr) 62px 78px auto; grid-template-areas: "job paid net menu" "time paid net menu"; gap: 0 10px; }
+  .time { padding-left: 20px; font-size: 13px; color: var(--muted-foreground); }
+  .time small { display: inline; }
+  .time small::before { content: " · "; }
+  .monthWeek h3 > button { grid-template-columns: minmax(0, 1fr) 70px 74px 112px 22px; gap: 0 12px; }
+}
+@container (max-width: 780px) {
+  .yearMonths { --rows: 4; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .yearMonth > b > span { display: none; }
+}
+@container (max-width: 600px) {
+  .count { display: none; }
+  .monthWeek h3 > button { grid-template-columns: minmax(0, 1fr) auto 20px; gap: 0 10px; }
+  .rowCount, .rowHours { display: none; }
+  .rowTitle > .narrow { display: block; }
+  .rowTitle > span > .narrow { display: inline; }
+  .week { grid-template-columns: minmax(0, 1fr); grid-template-areas: "note" "days" "copy" "rest"; }
+  .week:has(> :global(.week-note-editor)) { grid-template-areas: "note" "days" "copy" "rest"; }
+  .copy { justify-self: stretch; padding: 6px 16px 14px; }
+  .copy > button { width: 100%; }
+  .day { grid-template-columns: 42px minmax(0, 1fr); gap: 4px; padding: 3px 4px 3px 16px; }
+  .day > time { width: 42px; }
+  .shift { grid-template-columns: minmax(0, 1fr) auto 44px; grid-template-areas: "job net menu" "time paid menu" "extra extra menu"; gap: 1px 6px; padding: 7px 0 7px 10px; }
+  .job { display: contents; }
+  .job > a { grid-area: job; }
+  .extra { grid-area: extra; }
+  .time { white-space: normal; }
+  .time small { display: block; }
+  .time small::before { content: ""; }
+  .net { align-self: start; font-size: 15px; }
+  .paid { align-self: start; font-size: 13px; }
+}
+/* The narrowest phones: the times and the hours share one line under the job. */
+@container (max-width: 335px) {
+  .shift { grid-template-columns: minmax(0, 1fr) auto 40px; grid-template-areas: "job net menu" "time time menu" "extra extra menu"; gap: 1px 4px; padding-left: 8px; }
+  .card .paid { grid-area: time; justify-self: end; font-size: 12px; }
+  .job > a { gap: 7px; font-size: 14px; }
+  .card .time { padding: 0 40px 0 17px; font-size: 12px; letter-spacing: -.02em; white-space: nowrap; }
+  .extra { padding-left: 17px; }
+  .day { grid-template-columns: 38px minmax(0, 1fr); gap: 0; padding-left: 12px; }
+  .day > time { width: 38px; }
+}
+@container (max-width: 310px) { .yearMonths { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* A week named by two long dates has a narrower heading on a phone. */
+@media (max-width: 760px) {
+  .stage[data-long-dates] .large .title > b { font-size: 17px; letter-spacing: -.045em; }
+  .stage[data-long-dates] .small .title > b { font-size: 15px; }
+  .stage[data-long-dates] .title[data-present] > b { font-size: 20px; }
+}
+@media (max-width: 400px) {
+  .stage[data-long-dates] .large .title:not([data-present]) > b { font-size: 15px; white-space: normal; text-wrap: balance; }
+  .stage[data-long-dates] :is(.edge > span, .tail) { display: none; }
+  .stage[data-long-dates] .large .title > span { font-size: 12px; letter-spacing: -.02em; }
+}
+
+/* On paper: the card in front, whole. */
+@media print {
+  .bar, .rail, .edge, .shade, .card:not([data-front]) { display: none !important; }
+  .stage { overflow: visible; }
+  .scene { position: static; container-type: normal; }
+  .card { position: static; transform: none !important; }
+}
