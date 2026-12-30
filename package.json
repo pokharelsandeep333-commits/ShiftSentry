@@ -51,12 +51,6 @@
     "@prisma/config": {
       "deepmerge-ts": "8.0.2",
       "effect": "3.22.5"
-    },
-    "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.10"
-    },
-    "eslint": {
-      "minimatch": "11.0.10"
     }
   },
   "devDependencies": {
