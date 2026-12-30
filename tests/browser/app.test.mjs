@@ -494,9 +494,35 @@ test("a long job name fits every Overview design on a small phone", async () => 
   }
 });
 
+test("the pay line's marker moves only while it is held, and goes back to now", async () => {
+  const user = await person();
+  await shift(user, await job(user, "Campus desk"), `${nextWeek(-1)} 09:00`, `${nextWeek(-1)} 13:00`);
+  const page = await signIn(user, COMPUTER);
+  const { x, y } = await page.find("[data-grip]");
+  const place = () => page.evaluate(() => Number(document.querySelector("[data-grip]").parentElement.querySelector("input").value));
+  const plot = await page.evaluate(() => { const { left, right } = document.querySelector("[data-grip]").parentElement.getBoundingClientRect(); return { left, right }; });
+  const mouse = (type, at, buttons = 0) => page.send("Input.dispatchMouseEvent", { type, x: at, y, buttons, button: type === "mouseMoved" && !buttons ? "none" : "left", clickCount: type === "mouseMoved" ? 0 : 1 });
+  const now = await place();
+  // To the end of the week that is further off, whatever day the test runs on.
+  const end = x - plot.left > plot.right - x ? plot.left + 1 : plot.right - 1;
+  for (const at of [x, (x + end) / 2, end]) await mouse("mouseMoved", at);
+  assert.equal(await place(), now, "a mouse passing over moves nothing");
+  await mouse("mousePressed", end, 1);
+  await mouse("mouseMoved", (x + end) / 2, 1);
+  await mouse("mouseReleased", (x + end) / 2);
+  assert.equal(await place(), now, "nor does a press beside it");
+  await mouse("mouseMoved", x);
+  await mouse("mousePressed", x, 1);
+  await mouse("mouseMoved", (x + end) / 2, 1);
+  await mouse("mouseMoved", end, 1);
+  await page.until("the marker to follow", (from) => Math.abs(Number(document.querySelector("[data-grip]").parentElement.querySelector("input").value) - from) > 24 * 60, now);
+  await mouse("mouseReleased", end);
+  await page.until("the marker to go back to now", (from) => Number(document.querySelector("[data-grip]").parentElement.querySelector("input").value) === from, now);
+});
+
 test("Flow is the Overview until a design is picked, and a new account sees it with its first step", async () => {
   const drawn = () => document.querySelector("h1, h2") && !document.querySelector("[aria-busy=true]");
-  // Only Flow's pay line can be run along.
+  // Only Flow's pay line has a marker that moves.
   const isFlow = () => document.querySelector("[aria-labelledby=pay-climb-title] input[type=range]") !== null;
   const page = await signIn(await person(), COMPUTER);
   await page.until("the first step", () => document.querySelector("main a[href='/jobs/new']") !== null);
@@ -984,6 +1010,7 @@ test("a raise asks about planned shifts, changes only those from the chosen day,
   await page.type("[name=hourlyRate]", "18.50");
   await page.leave();
   await page.find(ASK);
+  assert.ok(await page.evaluate((form) => document.querySelector(form).closest("dialog:modal") !== null, ASK), "it asks in a pop-up");
   await page.press(`${ASK} button[type=button]`, "^not now$");
   await page.until("the question to close", (form) => !document.querySelector(form), ASK);
   assert.deepEqual(await pay(), [6800, 6800, 6800], "a raise by itself changes no shift");

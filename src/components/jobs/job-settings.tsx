@@ -96,7 +96,7 @@ export function JobSettings({ job, shifts, today, payNew, justAdded, olderPay, c
         <div className="contents" onBlur={flush} onKeyDown={(event: KeyboardEvent) => { if (event.key === "Enter" && event.target instanceof HTMLInputElement) flush(); }}>
           <JobCards payNew={payNew} values={values} pay={pay} errors={state.fieldErrors ?? {}} today={today} change={change} status={status} problem={problem}
             underTax={<JobDeductions jobId={job.id} deductions={job.job_deductions} hourCents={figures.rate} taxBasisPoints={figures.tax} />}
-            underPay={<PlannedPay jobId={job.id} pay={savedPay} older={olderPay} today={today} unsaved={figures.rate !== savedPay.hourlyRateCents || figures.tax !== savedPay.taxRateBasisPoints} />} />
+            underPay={<PlannedPay jobId={job.id} name={name} pay={savedPay} older={olderPay} today={today} unsaved={figures.rate !== savedPay.hourlyRateCents || figures.tax !== savedPay.taxRateBasisPoints} />} />
         </div>
 
         {children}

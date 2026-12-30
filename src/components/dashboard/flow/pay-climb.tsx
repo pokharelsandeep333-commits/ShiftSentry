@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import Link from "next/link";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { TONE_TEXT } from "@/components/dashboard/classic/week-card";
@@ -15,8 +15,10 @@ import styles from "./dashboard.module.css";
 import { ClimbToCome } from "./first-look";
 
 const MINUTE = 60_000;
-/** Running along the line moves in half hours. */
+/** The marker moves in half hours. */
 const STEP_MINUTES = 30;
+/** How long the marker takes back to now. */
+const HOME_MS = 320;
 
 type PayClimbProps = {
   steps: PayClimbStep[];
@@ -32,16 +34,24 @@ type PayClimbProps = {
 
 /**
  * This week's pay as one line, a step up with every shift: solid and filled up
- * to now, dashed after. A mouse, a finger or the arrow keys run along it, and
- * the large figure says what the week had paid, or should have, by that moment.
+ * to now, dashed after. The upright marker stands at now. Held and dragged, or
+ * moved with the arrow keys, it runs along the line and the large figure says
+ * what the week had paid, or should have, by that moment. Let go, it glides
+ * back to now. Resting a mouse on the card moves nothing.
  */
 export function PayClimb({ steps, days, jobs, weekStartsAt, weekEndsAt, snapshotAt, timeZone, rangeLabel, remainingShiftCount }: PayClimbProps) {
   const { stamp } = useDisplay();
   const weekStart = Date.parse(weekStartsAt);
   const weekEnd = Date.parse(weekEndsAt);
   const now = Date.parse(snapshotAt);
-  /** The moment pointed at; null shows now. */
+  /** Where the marker is; null is now. */
   const [at, setAt] = useState<number | null>(null);
+  const [hold, setHold] = useState<"held" | "homeward" | null>(null);
+  const plot = useRef<HTMLDivElement>(null);
+  /** How far from the marker it was taken hold of, so it does not jump to the pointer. */
+  const grip = useRef(0);
+  const frame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
   const earned = steps.reduce((total, step) => total + step.earnedNetCents, 0);
   const planned = steps.reduce((total, step) => total + step.plannedNetCents, 0);
   const projected = earned + planned;
@@ -80,14 +90,39 @@ export function PayClimb({ steps, days, jobs, weekStartsAt, weekEndsAt, snapshot
   });
   const crowded = crowdedLabels(labels);
 
-  function follow(event: PointerEvent<HTMLDivElement>) {
-    const box = event.currentTarget.getBoundingClientRect();
-    const share = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+  const cursor = at ?? now;
+
+  function take(event: PointerEvent<HTMLElement>) {
+    if (event.button !== 0 || !event.isPrimary) return;
+    cancelAnimationFrame(frame.current);
+    const box = plot.current!.getBoundingClientRect();
+    grip.current = event.clientX - box.left - x(cursor) / 100 * box.width;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setHold("held");
+  }
+
+  function drag(event: PointerEvent<HTMLElement>) {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const box = plot.current!.getBoundingClientRect();
+    const share = Math.min(1, Math.max(0, (event.clientX - grip.current - box.left) / box.width));
     const stepMs = STEP_MINUTES * MINUTE;
     setAt(weekStart + Math.round(share * (weekEnd - weekStart) / stepMs) * stepMs);
   }
 
-  const cursor = at ?? now;
+  /** By hand, so it also plays with the device's animations turned off. */
+  function letGo() {
+    if (at === null) { setHold(null); return; }
+    setHold("homeward");
+    const startedAt = performance.now();
+    const tick = () => {
+      const progress = Math.min(1, (performance.now() - startedAt) / HOME_MS);
+      if (progress === 1) { setAt(null); setHold(null); return; }
+      setAt(at + (now - at) * (1 - (1 - progress) ** 3));
+      frame.current = requestAnimationFrame(tick);
+    };
+    frame.current = requestAnimationFrame(tick);
+  }
+
   return <section aria-labelledby="pay-climb-title" className={styles.card}>
     <div className={styles.head}>
       <h2 id="pay-climb-title" className="text-sm font-medium text-[var(--muted-foreground)]">Your pay this week, {rangeLabel}</h2>
@@ -95,13 +130,13 @@ export function PayClimb({ steps, days, jobs, weekStartsAt, weekEndsAt, snapshot
     </div>
     <p className={cn(styles.amount, (expected || cents <= 0) && styles.quiet)}>{formatCents(cents)}</p>
     <p className={styles.sub} title="After tax and deductions">
-      {at !== null ? `${at > now ? "expected" : "earned"} by ${momentLabel(at)}`
+      {at !== null && hold !== "homeward" ? `${at > now ? "expected" : "earned"} by ${momentLabel(at)}`
         : steps.length === 0 ? "Every shift you plan adds a step."
         : planned > 0 ? <>earned so far, <span className={styles.plan}>{formatCents(projected)}</span> by {endDay} if you work what&apos;s planned</>
         : "earned this week, with nothing else planned."}
     </p>
 
-    <div className={styles.plot} onPointerMove={follow} onPointerLeave={() => setAt(null)} onPointerCancel={() => setAt(null)}>
+    <div ref={plot} className={styles.plot}>
       <div aria-hidden="true" className={styles.drawn}>
         <svg viewBox="0 0 1000 100" preserveAspectRatio="none">
           {steps.length === 0 && <ClimbToCome />}
@@ -115,10 +150,11 @@ export function PayClimb({ steps, days, jobs, weekStartsAt, weekEndsAt, snapshot
           {label.colors.map((color) => <i key={color} style={{ background: color }} />)}+{formatCents(label.value)}
         </span>)}
       </div>
-      <span aria-hidden="true" className={styles.cursor} style={{ left: `${x(cursor)}%`, "--dot": `${y(cents)}%` } as CSSProperties}><i /></span>
       <input type="range" min={0} max={Math.round((weekEnd - weekStart) / MINUTE)} step={STEP_MINUTES} value={Math.round((cursor - weekStart) / MINUTE / STEP_MINUTES) * STEP_MINUTES}
         aria-label="Your pay by this point in the week" aria-valuetext={`${formatCents(cents)} ${cursor > now ? "expected" : "earned"} by ${momentLabel(cursor)}`}
         onChange={(event) => setAt(weekStart + Number(event.target.value) * MINUTE)} onBlur={() => setAt(null)} />
+      <span aria-hidden="true" data-grip="" data-held={hold === "held" || undefined} className={styles.grip} style={{ left: `${x(cursor)}%`, "--dot": `${y(cents)}%` } as CSSProperties}
+        onPointerDown={take} onPointerMove={drag} onLostPointerCapture={letGo}><span className={styles.cursor}><i /></span></span>
     </div>
     <ol className={styles.days} aria-hidden="true">
       {days.map((day) => <li key={day.date} className={day.isToday ? styles.today : undefined}><span>{day.weekday}</span><b>{day.dayNumber}</b></li>)}

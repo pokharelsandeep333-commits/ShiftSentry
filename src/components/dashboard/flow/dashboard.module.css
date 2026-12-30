@@ -61,9 +61,9 @@
 .amount { margin: 8px 0; font-size: 3rem; }
 .earnAmount { margin: 6px 0 10px; font-size: 2.75rem; }
 .amount.quiet, .earnAmount.quiet { color: var(--muted-foreground); }
-.plot { position: relative; height: 190px; margin-top: 18px; cursor: ew-resize; touch-action: pan-y; }
+.plot { position: relative; height: 190px; margin-top: 18px; }
 .plot:has(input:focus-visible) { border-radius: 8px; outline: 2px solid var(--primary); outline-offset: 6px; }
-.plot input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.plot input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
 .drawn { position: absolute; inset: 0; animation: flow-draw 1000ms var(--ease-out) both; }
 /* The negative insets leave a label at either edge whole. */
 @keyframes flow-draw { from { clip-path: inset(-48px 100% -16px -48px); } to { clip-path: inset(-48px -48px -16px -48px); } }
@@ -82,8 +82,19 @@
   .step { height: 16px; gap: 0; padding: 0 3px; border: 0; border-radius: 5px; font-size: 0.6875rem; }
   .step i, .stepCrowded { display: none; }
 }
+/* The marker: a hairline with its dot. The landing page draws it too. */
 .cursor { position: absolute; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--foreground) 26%, transparent); pointer-events: none; }
 .cursor i { position: absolute; top: var(--dot); left: -8px; width: 17px; height: 17px; margin-top: -8px; border: 3px solid var(--card); border-radius: 999px; background: var(--success-ink); box-shadow: 0 0 0 5px color-mix(in srgb, var(--success) 20%, transparent); }
+/* The strip it is taken hold of by, the only part of the plot that answers to
+   a pointer. It is moved with the marker. */
+.grip { position: absolute; top: 0; bottom: 0; width: 44px; margin-left: -22px; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+@media (min-width: 40rem) { .grip { width: 32px; margin-left: -16px; } }
+.grip[data-held] { cursor: grabbing; }
+.grip .cursor { left: calc(50% - 0.5px); transition: background-color 160ms var(--ease-out); }
+.grip .cursor i { transition: box-shadow 160ms var(--ease-out); }
+.grip:is(:hover, [data-held]) .cursor { background: color-mix(in srgb, var(--foreground) 55%, transparent); }
+.grip:hover .cursor i { box-shadow: 0 0 0 7px color-mix(in srgb, var(--success) 24%, transparent); }
+.grip[data-held] .cursor i { box-shadow: 0 0 0 9px color-mix(in srgb, var(--success) 28%, transparent); }
 .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 10px; text-align: center; }
 .days span { display: block; font-size: 0.8125rem; color: var(--muted-foreground); }
 .days b { font-family: var(--font-display); font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
