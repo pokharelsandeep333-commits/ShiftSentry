@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent } from "react";
+import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent } from "react";
 import { useDisplay } from "@/components/display-provider";
 import { DeckDataContext } from "@/components/shifts/deck/deck-cards";
 import type { DeckMotion } from "@/components/shifts/deck/deck-motion";
@@ -20,7 +20,7 @@ const LABEL = 13;
  * marker where the deck is. Press or drag to go anywhere. It is for a pointer
  * only: the keys, the bar's arrows and the edges of the cards go the same ways.
  */
-export function DeckRail({ motion, view, keys }: { motion: DeckMotion; view: LogView; keys: string[] }) {
+export const DeckRail = memo(function DeckRail({ motion, view, keys }: { motion: DeckMotion; view: LogView; keys: string[] }) {
   const { shifts, clock } = useContext(DeckDataContext)!;
   const display = useDisplay();
   const rail = useRef<HTMLDivElement>(null);
@@ -45,7 +45,7 @@ export function DeckRail({ motion, view, keys }: { motion: DeckMotion; view: Log
   const years = view === "year" || new Set(keys.map(monthOfKey)).size * LABEL > height;
   const labelOf = (key: string) => years ? key && monthOfKey(key).slice(0, 4) : monthOfKey(key);
   const present = presentKey(view, clock);
-  const ticks = useMemo(() => {
+  const labels = useMemo(() => {
     const labels: { at: number; label: string; strong: boolean; text: string }[] = [];
     let last = "", stands = -99;
     keys.forEach((key, index) => {
@@ -61,8 +61,13 @@ export function DeckRail({ motion, view, keys }: { motion: DeckMotion; view: Log
     });
     return labels;
   }, [keys, view, gap, years]);
-  // Ticks closer than this would run into one bar: then one for each month will do.
-  const ticked = (key: string, index: number) => gap >= 3 || key === present || !index || monthOfKey(key) !== monthOfKey(keys[index - 1]);
+  // A turn of the deck changes which name is marked, not the ticks: up to 260 of them stay as they are.
+  const ticks = useMemo(() => {
+    const monthOfTick = (key: string) => view === "week" ? monthOf(addLocalDays(key, 3)) : key;
+    // Ticks closer than this would run into one bar: then one for each month will do.
+    return keys.map((key, index) => (gap >= 3 || key === present || !index || monthOfTick(key) !== monthOfTick(keys[index - 1]))
+      && <i key={key} data-present={key === present || undefined} style={{ top: PAD + index * gap, "--near": pointed === null ? undefined : Math.max(0, 1 - Math.abs(index - pointed) * gap / 44) } as CSSProperties} />);
+  }, [keys, view, gap, present, pointed]);
 
   const under = (event: PointerEvent) => {
     const box = rail.current!.getBoundingClientRect();
@@ -98,9 +103,9 @@ export function DeckRail({ motion, view, keys }: { motion: DeckMotion; view: Log
     }}
     onPointerUp={release} onPointerCancel={release}
   >
-    {keys.map((tick, index) => ticked(tick, index) && <i key={tick} data-present={tick === present || undefined} style={{ top: PAD + index * gap, "--near": pointed === null ? undefined : Math.max(0, 1 - Math.abs(index - pointed) * gap / 44) } as CSSProperties} />)}
-    {ticks.map(({ at, label, strong, text }) => <span key={label} data-strong={strong || undefined} data-on={label === on || undefined} style={{ top: at }}>{text}</span>)}
+    {ticks}
+    {labels.map(({ at, label, strong, text }) => <span key={label} data-strong={strong || undefined} data-on={label === on || undefined} style={{ top: at }}>{text}</span>)}
     <b ref={marker} />
     {key !== undefined && sum && <em style={{ top: PAD + pointed! * gap }}>{deckName(view, key, clock, display)}{sum.count > 0 && ` · ${formatCents(sum.earned ?? sum.planned ?? 0)}`}</em>}
   </div>;
-}
+});

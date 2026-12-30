@@ -7,6 +7,7 @@ import { ArrowRight, CalendarPlus, ChevronDown, NotebookPen, Play, RefreshCw } f
 import { useDisplay } from "@/components/display-provider";
 import { CopyWeekButton } from "@/components/shifts/copy-week";
 import type { DeckMotion, Level } from "@/components/shifts/deck/deck-motion";
+import { useShiftDeletion } from "@/components/shifts/shift-deletion";
 import { ShiftRowActions } from "@/components/shifts/shift-row-actions";
 import { WeekNote } from "@/components/shifts/week-note";
 import { buttonVariants } from "@/components/ui/button";
@@ -45,6 +46,8 @@ export type DeckActions = {
   toggle: (week: string, button: HTMLElement) => void;
   hop: (month: string, week: string) => void;
   dive: (month: string) => void;
+  /** Nothing moves: what is under the pointer is there because someone pointed at it. */
+  still: () => boolean;
 };
 
 export const DeckDataContext = createContext<DeckData | null>(null);
@@ -84,29 +87,33 @@ function Totals({ sum }: { sum: DeckSum }) {
   </span>;
 }
 
+/** On its own, so that opening and closing the list draws only the buttons again, not what is in them. */
+function FoldButton({ week, children }: { week: string; children: ReactNode }) {
+  const { fold } = useActions();
+  return <button type="button" data-heading aria-expanded={useContext(DeckOpenContext).deck} onClick={() => fold(week)}>{children}</button>;
+}
+
 /**
  * A week's heading, twice on one spot: large in the deck, small in the closed
  * list. `turnHeadings` in deck-motion.ts makes one grow into the other.
  */
 function WeekHeading({ week, sum }: { week: string; sum: DeckSum }) {
   const { clock } = useDeck();
-  const { fold } = useActions();
-  const { deck } = useContext(DeckOpenContext);
   const display = useDisplay();
   const name = deckName("week", week, clock, display), distance = weekDistance(week, clock, display);
   return <h2 className={styles.weekHeading}>
-    <button type="button" data-heading aria-expanded={deck} onClick={() => fold(week)}>
+    <FoldButton week={week}>
       <span className={styles.large}>
         <span className={styles.title}><b>{name}</b><span>{distance}<span className={styles.tail}> · {sum.count ? <><span className={styles.count}>{plural(sum.count)} · </span>{display.formatMinutes(sum.minutes)}</> : "No shifts"}</span></span></span>
         <span className={styles.big} data-planned={sum.earned === null || undefined}>{sum.count > 0 && <>{formatCents(headline(sum))}<small>{sum.earned === null ? "to come" : sum.planned === null ? "earned" : `${formatCents(sum.planned)} to come`}</small></>}</span>
-        <ChevronDown aria-hidden="true" />
+        <ChevronDown aria-hidden="true" className={styles.chevron} />
       </span>
       <span className={styles.small}>
         <span className={styles.title} data-present={week === clock.week || undefined}><b>{name}</b><span>{distance}<span className={styles.tail}> · {sum.count ? plural(sum.count) : "No shifts"}</span></span></span>
         <Totals sum={sum} />
-        <ChevronDown aria-hidden="true" />
+        <ChevronDown aria-hidden="true" className={styles.chevron} />
       </span>
-    </button>
+    </FoldButton>
   </h2>;
 }
 
@@ -137,15 +144,17 @@ function ShiftRow({ shift, from }: { shift: DeckShift; from: string }) {
   const display = useDisplay();
   const job = jobs.get(shift.jobId) ?? NO_JOB;
   const upcoming = isAhead(shift, clock.now);
+  const { states } = useShiftDeletion();
+  const { still } = useActions();
   const time = `${display.stamp(shift.startsAt, timeZone, "h:mm a")} – ${display.stamp(shift.endsAt, timeZone, "h:mm a")}`;
   const overnight = formatInTimeZone(shift.endsAt, timeZone, "yyyy-MM-dd") !== shift.day;
   const extra = [overnight && `ends ${display.stamp(shift.endsAt, timeZone, "EEE")}`, shift.unpaidBreakMinutes > 0 && `${unpaidBreakLabel(shift.unpaidBreakMinutes)} unpaid break`].filter(Boolean).join(", ");
   // Every shift of the weeks after this one is upcoming, so only this week and the next say so.
   const tagged = upcoming && shift.day < addLocalDays(clock.week, 7);
   const editHref = withReturn(`/shifts/${shift.id}/edit`, from);
-  return <li className={styles.shift} data-upcoming={upcoming || undefined} style={jobColor(job.color)}>
+  return <li className={styles.shift} data-upcoming={upcoming || undefined} data-deleted={states.has(shift.id) || undefined} style={jobColor(job.color)}>
     <div className={styles.job}>
-      <IntentLink href={editHref} aria-label={`Open ${job.name}, ${display.stamp(shift.startsAt, timeZone, "EEE, MMM d")}, ${time}${upcoming ? ", upcoming" : ""}`}><i aria-hidden="true" /><span>{job.name}</span></IntentLink>
+      <IntentLink href={editHref} meant={still} aria-label={`Open ${job.name}, ${display.stamp(shift.startsAt, timeZone, "EEE, MMM d")}, ${time}${upcoming ? ", upcoming" : ""}`}><i aria-hidden="true" /><span>{job.name}</span></IntentLink>
       {(tagged || shift.google || shift.note) && <div className={styles.extra}>
         {tagged && <span data-tag="">Upcoming</span>}
         {shift.google && <span><RefreshCw aria-hidden="true" />Google</span>}
@@ -162,7 +171,7 @@ function ShiftRow({ shift, from }: { shift: DeckShift; from: string }) {
 /** What is in a week: its note, Copy to next week, and its shifts under the days they start on. `month` cuts it to the days that lie in that month. */
 function WeekBody({ week, month }: { week: string; month?: string }) {
   const { shifts, notes, clock, filters, filtered, canAdd } = useDeck();
-  const { hop } = useActions();
+  const { hop, still } = useActions();
   const display = useDisplay();
   const [first, after] = month ? partOfWeek(week, month) : spanOf("week", week);
   const mine = between(shifts, first, after), rest = month ? restOfWeek(week, month) : null;
@@ -181,7 +190,7 @@ function WeekBody({ week, month }: { week: string; month?: string }) {
     </ol>
       : <div className={`${styles.days} ${styles.nothing}`}>
         <span>{present ? "Nothing logged this week yet." : "No shifts this week."}</span>
-        {present && canAdd && <Link href={withReturn("/shifts/new", from)} className={buttonVariants({ variant: "outline", size: "sm" })}><CalendarPlus className="size-4" aria-hidden="true" />Add a shift</Link>}
+        {present && canAdd && <IntentLink meant={still} href={withReturn("/shifts/new", from)} className={buttonVariants({ variant: "outline", size: "sm" })}><CalendarPlus className="size-4" aria-hidden="true" />Add a shift</IntentLink>}
       </div>}
     {rest && between(shifts, rest.first, addLocalDays(rest.last, 1)).length > 0 && <div className={styles.rest}>
       <button type="button" className={styles.textButton} onClick={() => hop(rest.month, week)}>{rest.first === rest.last ? `${display.dayLabel(rest.first, "MMM d")} is` : `${display.range(`${rest.first}T12:00:00Z`, `${rest.last}T12:00:00Z`, "UTC")} are`} in {monthLabel(rest.month).split(" ")[0]}<ArrowRight aria-hidden="true" /></button>

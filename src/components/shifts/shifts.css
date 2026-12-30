@@ -5,31 +5,33 @@
 
 /* The page is one screen: the shell's heading and the deck stay where they are
    while the page's own scroll turns the cards. The shell's column is as tall as
-   that scroll, which deck-motion.ts adds to it. */
-.app-frame > div:has(> main > .deck-page) { --deck-head: 110px; --deck-page: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); height: var(--deck-page); overflow-anchor: none; }
-.app-frame > div:has(> main > .deck-page) > header { position: sticky; top: 0; }
-.app-frame > div:has(> main > .deck-page) > main { position: sticky; top: var(--deck-head); display: flex; flex-direction: column; height: calc(var(--deck-page) - var(--deck-head)); padding-bottom: 0; }
+   that scroll, which deck-motion.ts adds to it. Attributes say that this is the
+   page (app-shell.tsx, shift-deck.tsx): with `:has(> main > .deck-page)` the
+   browser worked out the style of the whole document again for every card. */
+.app-frame > [data-deck] { --deck-head: 110px; --deck-page: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); height: var(--deck-page); overflow-anchor: none; }
+.app-frame > [data-deck] > header { position: sticky; top: 0; }
+.app-frame > [data-deck] > main { position: sticky; top: var(--deck-head); display: flex; flex-direction: column; height: calc(var(--deck-page) - var(--deck-head)); padding-bottom: 0; }
 /* A little further from the heading than other pages, so the bar stands clear of it (Sandy, 2026-12-29). */
 .deck-page { position: relative; display: flex; flex: 1; flex-direction: column; width: 100%; min-height: 0; padding-top: 4px; container: deck / inline-size; }
 .page-leaving .deck-page { height: calc(100dvh - 122px); }
 @media (min-width: 1024px) {
-  .app-frame > div:has(> main > .deck-page) { --deck-head: 60px; }
+  .app-frame > [data-deck] { --deck-head: 60px; }
   .deck-page { padding-top: 8px; }
   .page-leaving .deck-page { height: calc(100dvh - 72px); }
 }
 /* A phone on its side has no height to spare: the name shares the row of the menu and the controls. */
 @media (max-width: 1023px) and (max-height: 500px) {
-  .app-frame > div:has(> main > .deck-page) { --deck-head: 64px; }
-  .app-frame > div:has(> main > .deck-page) > header { flex-wrap: nowrap; }
-  .app-frame > div:has(> main > .deck-page) > header > :first-child { flex: none; }
-  .app-frame > div:has(> main > .deck-page) > header > :first-child > a { display: none; }
-  .app-frame > div:has(> main > .deck-page) > header > :nth-child(2) { order: 0; flex: 1 1 0; }
-  .app-frame > div:has(> main > .deck-page) > main { padding-top: 0; }
+  .app-frame > [data-deck] { --deck-head: 64px; }
+  .app-frame > [data-deck] > header { flex-wrap: nowrap; }
+  .app-frame > [data-deck] > header > :first-child { flex: none; }
+  .app-frame > [data-deck] > header > :first-child > a { display: none; }
+  .app-frame > [data-deck] > header > :nth-child(2) { order: 0; flex: 1 1 0; }
+  .app-frame > [data-deck] > main { padding-top: 0; }
 }
 /* A sheet or the menu over the page must not take the page's scroll away: what stays put here would jump. */
-body:has(.deck-page) { overflow: visible !important; }
+:root[data-deck] body { overflow: visible !important; }
 @media print {
-  .app-frame > div:has(> main > .deck-page), .app-frame > div:has(> main > .deck-page) > main { position: static; height: auto !important; }
+  .app-frame > [data-deck], .app-frame > [data-deck] > main { position: static; height: auto !important; }
 }
 
 .shift-log { --shift-tint: color-mix(in srgb, var(--primary) 8%, var(--card)); --shift-edge: color-mix(in srgb, var(--primary) 12%, var(--border)); --shift-copy: var(--muted-foreground); --shift-green: var(--success-ink); --shift-white: var(--card); --hair: color-mix(in srgb, var(--border) 70%, transparent); color: var(--foreground); max-width: 1320px; margin-inline: auto; }

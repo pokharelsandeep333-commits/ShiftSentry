@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { displayFor } from "./display-preferences";
 import { between, deckKeys, deckName, groupByDay, monthDays, monthOfWeek, nearestKey, partOfWeek, presentKey, restOfWeek, spanOf, sumOf, weekDistance, weeksOfMonth, zoomKey, type DeckClock, type DeckShift } from "./shift-deck";
@@ -101,4 +102,11 @@ test("zooming in goes back to where you were, unless you moved somewhere else", 
   assert.equal(zoomKey("month", year, {}, clock), "2026-12");
   assert.equal(zoomKey("month", { ...year, at: "2025" }, { month: "2026-10" }, clock), "2025-12");
   assert.equal(zoomKey("month", { ...year, at: "2027" }, {}, clock), "2027-01");
+});
+
+test("no :has() in the deck's styles", () => {
+  // With one, the browser worked out the style of the whole page again for every card that was drawn: the page lagged on a laptop.
+  const rules = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.doesNotMatch(rules("../components/shifts/deck/shift-deck.module.css"), /:has\(/);
+  for (const line of rules("../components/shifts/shifts.css").split("\n")) assert.ok(!/:has\(.*deck/.test(line), line);
 });
