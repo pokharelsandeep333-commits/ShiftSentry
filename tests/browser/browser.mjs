@@ -127,7 +127,9 @@ class Page {
         const middle = () => { const { x, y, width, height } = usable.getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; };
         // On screen but under the phone's tab bar is out of reach too: a press there lands on the bar.
         const reached = () => { const { x, y } = middle(), top = document.elementFromPoint(x, y); return top && (usable.contains(top) || top.contains(usable)); };
-        if (!seen || !reached()) usable.scrollIntoView({ block: "center", behavior: "instant" });
+        // The shift log's cards turn with the page's scroll, so there it moves only for what is off the screen.
+        const aside = usable.closest(".deck-page") && middle().y > 0 && middle().y < innerHeight;
+        if (!aside && (!seen || !reached())) usable.scrollIntoView({ block: "center", behavior: "instant" });
         // Three frames, so that anything about to move the page has begun to.
         return new Promise((resolve) => { const frame = (left) => (left ? requestAnimationFrame(() => frame(left - 1)) : resolve(middle())); frame(3); });
       }, selector, text, before !== "");

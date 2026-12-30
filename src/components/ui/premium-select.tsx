@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { clampToViewport } from "@/components/ui/popover-position";
 import { useDismissable } from "@/components/ui/use-dismissable";
 
 /** `search`: other words this option is found by, never shown. `short`: what the closed control says instead of `label`. */
-export type SelectOption = { value: string; label: string; search?: string; short?: string };
+export type SelectOption = { value: string; label: string; search?: string; short?: string; /** A job's color, as a dot before its name in the list. */ color?: string };
 
 type PremiumSelectProps = {
   name: string;
@@ -30,6 +31,11 @@ type PremiumSelectProps = {
    * whether the switch is on it.
    */
   segment?: { pressed: boolean };
+  /**
+   * Drawn as a quiet button in a page's own bar, with this mark before the
+   * words. The list is as wide as its words and ends where the button does.
+   */
+  mark?: React.ReactNode;
 };
 
 /** How long consecutive keystrokes keep building one typeahead query. */
@@ -42,6 +48,8 @@ const PANEL_MARGIN = 16;
 /** A segment under a mouse: a pass across it opens nothing, and the way to the list may leave it for a moment. */
 const HOVER_OPEN_MS = 90;
 const HOVER_CLOSE_MS = 260;
+
+const placeAtEnd = (panel: HTMLDivElement | null) => clampToViewport(panel, "right");
 
 const plainWords = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}+-]+/gu, " ").trim();
 
@@ -74,7 +82,7 @@ export function searchOptions<Option extends SelectOption>(options: Option[], qu
  * The value reaches the form through a hidden input, exactly as Radix's own
  * hidden control did.
  */
-export function PremiumSelect({ name, defaultValue, options, labelledBy, required = false, className, onValueChange, invalid = false, describedBy, searchLabel, segment }: PremiumSelectProps) {
+export function PremiumSelect({ name, defaultValue, options, labelledBy, required = false, className, onValueChange, invalid = false, describedBy, searchLabel, segment, mark }: PremiumSelectProps) {
   const reactId = useId();
   const triggerId = `${reactId}-trigger`;
   const listboxId = `${reactId}-listbox`;
@@ -232,20 +240,23 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
       aria-required={required || undefined}
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
-      className={cn(!segment && "field-control group flex items-center justify-between gap-3 text-left text-sm font-medium", !selectedLabel && "text-[var(--muted-foreground)]", className)}
+      className={cn(!segment && !mark && "field-control group flex items-center justify-between gap-3 text-left text-sm font-medium", !selectedLabel && "text-[var(--muted-foreground)]", className)}
       onClick={press}
       onKeyDown={handleKeyDown}
     >
-      <span className="truncate">{selectedLabel}</span>
-      {!segment && <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-lg bg-[var(--primary-soft)] text-[var(--primary)]">
+      {mark}
+      <span data-label className="truncate">{selectedLabel}</span>
+      {mark && <ChevronDown data-chevron aria-hidden="true" className={cn("transition-transform duration-300", open && "rotate-180")} />}
+      {!segment && !mark && <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-lg bg-[var(--primary-soft)] text-[var(--primary)]">
         <ChevronDown className={cn("size-4 transition-transform duration-300", open && "rotate-180")} />
       </span>}
     </button>
     {open && <div
+      ref={mark ? placeAtEnd : undefined}
       className={cn(
         "absolute z-50 flex flex-col overflow-hidden rounded-[1.15rem] border border-[color-mix(in_srgb,var(--primary)_24%,var(--border))] bg-[var(--card)] text-[var(--foreground)] shadow-2xl shadow-black/20 outline-none",
         "animate-[select-in_220ms_cubic-bezier(0.16,1,0.3,1)]",
-        segment ? "right-0 w-52 max-w-[calc(100vw-3rem)]" : "inset-x-0",
+        segment ? "right-0 w-52 max-w-[calc(100vw-3rem)]" : mark ? "right-0 w-max min-w-48 max-w-[min(21rem,calc(100vw-1rem))]" : "inset-x-0",
         dropUp ? "bottom-full mb-2" : "top-full mt-2",
       )}
       style={{ maxHeight }}
@@ -292,6 +303,7 @@ export function PremiumSelect({ name, defaultValue, options, labelledBy, require
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => commit(index)}
         >
+          {option.color && <span aria-hidden="true" className="mr-2.5 size-2.5 shrink-0 rounded-full" style={{ background: option.color }} />}
           <span className="min-w-0 wrap-anywhere">{option.label}</span>
           {isSelected && <span className="absolute right-3 inline-flex items-center text-[var(--primary)]"><Check className="size-4" strokeWidth={2.5} /></span>}
         </div>;

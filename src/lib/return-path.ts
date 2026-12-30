@@ -1,5 +1,5 @@
 import { validDate } from "./calendar-range";
-import { clampWeeks, readShiftFilters, shiftLogHref } from "./shift-log";
+import { readLogPlace, readShiftFilters, shiftLogHref } from "./shift-log";
 
 /** The query parameter, and the form field, that says which page opened the shift form. */
 export const RETURN_PARAM = "from";
@@ -10,7 +10,7 @@ export type ReturnTarget = { href: string; label: "Overview" | "Shifts" | "Calen
 
 /**
  * Where Save and Cancel go from the shift form: the page it was opened from,
- * at the same week, month or filters. The value comes from the address, so it
+ * at the same week, month, year or filters. The value comes from the address, so it
  * is only read, never followed. The answer is built again from the parts it
  * recognises, which keeps it inside these pages (each shows `ShiftSavedToast`).
  * Anything else, and a form opened with no page named, goes to the shift log.
@@ -41,7 +41,7 @@ export function returnTarget(value: unknown): ReturnTarget {
     ? { href: keep({ view: /^report$/, year: /^\d{4}$/ }), label: "Report" }
     : { href: keep({ job: UUID, weeks: /^\d{1,4}$/ }), label: "Pay periods" };
   const read = (name: string) => (pathname === "/shifts" ? params.get(name) : null);
-  return { href: shiftLogHref(clampWeeks(read("weeks")), readShiftFilters(read)), label: "Shifts" };
+  return { href: shiftLogHref(readShiftFilters(read), readLogPlace(read)), label: "Shifts" };
 }
 
 function withParams(href: string, extra: Record<string, string>) {

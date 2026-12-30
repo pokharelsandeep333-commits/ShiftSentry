@@ -3,7 +3,7 @@ import test from "node:test";
 import { displayFor } from "./display-preferences";
 import { returnTarget, savedHref, withReturn } from "./return-path";
 import { createDeletionQueue, type ShiftDeletion } from "./shift-deletion";
-import { WEEKS_PER_PAGE, arrangeWeeks, clampWeeks, groupByWeek, isFiltered, logWindow, readAllPages, readShiftFilters, shiftLogHref, shiftSavedMessage, weekLabel, weekPay } from "./shift-log";
+import { isFiltered, logWindow, readAllPages, readLogPlace, readShiftFilters, shiftLogHref, shiftSavedMessage, weekLabel, weekPay } from "./shift-log";
 
 const job = "11111111-2222-4333-8444-555555555555";
 
@@ -22,9 +22,23 @@ test("knows when a view is filtered", () => {
 });
 
 test("builds log addresses without defaults and keeps filters through a redirect", () => {
-  assert.equal(shiftLogHref(WEEKS_PER_PAGE, { show: "all", job: "" }), "/shifts");
-  assert.equal(shiftLogHref(16, { show: "upcoming", job }), `/shifts?weeks=16&show=upcoming&job=${job}`);
-  assert.equal(shiftLogHref(clampWeeks("8"), { show: "worked", job: "" }, { saved: "shift-deleted" }), "/shifts?show=worked&saved=shift-deleted");
+  const all = { show: "all", job: "" } as const;
+  assert.equal(shiftLogHref(all), "/shifts");
+  assert.equal(shiftLogHref({ show: "upcoming", job }), `/shifts?show=upcoming&job=${job}`);
+  assert.equal(shiftLogHref({ show: "worked", job: "" }, { view: "week", at: "2026-12-13", open: "" }, { saved: "shift-deleted" }), "/shifts?at=2026-12-13&show=worked&saved=shift-deleted");
+  assert.equal(shiftLogHref(all, { view: "month", at: "2026-12", open: "2026-12-13" }), "/shifts?view=month&at=2026-12&open=2026-12-13");
+  assert.equal(shiftLogHref(all, { view: "year", at: "2025", open: "" }), "/shifts?view=year&at=2025");
+});
+
+test("reads a place only when its date has the shape of its view", () => {
+  const read = (params: Record<string, string>) => readLogPlace((name) => params[name]);
+  assert.deepEqual(read({}), { view: "week", at: "", open: "" });
+  assert.deepEqual(read({ at: "2026-12-13", open: "2026-12-13" }), { view: "week", at: "2026-12-13", open: "" });
+  assert.deepEqual(read({ view: "month", at: "2026-12", open: "2026-12-13" }), { view: "month", at: "2026-12", open: "2026-12-13" });
+  assert.deepEqual(read({ view: "year", at: "2026" }), { view: "year", at: "2026", open: "" });
+  for (const at of ["2026-13", "2026-12-13", "soon", "2026"]) assert.equal(read({ view: "month", at }).at, "", at);
+  for (const at of ["2026-02-31", "2026-12", "'; drop"]) assert.equal(read({ at }).at, "", at);
+  assert.equal(read({ view: "decade", at: "2026" }).view, "week");
 });
 
 const tz = "America/Chicago";
@@ -58,26 +72,6 @@ test("a week is named by its own first and last dates, clock change or not", () 
   assert.equal(weekLabel(displayFor({ date_format: "iso" }), "2026-11-01"), "2026-11-01 \u2013 2026-11-07");
 });
 
-test("shifts are filed under the local week they start in", () => {
-  const groups = groupByWeek([
-    shift("2026-11-01T05:15:00.000Z", "2026-11-01T06:15:00.000Z"), // Sun 12:15 AM, before the clocks go back
-    shift("2026-11-08T05:30:00.000Z", "2026-11-08T07:30:00.000Z"), // Sat 11:30 PM, after they have
-    shift("2026-11-08T06:30:00.000Z", "2026-11-08T07:00:00.000Z"), // Sun 12:30 AM
-  ], tz, 0, ["2026-11-01", "2026-11-15"]);
-  assert.deepEqual(groups.map((group) => [group.weekStart, group.shifts.length, group.minutes]), [["2026-11-01", 2, 180], ["2026-11-08", 1, 30], ["2026-11-15", 0, 0]]);
-  // The remembered open state is kept under the instant the week starts.
-  assert.equal(groups[0].key, "2026-11-01T05:00:00.000Z");
-});
-
-test("this week leads, the weeks ahead run forward and the earlier ones back", () => {
-  const weeks = ["2027-01-03", "2026-12-06", "2026-12-20", "2026-12-27", "2026-12-13"].map((weekStart) => ({ weekStart }));
-  const { current, ahead, earlier } = arrangeWeeks(weeks, "2026-12-20");
-  assert.equal(current?.weekStart, "2026-12-20");
-  assert.deepEqual(ahead.map((week) => week.weekStart), ["2026-12-27", "2027-01-03"]);
-  assert.deepEqual(earlier.map((week) => week.weekStart), ["2026-12-13", "2026-12-06"]);
-  assert.equal(arrangeWeeks(weeks, "2026-11-01").current, null);
-});
-
 test("a week's pay keeps what is earned apart from what is planned", () => {
   const now = new Date("2026-12-23T18:00:00.000Z");
   const worked = shift("2026-12-21T14:00:00.000Z", "2026-12-21T18:00:00.000Z", 4671);
@@ -104,7 +98,7 @@ test("a log longer than one answer is read to its end", async () => {
 test("the shift form goes back to the page it was opened from", () => {
   assert.deepEqual(returnTarget("/"), { href: "/", label: "Overview" });
   assert.deepEqual(returnTarget("/calendar?view=month&date=2026-12-25"), { href: "/calendar?view=month&date=2026-12-25", label: "Calendar" });
-  assert.deepEqual(returnTarget(`/shifts?weeks=16&show=worked&job=${job}`), { href: `/shifts?weeks=16&show=worked&job=${job}`, label: "Shifts" });
+  assert.deepEqual(returnTarget(`/shifts?view=month&at=2026-12&open=2026-12-13&show=worked&job=${job}`), { href: `/shifts?view=month&at=2026-12&open=2026-12-13&show=worked&job=${job}`, label: "Shifts" });
   assert.deepEqual(returnTarget(`/jobs/${job}?saved=shift`), { href: `/jobs/${job}/settings`, label: "Job settings" });
   // The plus button is on these too.
   for (const [given, label] of [["/jobs", "Jobs"], [`/jobs/${job}/settings`, "Job settings"], ["/pay-periods", "Pay periods"], [`/pay-periods?job=${job}&weeks=24`, "Pay periods"], ["/pay-periods?view=report&year=2026", "Report"], [`/pay-periods/timesheet?job=${job}&start=2026-12-13&scope=job`, "Timesheet"]]) assert.deepEqual(returnTarget(given), { href: given, label });
@@ -115,9 +109,9 @@ test("the shift form goes back to the page it was opened from", () => {
 });
 
 test("the way back never leaves those pages, whatever the address says", () => {
-  for (const given of ["https://example.com/", "//example.com", "/\\example.com", "javascript:alert(1)", "/calendar/../admin", "/calendar@example.com", "/shifts/../admin", "/jobs/new", `/jobs/${job}/settings/x`, `/jobs/${job}x`, "/pay-periods/../admin", "/pay-periods/report/export", "/pay-periods.example.com", `/jobs/${job}/../../admin`, `//jobs/${job}`, "/admin", "/shifts.example.com?weeks=16"]) assert.equal(returnTarget(given).href, "/shifts", given);
+  for (const given of ["https://example.com/", "//example.com", "/\\example.com", "javascript:alert(1)", "/calendar/../admin", "/calendar@example.com", "/shifts/../admin", "/jobs/new", `/jobs/${job}/settings/x`, `/jobs/${job}x`, "/pay-periods/../admin", "/pay-periods/report/export", "/pay-periods.example.com", `/jobs/${job}/../../admin`, `//jobs/${job}`, "/admin", "/shifts.example.com?view=year"]) assert.equal(returnTarget(given).href, "/shifts", given);
   assert.equal(returnTarget("/calendar?view=year&date=2026-02-31&next=//example.com").href, "/calendar?view=week");
-  assert.equal(returnTarget("/shifts?weeks=99999&show=all&job=x%27&next=//example.com").href, "/shifts?weeks=260");
+  assert.equal(returnTarget("/shifts?view=month&at=2026-99&show=all&job=x%27&next=//example.com").href, "/shifts?view=month");
 });
 
 test("a link to the form carries its page, and a save adds what it did", () => {

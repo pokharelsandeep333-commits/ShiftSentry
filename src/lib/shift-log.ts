@@ -1,23 +1,11 @@
 import { addLocalDays } from "./day-track";
 import type { Display } from "./display-preferences";
+import { validDate } from "./calendar-range";
 import { paidMinutesWithin, weekStartDateFor } from "./time";
 import { weekStartOfLocalDate } from "./week-notes";
 
-/** Weeks loaded per page of the shift log. "Load older weeks" adds another batch. */
-export const WEEKS_PER_PAGE = 8;
-
-/** Roughly five years, so a hand-edited `?weeks=` cannot ask for an unbounded scan. */
-export const MAX_WEEKS = 260;
-
-/**
- * How far back the log is showing. The page reads it from the query string, and
- * so does the way back from the shift form (`returnTarget`) -- both clamp
- * identically, so a hand-edited value cannot widen the scan either way.
- */
-export function clampWeeks(value: unknown) {
-  const requested = Number(value);
-  return Number.isFinite(requested) ? Math.min(Math.max(Math.trunc(requested), WEEKS_PER_PAGE), MAX_WEEKS) : WEEKS_PER_PAGE;
-}
+/** How far back the log reads, in weeks: five years. Anything older is in the data download. */
+export const LOG_WEEKS = 260;
 
 /** Which shifts the log lists: everything, ones still to come, or ones already started. */
 export const SHIFT_SHOWS = ["all", "upcoming", "worked"] as const;
@@ -51,10 +39,29 @@ export function isFiltered(filters: ShiftFilters) {
   return filters.show !== "all" || filters.job !== "";
 }
 
-/** The log's address for a depth and filters, defaults left out, plus any extra flags (`saved`). */
-export function shiftLogHref(weeks: number, filters: ShiftFilters, extra: Record<string, string> = {}) {
+/** The log by week, by month or by year. */
+export const LOG_VIEWS = ["week", "month", "year"] as const;
+export type LogView = (typeof LOG_VIEWS)[number];
+
+/** Where someone is in the log: how far it is zoomed out, the week, month or year in front, and the week open inside a month. Empty means now, or none. */
+export type LogPlace = { view: LogView; at: string; open: string };
+export const LOG_START: LogPlace = { view: "week", at: "", open: "" };
+
+/** The place an address names, read the same way for the page and for the way back from the shift form. A date of another shape means now. */
+export function readLogPlace(get: (name: string) => unknown): LogPlace {
+  const asked = firstValue(get("view"));
+  const view = LOG_VIEWS.find((name) => name === asked) ?? "week";
+  const at = firstValue(get("at"));
+  const day = view === "week" ? at : view === "month" ? `${at}-01` : `${at}-01-01`;
+  return { view, at: validDate(day) ? at : "", open: view === "month" ? validDate(firstValue(get("open"))) ?? "" : "" };
+}
+
+/** The log's address for a place and filters, defaults left out, plus any extra flags (`saved`). */
+export function shiftLogHref(filters: ShiftFilters, place: LogPlace = LOG_START, extra: Record<string, string> = {}) {
   const params = new URLSearchParams();
-  if (weeks !== WEEKS_PER_PAGE) params.set("weeks", String(weeks));
+  if (place.view !== "week") params.set("view", place.view);
+  if (place.at) params.set("at", place.at);
+  if (place.open) params.set("open", place.open);
   if (filters.show !== "all") params.set("show", filters.show);
   if (filters.job) params.set("job", filters.job);
   for (const [key, value] of Object.entries(extra)) params.set(key, value);
@@ -109,9 +116,6 @@ export async function readAllPages<Row, Failure>(page: (from: number, to: number
 
 type LogShift = { starts_at: string; ends_at: string; unpaid_break_minutes: number; net_cents: number | null };
 
-/** `key` is the instant the week starts, which is what the open or closed state is remembered under; `weekStart` is its local date. */
-export type WeekGroup<Shift extends LogShift> = { key: string; weekStart: string; shifts: Shift[]; minutes: number };
-
 /** The hours a shift is paid for. */
 export function shiftMinutes(shift: Pick<LogShift, "starts_at" | "ends_at" | "unpaid_break_minutes">) {
   const [startsAt, endsAt] = [new Date(shift.starts_at), new Date(shift.ends_at)];
@@ -121,50 +125,6 @@ export function shiftMinutes(shift: Pick<LogShift, "starts_at" | "ends_at" | "un
 /** Not started yet. The same line the Upcoming and Worked filters draw. */
 export function isUpcoming(shift: Pick<LogShift, "starts_at">, now: Date) {
   return new Date(shift.starts_at) > now;
-}
-
-/**
- * Group by the week a shift *starts* in, honouring the profile's `week_starts_on`.
- * An overnight shift crossing the boundary counts wholly to its starting week --
- * unlike the dashboard, which splits minutes across days, this list exists to
- * find a shift again, and one appearing under two weeks would be worse than one
- * appearing slightly early.
- *
- * `extraWeeks` are local week starts to list even without shifts, so they can
- * carry a note.
- */
-export function groupByWeek<Shift extends LogShift>(shifts: Shift[], timeZone: string, weekStartsOn: number, extraWeeks: string[]) {
-  const groups = new Map<string, WeekGroup<Shift>>();
-  const groupFor = (weekStart: string) => {
-    const existing = groups.get(weekStart);
-    if (existing) return existing;
-    const group: WeekGroup<Shift> = { key: weekStartOfLocalDate(weekStart, timeZone, weekStartsOn).toISOString(), weekStart, shifts: [], minutes: 0 };
-    groups.set(weekStart, group);
-    return group;
-  };
-
-  for (const shift of shifts) {
-    const group = groupFor(weekStartDateFor(new Date(shift.starts_at), timeZone, weekStartsOn));
-    group.shifts.push(shift);
-    group.minutes += shiftMinutes(shift);
-  }
-  extraWeeks.forEach(groupFor);
-
-  return [...groups.values()];
-}
-
-/**
- * The order the log reads in: this week, then the weeks ahead with the nearest
- * first, then the weeks behind with the latest first. Both lists therefore
- * start with the week next to this one.
- */
-export function arrangeWeeks<Group extends { weekStart: string }>(groups: Group[], currentWeek: string) {
-  const byDate = [...groups].sort((a, b) => a.weekStart.localeCompare(b.weekStart));
-  return {
-    current: byDate.find((group) => group.weekStart === currentWeek) ?? null,
-    ahead: byDate.filter((group) => group.weekStart > currentWeek),
-    earlier: byDate.filter((group) => group.weekStart < currentWeek).reverse(),
-  };
 }
 
 /**
