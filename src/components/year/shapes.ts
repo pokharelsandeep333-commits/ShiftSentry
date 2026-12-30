@@ -1,5 +1,5 @@
-import { chance, type Dot, type Label, type Shape } from "@/components/year/dots";
-import type { YearStory } from "@/lib/year-story";
+import { NEAR, chance, type Dot, type Label, type Shape } from "@/components/year/dots";
+import type { YearDots, YearStory } from "@/lib/year-story";
 
 /**
  * Where the dots go on each slide. Pure arithmetic over the box the slide keeps
@@ -12,20 +12,50 @@ import type { YearStory } from "@/lib/year-story";
 export type Box = { x: number; y: number; width: number; height: number };
 export type Palette = { ink: number; accent: number; onAccent: number; success: number; faint: number; jobs: number[] };
 export type Scene = { stage: { width: number; height: number }; box: Box; /** Where the words are, for dots that go behind them. */ words: Box; story: YearStory; palette: Palette };
+/** The scenes that need no more than the dots themselves. */
+type DotScene = Omit<Scene, "story"> & { story: YearDots };
 
 const SMALLEST_POOL = 700;
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
-export const poolSize = (story: YearStory) => Math.max(story.dots.length, SMALLEST_POOL);
-export const colorOf = (story: YearStory, palette: Palette, index: number) => palette.jobs[story.dots[index % story.dots.length]] ?? palette.accent;
+export const poolSize = (story: YearDots) => Math.max(story.dots.length, SMALLEST_POOL);
+export const colorOf = (story: YearDots, palette: Palette, index: number) => palette.jobs[story.dots[index % story.dots.length]] ?? palette.accent;
 
 const hidden = (x: number, y: number, color: number): Dot => ({ x, y, r: 0, color, alpha: 0 });
 
+/** Only the real hours float about: with few of them each is larger. */
+const looseSize = (stage: Scene["stage"], story: YearDots) => Math.min(22, Math.max(3, Math.sqrt(stage.width * stage.height / story.dots.length) * 0.13));
+
+/**
+ * The hours of the year at three depths, before they come together: most far
+ * off, small and faint, and a few close by, large and out of focus. The nearer
+ * a dot, the more it moves (`Dot.z`).
+ */
+export function adrift({ stage, story, palette }: Omit<DotScene, "box" | "words">): Shape {
+  const r = looseSize(stage, story);
+  // These pass in front of the card, so they stay few however long the year was.
+  const near = Math.min(0.05, 40 / story.dots.length);
+  return {
+    push: 0.055,
+    labels: [],
+    dots: Array.from({ length: poolSize(story) }, (_, index) => {
+      const x = chance(index, 5) * stage.width;
+      const y = chance(index, 6) * stage.height;
+      const color = colorOf(story, palette, index);
+      if (index >= story.dots.length) return hidden(x, y, color);
+      const plane = chance(index, 12);
+      const size = 0.8 + chance(index, 7) * 0.5;
+      if (plane < 0.6) return { x, y, r: r * 0.5 * size, color, alpha: 0.45, z: 0.3 };
+      if (plane < 1 - near) return { x, y, r: r * 0.95 * size, color, alpha: 0.9, z: 0.8 };
+      return { x, y, r: r * 2.6 * size, color, alpha: 0.5, z: NEAR + chance(index, 13) };
+    }),
+  };
+}
+
 /** Every dot for itself, all over the screen. */
-export function scattered({ stage, words, story, palette }: Scene): Shape {
+export function scattered({ stage, words, story, palette }: DotScene): Shape {
   const size = poolSize(story);
-  // Only the real hours: with few of them each is larger.
-  const r = Math.min(22, Math.max(3, Math.sqrt(stage.width * stage.height / story.dots.length) * 0.13));
+  const r = looseSize(stage, story);
   return {
     floats: true,
     labels: [],
@@ -199,7 +229,7 @@ export function heap({ stage, story, palette }: Scene): Shape {
 }
 
 /** The year, written in dots. */
-export function numerals({ box, story, palette }: Scene): Shape {
+export function numerals({ box, story, palette }: Omit<DotScene, "stage" | "words">): Shape {
   const size = poolSize(story);
   const text = String(story.year);
   const canvas = document.createElement("canvas");

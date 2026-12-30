@@ -8,6 +8,7 @@ import { dashboardOptionsFor } from "@/lib/dashboard-options";
 import { cardsFor, formatsFor } from "@/lib/display-preferences";
 import { reportHref } from "@/lib/earnings-report";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { finishedYear } from "@/lib/year-story";
 import { getYearStory } from "@/lib/year-story-data";
 
 export const metadata = { title: "Your year in shifts | ShiftSentry", robots: { index: false, follow: false } };
@@ -21,7 +22,8 @@ export default async function YearPage({ params, searchParams }: { params: Promi
   const year = Number(asked);
   const close = (await searchParams).from === "report" ? reportHref("/pay-periods", year) : "/";
   const profile = await requireUser();
-  const story = await getYearStory(profile, year, new Date());
+  const now = new Date();
+  const story = await getYearStory(profile, year, now);
 
   if (!story) return <main data-one-screen className="app-canvas grid min-h-dvh place-content-center justify-items-center gap-4 px-6 text-center">
     <h1 className="font-display text-3xl font-semibold">No story for {year}</h1>
@@ -30,6 +32,6 @@ export default async function YearPage({ params, searchParams }: { params: Promi
   </main>;
 
   return <DisplayProvider formats={formatsFor(profile)} weekStartsOn={profile.week_starts_on} cards={cardsFor(profile.dashboard_cards)} dashboardOptions={dashboardOptionsFor(profile.dashboard_options)}>
-    <YearStoryPlayer story={story} name={profile.display_name?.trim().split(/\s+/)[0] || null} timeZone={profile.time_zone} close={close} />
+    <YearStoryPlayer story={story} name={profile.display_name?.trim().split(/\s+/)[0] || null} timeZone={profile.time_zone} close={close} news={year === finishedYear(now, profile.time_zone)} />
   </DisplayProvider>;
 }

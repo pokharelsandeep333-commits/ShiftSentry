@@ -1089,6 +1089,28 @@ test("the tenth shift is celebrated once: its card stays closed", async () => {
   assert.equal(await page.text("[data-milestone]"), undefined, "a closed card stays away");
 });
 
+// The pop-up is there in January alone, and so is its test.
+const LAST_YEAR = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(new Date()).replace(/^(\d{4})-(\d{2}).*/, (_, year, month) => month === "01" ? String(year - 1) : "");
+test("a finished year opens the Overview once, whether it is put off or its story played", { skip: !LAST_YEAR && "not January" }, async () => {
+  const notice = "[data-year-notice]";
+  for (const [size, press] of [[COMPUTER, "button"], [PHONE, "a"]]) {
+    const user = await person();
+    const desk = await job(user, "Campus desk");
+    for (const day of ["02", "03", "04"]) await shift(user, desk, `${LAST_YEAR}-03-${day} 09:00`, `${LAST_YEAR}-03-${day} 13:00`);
+    const page = await signIn(user, size);
+    await page.press(`${notice} ${press}`);
+    if (press === "a") {
+      await page.arrives(`/year/${LAST_YEAR}`);
+      await page.find("[data-slide]");
+    }
+    await eventually("the year that was met", "select milestones_seen as seen from public.profiles where id = $1", [user.id], { seen: [`year:${LAST_YEAR}`] });
+    await page.go("/");
+    await page.find("form:has([name=jobId]) button[type=submit]");
+    await page.until("the page to finish loading", () => new Promise((resolve) => setTimeout(() => resolve(true), 800)));
+    assert.equal(await page.text(notice), undefined, "it does not open twice");
+  }
+});
+
 test("one person's shift and job are not there for another", async () => {
   const [owner, visitor] = [await person(), await person()];
   const desk = await job(owner, "A secret desk");

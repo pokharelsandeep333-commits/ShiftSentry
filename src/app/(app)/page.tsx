@@ -26,7 +26,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   // Whether a job syncs is read beside the connection rather than after it:
   // a cheap head-only count, and one round trip fewer on every visit.
   const google = isGoogleCalendarEnabled();
-  const [{ data, milestones }, connection, timer, anySyncing] = await Promise.all([getDashboardData(profile), google ? getConnectionSummary(profile.id) : null, getRunningTimer(profile.id), google ? hasSyncingJob(profile.id) : false]);
+  const [{ data, milestones, finishedYear }, connection, timer, anySyncing] = await Promise.all([getDashboardData(profile), google ? getConnectionSummary(profile.id) : null, getRunningTimer(profile.id), google ? hasSyncingJob(profile.id) : false]);
   const syncing = connection?.status === "active" && anySyncing;
   // Back from adding or editing a shift that was opened here.
   const saved = shiftSavedMessage(await searchParams);
@@ -34,5 +34,5 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   // This week's shifts are already in hand, so no extra query.
   const weekShifts = data.weekDays.flatMap((day) => day.shifts).map((shift) => ({ id: shift.id, jobId: shift.jobId, startsAt: new Date(shift.startsAt), endsAt: new Date(shift.endsAt) }));
   const clock = { timer, initialJobId: suggestedClockJob(weekShifts, new Date(data.snapshotAt)) };
-  return <>{syncing && <GoogleSyncTrigger />}{saved && <SavedToast message={saved} clearParams={SHIFT_SAVED_FLAGS} />}<DashboardView data={data} timer={timer} clock={clock} /><Suspense fallback={null}><MilestoneSlot profile={profile} facts={milestones} /></Suspense></>;
+  return <>{syncing && <GoogleSyncTrigger />}{saved && <SavedToast message={saved} clearParams={SHIFT_SAVED_FLAGS} />}<DashboardView data={data} timer={timer} clock={clock} /><Suspense fallback={null}><MilestoneSlot profile={profile} facts={milestones} finishedYear={finishedYear} /></Suspense></>;
 }
