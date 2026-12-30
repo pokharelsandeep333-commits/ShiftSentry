@@ -14,15 +14,15 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
 import { UNLINKED_SHIFT } from "@/lib/google/unlink";
 import { keywordFromName } from "@/lib/shift-match";
-import { calculateEarnings, paidShiftMinutes, totalDeductionRate, type DeductionSnapshot, type PaySnapshot } from "@/lib/earnings";
-import { SHIFT_NOTE_MAX, breakPeriodConfirmationSchema, breakPeriodImpactWeeksSchema, breakPeriodSchema, foldNewlines, resourceIdSchema, shiftSchema, timerStartedAtSchema, weekNoteSchema } from "@/lib/validation";
+import { calculateEarnings, paidShiftMinutes, payOfJob, totalDeductionRate, type DeductionSnapshot, type PaySnapshot } from "@/lib/earnings";
+import { SHIFT_NOTE_MAX, breakPeriodConfirmationSchema, breakPeriodImpactWeeksSchema, breakPeriodSchema, foldNewlines, resourceIdSchema, shiftSchema, plannedPaySchema, timerStartedAtSchema, weekNoteSchema } from "@/lib/validation";
 import { refusalOf, rowLimitMessage } from "@/lib/refusal";
 import { isWeekStart } from "@/lib/week-notes";
 import { parseShiftDateTimeInput } from "@/lib/shift-date-time";
 import { weeklyOccurrences, type PickedTime } from "@/lib/limit-check";
 import { RETURN_PARAM, returnTarget, savedHref, withReturn } from "@/lib/return-path";
 import { forgetGoogleEvent } from "@/lib/shift-removal";
-import { emptyTimerState, type FieldErrors, type FormActionState, type SavedFormState, type TimerActionState } from "@/lib/form-state";
+import { emptyTimerState, type FieldErrors, type FormActionState, type PlannedPayState, type SavedFormState, type TimerActionState } from "@/lib/form-state";
 import { readDeductionForm, readJobChanges, readJobForm, readSettingsChanges, readWeeklyLimit } from "@/lib/form-input";
 import { ADOPT_EARLY_MINUTES, adoptableShift, timerEditorHref, timerShift } from "@/lib/shift-timer";
 import { readCapShifts } from "@/lib/cap-shifts";
@@ -195,9 +195,9 @@ async function jobSnapshot(userId: string, jobId: string) {
 type JobPayRow = { hourly_rate_cents: number; tax_rate_basis_points: number; job_deductions: { name: string; rate_basis_points: number }[] | null };
 
 function paySnapshotFromJob(job: JobPayRow): PaySnapshot {
-  const deductions = (job.job_deductions ?? []).map((deduction) => ({ name: deduction.name, rateBasisPoints: deduction.rate_basis_points }));
-  checkCombinedRate(job.tax_rate_basis_points, deductions);
-  return { hourlyRateCents: job.hourly_rate_cents, taxRateBasisPoints: job.tax_rate_basis_points, deductions };
+  const pay = payOfJob(job);
+  checkCombinedRate(pay.taxRateBasisPoints, pay.deductions);
+  return pay;
 }
 
 /**
@@ -565,6 +565,24 @@ export async function updateJobDetails(_previousState: SavedFormState, formData:
   if (problem) return { message: problem, savedAt: null, saved: [] };
   if (saved.length) { revalidatePath("/"); revalidatePath("/jobs"); revalidateJob(id); }
   return savedFields(saved, fieldErrors);
+}
+
+/**
+ * Puts a job's present pay on its planned shifts from a day on: the one way a
+ * saved shift's pay changes without moving to another job, and only when asked.
+ * The database decides which shifts have not started and prices them.
+ */
+export async function putJobPayOnPlannedShifts(_previousState: PlannedPayState, formData: FormData): Promise<PlannedPayState> {
+  await requireUser();
+  const input = plannedPaySchema.safeParse({ jobId: formData.get("jobId"), from: formData.get("from") });
+  if (!input.success) return { message: "Choose the day the new pay starts.", changed: null };
+  const { jobId, from } = input.data;
+  const supabase = await createServerSupabaseClient();
+  const { data: changed, error } = await supabase.rpc("use_job_pay_for_planned_shifts", { p_job_id: jobId, p_from: from });
+  if (error?.code === "P0002") return { message: "This job could not be found. It may have been archived or deleted.", changed: null };
+  if (error) { logFailure("planned-pay.save", error); return { message: "Couldn't update your planned shifts. Please try again.", changed: null }; }
+  revalidatePath("/"); revalidatePath("/shifts"); revalidatePath("/calendar"); revalidatePath("/pay-periods"); revalidatePath("/jobs"); revalidateJob(jobId);
+  return { message: "", changed };
 }
 
 /** Answers with state, not a redirect: the job page is long, and moving to its address again would take it back to the top. */

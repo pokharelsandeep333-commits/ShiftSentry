@@ -38,6 +38,11 @@ export type SavedFormState = {
 
 export const emptySavedFormState: SavedFormState = { message: "", savedAt: null };
 
+/** What putting a job's new pay on its planned shifts answers: how many changed, or null when it did not happen. */
+export type PlannedPayState = { message: string; changed: number | null };
+
+export const emptyPlannedPayState: PlannedPayState = { message: "", changed: null };
+
 /**
  * What the clock-in card gets back from starting, stopping or discarding.
  * `editHref` is the shift editor filled in with the timer's times, offered when

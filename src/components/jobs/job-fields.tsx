@@ -145,15 +145,18 @@ function figuresOf({ hourlyRate, taxRate, weeklyLimitHours }: FormValues, before
  * The four cards: name and color, pay, hours, pay period. The field names are
  * the contract of `createJob`, `updateJobDetails` and `/jobs/[id]/values`.
  * `change` gets how long a save may wait, `underTax` is what else comes off the
- * hour (a saved job's deductions), and `isNew` is for a job not created yet.
+ * hour (a saved job's deductions), `underPay` is about shifts planned at older
+ * pay, and `isNew` is for a job not created yet.
  */
-export function JobCards({ values, pay, errors, today, change, underTax, status, problem, isNew = false, payNew = false }: {
+export function JobCards({ values, pay, errors, today, change, underTax, underPay, status, problem, isNew = false, payNew = false }: {
   values: FormValues;
   pay: PaySnapshot;
   errors: FieldErrors;
   today: string;
   change: (card: DetailCard, changes: FormValues, delay: number) => void;
   underTax?: ReactNode;
+  /** The foot of the Pay card. */
+  underPay?: ReactNode;
   status?: (card: DetailCard) => ReactNode;
   problem?: (card: DetailCard) => ReactNode;
   isNew?: boolean;
@@ -218,7 +221,7 @@ export function JobCards({ values, pay, errors, today, change, underTax, status,
       {problem?.("details")}
     </SettingsCard>
 
-    <SettingsCard id="pay" title="Pay" hint={isNew ? "Copied onto every shift you add for this job." : "Changes apply to shifts you add from now on. Logged shifts keep their pay."} status={status?.("pay")}>
+    <SettingsCard id="pay" title="Pay" hint={isNew ? "Copied onto every shift you add for this job." : "Used for shifts you add from now on. Shifts you already worked keep their pay."} status={status?.("pay")}>
       <label className={styles.rate} data-guide-on={tip("rate") && "line"} data-invalid={errors.hourlyRate ? "" : undefined}>
         <span aria-hidden="true" className="text-3xl text-[var(--muted-foreground)]">$</span>
         <span className="sr-only">Hourly rate</span>
@@ -247,6 +250,7 @@ export function JobCards({ values, pay, errors, today, change, underTax, status,
         {underTax}
       </div>
       {problem?.("pay")}
+      {underPay}
     </SettingsCard>
 
     <SettingsCard id="hours" title="Hours" hint="Your weekly limit here, and the unpaid break you usually take." status={isNew ? <CanWait guide="job" /> : status?.("hours")}>

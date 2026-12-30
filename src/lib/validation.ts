@@ -18,6 +18,8 @@ function breakDate(message: string) {
   return z.string({ error: message }).refine((value) => !value.startsWith("0000-") && isCalendarDate(value), message);
 }
 
+export const plannedPaySchema = z.object({ jobId: resourceIdSchema, from: breakDate("Choose the day the new pay starts.") });
+
 export const breakPeriodSchema = z.object({
   startDate: breakDate("Enter a valid start date."),
   endDate: breakDate("Enter a valid end date."),

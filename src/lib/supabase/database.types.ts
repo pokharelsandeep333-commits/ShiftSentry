@@ -1064,6 +1064,7 @@ export type Database = {
         Returns: { confirmation: string | null; weeks: Json }[];
       };
       dashboard_arrangement_valid: { Args: { arrangement: Json }; Returns: boolean };
+      use_job_pay_for_planned_shifts: { Args: { p_job_id: string; p_from: string }; Returns: number };
       shift_month_totals: { Args: { p_time_zone: string; p_now: string }; Returns: Json };
       has_current_legal_acceptance: { Args: Record<PropertyKey, never>; Returns: boolean };
       restore_own_profile: { Args: Record<PropertyKey, never>; Returns: undefined };

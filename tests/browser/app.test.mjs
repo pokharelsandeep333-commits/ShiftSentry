@@ -968,6 +968,40 @@ test("a job's pay period is clicked on a calendar, and deductions come and go in
   await eventually("no deduction", CUTS, [desk], { cuts: "" });
 });
 
+test("a raise asks about planned shifts, changes only those from the chosen day, and stays on offer after Not now", async () => {
+  const user = await person();
+  const media = await job(user, "Multimedia", 1700, 0);
+  const day = async (offset) => (await one(`select to_char((now() at time zone '${ZONE}')::date + $1::integer, 'YYYY-MM-DD') as day`, [offset])).day;
+  for (const offset of [-3, 2, 40]) await shift(user, media, `${await day(offset)} 09:00`, `${await day(offset)} 13:00`);
+  const pay = async () => (await shiftsOf(user)).map(({ net }) => net);
+  const ASK = "form:has(#planned-pay-from)";
+
+  const page = await signIn(user, PHONE, `/jobs/${media}/settings`);
+  await page.find("[name=hourlyRate]");
+  assert.equal(await page.evaluate(() => /planned shift/i.test(document.querySelector("#pay").textContent)), false, "nothing to say while the pay is the same");
+  await page.type("[name=hourlyRate]", "18.50");
+  await page.leave();
+  await page.find(ASK);
+  await page.press(`${ASK} button[type=button]`, "^not now$");
+  await page.until("the question to close", (form) => !document.querySelector(form), ASK);
+  assert.deepEqual(await pay(), [6800, 6800, 6800], "a raise by itself changes no shift");
+
+  // Later, or with the raise typed before this was here: still on offer.
+  await page.go(`/jobs/${media}/settings`);
+  await page.press("#pay button", "^use the new pay$");
+  await page.press("#planned-pay-from");
+  // The same day next month lies between the two planned shifts.
+  await page.press(`${ASK} button[aria-label='Next month']`);
+  await page.press(`${ASK} [data-focused]`);
+  await page.press(`${ASK} button:not([type=button])`, "^update 1 shift");
+  await page.until("the question to close", (form) => !document.querySelector(form), ASK);
+  assert.deepEqual(await pay(), [6800, 6800, 7400], "only from the chosen day");
+  await page.press("#pay button", "^use the new pay$");
+  await page.press(`${ASK} button:not([type=button])`, "^update 1 shift");
+  await page.until("no planned shift at older pay", () => !/planned shift/i.test(document.querySelector("#pay").textContent));
+  assert.deepEqual(await pay(), [6800, 7400, 7400], "the worked shift keeps its pay");
+});
+
 test("clocking in and out logs the time in between", async () => {
   const user = await person();
   await job(user, "Campus desk", 2000, 0);

@@ -40,6 +40,11 @@ export function totalDeductionRate(deductions: DeductionSnapshot[]) {
   return deductions.reduce((total, deduction) => total + deduction.rateBasisPoints, 0);
 }
 
+/** A job's present pay, as a shift saved now would keep it. */
+export function payOfJob(job: { hourly_rate_cents: number; tax_rate_basis_points: number; job_deductions: { name: string; rate_basis_points: number }[] | null }): PaySnapshot {
+  return { hourlyRateCents: job.hourly_rate_cents, taxRateBasisPoints: job.tax_rate_basis_points, deductions: (job.job_deductions ?? []).map((deduction) => ({ name: deduction.name, rateBasisPoints: deduction.rate_basis_points })) };
+}
+
 /** The whole minutes a shift is paid for, as `sync_shift_earnings_snapshot` counts them: a part of a minute is not paid. */
 export function paidShiftMinutes(startsAt: Date, endsAt: Date, unpaidBreakMinutes: number) {
   return Math.max(0, Math.floor((endsAt.getTime() - startsAt.getTime()) / 60_000) - unpaidBreakMinutes);
