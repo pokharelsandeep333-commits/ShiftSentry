@@ -942,6 +942,8 @@ test("a job's pay period is clicked on a calendar, and deductions come and go in
   const CUTS = "select coalesce(string_agg(name || ' ' || rate_basis_points, ', ' order by name), '') as cuts from public.job_deductions where job_id = $1";
   const page = await signIn(user, COMPUTER, `/jobs/${desk}/settings`);
   await page.press("label:has([name=payFrequency][value='2w'])");
+  // A press while the page streams in finds the server's copy of the radios too, and React fails unless a form keeps them apart.
+  assert.ok(await page.evaluate(() => [...document.querySelectorAll("main input[type=radio]")].every((radio) => radio.form)), "every radio stands in a form");
   const start = await page.until("a day of the calendar", () => [...document.querySelectorAll("[data-day]")][8]?.dataset.day);
   await page.press(`[data-day='${start}']`);
   await eventually("the clicked day", PAY, [desk], { kind: "every_n_weeks", weeks: 2, start, day: null, payday: null });

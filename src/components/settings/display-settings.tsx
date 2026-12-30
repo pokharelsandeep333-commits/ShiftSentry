@@ -52,7 +52,7 @@ export function DateTimeSettings({ initial }: { initial: Formats }) {
   return <div className="grid grid-cols-[minmax(0,1fr)] gap-6 sm:grid-cols-2">
     {choices.map(({ key, label, options }) => <div key={key} className={cn("grid min-w-0 content-start gap-2", options.length > 2 && "sm:col-span-2")}>
       <p id={`display-${key}`} className="text-sm font-semibold">{label}</p>
-      <ChoiceTiles<string> name={key} value={value[key]} options={options.map(([id, text]) => ({ value: id, label: text }))} onChange={(id) => change({ ...value, [key]: id })} labelledBy={`display-${key}`} className={options.length > 2 ? "grid-cols-2 gap-2 sm:grid-cols-4" : "grid-cols-2 gap-2"} tileClassName="min-h-12 tabular-nums" />
+      <ChoiceTiles<string> alone name={key} value={value[key]} options={options.map(([id, text]) => ({ value: id, label: text }))} onChange={(id) => change({ ...value, [key]: id })} labelledBy={`display-${key}`} className={options.length > 2 ? "grid-cols-2 gap-2 sm:grid-cols-4" : "grid-cols-2 gap-2"} tileClassName="min-h-12 tabular-nums" />
     </div>)}
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl bg-[var(--surface-subtle)] px-4 py-3 text-sm sm:col-span-2">
       <p className="min-w-0"><span className="block text-xs font-semibold text-[var(--muted-foreground)]">Sample shift</span>
