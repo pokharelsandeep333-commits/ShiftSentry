@@ -122,6 +122,36 @@
 }
 @media (min-width: 40rem) { .sheet { margin-bottom: auto; } }
 
+/* The question about planned shifts (planned-pay.tsx): a slip of the stub's
+   paper. The paper is drawn behind the words, since the mask that tears its
+   edge would also cut off the calendar that opens over it. */
+.ask {
+  width: min(24rem, calc(100vw - 1.75rem));
+  max-width: none;
+  max-height: none;
+  margin: auto auto max(1rem, env(safe-area-inset-bottom));
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+@media (min-width: 40rem) { .ask { margin-bottom: auto; } }
+/* A phone on its side is lower than the slip, so there it scrolls. */
+@media (max-height: 30rem) { .ask { max-height: calc(100dvh - 1rem); margin-block: auto; overflow: hidden auto; } }
+.slip { position: absolute; inset: 0; z-index: -1; filter: drop-shadow(0 24px 30px rgb(16 24 40 / 0.3)); }
+.slipPaper {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--border);
+  border-top: 7px solid var(--job);
+  border-bottom: 0;
+  border-radius: 1.125rem 1.125rem 0 0;
+  background: var(--card);
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
+}
+.slipPart { padding: 0.875rem 1.25rem 1rem; border-top: 1px dashed color-mix(in srgb, var(--foreground) 24%, transparent); }
+.slipPart:last-child { padding-bottom: 1.625rem; }
+
 /* The rate, typed at the size it is read. */
 .rate { display: inline-flex; align-items: baseline; gap: 0.25rem; max-width: 100%; border-bottom: 2px solid var(--border); font-family: var(--font-display); font-weight: 600; cursor: text; transition: border-color 160ms ease; }
 .rate:hover { border-color: color-mix(in srgb, var(--foreground) 22%, var(--border)); }
