@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { formatInTimeZone } from "date-fns-tz";
+import { Play } from "lucide-react";
 import { useDisplay } from "@/components/display-provider";
 import { buttonVariants } from "@/components/ui/button";
+import { storyHref } from "@/lib/year-story-link";
 import { niceAxisTicks } from "@/lib/chart-ticks";
 import { upcomingPaychecks } from "@/lib/dashboard-insights";
 import type { DashboardOptions } from "@/lib/dashboard-options";
@@ -419,5 +421,6 @@ export function DashboardHeading({ data }: { data: DashboardData }) {
   return <div className="mb-5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-sm leading-6 text-[var(--muted-foreground)] sm:mb-6">
     <p className="min-w-0 [overflow-wrap:anywhere]" title={`Times shown in ${timeZone}`}><span className="font-medium text-[var(--foreground)]">{firstName ? `${greeting}, ${firstName}.` : `${greeting}.`}</span> {stamp(now, timeZone, "EEEE, MMMM d")}</p>
     {data.isDemo && <span>Sample data</span>}
+    {data.storyYear && <Link href={storyHref(data.storyYear)} className="press -my-2 inline-flex min-h-11 items-center gap-1.5 font-semibold text-[var(--primary)] outline-none hover:underline focus-visible:ring-2 focus-visible:ring-[var(--primary)] sm:-my-1 sm:min-h-8"><Play aria-hidden="true" className="size-3.5 fill-current" />Your {data.storyYear} in shifts</Link>}
   </div>;
 }

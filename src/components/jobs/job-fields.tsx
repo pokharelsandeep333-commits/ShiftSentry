@@ -214,7 +214,7 @@ export function JobCards({ values, pay, errors, today, change, underTax, underPa
           <GuideTip guide="job" step="name" title="Name the job" text="Any name you'll recognize. It shows on every shift." next="Next" field={field("name")} need={!values.name.trim() && "Type a name first, such as Campus desk."} />
         </CardField>
         <CardField label="Color" labelId={field("color")}>
-          <ColorSwatches value={values.color} onChange={(next, picked) => change("details", { color: next }, picked ? PICK_DELAY_MS : TYPING_PAUSE_MS)} labelledBy={field("color")} describedBy={errors.color ? field("color-error") : undefined} className="-ml-1.5" />
+          <ColorSwatches alone={!isNew} value={values.color} onChange={(next, picked) => change("details", { color: next }, picked ? PICK_DELAY_MS : TYPING_PAUSE_MS)} labelledBy={field("color")} describedBy={errors.color ? field("color-error") : undefined} className="-ml-1.5" />
           <FieldError id={field("color-error")} message={errors.color} />
         </CardField>
       </div>
@@ -260,7 +260,7 @@ export function JobCards({ values, pay, errors, today, change, underTax, underPa
           <FieldError id={field("limit-error")} message={errors.weeklyLimitHours} />
         </CardField>
         <CardField label="Usual unpaid break" labelId={field("unpaid-break")} hintId={field("unpaid-break-hint")} hint={isNew ? "Filled in on each shift you add. You can change it on any shift." : "Filled in on shifts you add from now on. Saved shifts stay as they are."}>
-          <ChoiceTiles name="usualUnpaidBreak" value={values.usualUnpaidBreak} options={UNPAID_BREAKS} onChange={(next) => change("hours", { usualUnpaidBreak: next }, PICK_DELAY_MS)} labelledBy={field("unpaid-break")} describedBy={field("unpaid-break-hint")} className="grid-cols-5 gap-1.5" tileClassName="px-0 text-[13px] whitespace-nowrap" />
+          <ChoiceTiles alone={!isNew} name="usualUnpaidBreak" value={values.usualUnpaidBreak} options={UNPAID_BREAKS} onChange={(next) => change("hours", { usualUnpaidBreak: next }, PICK_DELAY_MS)} labelledBy={field("unpaid-break")} describedBy={field("unpaid-break-hint")} className="grid-cols-5 gap-1.5" tileClassName="px-0 text-[13px] whitespace-nowrap" />
           <FieldError id={field("unpaid-break-error")} message={errors.usualUnpaidBreak} />
         </CardField>
       </div>
@@ -271,7 +271,7 @@ export function JobCards({ values, pay, errors, today, change, underTax, underPa
       <div className={paySchedule ? styles.pair : undefined}>
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5.5">
           <CardField label="How often you're paid" labelId={field("frequency")}>
-            <ChoiceTiles name="payFrequency" value={values.payFrequency as PayFrequency} options={FREQUENCIES} onChange={chooseFrequency} labelledBy={field("frequency")} className={paySchedule ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3"} tileClassName="px-1 text-[13px]" />
+            <ChoiceTiles alone={!isNew} name="payFrequency" value={values.payFrequency as PayFrequency} options={FREQUENCIES} onChange={chooseFrequency} labelledBy={field("frequency")} className={paySchedule ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3"} tileClassName="px-1 text-[13px]" />
             <GuideTip guide="pay-period" step="often" title="How often are you paid?" text={paySchedule ? "Choose the one on your pay stub." : "Choose the one on your pay stub. A calendar opens for the days."} next={paySchedule ? "Next" : undefined} onNext={() => setPick("start")} />
             <FieldError id={field("frequency-error")} message={errors.payFrequency ?? errors.payAnchorDate ?? errors.payMonthDay} />
           </CardField>

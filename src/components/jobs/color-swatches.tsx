@@ -4,6 +4,7 @@ import { useId, type CSSProperties } from "react";
 import { Check, Plus } from "lucide-react";
 import { textOn } from "@/components/calendar/item-style";
 import { JOB_COLORS, JOB_COLOR_NAMES } from "@/components/jobs/job-colors";
+import { OwnForm } from "@/components/ui/own-form";
 import { cn } from "@/lib/utils";
 
 /** The chosen swatch's ring: its own colour, pulled toward the text colour so a pale custom colour still shows a ring. */
@@ -16,7 +17,7 @@ const ringFor = (color: string) => `color-mix(in srgb, ${color} 72%, var(--foreg
  * conic wheel until then. `picked` is false while a color is still being
  * dragged around in that well.
  */
-export function ColorSwatches({ value: color, onChange, labelledBy, describedBy, className }: { value: string; onChange: (color: string, picked: boolean) => void; labelledBy: string; describedBy?: string; className?: string }) {
+export function ColorSwatches({ value: color, onChange, labelledBy, describedBy, className, alone = false }: { value: string; onChange: (color: string, picked: boolean) => void; labelledBy: string; describedBy?: string; className?: string; /** Not inside a form: it saves by itself. */ alone?: boolean }) {
   const radioName = `${useId()}-swatch`;
   const custom = !JOB_COLORS.some((swatch) => swatch.toLowerCase() === color.toLowerCase());
   const swatchClass = "relative grid size-11 cursor-pointer place-items-center rounded-full sm:size-9";
@@ -24,7 +25,7 @@ export function ColorSwatches({ value: color, onChange, labelledBy, describedBy,
   const ringClass = "ring-2 ring-offset-2 ring-offset-[var(--card)]";
   const focusClass = "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-[var(--primary)]";
 
-  return <div className={cn("flex flex-wrap items-center gap-0.5", className)} role="radiogroup" aria-labelledby={labelledBy} aria-describedby={describedBy}>
+  return <OwnForm needed={alone}><div className={cn("flex flex-wrap items-center gap-0.5", className)} role="radiogroup" aria-labelledby={labelledBy} aria-describedby={describedBy}>
     {JOB_COLORS.map((swatch) => {
       const selected = swatch.toLowerCase() === color.toLowerCase();
       const name = JOB_COLOR_NAMES[swatch] ?? swatch;
@@ -42,5 +43,5 @@ export function ColorSwatches({ value: color, onChange, labelledBy, describedBy,
         {custom ? <Check className="size-3.5" style={{ color: textOn(color) }} strokeWidth={3} /> : <Plus className="size-3.5 text-white drop-shadow-[0_0_1.5px_rgb(0_0_0/0.6)]" strokeWidth={3} />}
       </span>
     </label>
-  </div>;
+  </div></OwnForm>;
 }

@@ -942,6 +942,8 @@ test("a job's pay period is clicked on a calendar, and deductions come and go in
   const CUTS = "select coalesce(string_agg(name || ' ' || rate_basis_points, ', ' order by name), '') as cuts from public.job_deductions where job_id = $1";
   const page = await signIn(user, COMPUTER, `/jobs/${desk}/settings`);
   await page.press("label:has([name=payFrequency][value='2w'])");
+  // A press while the page streams in finds the server's copy of the radios too, and React fails unless a form keeps them apart.
+  assert.ok(await page.evaluate(() => [...document.querySelectorAll("main input[type=radio]")].every((radio) => radio.form)), "every radio stands in a form");
   const start = await page.until("a day of the calendar", () => [...document.querySelectorAll("[data-day]")][8]?.dataset.day);
   await page.press(`[data-day='${start}']`);
   await eventually("the clicked day", PAY, [desk], { kind: "every_n_weeks", weeks: 2, start, day: null, payday: null });
@@ -1013,6 +1015,51 @@ test("clocking in and out logs the time in between", async () => {
   await page.go("/");
   await page.press("form:has([name=startedAt]) button[type=submit]");
   await eventually("the logged shift", "select round(extract(epoch from ends_at - starts_at) / 60)::integer as minutes, (select count(*)::integer from public.shift_timers where user_id = $1) as running from public.shifts where user_id = $1", [user.id], { minutes: 125, running: 0 });
+});
+
+test("a year's story steps from its first part to its last and goes back to the report it was opened from", async () => {
+  const user = await person();
+  const desk = await job(user, "Information Technology Services Help Desk", 2000, 1000);
+  const cafe = await job(user, "River café", 1500, 0);
+  const year = Number(nextWeek(0).slice(0, 4)) - 2;
+  for (const day of ["02", "03", "04"]) await shift(user, desk, `${year}-03-${day} 09:00`, `${year}-03-${day} 13:00`);
+  await shift(user, cafe, `${year}-06-05 20:00`, `${year}-06-06 02:00`);
+  for (const size of [COMPUTER, PHONE]) {
+    const page = await signIn(user, size, `/pay-periods?view=report&year=${year}`);
+    await page.press(`a[href^='/year/${year}']`);
+    await page.arrives(`/year/${year}`);
+    const part = () => page.until("the story", () => document.querySelector("[data-slide]")?.dataset.slide);
+    const parts = [await part()];
+    while (parts.at(-1) !== "end") {
+      await page.press("[data-slide] button[aria-label=Next]");
+      await page.until("the next part", (before) => document.querySelector("[data-slide]").dataset.slide !== before, parts.at(-1));
+      parts.push(await part());
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${parts.at(-1)} fits the screen`);
+    }
+    assert.deepEqual(parts, ["start", "hours", "days", "pay", "week", "longest", "job", "end"]);
+    // 12 hours at $20 less a tenth, and 6 at $15.
+    assert.match(await page.text("[data-slide]"), /18h[\s\S]*\$306\.00/);
+    await page.press("[data-slide] section a[href^='/pay-periods']");
+    await page.arrives("/pay-periods");
+  }
+});
+
+test("the tenth shift is celebrated once: its card stays closed", async () => {
+  const user = await person();
+  const desk = await job(user, "Campus desk");
+  const year = Number(nextWeek(0).slice(0, 4)) - 2;
+  for (let day = 10; day < 19; day += 1) await shift(user, desk, `${year}-03-${day} 09:00`, `${year}-03-${day} 10:00`);
+  const page = await signIn(user, PHONE);
+  await page.find("form:has([name=jobId]) button[type=submit]");
+  assert.equal(await page.text("[data-milestone]"), undefined, "nine shifts long ago are no news");
+  await db.query("insert into public.shifts (user_id, job_id, starts_at, ends_at) values ($1, $2, now() - interval '30 hours', now() - interval '28 hours')", [user.id, desk]);
+  await page.go("/");
+  await page.press("[data-milestone='shifts:10'] button");
+  await eventually("the closed card", "select milestones_seen as seen from public.profiles where id = $1", [user.id], { seen: ["shifts:10"] });
+  await page.go("/");
+  await page.find("form:has([name=jobId]) button[type=submit]");
+  await page.until("the page to finish loading", () => new Promise((resolve) => setTimeout(() => resolve(true), 800)));
+  assert.equal(await page.text("[data-milestone]"), undefined, "a closed card stays away");
 });
 
 test("one person's shift and job are not there for another", async () => {

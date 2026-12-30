@@ -32,6 +32,7 @@ import { breakThatFits, localToInstant, weekEndFor, weekStartDateFor } from "@/l
 import { weekStartOfLocalDate } from "@/lib/week-notes";
 import { UNPAID_BREAK_TOO_LONG, readUnpaidBreak, unpaidBreakLabel } from "@/lib/unpaid-break";
 import { forgetSession } from "@/lib/session-cache";
+import { isMilestoneId, withSeen } from "@/lib/milestones";
 
 function fail(message: string): never { throw new Error(message); }
 /** `fail` for something that broke rather than something typed: its code goes to the server log, never its text. */
@@ -697,6 +698,21 @@ export async function updateDisplay(_previous: SavedFormState, form: FormData): 
   if (problem) return { message: problem, savedAt: null };
   revalidatePath("/", "layout");
   return { message: "", savedAt: Date.now() };
+}
+
+const milestoneIds = z.array(z.string().refine(isMilestoneId)).min(1).max(10);
+
+/** Remembers that these milestone cards were closed. Nothing on screen waits for it, so a failure is only logged: the card comes back next time. */
+export async function closeMilestones(ids: string[]): Promise<void> {
+  const profile = await requireUser();
+  const closed = milestoneIds.safeParse(ids);
+  if (!closed.success) return;
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.from("profiles").select("milestones_seen").eq("id", profile.id).single();
+  if (error) return logFailure("milestones.read", error);
+  const { error: refused } = await supabase.from("profiles").update({ milestones_seen: withSeen(data.milestones_seen, closed.data) }).eq("id", profile.id);
+  forgetSession(profile.id);
+  if (refused) logFailure("milestones.close", refused);
 }
 
 /** Saves the changed fields of the Profile and the Week and limit panes, in place, on every change. */

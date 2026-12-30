@@ -773,6 +773,7 @@ export type Database = {
           hours_format: string;
           dashboard_cards: string[];
           dashboard_options: Json;
+          milestones_seen: string[];
         };
         Insert: {
           deletion_pending_at?: string | null;
@@ -791,6 +792,7 @@ export type Database = {
           hours_format?: string;
           dashboard_cards?: string[];
           dashboard_options?: Json;
+          milestones_seen?: string[];
         };
         Update: {
           deletion_pending_at?: string | null;
@@ -809,6 +811,7 @@ export type Database = {
           hours_format?: string;
           dashboard_cards?: string[];
           dashboard_options?: Json;
+          milestones_seen?: string[];
         };
         Relationships: [];
       };

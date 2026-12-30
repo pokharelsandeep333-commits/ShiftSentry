@@ -91,3 +91,15 @@ export async function readNextShifts(client: Client, userId: string, now: Date, 
     upcoming: shifts.filter((shift) => new Date(shift.startsAt) > now).slice(0, count),
   };
 }
+
+/**
+ * How many shifts were finished by `at`, ever. Only the count travels. The
+ * database keeps microseconds and a Date does not, so a shift that ended within
+ * the same millisecond still counts.
+ */
+export async function readFinishedCount(client: Client, userId: string, at: Date): Promise<number> {
+  const { count, error } = await client.from("shifts").select("id,jobs!inner(id)", { count: "exact", head: true })
+    .eq("user_id", userId).is("jobs.archived_at", null).lt("ends_at", new Date(at.getTime() + 1).toISOString());
+  if (error) throw error;
+  return count ?? 0;
+}

@@ -116,5 +116,7 @@ export type DashboardData = {
   monthlyJobAllocation: MonthlyJobAllocation;
   /** One entry per active job with a pay schedule; empty when none has one. */
   payPeriods: PayPeriodSummary[];
+  /** The year the heading offers a story of, around New Year (`storyOnOffer`). */
+  storyYear?: number | null;
   isDemo?: boolean;
 };
