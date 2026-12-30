@@ -5,33 +5,16 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play, X } from "lucide-react";
 import { textOn } from "@/components/calendar/item-style";
-import { DotStage, mix } from "@/components/year/dots";
-import type { Palette } from "@/components/year/shapes";
+import { DotStage } from "@/components/year/dots";
+import { readColor, readPalette } from "@/components/year/palette";
 import { storySlides, type Slide } from "@/components/year/story-slides";
 import styles from "@/components/year/year-story.module.css";
+import { yearMet } from "@/components/year/year-met";
 import { useDisplay } from "@/components/display-provider";
 import type { YearStory } from "@/lib/year-story";
 
 /** Held longer than this, a press is a pause and not a step. */
 const HOLD_MS = 220;
-
-/** Any color the page's tokens come to, as a number. */
-function readColor(value: string, fallback = "#000000") {
-  const paint = document.createElement("canvas").getContext("2d")!;
-  paint.fillStyle = fallback;
-  paint.fillStyle = value.trim();
-  return parseInt(String(paint.fillStyle).slice(1), 16) || 0;
-}
-
-function readPalette(story: YearStory): Palette {
-  const tokens = getComputedStyle(document.documentElement);
-  const token = (name: string) => readColor(tokens.getPropertyValue(name));
-  return {
-    ink: token("--foreground"), accent: token("--primary"), onAccent: token("--primary-foreground"), success: token("--success"),
-    faint: mix(token("--background"), token("--muted-foreground"), 0.34),
-    jobs: story.jobs.map((job) => readColor(job.color)),
-  };
-}
 
 /** `ground` and `ink` of a slide, as CSS. */
 function colorsOf(slide: Slide, story: YearStory) {
@@ -49,7 +32,7 @@ function colorsOf(slide: Slide, story: YearStory) {
  * The clock of a slide is the CSS animation of its bar at the top: pausing
  * pauses that, and its end is what opens the next slide.
  */
-export function YearStoryPlayer({ story, name, timeZone, close }: { story: YearStory; name: string | null; timeZone: string; close: string }) {
+export function YearStoryPlayer({ story, name, timeZone, close, news }: { story: YearStory; name: string | null; timeZone: string; close: string; /** The Overview would still open with this year (`YearNotice`). */ news: boolean }) {
   const display = useDisplay();
   const router = useRouter();
   const [{ index, before }, setPlace] = useState({ index: 0, before: 0 });
@@ -106,6 +89,8 @@ export function YearStoryPlayer({ story, name, timeZone, close }: { story: YearS
     watch.observe(screen);
     return () => { live = false; watch.disconnect(); };
   }, [slide, story]);
+
+  useEffect(() => { if (news) yearMet(story.year); }, [news, story.year]);
 
   useEffect(() => {
     void document.fonts.load('700 100px "Outfit Variable"');

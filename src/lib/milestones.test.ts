@@ -78,5 +78,5 @@ test("closed cards are kept once each, and old weeks make room", () => {
   const kept = withSeen(["hours:100", ...weeks], ["week:2026-12-20"]);
   assert.equal(kept.length, 11);
   assert.ok(kept.includes("hours:100") && kept.includes("week:2026-12-20") && kept.length <= MAX_SEEN);
-  assert.ok(isMilestoneId("week:2026-12-20") && isMilestoneId("hours:500") && !isMilestoneId("hours:") && !isMilestoneId("x hours:5"));
+  assert.ok(isMilestoneId("week:2026-12-20") && isMilestoneId("hours:500") && isMilestoneId("year:2026") && !isMilestoneId("year:26") && !isMilestoneId("hours:") && !isMilestoneId("x hours:5"));
 });

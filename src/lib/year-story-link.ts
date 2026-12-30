@@ -2,3 +2,6 @@
 export function storyHref(year: number, from?: "report") {
   return `/year/${year}${from ? `?from=${from}` : ""}`;
 }
+
+/** Kept in `profiles.milestones_seen` once someone has met the pop-up of a year's story, or played it. */
+export const yearSeenId = (year: number) => `year:${year}`;

@@ -38,6 +38,9 @@ export type YearStory = {
   dotHours: number;
 };
 
+/** The part of a story its dots are drawn from. */
+export type YearDots = Pick<YearStory, "year" | "dots" | "dotHours"> & { jobs: Pick<StoryJob, "color">[] };
+
 /** More dots than this stop being countable, and slow a phone down. */
 export const MAX_DOTS = 2400;
 
@@ -146,6 +149,12 @@ function dotsOf(slices: readonly { job: number; minutes: number }[], size: numbe
 /** Enough work for a story: less than this is a page of ones. */
 export const STORY_MINUTES = 10 * 60;
 
+/** The year that ended last, through January: its story is whole, so the Overview opens with it once. Null the rest of the year. */
+export function finishedYear(now: Date, timeZone: string): number | null {
+  const [year, month] = formatInTimeZone(now, timeZone, "yyyy-M").split("-").map(Number);
+  return month === 1 ? year - 1 : null;
+}
+
 /**
  * The year whose story the Overview points to: this one from the middle of
  * December, last year's through January, and nothing the rest of the year. The
@@ -153,7 +162,7 @@ export const STORY_MINUTES = 10 * 60;
  */
 export function storyOnOffer(months: readonly MonthTotals[], now: Date, timeZone: string): number | null {
   const [year, month, day] = formatInTimeZone(now, timeZone, "yyyy-M-d").split("-").map(Number);
-  const offered = month === 12 && day >= 15 ? year : month === 1 ? year - 1 : null;
+  const offered = month === 12 && day >= 15 ? year : finishedYear(now, timeZone);
   if (offered === null) return null;
   const minutes = months.filter(({ key }) => key.startsWith(`${offered}-`)).reduce((total, entry) => total + entry.minutes, 0);
   return minutes >= STORY_MINUTES ? offered : null;

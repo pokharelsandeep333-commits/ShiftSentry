@@ -120,7 +120,8 @@ function bestRecentWeek(finished: readonly WorkedShift[], since: Date, timeZone:
   return null;
 }
 
-const ID = /^(?:(?:shifts|hours):\d{1,5}|week:\d{4}-\d{2}-\d{2})$/;
+/** `year:2026` is no milestone: it is the pop-up of that year's story, which shows once in the same way. */
+const ID = /^(?:(?:shifts|hours):\d{1,5}|week:\d{4}-\d{2}-\d{2}|year:\d{4})$/;
 /** `milestones_seen` holds no more than this many ids (`milestone_ids_valid` in the database). */
 export const MAX_SEEN = 60;
 

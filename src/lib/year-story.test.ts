@@ -3,7 +3,7 @@ import test from "node:test";
 import { fromZonedTime } from "date-fns-tz";
 import { buildEarningsReport } from "./earnings-report";
 import { bucketWorkedShiftsByMonth, type WorkedShift } from "./period-totals";
-import { MAX_DOTS, STORY_MINUTES, buildYearStory, storyOnOffer } from "./year-story";
+import { MAX_DOTS, STORY_MINUTES, buildYearStory, finishedYear, storyOnOffer } from "./year-story";
 
 const ZONE = "America/Chicago";
 const at = (local: string) => fromZonedTime(local, ZONE);
@@ -107,4 +107,13 @@ test("the Overview offers a story around New Year, when there is one to tell", (
   assert.equal(storyOnOffer(enough, at("2027-02-01T00:00:00"), ZONE), null);
   assert.equal(storyOnOffer(months(STORY_MINUTES - 1), NOW, ZONE), null);
   assert.equal(storyOnOffer([], NOW, ZONE), null);
+});
+
+test("a year is finished from its last midnight in the viewer's zone, and news through January", () => {
+  assert.equal(finishedYear(at("2026-12-31T23:59:59"), ZONE), null);
+  assert.equal(finishedYear(at("2027-01-01T00:00:00"), ZONE), 2026);
+  // Already the new year in Kathmandu, not yet in Chicago.
+  assert.equal(finishedYear(at("2026-12-31T13:00:00"), "Asia/Kathmandu"), 2026);
+  assert.equal(finishedYear(at("2027-01-31T23:59:59"), ZONE), 2026);
+  assert.equal(finishedYear(at("2027-02-01T00:00:00"), ZONE), null);
 });

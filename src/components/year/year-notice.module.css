@@ -1,0 +1,80 @@
+/* The pop-up of a finished year (year-notice-window.tsx). The dialog is the
+   whole screen: the card stands in it, and the dots are drawn over both. */
+.notice {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--foreground);
+}
+.notice[open] { display: grid; place-items: center; }
+.notice::backdrop { background: rgb(9 11 18 / 0.72); animation: dim 900ms ease-out both; }
+@keyframes dim { from { opacity: 0; } }
+
+.card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: min(31rem, calc(100vw - 1.5rem));
+  padding: 1.75rem 2rem 1.375rem;
+  border-radius: 1.75rem;
+  background: var(--card);
+  box-shadow: 0 50px 120px -30px rgb(0 0 0 / 0.6);
+  text-align: center;
+  outline: none;
+  animation: rise 900ms 560ms var(--ease-out) both;
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(4.5rem) scale(0.92); }
+  25% { opacity: 1; }
+}
+.figure { width: 100%; height: 10.5rem; }
+.card h2 { margin-top: 1.25rem; font-size: 1.75rem; font-weight: 650; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+.card p { max-width: 24rem; margin-top: 0.5rem; font-size: 0.9375rem; line-height: 1.5; color: var(--muted-foreground); text-wrap: balance; }
+.card .note { margin-top: 0.875rem; font-size: 0.8125rem; }
+.choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 1.25rem; }
+.card h2, .card p, .choices { animation: settle 700ms 860ms var(--ease-out) both; }
+.choices { animation-delay: 980ms; }
+.card .note { animation-delay: 1060ms; }
+@keyframes settle { from { opacity: 0; transform: translateY(0.875rem); } }
+
+.dots { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* Play: the view goes through the card, and the story's ground opens behind it. */
+.flood { position: absolute; inset: 0; background: var(--primary); clip-path: circle(0 at 50% 45%); pointer-events: none; }
+.notice[data-phase="leaving"] .flood { clip-path: circle(120vmax at 50% 45%); transition: clip-path 900ms cubic-bezier(0.65, 0, 0.2, 1); }
+.notice[data-phase="leaving"] .card { opacity: 0; scale: 1.12; transition: opacity 260ms ease-out, scale 420ms var(--ease-in); }
+
+/* Later. */
+.notice[data-phase="closing"] :is(.card, .dots) { opacity: 0; translate: 0 0.75rem; transition: opacity 220ms ease-out, translate 220ms var(--ease-in); }
+.notice[data-phase="closing"]::backdrop { background: transparent; transition: background-color 220ms ease-out; }
+
+@media (max-width: 30rem) {
+  .card { padding: 1.5rem 1.25rem 1.125rem; border-radius: 1.5rem; }
+  .figure { height: clamp(6rem, 32vw, 8.5rem); }
+  .card h2 { font-size: 1.5rem; }
+  .choices { display: grid; width: 100%; }
+}
+/* A phone on its side. */
+@media (max-height: 28rem) {
+  .card { padding-block: 1rem 0.75rem; }
+  .figure { height: 5.5rem; }
+  .card h2 { margin-top: 0.75rem; font-size: 1.375rem; }
+  .choices { margin-top: 0.75rem; }
+  .card .note { margin-top: 0.5rem; }
+}
+/* A large desktop, where the app's words grow too. */
+@media (min-width: 100rem) and (min-height: 50rem) {
+  .card { width: 37rem; padding: 2.25rem 2.5rem 1.75rem; }
+  .figure { height: 13rem; }
+  .card h2 { font-size: 2.125rem; }
+  .card p { font-size: 1.0625rem; }
+  .card .note { font-size: 0.875rem; }
+}
